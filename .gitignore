@@ -1,0 +1,13 @@
+# Godot
+.godot/
+/android/
+*.translation
+export_presets.cfg
+*.apk
+*.aab
+*.ipa
+*.tmp
+
+# Sistema
+.DS_Store
+Thumbs.db
