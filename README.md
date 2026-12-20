@@ -45,8 +45,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 ## Dónde cambiar cosas
 
 - **Números, costes y posiciones del mapa:** `scripts/game_data.gd`
-- **Protagonista:** `scripts/world/spirit_model.gd` (provisional). El modelo definitivo
-  va en `assets/models/protagonista.glb`; ver [docs/arte/README.md](docs/arte/README.md)
+- **Protagonista:** modelo de Blender en `art/amanita/` (se regenera con
+  `create_amanita.py`), usado en el juego desde `assets/models/protagonista.glb` y
+  animado en `scripts/world/amanita_model.gd`; ver [docs/arte/README.md](docs/arte/README.md)
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
 - **Cámara y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

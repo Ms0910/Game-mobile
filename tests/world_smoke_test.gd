@@ -59,8 +59,33 @@ func test_joystick() -> void:
 	check(world.hud.joystick.output == Vector2.ZERO, "al soltar el dedo el joystick vuelve a cero")
 
 
+func test_model() -> void:
+	# Con el .glb en el proyecto, el protagonista es el modelo de Blender con esqueleto.
+	if not AmanitaModel.is_available():
+		return
+	var model: Node3D = world.player.model()
+	check(model is AmanitaModel, "el protagonista usa el modelo de Blender (AmanitaModel)")
+	var skeletons := model.find_children("*", "Skeleton3D", true, false)
+	check(skeletons.size() == 1, "el modelo trae un esqueleto")
+	if skeletons.is_empty():
+		return
+	var skeleton := skeletons[0] as Skeleton3D
+	for bone in ["Root", "Pelvis", "Spine", "Head", "Cap", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Foot_L", "Foot_R"]:
+		check(skeleton.find_bone(bone) >= 0, "existe el hueso %s" % bone)
+	# Mira hacia -Z como el resto del juego: el broche del pecho queda en el lado -Z.
+	var clasp := model.find_child("MSH_Clasp", true, false) as MeshInstance3D
+	var clasp_box := model.global_transform.affine_inverse() * clasp.global_transform * clasp.get_aabb()
+	var front_z := clasp_box.get_center().z
+	check(front_z < -0.1, "el modelo mira hacia -Z (broche en z = %s)" % front_z)
+	# La animación procedural inclina el sombrero hacia atrás para que se vea la cara.
+	var cap := skeleton.find_bone("Cap")
+	check(not skeleton.get_bone_pose_rotation(cap).is_equal_approx(skeleton.get_bone_rest(cap).basis.get_rotation_quaternion()),
+		"el sombrero se anima (hueso Cap fuera del reposo)")
+
+
 func _run() -> void:
 	await wait(0.2)
+	test_model()
 	await test_joystick()
 	var patch_claro: Vector3 = GameData.PATCHES["claro"]["center"]
 	var altar: Node3D = world.altar

@@ -143,12 +143,17 @@ La referencia oficial es la ficha [`docs/arte/ficha_protagonista.png`](docs/arte
 sombrero rojo de amanita con motas blancas, cuerpo crema, ojos grandes, capa de
 hojas con emblema en espiral y mochila con saco enrollado.
 
-- **Ahora:** versión hecha con formas simples que sigue la ficha
-  (`scripts/world/spirit_model.gd`), con animaciones procedurales de reposo,
-  caminar, cosechar, entregar y celebrar, y las 3 etapas de progresión
-  (Inicial, Mejorado y Avanzado) según las mejoras compradas.
-- **Definitivo:** modelo de Blender en `.glb` en `assets/models/protagonista.glb`.
-  Se usa automáticamente en cuanto existe. Especificaciones en
+- **Modelo 3D (RM_CHR_001):** hecho en Blender con un script de Python
+  (`art/amanita/create_amanita.py`): unos 4.900 triángulos, esqueleto de 11 huesos,
+  materiales Principled BSDF, .blend, .glb, render y lámina de vistas.
+  El juego lo usa desde `assets/models/protagonista.glb`.
+- **Animaciones:** procedurales sobre los huesos (`scripts/world/amanita_model.gd`):
+  reposo, caminar, transportar, cosechar, entregar y celebrar, y las 3 etapas de
+  progresión (Inicial, Mejorado y Avanzado) según las mejoras compradas, con los
+  adornos pegados al hueso del sombrero. El sombrero se inclina un poco hacia atrás
+  para que la cámara, desde arriba, vea la cara.
+- **Reserva:** si falta el .glb, se usa la versión hecha con formas simples
+  (`scripts/world/spirit_model.gd`). Especificaciones en
   [`docs/arte/README.md`](docs/arte/README.md).
 - Cuando el jugador se queda quieto, el espíritu se gira para mirar a la cámara.
 
@@ -175,10 +180,11 @@ El resto (gólems, hongos, árboles, edificios) sigue con formas simples en
 - [x] Niebla de la Marchitez que desaparece al purificar
 - [x] Consejos de tutorial en pantalla
 - [x] Guardado automático y progreso offline
+- [x] Protagonista modelado en Blender, con esqueleto y animaciones procedurales
 
 Siguiente versión (ideas en orden de prioridad):
 
-1. Modelo definitivo del protagonista según la ficha; después, gólems y escenario.
+1. Gólems y escenario con modelos propios, como el del protagonista.
 2. Gruta de Cristal con el gólem de cristal.
 3. La Forja del Enano.
 4. Prestigio y árbol de talentos.
@@ -197,7 +203,8 @@ scripts/
   world/
     world.gd               Construye el escenario y gestiona las interacciones
     player.gd              El jugador: movimiento y modelo (.glb o provisional)
-    spirit_model.gd        Modelo provisional del protagonista y sus animaciones
+    amanita_model.gd       Protagonista de Blender (.glb): orientación, adornos y animación de huesos
+    spirit_model.gd        Modelo provisional del protagonista (si falta el .glb)
     golem.gd               IA de los gólems
     mushroom_patch.gd      Parcela de hongos que vuelven a crecer
     altar.gd               Altar de esporas
@@ -208,7 +215,8 @@ scripts/
     hud.gd                 Interfaz: esencia, carga, tienda, menú, avisos
     joystick.gd            Joystick táctil flotante
 docs/arte/                 Ficha del protagonista y especificaciones de arte
-assets/models/             Modelos definitivos (.glb)
+art/amanita/               Fuente del protagonista: script de Blender, .blend, .glb y renders
+assets/models/             Modelos que usa el juego (.glb)
 tests/
   run_tests.gd             Pruebas de la economía
   world_smoke_test.gd      Prueba del bucle completo en el mundo 3D

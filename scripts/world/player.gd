@@ -2,24 +2,11 @@ class_name Player
 extends CharacterBody3D
 ## El Espíritu del Hongo. Se mueve con el joystick (o las flechas en el ordenador).
 ##
-## Modelo: si existe MODEL_PATH (exportado desde Blender en .glb), se usa ese;
-## si no, se usa SpiritModel, la versión hecha con formas simples.
+## Modelo: AmanitaModel (el .glb hecho en Blender, art/amanita/) si está en el
+## proyecto; si no, SpiritModel, la versión provisional hecha con formas simples.
 
-## Modelo definitivo (ver docs/arte/README.md para las especificaciones).
-const MODEL_PATH := "res://assets/models/protagonista.glb"
-const MODEL_HEIGHT := 1.05
 ## Escala en el mundo: el protagonista se ve algo más grande que los gólems.
 const WORLD_SCALE := 1.45
-
-## Nombres de animación aceptados en el .glb (se busca sin distinguir mayúsculas).
-const ANIM_NAMES := {
-	"idle": ["idle", "reposo"],
-	"walk": ["walk", "caminar", "run"],
-	"carry": ["carry", "transportar"],
-	"pickup": ["pickup", "harvest", "cosechar"],
-	"deliver": ["deliver", "entregar"],
-	"celebrate": ["celebrate", "celebrar"],
-}
 
 ## Suma de niveles de mejora para pasar a la apariencia «Mejorado» y «Avanzado».
 const LEVEL_2_UPGRADES := 6
@@ -34,9 +21,8 @@ var camera_yaw := 0.0
 
 var carry_stack: CarryStack
 var _pivot: Node3D
+var _amanita: AmanitaModel
 var _spirit: SpiritModel
-var _glb_anim: AnimationPlayer
-var _glb_one_shot := ""
 var _idle_time := 0.0
 
 
@@ -54,12 +40,16 @@ func _ready() -> void:
 	_pivot.scale = Vector3.ONE * WORLD_SCALE
 	_pivot.rotation.y = camera_yaw + PI  # empieza mirando a la cámara (el modelo mira a -z)
 	add_child(_pivot)
-	if not _load_glb_model():
+	_amanita = AmanitaModel.create()
+	if _amanita:
+		_pivot.add_child(_amanita)
+	else:
 		_spirit = SpiritModel.new()
 		_pivot.add_child(_spirit)
 
 	carry_stack = CarryStack.new()
-	carry_stack.position = Vector3(0, SpiritModel.STACK_HEIGHT * WORLD_SCALE, 0)
+	var stack_height := AmanitaModel.STACK_HEIGHT if _amanita else SpiritModel.STACK_HEIGHT
+	carry_stack.position = Vector3(0, stack_height * WORLD_SCALE, 0)
 	add_child(carry_stack)
 
 
@@ -95,24 +85,29 @@ func is_moving() -> bool:
 # --- Reacciones (las llama el mundo) --------------------------------------------
 
 func react_pickup() -> void:
-	if _spirit:
-		_spirit.play_pickup()
+	if _amanita:
+		_amanita.play_pickup()
 	else:
-		_play_glb_one_shot("pickup")
+		_spirit.play_pickup()
 
 
 func react_deliver() -> void:
-	if _spirit:
-		_spirit.play_deliver()
+	if _amanita:
+		_amanita.play_deliver()
 	else:
-		_play_glb_one_shot("deliver")
+		_spirit.play_deliver()
 
 
 func react_celebrate() -> void:
-	if _spirit:
-		_spirit.play_celebrate()
+	if _amanita:
+		_amanita.play_celebrate()
 	else:
-		_play_glb_one_shot("celebrate")
+		_spirit.play_celebrate()
+
+
+## Modelo en uso: AmanitaModel o SpiritModel.
+func model() -> Node3D:
+	return _amanita if _amanita else _spirit
 
 
 func _animate(delta: float, speed01: float) -> void:
@@ -120,61 +115,10 @@ func _animate(delta: float, speed01: float) -> void:
 	for id in Game.upgrade_levels:
 		total_levels += Game.upgrade_levels[id]
 	var level := 3 if total_levels >= LEVEL_3_UPGRADES else (2 if total_levels >= LEVEL_2_UPGRADES else 1)
-	if _spirit:
+	if _amanita:
+		_amanita.carrying = not Game.carried.is_empty()
+		_amanita.set_level(level)
+		_amanita.animate(delta, speed01)
+	else:
 		_spirit.set_level(level)
 		_spirit.animate(delta, speed01)
-	elif _glb_anim and _glb_one_shot == "":
-		var wanted := "idle"
-		if speed01 > 0.1:
-			wanted = "carry" if not Game.carried.is_empty() and _find_anim("carry") != "" else "walk"
-		var anim := _find_anim(wanted)
-		if anim != "" and _glb_anim.current_animation != anim:
-			_glb_anim.play(anim, 0.15)
-
-
-# --- Modelo .glb ----------------------------------------------------------------
-
-func _load_glb_model() -> bool:
-	if not ResourceLoader.exists(MODEL_PATH):
-		return false
-	var scene := load(MODEL_PATH) as PackedScene
-	if scene == null:
-		push_warning("No se pudo cargar %s; se usa el modelo provisional." % MODEL_PATH)
-		return false
-	var model := scene.instantiate() as Node3D
-	_pivot.add_child(model)
-	# Escalamos para que mida MODEL_HEIGHT, sea cual sea la escala en Blender.
-	var aabb := _merged_aabb(model)
-	if aabb.size.y > 0.001:
-		model.scale = Vector3.ONE * (MODEL_HEIGHT / aabb.size.y)
-	_glb_anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if _glb_anim:
-		_glb_anim.animation_finished.connect(func(_name): _glb_one_shot = "")
-	return true
-
-
-func _merged_aabb(root: Node) -> AABB:
-	var result := AABB()
-	var first := true
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var box := mi.global_transform * mi.get_aabb() if mi.is_inside_tree() else mi.get_aabb()
-		result = box if first else result.merge(box)
-		first = false
-	return result
-
-
-func _find_anim(key: String) -> String:
-	if _glb_anim == null:
-		return ""
-	for anim_name in _glb_anim.get_animation_list():
-		if String(anim_name).to_lower() in ANIM_NAMES[key]:
-			return anim_name
-	return ""
-
-
-func _play_glb_one_shot(key: String) -> void:
-	var anim := _find_anim(key)
-	if anim != "":
-		_glb_one_shot = anim
-		_glb_anim.play(anim, 0.1)
