@@ -137,13 +137,30 @@ pero se ganan **Esporas ancestrales** para un árbol de talentos permanente
 
 ## 13. Arte
 
-El prototipo usa **formas simples** (cilindros, esferas, cajas) dibujadas por código
-en `scripts/world/props.gd`. Para la versión final:
+### Protagonista: el Espíritu del Hongo (Amanita)
+
+La referencia oficial es la ficha [`docs/arte/ficha_protagonista.png`](docs/arte/ficha_protagonista.png):
+sombrero rojo de amanita con motas blancas, cuerpo crema, ojos grandes, capa de
+hojas con emblema en espiral y mochila con saco enrollado.
+
+- **Ahora:** versión hecha con formas simples que sigue la ficha
+  (`scripts/world/spirit_model.gd`), con animaciones procedurales de reposo,
+  caminar, cosechar, entregar y celebrar, y las 3 etapas de progresión
+  (Inicial, Mejorado y Avanzado) según las mejoras compradas.
+- **Definitivo:** modelo de Blender en `.glb` en `assets/models/protagonista.glb`.
+  Se usa automáticamente en cuanto existe. Especificaciones en
+  [`docs/arte/README.md`](docs/arte/README.md).
+- Cuando el jugador se queda quieto, el espíritu se gira para mirar a la cámara.
+
+### Resto del mundo
+
+El resto (gólems, hongos, árboles, edificios) sigue con formas simples en
+`scripts/world/props.gd`. Para la versión final:
 
 - Modelos low-poly propios (Blender) o packs con licencia libre CC0
   (por ejemplo Kenney o Quaternius) como base.
 - Paleta: verdes azulados del bosque, violetas mágicos y acentos brillantes
-  (verde espora, azul rocío, violeta esencia).
+  (verde espora, azul rocío, violeta esencia), con el rojo y crema del protagonista.
 - El estilo y los personajes son originales; no se copia el aspecto de otros juegos.
 
 ## 14. Alcance de la versión 2 (prototipo 3D)
@@ -161,7 +178,7 @@ en `scripts/world/props.gd`. Para la versión final:
 
 Siguiente versión (ideas en orden de prioridad):
 
-1. Modelos, animaciones y sonido de verdad.
+1. Modelo definitivo del protagonista según la ficha; después, gólems y escenario.
 2. Gruta de Cristal con el gólem de cristal.
 3. La Forja del Enano.
 4. Prestigio y árbol de talentos.
@@ -179,7 +196,8 @@ scripts/
   ui_theme.gd              Tema visual de la interfaz
   world/
     world.gd               Construye el escenario y gestiona las interacciones
-    player.gd              El espíritu del hongo
+    player.gd              El jugador: movimiento y modelo (.glb o provisional)
+    spirit_model.gd        Modelo provisional del protagonista y sus animaciones
     golem.gd               IA de los gólems
     mushroom_patch.gd      Parcela de hongos que vuelven a crecer
     altar.gd               Altar de esporas
@@ -189,6 +207,8 @@ scripts/
   ui/
     hud.gd                 Interfaz: esencia, carga, tienda, menú, avisos
     joystick.gd            Joystick táctil flotante
+docs/arte/                 Ficha del protagonista y especificaciones de arte
+assets/models/             Modelos definitivos (.glb)
 tests/
   run_tests.gd             Pruebas de la economía
   world_smoke_test.gd      Prueba del bucle completo en el mundo 3D

@@ -3,8 +3,8 @@ extends Node3D
 ## y gestiona las interacciones (cosechar, entregar, recoger y pagar).
 
 const CAMERA_YAW := 0.62  # radianes: vista diagonal tipo isométrica
-const CAMERA_PITCH := 0.95
-const CAMERA_DISTANCE := 15.5
+const CAMERA_PITCH := 0.76
+const CAMERA_DISTANCE := 13.5
 const CAMERA_FOV := 44.0
 const FLY_TIME := 0.28
 ## La cámara mira un poco por delante del jugador para ver más del camino.
@@ -117,6 +117,7 @@ func _handle_harvest(delta: float) -> void:
 		fly_item(Props.spore(item_type), from, player.carry_stack.top_global_position(), func():
 			_incoming -= 1
 			Game.add_carried(item_type)
+			player.react_pickup()
 		)
 		return
 
@@ -130,6 +131,8 @@ func _handle_altar(delta: float) -> void:
 		var item_type := Game.pop_carried()
 		Game.deposit_at_altar(item_type)
 		fly_item(Props.spore(item_type), from, altar.crystal_point())
+		if Game.carried.is_empty():
+			player.react_deliver()
 	if altar.is_in_pile(pos) and Game.altar_pile >= 0.5:
 		var amount := Game.collect_pile()
 		var crystals := clampi(int(amount / 2.0), 1, 8)
@@ -202,6 +205,7 @@ func _on_pad_completed(pad_id: String) -> void:
 	var def: Dictionary = GameData.PADS[pad_id]
 	if def.has("message"):
 		hud.toast(def["message"])
+	player.react_celebrate()
 	_sync_world(true)
 	Game.save_game()
 
@@ -297,7 +301,7 @@ func _on_reset_requested() -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1a1430")
+	env.background_color = Color("163628")  # verde bosque oscuro: se funde con los árboles del fondo
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("7d74b8")
 	env.ambient_light_energy = 0.5
