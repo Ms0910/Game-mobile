@@ -1,10 +1,18 @@
 class_name Hud
 extends CanvasLayer
 ## Interfaz sobre el mundo 3D: esencia, carga, consejos, tienda, menú y avisos.
+## Se adapta a la forma de la pantalla: en vertical (móvil) la tienda sale abajo; en
+## horizontal (PC) la barra superior se centra y la tienda sale a la derecha.
 
 signal reset_requested
 
-var joystick: VirtualJoystick
+## Ancho y alto máximo de la tienda en pantallas horizontales.
+const SHOP_WIDTH_WIDE := 600.0
+const SHOP_HEIGHT_WIDE := 660.0
+## Alto de la tienda en pantallas verticales.
+const SHOP_HEIGHT_TALL := 560.0
+
+var joystick: TouchJoystick
 
 var _root: Control
 var _margin: MarginContainer
@@ -28,6 +36,12 @@ var _popup_body: Label
 var _menu_button: Button
 var _last_esencia := -1.0
 var _refresh_timer := 0.0
+var _column: VBoxContainer
+var _bar_spacers: Array[Control] = []
+var _menu_close: Button
+var _popup_ok: Button
+## true con la disposición de pantalla ancha.
+var _wide := false
 
 
 func _ready() -> void:
@@ -37,7 +51,7 @@ func _ready() -> void:
 	_root.theme = UITheme.build()
 	add_child(_root)
 
-	joystick = VirtualJoystick.new()
+	joystick = TouchJoystick.new()
 	_root.add_child(joystick)
 
 	_margin = MarginContainer.new()
@@ -45,9 +59,9 @@ func _ready() -> void:
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_margin)
 	_apply_safe_area()
-	_root.get_viewport().size_changed.connect(_apply_safe_area)
 
 	var column := VBoxContainer.new()
+	_column = column
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 10)
 	_margin.add_child(column)
@@ -79,6 +93,41 @@ func _ready() -> void:
 	_build_popup()
 
 	joystick.blockers = [_shop_panel, _menu_panel, _menu_button, _popup_overlay]
+	_apply_layout()
+	_root.get_viewport().size_changed.connect(_on_resized)
+
+
+func _on_resized() -> void:
+	_apply_safe_area()
+	_apply_layout()
+
+
+## Coloca la barra superior y la tienda según la forma de la pantalla.
+func _apply_layout() -> void:
+	var view := _root.get_viewport_rect().size
+	var wide := view.x > view.y * 1.1
+	if wide != _wide:
+		_wide = wide
+		for spacer in _bar_spacers:
+			spacer.visible = wide
+		_esencia_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_EXPAND_FILL
+		_esencia_panel.custom_minimum_size.x = 360.0 if wide else 0.0
+		if wide:
+			_shop_panel.reparent(_root, false)
+			# Debajo del menú y del aviso, que se dibujan encima.
+			_root.move_child(_shop_panel, _margin.get_index() + 1)
+			_shop_panel.custom_minimum_size = Vector2(SHOP_WIDTH_WIDE, 0)
+			_shop_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		else:
+			_shop_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+			_shop_panel.reparent(_column, false)
+			_shop_panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
+	if wide:
+		# A la derecha, bajo la barra superior; más baja si la ventana es pequeña.
+		_shop_panel.offset_left = -SHOP_WIDTH_WIDE - 24.0
+		_shop_panel.offset_right = -24.0
+		_shop_panel.offset_top = 120.0
+		_shop_panel.offset_bottom = 120.0 + minf(SHOP_HEIGHT_WIDE, view.y - 144.0)
 
 
 func _apply_safe_area() -> void:
@@ -115,6 +164,9 @@ func _build_top_bar(parent: Control) -> void:
 	_carry_label = _label("0/8", UITheme.FONT_SIZE + 2)
 	carry_box.add_child(_carry_label)
 
+	var left_spacer := _bar_spacer()
+	bar.add_child(left_spacer)
+
 	var esencia_panel := PanelContainer.new()
 	esencia_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	esencia_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -133,6 +185,7 @@ func _build_top_bar(parent: Control) -> void:
 	esencia_box.add_child(gem)
 	_esencia_label = _label("0", UITheme.FONT_SIZE_BIG + 6, Color("f3d9ff"))
 	esencia_box.add_child(_esencia_label)
+	bar.add_child(_bar_spacer())
 
 	_menu_button = Button.new()
 	_menu_button.text = "≡"
@@ -145,7 +198,7 @@ func _build_top_bar(parent: Control) -> void:
 func _build_shop(parent: Control) -> void:
 	_shop_panel = PanelContainer.new()
 	_shop_panel.visible = false
-	_shop_panel.custom_minimum_size = Vector2(0, 560)
+	_shop_panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
 	parent.add_child(_shop_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -167,6 +220,16 @@ func _build_shop(parent: Control) -> void:
 	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
 	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(leave)
+
+
+## Hueco que centra la esencia en pantallas anchas (oculto en vertical).
+func _bar_spacer() -> Control:
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.visible = false
+	_bar_spacers.append(spacer)
+	return spacer
 
 
 func _rebuild_shop() -> void:
@@ -235,12 +298,17 @@ func _build_menu() -> void:
 	_reset_button.pressed.connect(_on_reset_pressed)
 	box.add_child(_reset_button)
 	var close := Button.new()
+	_menu_close = close
 	close.custom_minimum_size = Vector2(0, 70)
 	close.text = "Volver al bosque"
 	UITheme.style_buy_button(close)
 	close.pressed.connect(_toggle_menu)
 	box.add_child(close)
-	var version := _label("Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0"), UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT_DIM)
+	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
+	if not Controls.uses_touch():
+		version_text += "
+Esc: menú  ·  F11: pantalla completa"
+	var version := _label(version_text, UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT_DIM)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(version)
 
@@ -269,6 +337,7 @@ func _build_popup() -> void:
 	_popup_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_popup_body)
 	var ok := Button.new()
+	_popup_ok = ok
 	ok.text = "¡A trabajar!"
 	ok.custom_minimum_size = Vector2(0, 72)
 	UITheme.style_buy_button(ok)
@@ -306,6 +375,7 @@ func show_popup(title: String, body: String) -> void:
 	_popup_title.text = title
 	_popup_body.text = body
 	_popup_overlay.visible = true
+	_focus_for_keys(_popup_ok)
 
 
 func is_blocking_input() -> bool:
@@ -344,6 +414,8 @@ func _refresh_shop() -> void:
 
 func _toggle_menu() -> void:
 	_menu_panel.visible = not _menu_panel.visible
+	if _menu_panel.visible:
+		_focus_for_keys(_menu_close)
 	_reset_armed = false
 	_reset_button.text = "Reiniciar partida"
 
@@ -351,10 +423,47 @@ func _toggle_menu() -> void:
 func _on_reset_pressed() -> void:
 	if not _reset_armed:
 		_reset_armed = true
-		_reset_button.text = "Toca otra vez para borrar todo"
+		_reset_button.text = ("Toca" if Controls.uses_touch() else "Pulsa") + " otra vez para borrar todo"
 		return
 	_toggle_menu()
 	reset_requested.emit()
+
+
+# --- Teclado y mando (PC) -----------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Esc o Start: abre o cierra el menú (o cierra el aviso).
+	var start: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START
+	if (event is InputEventKey and event.is_action_pressed("ui_cancel")) or start:
+		if _popup_overlay.visible:
+			_popup_overlay.visible = false
+		else:
+			_toggle_menu()
+		get_viewport().set_input_as_handled()
+	elif _is_fullscreen_key(event):
+		_toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+
+
+## F11 o Alt+Intro, solo en PC.
+func _is_fullscreen_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or OS.has_feature("mobile"):
+		return false
+	return key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed)
+
+
+func _toggle_fullscreen() -> void:
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+## Con teclado o mando, deja el foco en un botón para poder pulsarlo con Intro o A.
+func _focus_for_keys(button: Button) -> void:
+	if not Controls.uses_touch():
+		button.grab_focus()
 
 
 func _pop(node: Control) -> void:

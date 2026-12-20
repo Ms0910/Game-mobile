@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drbxqwly8eopf"
-path="res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.ctex"
+path.s3tc="res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.s3tc.ctex"
+path.etc2="res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aae47b6b2cb7b922a3fb03201c7dfb9f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/protagonista_TEX_Leaf_Moss.png"
-dest_files=["res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.ctex"]
+dest_files=["res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.s3tc.ctex", "res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

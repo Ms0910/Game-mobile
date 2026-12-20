@@ -59,34 +59,49 @@ func test_joystick() -> void:
 	check(world.hud.joystick.output == Vector2.ZERO, "al soltar el dedo el joystick vuelve a cero")
 
 
+func test_keyboard() -> void:
+	# En PC, W (o la flecha arriba, o el stick del mando) mueve hacia delante según la cámara.
+	var start: Vector3 = world.player.global_position
+	Input.action_press(Controls.MOVE_UP)
+	await wait(0.5)
+	Input.action_release(Controls.MOVE_UP)
+	var moved: Vector3 = world.player.global_position - start
+	var forward := Vector3(-sin(world.CAMERA_YAW), 0, -cos(world.CAMERA_YAW))
+	check(moved.dot(forward) > 1.0, "el teclado mueve al jugador hacia delante (%s)" % moved)
+	await wait(0.2)
+
+
 func test_model() -> void:
-	# Con el .glb en el proyecto, el protagonista es el modelo de Blender con esqueleto.
+	# Con el .glb en el proyecto, el protagonista es el modelo de Meshy.
 	if not AmanitaModel.is_available():
 		return
 	var model: Node3D = world.player.model()
-	check(model is AmanitaModel, "el protagonista usa el modelo de Blender (AmanitaModel)")
-	var skeletons := model.find_children("*", "Skeleton3D", true, false)
-	check(skeletons.size() == 1, "el modelo trae un esqueleto")
-	if skeletons.is_empty():
-		return
-	var skeleton := skeletons[0] as Skeleton3D
-	for bone in ["Root", "Pelvis", "Spine", "Head", "Cap", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Foot_L", "Foot_R"]:
-		check(skeleton.find_bone(bone) >= 0, "existe el hueso %s" % bone)
-	# Mira hacia -Z como el resto del juego: el broche del pecho queda en el lado -Z.
-	var clasp := model.find_child("MSH_Clasp", true, false) as MeshInstance3D
-	var clasp_box := model.global_transform.affine_inverse() * clasp.global_transform * clasp.get_aabb()
-	var front_z := clasp_box.get_center().z
-	check(front_z < -0.1, "el modelo mira hacia -Z (broche en z = %s)" % front_z)
-	# La animación procedural inclina el sombrero hacia atrás para que se vea la cara.
-	var cap := skeleton.find_bone("Cap")
-	check(not skeleton.get_bone_pose_rotation(cap).is_equal_approx(skeleton.get_bone_rest(cap).basis.get_rotation_quaternion()),
-		"el sombrero se anima (hueso Cap fuera del reposo)")
+	check(model is AmanitaModel, "el protagonista usa el modelo de Meshy (AmanitaModel)")
+	# Solo las mallas del .glb, sin la sombra ni los adornos de progresión.
+	var glb: Node3D = model.get("_model")
+	var triangles := 0
+	var box := AABB()
+	for node in glb.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			triangles += mi.mesh.surface_get_array_index_len(s) / 3
+		var mbox := model.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		box = mbox if box.size == Vector3.ZERO else box.merge(mbox)
+	check(triangles > 5000 and triangles < 60000, "el modelo cabe en el presupuesto de móvil (%d triángulos)" % triangles)
+	check(absf(box.position.y) < 0.05, "los pies del modelo están en el suelo (y = %s)" % box.position.y)
+	check(absf(box.size.y - AmanitaModel.HEIGHT) < 0.05, "el modelo mide HEIGHT (%s)" % box.size.y)
+	# Sin esqueleto, la animación procedural mueve el cuerpo entero al andar.
+	model.animate(0.1, 1.0)
+	model.animate(0.1, 1.0)
+	var body: Node3D = model.get("_body")
+	check(not body.transform.is_equal_approx(Transform3D.IDENTITY), "el cuerpo se anima al andar")
 
 
 func _run() -> void:
 	await wait(0.2)
 	test_model()
 	await test_joystick()
+	await test_keyboard()
 	var patch_claro: Vector3 = GameData.PATCHES["claro"]["center"]
 	var altar: Node3D = world.altar
 

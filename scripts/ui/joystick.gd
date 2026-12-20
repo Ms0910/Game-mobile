@@ -1,4 +1,4 @@
-class_name VirtualJoystick
+class_name TouchJoystick
 extends Control
 ## Joystick flotante: toca en cualquier parte de la pantalla y arrastra para moverte.
 ## Con el ratón también funciona (el proyecto emula toques desde el ratón).

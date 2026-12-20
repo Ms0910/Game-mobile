@@ -8,13 +8,17 @@
 
 config_version=5
 
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
 [application]
 
 config/name="Reino Micelial"
 config/description="Juego incremental de fantasía: hongos, gólems y un bosque que purificar."
 config/version="0.2.0"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.5", "GL Compatibility")
+config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
@@ -27,13 +31,16 @@ window/size/viewport_width=720
 window/size/viewport_height=1280
 window/size/window_width_override=405
 window/size/window_height_override=720
+window/size/viewport_width.pc=1600
+window/size/viewport_height.pc=900
+window/size/window_width_override.pc=1280
+window/size/window_height_override.pc=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
 
 [input_devices]
 
-pointing/emulate_mouse_from_touch=true
 pointing/emulate_touch_from_mouse=true
 
 [rendering]

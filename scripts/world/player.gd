@@ -1,9 +1,10 @@
 class_name Player
 extends CharacterBody3D
-## El Espíritu del Hongo. Se mueve con el joystick (o las flechas en el ordenador).
+## El Espíritu del Hongo. Se mueve con el joystick táctil o, en PC, con WASD, las
+## flechas o un mando (ver Controls).
 ##
-## Modelo: AmanitaModel (el .glb hecho en Blender, art/amanita/) si está en el
-## proyecto; si no, SpiritModel, la versión provisional hecha con formas simples.
+## Modelo: AmanitaModel (el .glb de Meshy, assets/models/amanita_meshy.glb) si está
+## en el proyecto; si no, SpiritModel, la versión provisional hecha con formas simples.
 
 ## Escala en el mundo: el protagonista se ve algo más grande que los gólems.
 const WORLD_SCALE := 1.45
@@ -14,7 +15,8 @@ const LEVEL_3_UPGRADES := 18
 ## Segundos quieto antes de girarse a mirar a la cámara.
 const FACE_CAMERA_AFTER := 0.8
 
-## Dirección de entrada en pantalla (x derecha, y abajo), de longitud 0..1.
+## Dirección de entrada en pantalla (x derecha, y abajo), de longitud 0..1. La pone
+## el mundo cada fotograma, desde el joystick táctil o el teclado/mando.
 var move_input := Vector2.ZERO
 ## Giro de la cámara alrededor del eje Y, para que «arriba» en pantalla sea «adelante».
 var camera_yaw := 0.0
@@ -27,6 +29,7 @@ var _idle_time := 0.0
 
 
 func _ready() -> void:
+	Controls.setup()
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -55,9 +58,6 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var input := move_input
-	var keys := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	if keys.length() > input.length():
-		input = keys
 	var right := Vector3(cos(camera_yaw), 0, -sin(camera_yaw))
 	var forward := Vector3(-sin(camera_yaw), 0, -cos(camera_yaw))
 	var direction := right * input.x - forward * input.y

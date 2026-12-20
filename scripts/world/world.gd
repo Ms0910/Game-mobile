@@ -5,7 +5,11 @@ extends Node3D
 const CAMERA_YAW := 0.62  # radianes: vista diagonal tipo isométrica
 const CAMERA_PITCH := 0.76
 const CAMERA_DISTANCE := 13.5
+## Ángulo de visión horizontal en pantallas verticales (móvil).
 const CAMERA_FOV := 44.0
+## Ángulo de visión vertical en pantallas horizontales (PC): con el horizontal fijo
+## se vería muy poco hacia delante en una pantalla ancha.
+const CAMERA_FOV_WIDE := 50.0
 const FLY_TIME := 0.28
 ## La cámara mira un poco por delante del jugador para ver más del camino.
 const CAMERA_LOOK_AHEAD := 1.8
@@ -51,8 +55,6 @@ func _ready() -> void:
 	add_child(player)
 
 	camera = Camera3D.new()
-	camera.fov = CAMERA_FOV
-	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	add_child(camera)
 	_update_camera(1.0)
 
@@ -71,7 +73,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var input := Vector2.ZERO if hud.is_blocking_input() else hud.joystick.output
+	# Joystick táctil (o ratón) y teclado/mando: gana el que empuje más.
+	var input: Vector2 = hud.joystick.output
+	var keys := Controls.move_vector()
+	if keys.length() > input.length():
+		input = keys
+	if hud.is_blocking_input():
+		input = Vector2.ZERO
 	player.move_input = input
 	if player.is_moving():
 		_has_moved = true
@@ -88,6 +96,13 @@ func _process(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
+	var view := get_viewport().get_visible_rect().size
+	if view.x > view.y:
+		camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		camera.fov = CAMERA_FOV_WIDE
+	else:
+		camera.keep_aspect = Camera3D.KEEP_WIDTH
+		camera.fov = CAMERA_FOV
 	var horizontal := CAMERA_DISTANCE * cos(CAMERA_PITCH)
 	var offset := Vector3(sin(CAMERA_YAW) * horizontal, CAMERA_DISTANCE * sin(CAMERA_PITCH), cos(CAMERA_YAW) * horizontal)
 	var ahead := Vector3(-sin(CAMERA_YAW), 0, -cos(CAMERA_YAW)) * CAMERA_LOOK_AHEAD
@@ -166,7 +181,10 @@ func _handle_shop() -> void:
 func _update_hint() -> void:
 	var text := ""
 	if not _has_moved:
-		text = "Arrastra el dedo por la pantalla para moverte"
+		if Controls.uses_touch():
+			text = "Arrastra el dedo por la pantalla para moverte"
+		else:
+			text = "Muévete con WASD, las flechas o el mando (o arrastra con el ratón)"
 	elif Game.pads_done["herbolaria"] == 0:
 		if Game.altar_pile >= 1.0:
 			text = "Recoge la esencia del círculo violeta junto al altar"
