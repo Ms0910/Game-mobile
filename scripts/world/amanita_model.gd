@@ -1,6 +1,6 @@
 class_name AmanitaModel
 extends Node3D
-## Protagonista definitivo: Amanita (RM_CHR_001), modelado en Blender con
+## Protagonista definitivo: Amanita (RM_CHR_001, V2), modelado en Blender con
 ## art/amanita/create_amanita.py y exportado a res://assets/models/protagonista.glb.
 ##
 ## El .glb trae malla y esqueleto (Root, Pelvis, Spine, Head, Cap, Arm_L/R,
@@ -22,7 +22,7 @@ const HEIGHT := 1.2
 const STACK_HEIGHT := HEIGHT * 1.08
 ## Inclinación del sombrero hacia atrás y de la cabeza hacia arriba, para que la
 ## cámara del juego (desde arriba) vea la cara bajo el ala del sombrero.
-const CAP_TILT := 0.34
+const CAP_TILT := 0.4
 const HEAD_LOOK_UP := 0.12
 
 ## Nombres de animación aceptados en el .glb (se busca sin distinguir mayúsculas).
@@ -38,12 +38,12 @@ const ANIM_NAMES := {
 const PURPLE := Color("9b7bff")
 const GOLD := Color("f5d76e")
 
-## Forma de la cúpula del sombrero en el .glb (la misma que en create_amanita.py).
+## Forma de la cúpula del sombrero en el .glb (la misma que en create_amanita.py, V2).
 const CAP_A := 0.39
 const CAP_B := 0.34
-const CAP_Z0 := 0.72
-const CAP_C := 0.28
-const CAP_FLATTEN := 0.82
+const CAP_Z0 := 0.64
+const CAP_C := 0.375
+const CAP_ROUND := 1.08
 
 var carrying := false
 
@@ -172,7 +172,7 @@ func _cap_point(azimuth_deg: float, polar_deg: float) -> Array:
 	var phi := deg_to_rad(polar_deg)
 	var c := cos(phi)
 	var rn := sin(phi)
-	var h := CAP_Z0 + CAP_C * pow(c, CAP_FLATTEN)
+	var h := CAP_Z0 + CAP_C * pow(c, CAP_ROUND)
 	# Blender (x, y, z) -> glTF (x, z, -y)
 	var p := Vector3(CAP_A * rn * cos(theta), h, -CAP_B * rn * sin(theta))
 	var n := Vector3(p.x / (CAP_A * CAP_A), (h - CAP_Z0) / (CAP_C * CAP_C), p.z / (CAP_B * CAP_B)).normalized()

@@ -143,9 +143,11 @@ La referencia oficial es la ficha [`docs/arte/ficha_protagonista.png`](docs/arte
 sombrero rojo de amanita con motas blancas, cuerpo crema, ojos grandes, capa de
 hojas con emblema en espiral y mochila con saco enrollado.
 
-- **Modelo 3D (RM_CHR_001):** hecho en Blender con un script de Python
-  (`art/amanita/create_amanita.py`): unos 4.900 triángulos, esqueleto de 11 huesos,
-  materiales Principled BSDF, .blend, .glb, render y lámina de vistas.
+- **Modelo 3D (RM_CHR_001, V2):** hecho en Blender con un script de Python
+  (`art/amanita/create_amanita.py`): unos 6.600 triángulos, esqueleto de 11 huesos,
+  materiales Principled BSDF con texturas sutiles, .blend, .glb, render y lámina de vistas.
+  La V2 refina la V1 (guardada en `art/amanita/v1/`): sombrero de amanita más alto y
+  orgánico, capa de hojas en tres capas, mochila de cuero redondeada y mejores acabados.
   El juego lo usa desde `assets/models/protagonista.glb`.
 - **Animaciones:** procedurales sobre los huesos (`scripts/world/amanita_model.gd`):
   reposo, caminar, transportar, cosechar, entregar y celebrar, y las 3 etapas de

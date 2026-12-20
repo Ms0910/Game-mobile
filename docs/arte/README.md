@@ -6,17 +6,27 @@
 
 La ficha `ficha_protagonista.png` es la referencia oficial del personaje.
 
-El modelo 3D definitivo está en **[`art/amanita/`](../../art/amanita/)** (RM_CHR_001):
+El modelo 3D definitivo está en **[`art/amanita/`](../../art/amanita/)** (RM_CHR_001, versión 2):
 
-![Vistas del modelo](../../art/amanita/amanita_turnaround.png)
+![Vistas del modelo](../../art/amanita/amanita_v2_turnaround.png)
 
 | Archivo | Qué es |
 |---|---|
 | `create_amanita.py` | Script de Blender (bpy) que construye el modelo entero, sin pasos a mano |
-| `RM_CHR_001_Amanita.blend` | Escena editable (colecciones GEO, RIG, MATERIALS, CAMERAS) |
-| `RM_CHR_001_Amanita.glb` | Exportación glTF 2.0 con malla y esqueleto |
-| `amanita_preview.png` | Render de presentación en 3/4 |
-| `amanita_turnaround.png` | Lámina frontal, lateral, posterior, superior y 3/4 |
+| `RM_CHR_001_Amanita_V2.blend` | Escena editable (colecciones GEO, RIG, MATERIALS, CAMERAS), texturas empaquetadas |
+| `RM_CHR_001_Amanita_V2.glb` | Exportación glTF 2.0 con malla, esqueleto y texturas |
+| `amanita_v2_preview.png` | Render de presentación en 3/4 |
+| `amanita_v2_turnaround.png` | Lámina frontal, lateral, posterior, superior, inferior (láminas) e isométrica |
+| `v1/` | La primera versión (archivos y script), para comparar |
+
+**Cambios de la V2:** sombrero más alto y redondeado (cúpula convexa, más ancha en
+el borde, borde ondulado y enrollado), láminas radiales marcadas en dos tonos,
+manchas redondeadas en blanco cálido mate, capa de hojas grandes y redondeadas en
+tres capas con tonos musgo, oliva y verde natural y nervaduras, broche dorado
+abombado con espiral en relieve, mochila redondeada con solapa, bolsillo, costuras,
+correas laterales con hebillas de madera y saco de cuero enrollado, manos y pies más
+orgánicos, cuello que une cabeza y cuerpo, y texturas sutiles (degradado del sombrero,
+cuero, vetas de madera y hojas).
 
 El juego usa una copia del .glb en `assets/models/protagonista.glb`. Si falta,
 usa la versión provisional hecha con formas simples (`scripts/world/spirit_model.gd`).
@@ -26,10 +36,11 @@ usa la versión provisional hecha con formas simples (`scripts/world/spirit_mode
 ```sh
 blender --background --python art/amanita/create_amanita.py -- [--out CARPETA] [--samples 64] [--no-render]
 # o con el módulo bpy de PyPI (Python 3.11): python art/amanita/create_amanita.py
-cp art/amanita/RM_CHR_001_Amanita.glb assets/models/protagonista.glb
+cp art/amanita/RM_CHR_001_Amanita_V2.glb assets/models/protagonista.glb
 ```
 
-Datos del modelo: 1 m de alto, sombrero de 0.78 × 0.68 m, **4.924 triángulos**,
+Datos del modelo: 1.02 m de alto, sombrero de 0.78 × 0.68 × 0.42 m, **6.626 triángulos**
+(la V1 tenía 4.924; la V2 añade detalle sin quitar nada),
 11 mallas (`MSH_Cap`, `MSH_Cap_Spots`, `MSH_Cap_Gills`, `MSH_Head`, `MSH_Body`,
 `MSH_Arms`, `MSH_Legs`, `MSH_Feet`, `MSH_Leaf_Cape`, `MSH_Backpack`, `MSH_Clasp`),
 materiales Principled BSDF y esqueleto `RIG_Amanita` con los huesos `Root`,
@@ -44,7 +55,7 @@ suavemente de `Pelvis` a `Spine`.
 - **Capa de hojas verdes** con **emblema en espiral** en el pecho.
 - **Mochila marrón** con un saco enrollado (espirales en los extremos).
 - Patitas cortas, bracitos que asoman bajo la capa.
-- Proporciones: alto 1.0; sombrero 0.78 de ancho, 0.68 de fondo y unos 0.34 de alto;
+- Proporciones: alto 1.0; sombrero 0.78 de ancho, 0.68 de fondo y unos 0.4 de alto;
   cabeza 0.34, torso 0.36, capa 0.48 y mochila 0.23 de ancho.
 
 ### Paleta
@@ -75,13 +86,14 @@ El aspecto cambia según la suma de niveles de mejora comprados en la Herbolaria
 
 ### Producción en Blender
 
-- Entre **3.000 y 5.000 triángulos** (suficiente detalle y buen rendimiento en móvil).
+- Entre **3.000 y 7.000 triángulos** (suficiente detalle y buen rendimiento en móvil).
 - Aplicar escala (**Ctrl + A**) con escala 1.0; origen en los pies, en el centro.
 - El personaje **mira hacia −Y en Blender** (vista frontal). Al exportar a glTF llega
   a Godot mirando hacia **+Z**; `AmanitaModel` lo gira media vuelta para que mire
   hacia −Z, que es «delante» en el juego.
-- Materiales Principled BSDF: sombrero (roughness 0.4), cuerpo (0.6), capa (0.7), mochila (0.6).
-- Texturas: un mapa Base Color, o PBR (Base Color, Normal, Roughness).
+- Materiales Principled BSDF: sombrero satinado (roughness 0.46), manchas mate (0.82),
+  piel (0.58), hojas (0.8), cuero (0.64), madera (0.62), oro satinado (0.4, metálico 0.85).
+- Texturas: un mapa Base Color por material (el script las genera y las empaqueta).
 - Esqueleto (*armature*) con los nombres de hueso de arriba.
 - Exportar en **glTF 2.0 binario (.glb)**.
 
