@@ -154,6 +154,9 @@ hojas con emblema en espiral y mochila con saco enrollado.
   progresión (Inicial, Mejorado y Avanzado) según las mejoras compradas, con los
   adornos pegados al hueso del sombrero. El sombrero se inclina un poco hacia atrás
   para que la cámara, desde arriba, vea la cara.
+- **Animaciones de Blender (aún sin integrar en el juego):** el .glb de `art/amanita/`
+  ya trae `Idle`, `Walk`, `Carry`, `Harvest`, `Deliver` y `Celebrate`
+  (`art/amanita/amanita_anim.py`), con los nombres que el juego reconoce.
 - **Reserva:** si falta el .glb, se usa la versión hecha con formas simples
   (`scripts/world/spirit_model.gd`). Especificaciones en
   [`docs/arte/README.md`](docs/arte/README.md).

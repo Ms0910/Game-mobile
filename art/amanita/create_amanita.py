@@ -8,10 +8,11 @@ con espiral en relieve, mochila redondeada (bolsillo, costuras, correas y hebill
 madera) y acabados más naturales (cuero, vetas de madera y hojas con texturas sutiles).
 
 Construye el modelo con mallas propias (bmesh), lo organiza en colecciones, crea
-materiales Principled BSDF, cámaras, un esqueleto básico con pesos, y exporta:
+materiales Principled BSDF, cámaras, un esqueleto básico con pesos, las animaciones de
+amanita_anim.py (Idle, Walk, Carry, Harvest, Deliver, Celebrate), y exporta:
 
-    RM_CHR_001_Amanita_V2.blend    Modelo editable
-    RM_CHR_001_Amanita_V2.glb      Modelo exportado (glTF 2.0 binario, con esqueleto y texturas)
+    RM_CHR_001_Amanita_V2.blend    Modelo editable (con las acciones de cada animación)
+    RM_CHR_001_Amanita_V2.glb      Modelo exportado (glTF 2.0 binario: esqueleto, texturas y animaciones)
     amanita_v2_preview.png         Render de presentación en 3/4 (cámara CAM_Preview_3Q)
     amanita_v2_turnaround.png      Lámina: frontal, lateral, posterior, superior, inferior e isométrica
 
@@ -35,6 +36,9 @@ import bpy  # primero bpy: con el módulo de PyPI, bmesh y mathutils se cargan a
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import amanita_anim  # noqa: E402  (animaciones; vive junto a este script)
 
 VERSION = "V2"
 OUT_BLEND = "RM_CHR_001_Amanita_V2.blend"
@@ -1275,6 +1279,12 @@ def main():
     weight_object(objects["MSH_Legs"], rig, side_weights("Leg_L", "Leg_R"))
     weight_object(objects["MSH_Feet"], rig, side_weights("Foot_L", "Foot_R"))
 
+    # Animaciones (amanita_anim.py): una acción por clip; el esqueleto queda en reposo.
+    clips = amanita_anim.create_animations(rig, scene)
+    for name, (frames, loop) in clips.items():
+        print("Animación %-10s %3d fotogramas (%.2f s) %s" % (
+            name, frames, frames / amanita_anim.FPS, "bucle" if loop else "una vez"))
+
     build_material_swatches(mat_coll, mats)
 
     # Cámaras: frontal, lateral, posterior, superior y 3/4 isométrica.
@@ -1327,7 +1337,7 @@ def main():
     blend_path = os.path.join(args.out, OUT_BLEND)
     glb_path = os.path.join(args.out, OUT_GLB)
 
-    # Exportación glTF: solo la geometría y el esqueleto.
+    # Exportación glTF: geometría, esqueleto y todas las acciones (una animación por clip).
     view_layer = bpy.context.view_layer
     for o in view_layer.objects:
         o.select_set(False)
@@ -1336,7 +1346,10 @@ def main():
     view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True,
                               export_apply=True, export_yup=True, export_skins=True,
-                              export_animations=False, export_materials="EXPORT")
+                              export_materials="EXPORT", export_animations=True,
+                              export_animation_mode="ACTIONS", export_force_sampling=True,
+                              export_optimize_animation_size=False, export_reset_pose_bones=True,
+                              export_anim_slide_to_zero=True, export_frame_range=False)
     for o in view_layer.objects:
         o.select_set(False)
     print("Exportado:", glb_path)
@@ -1354,6 +1367,10 @@ def main():
         build_turnaround_scene(geo, cap_only, os.path.join(args.out, OUT_TURNAROUND), args.samples)
         print("Lámina:", os.path.join(args.out, OUT_TURNAROUND))
 
+    # Al abrir el .blend: Reposo activo y en bucle (las demás están en el NLA y en el
+    # editor de acciones).
+    rig.animation_data.action = bpy.data.actions["Idle"]
+    scene.frame_start, scene.frame_end, scene.frame_current = 0, clips["Idle"][0] - 1, 0
     bpy.context.preferences.filepaths.save_version = 0  # sin copias .blend1
     bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
     print("Guardado:", blend_path)

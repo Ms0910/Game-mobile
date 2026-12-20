@@ -13,10 +13,14 @@ El modelo 3D definitivo está en **[`art/amanita/`](../../art/amanita/)** (RM_CH
 | Archivo | Qué es |
 |---|---|
 | `create_amanita.py` | Script de Blender (bpy) que construye el modelo entero, sin pasos a mano |
-| `RM_CHR_001_Amanita_V2.blend` | Escena editable (colecciones GEO, RIG, MATERIALS, CAMERAS), texturas empaquetadas |
-| `RM_CHR_001_Amanita_V2.glb` | Exportación glTF 2.0 con malla, esqueleto y texturas |
+| `amanita_anim.py` | Las animaciones (lo usa `create_amanita.py`) |
+| `render_animations.py` | Renderiza la vista previa de las animaciones (hoja y GIF) |
+| `RM_CHR_001_Amanita_V2.blend` | Escena editable (colecciones GEO, RIG, MATERIALS, CAMERAS), texturas empaquetadas y una acción por animación |
+| `RM_CHR_001_Amanita_V2.glb` | Exportación glTF 2.0 con malla, esqueleto, texturas y 6 animaciones |
 | `amanita_v2_preview.png` | Render de presentación en 3/4 |
 | `amanita_v2_turnaround.png` | Lámina frontal, lateral, posterior, superior, inferior (láminas) e isométrica |
+| `amanita_v2_animaciones.png` | Hoja de contactos de las animaciones (6 instantes por clip) |
+| `amanita_v2_animaciones.gif` | Las animaciones seguidas, en movimiento |
 | `v1/` | La primera versión (archivos y script), para comparar |
 
 **Cambios de la V2:** sombrero más alto y redondeado (cúpula convexa, más ancha en
@@ -28,7 +32,8 @@ correas laterales con hebillas de madera y saco de cuero enrollado, manos y pies
 orgánicos, cuello que une cabeza y cuerpo, y texturas sutiles (degradado del sombrero,
 cuero, vetas de madera y hojas).
 
-El juego usa una copia del .glb en `assets/models/protagonista.glb`. Si falta,
+El juego usa una copia del .glb en `assets/models/protagonista.glb` (todavía la V2
+sin animaciones: las animaciones aún no están integradas en el juego). Si falta,
 usa la versión provisional hecha con formas simples (`scripts/world/spirit_model.gd`).
 
 ### Regenerar el modelo
@@ -36,7 +41,8 @@ usa la versión provisional hecha con formas simples (`scripts/world/spirit_mode
 ```sh
 blender --background --python art/amanita/create_amanita.py -- [--out CARPETA] [--samples 64] [--no-render]
 # o con el módulo bpy de PyPI (Python 3.11): python art/amanita/create_amanita.py
-cp art/amanita/RM_CHR_001_Amanita_V2.glb assets/models/protagonista.glb
+python art/amanita/render_animations.py    # vista previa de las animaciones (necesita Pillow)
+cp art/amanita/RM_CHR_001_Amanita_V2.glb assets/models/protagonista.glb   # al integrarlo
 ```
 
 Datos del modelo: 1.02 m de alto, sombrero de 0.78 × 0.68 × 0.42 m, **6.626 triángulos**
@@ -99,10 +105,41 @@ El aspecto cambia según la suma de niveles de mejora comprados en la Herbolaria
 
 ### Animaciones
 
-El .glb actual no trae animaciones: `scripts/world/amanita_model.gd` mueve los
-huesos por código (reposo, caminar, transportar, cosechar, entregar y celebrar).
-También inclina el hueso `Cap` hacia atrás para que la cámara del juego, que mira
-desde arriba, vea la cara bajo el ala del sombrero.
+![Animaciones](../../art/amanita/amanita_v2_animaciones.png)
+
+`art/amanita/RM_CHR_001_Amanita_V2.glb` trae 6 animaciones hechas en Blender
+(`amanita_anim.py`), a 30 fps, con clave en cada fotograma para los 11 huesos
+(giro, posición y escala):
+
+| Clip | Duración | Qué hace |
+|---|---|---|
+| `Idle` | 96 f · 3,2 s · bucle | Respira (se estira y encoge un poco), ladea la cabeza y mira a los lados |
+| `Walk` | 20 f · 0,67 s · bucle | Pasitos cortos con bamboleo de cadera, brazos contrarios a las piernas y rebote |
+| `Carry` | 24 f · 0,8 s · bucle | Camina erguido y con cuidado, brazos abiertos para equilibrar la pila de esporas |
+| `Harvest` | 40 f · 1,33 s · una vez | Se agacha, da dos tirones, arranca la seta con un saltito y la sube al pecho |
+| `Deliver` | 36 f · 1,2 s · una vez | Levanta los brazos, ofrece con una reverencia, asiente y vuelve |
+| `Celebrate` | 54 f · 1,8 s · una vez | Se agacha, salta con una vuelta entera y los brazos arriba, aterriza, saluda |
+
+- El sombrero tiene un muelle amortiguado: se retrasa y rebota al girar la cabeza o
+  al saltar, y se aplasta un poco al aterrizar.
+- Los bucles cierran exactos (el último fotograma es igual al primero) y los clips
+  de una vez empiezan y acaban en la pose de reposo, para mezclarlos sin saltos.
+- Los pies no se hunden en el suelo más de 7 mm (talón al apoyar en `Walk`).
+- Animación en el sitio: `Root` solo se mueve en altura (saltos y rebote) y gira en
+  `Celebrate`; el juego mueve al personaje.
+- En el .blend, `Idle` está activa al abrirlo; las demás están en el editor de
+  acciones y en pistas NLA silenciadas.
+
+Al integrarlas en el juego (todavía no se ha hecho) hay que tener en cuenta:
+- Godot importa los clips sin bucle: hay que activar el bucle de `Idle`, `Walk` y
+  `Carry` en la importación (o por código).
+- Los clips animan también el hueso `Cap` (el muelle), así que la inclinación del
+  sombrero hacia atrás que pone el juego para la cámara se tendría que sumar encima.
+
+Ahora mismo, `scripts/world/amanita_model.gd` mueve los huesos por código (reposo,
+caminar, transportar, cosechar, entregar y celebrar), porque el .glb del juego no
+trae animaciones. También inclina el hueso `Cap` hacia atrás para que la cámara del
+juego, que mira desde arriba, vea la cara bajo el ala del sombrero.
 
 Si un .glb trae animaciones, se usan esas. Nombres que el juego reconoce (da igual
 mayúsculas o minúsculas; vale en español o en inglés):
