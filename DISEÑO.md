@@ -1,168 +1,198 @@
 # Reino Micelial — Documento de diseño
 
-> Nombre provisional. Juego incremental de fantasía para Android e iOS, hecho en **Godot 4**.
+> Nombre provisional. Juego **idle arcade 3D** de fantasía para Android e iOS, hecho en **Godot 4**.
 
 ## 1. Premisa
 
-Eres el espíritu de un hongo ancestral que despierta bajo un bosque encantado
-consumido por **la Marchitez**, una corrupción gris que lo apaga todo.
-Haces crecer tu red de micelio, das vida a **gólems** con lo que cultivas y,
-juntos, purificáis el bosque zona por zona.
+Eres el pequeño espíritu de un hongo ancestral que despierta en un bosque encantado
+consumido por **la Marchitez**, una niebla gris que lo apaga todo.
+Cosechas hongos mágicos, conviertes sus esporas en **esencia** en el Altar de esporas,
+y con esa esencia construyes, invocas **gólems** ayudantes y purificas el bosque
+zona por zona.
 
-**Tono:** fantasía acogedora y misteriosa. Bosque nocturno, hongos
+**Tono:** fantasía acogedora y misteriosa. Bosque al anochecer, hongos
 bioluminiscentes, criaturas mágicas amables. Relajante, sin presión.
 
-## 2. Bucle principal
+## 2. Género y cámara
+
+- **Idle arcade 3D:** mundo 3D low-poly con **cámara isométrica** en diagonal que sigue al jugador.
+- **Controles:** un dedo. Tocas en cualquier parte de la pantalla y arrastras
+  (joystick flotante). En el ordenador, también con las flechas del teclado.
+- **Pantalla vertical** (720×1280 de referencia).
+- Todas las acciones son **por proximidad**: cosechar, entregar, recoger y pagar
+  ocurren solas al pasar por encima. No hay botones que pulsar en el mundo.
+
+## 3. Bucle principal
 
 ```
-Tocar el hongo → Esporas → Cultivar hongos (producción pasiva)
-      ↓
-Esporas + materiales → Crear gólems → Asignarlos a tareas
-      ↓
-Gólems → recolectan, fabrican o purifican zonas
-      ↓
-Zona purificada → nuevos hongos, materiales, tiendas y mejoras
+Pasar por la parcela → los hongos saltan a tu pila de esporas (encima de la cabeza)
+        ↓
+Pisar la zona de Entrega del altar → las esporas vuelan al cristal
+        ↓
+El altar las convierte en esencia → montón de cristales violetas
+        ↓
+Pisar el montón → recoges la esencia
+        ↓
+Pisar un círculo rúnico → pagas esencia poco a poco → se desbloquea algo
 ```
 
-La decisión estratégica central es **cómo repartir los gólems**:
-más producción ahora (recolectar) o avanzar en el mapa (purificar).
+Los **gólems** hacen el mismo recorrido (parcela → altar) solos y en bucle,
+y siguen trabajando mientras no juegas.
 
-## 3. Recursos
+## 4. Recursos
 
 | Recurso | Cómo se obtiene | Para qué sirve |
 |---|---|---|
-| **Esporas** | Tocando el hongo, hongos cultivados, gólems | Moneda básica |
-| **Musgo** | Gólems de musgo recolectando | Crear gólems, mejoras |
-| **Piedra** | Gólems de piedra recolectando | Crear gólems, mejoras |
-| **Cristal** *(futuro)* | Gólems en la Gruta de Cristal | Gólems y herramientas avanzadas |
-| **Raíz antigua** *(futuro)* | Corazón del Bosque | Gólem ancestral |
-| **Esencia** | Purificando zonas | Mejoras mágicas y tiendas avanzadas |
+| **Espora verde** | Hongos lunares (Claro) | Se lleva al altar: 1 de esencia |
+| **Espora azul** | Hongos de rocío (Bosquecillo) | Se lleva al altar: 3 de esencia |
+| **Esencia** | El altar, a partir de esporas | Moneda: círculos rúnicos y mejoras |
+| **Cristal** *(futuro)* | Gruta de Cristal | Gólems y herramientas avanzadas |
 | **Esporas ancestrales** *(futuro)* | Prestigio (Fructificación) | Bonificaciones permanentes |
 
-## 4. Gólems
+## 5. El mapa (prototipo)
 
-Los gólems son ayudantes que nacen del micelio. Cada uno puede estar
-**recolectando** o **purificando** (salvo los fabricantes, que siempre fabrican).
+```
+                 norte (-z)
+        ┌───────────────────────────┐
+        │   [Gruta de Cristal]      │  ← Próximamente
+        │   Hongos de rocío (azul)  │  ← cubierto por la Marchitez
+        │  ~~~~~ niebla gris ~~~~~  │
+        │  (Purificar el bosquecillo)│ ← círculo rúnico, 150
+        │                           │
+        │ Hongos lunares   Altar ◆  │
+        │                Entrega ○ ◇ Montón de esencia
+        │        ☺ (inicio)         │
+        │ Herbolaria ⌂  (Herbolaria) (Invocar gólem)
+        └───────────────────────────┘
+                 sur (+z)
+```
 
-| Gólem | Coste base | Recolectando | Purificando | Notas |
+Todas las posiciones están en `scripts/game_data.gd` y se pueden mover sin tocar código.
+
+## 6. Parcelas de hongos
+
+| Parcela | Huecos | Vuelve a crecer | Espora | Requisito |
 |---|---|---|---|---|
-| **Gólem de musgo** | 30 esporas | +1 esporas/s, +0,25 musgo/s | 1 /s | Disponible desde el inicio |
-| **Gólem de piedra** | 400 esporas, 30 musgo | +3 esporas/s, +0,3 piedra/s | 5 /s | Se desbloquea al purificar el Claro |
-| **Gólem fúngico** | 2.000 esporas, 80 musgo, 40 piedra | — | — | **Fabrica gólems de musgo** (1 cada 20 s por gólem). Se desbloquea con el *Ritual de la Raíz* |
-| **Gólem de cristal** *(futuro)* | Cristal | Canaliza esencia | Potencia a gólems cercanos | Gruta de Cristal |
-| **Gólem ancestral** *(futuro)* | Raíz antigua | — | — | **Fabrica gólems fúngicos** |
+| **Hongos lunares** | 12 (3×4) | 6 s | Verde (1) | — |
+| **Hongos de rocío** | 12 (4×3) | 8 s | Azul (3) | Purificar el bosquecillo |
 
-El coste de cada gólem crece de forma exponencial con cada unidad comprada
-(`coste = base × crecimiento^cantidad`).
+## 7. Círculos rúnicos
 
-## 5. Zonas del bosque
+Te paras encima y se va pagando la esencia (en algo más de un segundo, o lo que
+tengas). Puedes pagar a medias y volver después: lo pagado se guarda.
 
-Cada zona tiene una **barra de Marchitez**. Los gólems que purifican la reducen.
-Al llegar al 100 % la zona queda purificada: da esencia y desbloquea contenido.
-Solo se purifica una zona a la vez (la primera sin completar).
+| Círculo | Coste | Desbloquea | Aparece tras |
+|---|---|---|---|
+| **Herbolaria** | 20 | La tienda de mejoras | Desde el inicio |
+| **Invocar gólem** | 40, ×1,7 cada vez (máx. 6) | Un gólem de musgo | Herbolaria |
+| **Purificar el bosquecillo** | 150 | Quita la niebla y abre los hongos de rocío | Herbolaria |
+| **Gruta de Cristal** | — | *Próximamente* | Purificar |
 
-| # | Zona | Marchitez | Recompensa | Desbloquea |
+## 8. Gólems
+
+- **Gólem de musgo** (prototipo): lleva 4 esporas, camina a 2,6 m/s
+  (el jugador va a 5 m/s). Elige la parcela más valiosa que tenga hongos,
+  cosecha hasta llenarse y lo lleva al altar.
+- *Futuro:* gólem de piedra (lleva más, más lento), gólem de cristal (potencia a
+  los cercanos), gólem fúngico (fabrica gólems), gólem ancestral.
+
+## 9. La Herbolaria (mejoras por niveles)
+
+Se abre al pisar el círculo dorado «Tienda» delante de la casa.
+
+| Mejora | Efecto por nivel | Coste inicial | Crecimiento | Máx. |
 |---|---|---|---|---|
-| 1 | **Claro Musgoso** | 150 | 5 esencia | Cantera, gólem de piedra, nuevas mejoras |
-| 2 | **Cantera de los Susurros** | 15.000 | 25 esencia | Seta de la cantera *(en V1 también es el fin del contenido)* |
-| 3 | **Pantano de Luciérnagas** *(futuro)* | — | — | Hongos bioluminiscentes multiplicadores |
-| 4 | **Gruta de Cristal** *(futuro)* | — | — | Cristal, gólem de cristal |
-| 5 | **Corazón del Bosque** *(futuro)* | — | — | Árbol ancestral, prestigio |
+| Cesta de mimbre | +2 de carga | 15 | ×1,75 | 10 |
+| Botas de musgo | +10 % velocidad | 25 | ×1,7 | 8 |
+| Abono de luciérnaga | Los hongos crecen un 12 % antes | 35 | ×1,8 | 8 |
+| Runas del altar | +25 % de esencia por espora | 60 | ×2 | 10 |
+| Brazos de piedra | Gólems: +2 de carga | 80 | ×1,8 | 8 |
+| Savia vigorizante | Gólems: +15 % velocidad | 80 | ×1,8 | 8 |
 
-## 6. Hongos cultivados
+Las dos últimas solo aparecen cuando tienes al menos un gólem.
 
-Generadores pasivos de esporas.
+## 10. Otras tiendas *(futuro)*
 
-| Hongo | Coste base | Producción | Zona |
-|---|---|---|---|
-| **Champiñón lunar** | 10 esporas (×1,15) | 0,5 esporas/s | Claro Musgoso |
-| **Seta de la cantera** | 400 esporas, 5 piedra (×1,17) | 6 esporas/s | Cantera |
+| Tienda | Personaje | Vende |
+|---|---|---|
+| **La Forja del Enano** | Enano herrero | Herramientas para gólems (picos de cristal, botas de musgo…) |
+| **El Mercader Zorro** | Zorro viajero | Ofertas raras y temporales (ideal para anuncios con recompensa) |
+| **El Archivo Druida** | Druida | Investigaciones que desbloquean mecánicas |
 
-## 7. Tiendas
+## 11. Prestigio: la Fructificación *(futuro)*
 
-| Tienda | Personaje | Vende | Versión |
-|---|---|---|---|
-| **La Herbolaria** | Bruja anciana | Mejoras de hongos, toque y gólems | V1 |
-| **La Forja del Enano** | Enano herrero | Herramientas para gólems (picos de cristal, botas de musgo…) | Futuro |
-| **El Mercader Zorro** | Zorro viajero | Ofertas raras y temporales (ideal para anuncios con recompensa) | Futuro |
-| **El Archivo Druida** | Druida | Investigaciones que desbloquean mecánicas | Futuro |
+Al llegar al Corazón del Bosque, la red puede **fructificar**: el bosque se reinicia
+pero se ganan **Esporas ancestrales** para un árbol de talentos permanente
+(gólems más rápidos, Marchitez más débil, más horas de progreso offline…).
 
-### Mejoras de la Herbolaria (V1)
+## 12. Sistemas transversales
 
-| Mejora | Coste | Efecto | Requisito |
-|---|---|---|---|
-| Dedos verdes | 50 esporas | Toque ×2 | — |
-| Abono de luciérnaga | 300 esporas | Hongos ×2 | — |
-| Savia vigorizante | 800 esporas, 40 musgo | Gólems de musgo recolectan ×2 | — |
-| Runas de purificación | 1.500 esporas, 5 esencia | Purificación ×2 | Claro purificado |
-| Ritual de la Raíz | 2.500 esporas, 100 musgo, 50 piedra | Desbloquea el gólem fúngico | Claro purificado |
-| Toque resonante | 10.000 esporas | Cada toque suma el 5 % de tus esporas/s | — |
-| Martillos de piedra | 20.000 esporas, 200 piedra | Gólems de piedra recolectan ×2 | Claro purificado |
-| Micelio profundo | 100.000 esporas, 20 esencia | Toda la producción ×1,5 | Cantera purificada |
+- **Guardado automático** cada 10 s, al completar un círculo y al salir o minimizar la app.
+- **Progreso offline** (máx. 8 h): los gólems siguen trabajando. Se calcula con su
+  ritmo real (distancia a la parcela, carga, velocidad) limitado por lo que crecen
+  los hongos, y todo se deja en el montón del altar para recogerlo al volver.
+- **Números grandes** abreviados: `1.50K`, `3.20M`… y después `aa`, `ab`…
+- **Monetización (futuro):** anuncios con recompensa opcionales y una compra para
+  quitar anuncios. Nada de muros de pago.
 
-## 8. Prestigio: la Fructificación *(futuro)*
+## 13. Arte
 
-Al llegar al Corazón del Bosque, la red puede **fructificar**: todo se reinicia,
-pero se ganan **Esporas ancestrales**, que se gastan en un **árbol de talentos
-micelial** con mejoras permanentes, por ejemplo:
+El prototipo usa **formas simples** (cilindros, esferas, cajas) dibujadas por código
+en `scripts/world/props.gd`. Para la versión final:
 
-- Los gólems empiezan con +1 nivel.
-- La Marchitez es un 10 % más débil.
-- El progreso offline dura más horas.
+- Modelos low-poly propios (Blender) o packs con licencia libre CC0
+  (por ejemplo Kenney o Quaternius) como base.
+- Paleta: verdes azulados del bosque, violetas mágicos y acentos brillantes
+  (verde espora, azul rocío, violeta esencia).
+- El estilo y los personajes son originales; no se copia el aspecto de otros juegos.
 
-## 9. Sistemas transversales
+## 14. Alcance de la versión 2 (prototipo 3D)
 
-- **Guardado automático** cada 10 segundos y al salir o minimizar la app.
-- **Progreso offline:** al volver se simula el tiempo ausente (máximo 8 horas)
-  y se muestra un resumen de lo ganado.
-- **Números grandes:** formato abreviado (`1.50K`, `3.20M`, `4.10B`… y después `aa`, `ab`…).
-  En V1 se usan números de coma flotante de doble precisión (hasta ~1e308),
-  más que suficiente para el prototipo. Si el prestigio lo requiere, se migrará
-  a una representación mantisa + exponente.
-- **Monetización (futuro):** anuncios con recompensa opcionales
-  (por ejemplo, “×2 ganancias durante 4 horas”) y una compra para quitar anuncios.
-  Nada de muros de pago.
-
-## 10. Alcance de la versión 1 (prototipo)
-
-Incluido:
-
-- [x] Esporas, musgo, piedra y esencia
-- [x] Zonas: Claro Musgoso y Cantera de los Susurros
-- [x] Gólems: musgo, piedra y fúngico (con asignación recolectar/purificar)
-- [x] Hongos: champiñón lunar y seta de la cantera
-- [x] Tienda: la Herbolaria
+- [x] Mundo 3D con cámara isométrica que sigue al jugador
+- [x] Joystick táctil flotante (y teclado en el ordenador)
+- [x] Cosechar y apilar esporas sobre la cabeza
+- [x] Altar: entrega, conversión en esencia y montón para recoger
+- [x] Círculos rúnicos: Herbolaria, Invocar gólem (×6), Purificar, Gruta (próximamente)
+- [x] Gólems que cosechan y transportan solos
+- [x] Herbolaria con 6 mejoras por niveles
+- [x] Niebla de la Marchitez que desaparece al purificar
+- [x] Consejos de tutorial en pantalla
 - [x] Guardado automático y progreso offline
-- [x] Formato de números grandes
-- [x] Interfaz vertical para móvil con arte provisional dibujado por código
 
 Siguiente versión (ideas en orden de prioridad):
 
-1. Arte y sonido definitivos (hongo, gólems, fondos por zona).
-2. Pantano de Luciérnagas y Gruta de Cristal, con el gólem de cristal.
-3. La Forja del Enano (herramientas para gólems).
+1. Modelos, animaciones y sonido de verdad.
+2. Gruta de Cristal con el gólem de cristal.
+3. La Forja del Enano.
 4. Prestigio y árbol de talentos.
 5. Mercader Zorro y anuncios con recompensa.
-6. Logros y estadísticas.
 
-## 11. Arquitectura técnica
+## 15. Arquitectura técnica
 
 ```
-project.godot          Configuración (vertical 720×1280, renderer Compatibility)
-scenes/main.tscn       Escena principal
+project.godot              Configuración (vertical, renderer Compatibility)
+scenes/main.tscn           Escena principal (nodo World)
 scripts/
-  game_data.gd         Definiciones estáticas: hongos, gólems, zonas, mejoras
-  game_state.gd        Autoload «Game»: estado, simulación, compras, guardado y offline
-  number_format.gd     Formato de números grandes
-  main.gd              Interfaz (construida por código)
-  mushroom_button.gd   Hongo tocable dibujado por código
-  background.gd        Fondo animado del bosque
-  ui_theme.gd          Tema visual
-tests/run_tests.gd     Pruebas de lógica en modo headless
+  game_data.gd             Contenido, números y posiciones del mapa
+  game_state.gd            Autoload «Game»: economía, guardado y offline (sin nada visual)
+  number_format.gd         Formato de números grandes
+  ui_theme.gd              Tema visual de la interfaz
+  world/
+    world.gd               Construye el escenario y gestiona las interacciones
+    player.gd              El espíritu del hongo
+    golem.gd               IA de los gólems
+    mushroom_patch.gd      Parcela de hongos que vuelven a crecer
+    altar.gd               Altar de esporas
+    unlock_pad.gd          Círculo rúnico
+    carry_stack.gd         Pila de esporas sobre la cabeza
+    props.gd               Piezas 3D provisionales (formas simples)
+  ui/
+    hud.gd                 Interfaz: esencia, carga, tienda, menú, avisos
+    joystick.gd            Joystick táctil flotante
+tests/
+  run_tests.gd             Pruebas de la economía
+  world_smoke_test.gd      Prueba del bucle completo en el mundo 3D
 ```
 
-Ritmo medido con un jugador simulado: Claro purificado en ~2 min y Cantera
-en ~12 min. Es un punto de partida; se ajusta en `game_data.gd`.
-
-Toda la lógica vive en `game_state.gd`, separada de la interfaz, para poder
-probarla sin pantalla y equilibrar números editando solo `game_data.gd`.
+La economía vive en `game_state.gd`, separada del mundo 3D, para poder probarla
+sin pantalla y equilibrar números editando solo `game_data.gd`.

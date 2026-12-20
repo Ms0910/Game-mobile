@@ -1,7 +1,8 @@
 # Reino Micelial 🍄
 
-Juego incremental de fantasía para **Android** e **iOS**, hecho con **Godot 4.5**.
-Haz crecer tu red de hongos, crea gólems y purifica el bosque de la Marchitez.
+Juego **idle arcade 3D** de fantasía para **Android** e **iOS**, hecho con **Godot 4.5**.
+Cosecha hongos mágicos, conviértelos en esencia, invoca gólems ayudantes y purifica
+el bosque de la Marchitez.
 
 El diseño completo está en [DISEÑO.md](DISEÑO.md).
 
@@ -11,15 +12,20 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 2. Abre Godot → **Importar** → elige la carpeta de este repositorio (`project.godot`).
 3. Pulsa **F5** (o el botón ▶) para jugar en el ordenador.
 
-La ventana de escritorio se abre en vertical a tamaño reducido; el juego está
-pensado para 720×1280 y se adapta a otras pantallas.
+**Controles:** arrastra con el ratón (o el dedo en el móvil) para moverte,
+o usa las flechas del teclado.
 
 ## Pruebas
 
-La lógica del juego tiene pruebas que se ejecutan sin pantalla:
+Se ejecutan sin pantalla:
 
 ```bash
+# Economía: costes, altar, círculos, mejoras, offline y guardado
 godot --headless --path . -s res://tests/run_tests.gd
+
+# Bucle completo en el mundo 3D: joystick, cosechar, entregar, recoger,
+# construir, tienda, gólems y purificar
+godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
 ```
 
 ## Exportar a móvil
@@ -36,13 +42,9 @@ En Godot: **Editor → Gestionar plantillas de exportación → Descargar**, y l
 
 Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
-## Estructura
+## Dónde cambiar cosas
 
-```
-scenes/main.tscn        Escena principal
-scripts/game_data.gd    Números y contenido del juego (para equilibrar, edita aquí)
-scripts/game_state.gd   Estado, simulación, compras, guardado y progreso offline
-scripts/main.gd         Interfaz
-scripts/*.gd            Tema visual, hongo tocable, fondo animado, formato de números
-tests/run_tests.gd      Pruebas de lógica
-```
+- **Números, costes y posiciones del mapa:** `scripts/game_data.gd`
+- **Aspecto de las piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
+- **Cámara y luz:** constantes al principio de `scripts/world/world.gd`
+- **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

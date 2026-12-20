@@ -1,157 +1,160 @@
 class_name GameData
 extends RefCounted
-## Definiciones estáticas del juego. Para equilibrar números, edita solo este archivo.
-## Los diccionarios conservan el orden de inserción: ese es el orden en la interfaz.
+## Contenido y números del juego. Para equilibrar o mover cosas del mapa, edita solo este archivo.
+## Coordenadas en metros sobre el suelo (x, 0, z). El norte es -z.
 
-const RESOURCES := {
-	"esporas": {"name": "Esporas", "color": Color("8dffb0")},
-	"musgo": {"name": "Musgo", "color": Color("7fd36b")},
-	"piedra": {"name": "Piedra", "color": Color("b8b2c8")},
-	"esencia": {"name": "Esencia", "color": Color("e9a8ff")},
-}
+# --- Jugador ----------------------------------------------------------------
 
-const TAP_BASE := 1.0
+const PLAYER_SPAWN := Vector3(0.5, 0, 1.5)
+const PLAYER_SPEED := 5.0
+const PLAYER_CAPACITY := 8
+const PLAYER_HARVEST_INTERVAL := 0.2
+const DEPOSIT_INTERVAL := 0.07
 
-## Hongos cultivados: generadores pasivos de esporas.
-## "zone": zona que debe estar desbloqueada (accesible) para poder comprarlos.
-const MUSHROOMS := {
-	"champinon_lunar": {
-		"name": "Champiñón lunar",
-		"desc": "Brilla bajo la luna y suelta esporas sin descanso.",
-		"base_cost": {"esporas": 10.0},
-		"growth": 1.15,
-		"production": 0.5,
-		"zone": "claro",
-	},
-	"seta_cantera": {
-		"name": "Seta de la cantera",
-		"desc": "Crece entre las rocas y se alimenta de minerales.",
-		"base_cost": {"esporas": 400.0, "piedra": 5.0},
-		"growth": 1.17,
-		"production": 6.0,
-		"zone": "cantera",
-	},
-}
+# --- Tipos de espora que se cargan ------------------------------------------
 
-## Gólems: ayudantes. Recolectan ("gather") o purifican ("purify").
-## Los que tienen "fabricates" no se asignan: siempre fabrican otro gólem.
-## Desbloqueo: "unlock_zone" (zona purificada) o "unlock_upgrade" (mejora comprada).
-const GOLEMS := {
-	"musgo": {
-		"name": "Gólem de musgo",
-		"desc": "Pequeño y paciente. Recoge esporas y arranca musgo.",
-		"base_cost": {"esporas": 30.0},
-		"growth": 1.18,
-		"gather": {"esporas": 1.0, "musgo": 0.25},
-		"purify": 1.0,
-	},
-	"piedra": {
-		"name": "Gólem de piedra",
-		"desc": "Lento pero incansable. Extrae piedra y aplasta la Marchitez.",
-		"base_cost": {"esporas": 400.0, "musgo": 30.0},
-		"growth": 1.2,
-		"gather": {"esporas": 3.0, "piedra": 0.3},
-		"purify": 5.0,
-		"unlock_zone": "claro",
-	},
-	"fungico": {
-		"name": "Gólem fúngico",
-		"desc": "Un gólem vivo que da forma a gólems de musgo con sus esporas.",
-		"base_cost": {"esporas": 2000.0, "musgo": 80.0, "piedra": 40.0},
-		"growth": 1.25,
-		"gather": {},
-		"purify": 0.0,
-		"fabricates": "musgo",
-		"fabricate_rate": 0.05,
-		"unlock_upgrade": "ritual_raiz",
-	},
-}
-
-## Zonas, en orden. Solo se purifica la primera que no esté completa.
-const ZONES := [
-	{
-		"id": "claro",
-		"name": "Claro Musgoso",
-		"desc": "Un claro tranquilo donde el musgo aún resiste a la Marchitez.",
-		"blight": 150.0,
-		"reward": {"esencia": 5.0},
-		"unlock_text": "Desbloquea la Cantera de los Susurros y el gólem de piedra.",
-	},
-	{
-		"id": "cantera",
-		"name": "Cantera de los Susurros",
-		"desc": "Rocas antiguas que murmuran secretos. La Marchitez es espesa aquí.",
-		"blight": 15000.0,
-		"reward": {"esencia": 25.0},
-		"unlock_text": "Desbloquea la mejora Micelio profundo. Más zonas en la próxima versión.",
-	},
+const ITEM_TYPES := [
+	{"name": "Espora verde", "value": 1.0, "color": Color("3ee07a")},
+	{"name": "Espora azul", "value": 3.0, "color": Color("3a9cff")},
 ]
 
-## Mejoras de la Herbolaria (compra única).
-## Efectos: tap_mult, tap_percent, mushroom_mult, golem_gather_mult (con target),
-## purify_mult, global_mult, unlock (sin efecto numérico).
+# --- Parcelas de hongos -------------------------------------------------------
+## "requires": círculo rúnico que hay que completar para poder cosecharla.
+
+const PATCHES := {
+	"claro": {
+		"name": "Hongos lunares",
+		"center": Vector3(-4.5, 0, -2.5),
+		"cols": 3,
+		"rows": 4,
+		"spacing": 1.0,
+		"regrow": 6.0,
+		"item": 0,
+		"cap_color": Color("b04fd8"),
+	},
+	"bosquecillo": {
+		"name": "Hongos de rocío",
+		"center": Vector3(0, 0, -14.5),
+		"cols": 4,
+		"rows": 3,
+		"spacing": 1.0,
+		"regrow": 8.0,
+		"item": 1,
+		"cap_color": Color("3f7fd8"),
+		"requires": "purificar",
+	},
+}
+
+# --- Altar de esporas -------------------------------------------------------
+## Recibe esporas, las transforma en esencia y la deja en un montón para recoger.
+
+const ALTAR_POS := Vector3(3.2, 0, -4.2)
+const ALTAR_DEPOSIT_OFFSET := Vector3(0, 0, 2.2)
+const ALTAR_PILE_OFFSET := Vector3(2.4, 0, 0.6)
+const ALTAR_PROCESS_TIME := 0.35
+
+# --- Círculos rúnicos ---------------------------------------------------------
+## Te paras encima y vas pagando esencia. Al completarlo se desbloquea algo.
+## "requires": círculos que deben estar completos para que aparezca.
+## "repeatable": se puede completar varias veces (el coste crece con "growth").
+
+const PADS := {
+	"herbolaria": {
+		"name": "Herbolaria",
+		"pos": Vector3(-1.5, 0, 5.0),
+		"cost": 20.0,
+		"requires": [],
+		"message": "¡La Herbolaria abre sus puertas! Entra para comprar mejoras.",
+	},
+	"invocacion": {
+		"name": "Invocar gólem",
+		"pos": Vector3(3.5, 0, 5.0),
+		"cost": 40.0,
+		"growth": 1.7,
+		"repeatable": true,
+		"max": 6,
+		"requires": ["herbolaria"],
+		"message": "¡Un gólem de musgo despierta! Cosechará y llevará esporas por ti.",
+	},
+	"purificar": {
+		"name": "Purificar el bosquecillo",
+		"pos": Vector3(0, 0, -8.0),
+		"cost": 150.0,
+		"requires": ["herbolaria"],
+		"message": "¡La Marchitez retrocede! Los hongos de rocío valen el triple.",
+	},
+	"gruta": {
+		"name": "Gruta de Cristal",
+		"pos": Vector3(0, 0, -19.5),
+		"cost": 0.0,
+		"coming_soon": true,
+		"requires": ["purificar"],
+	},
+}
+
+# --- Edificios y zonas -------------------------------------------------------
+
+const HERBOLARIA_POS := Vector3(-5.0, 0, 6.0)
+const SHOP_ZONE_OFFSET := Vector3(1.6, 0, -1.6)
+const SHOP_ZONE_RADIUS := 1.1
+const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
+
+## Zona cubierta por la Marchitez hasta completar FOG_PAD (rectángulo en x/z).
+const FOG_RECT := Rect2(-9.5, -21.5, 19.0, 12.3)
+const FOG_PAD := "purificar"
+
+## Límites del mapa.
+const BOUNDS := Rect2(-9.5, -21.5, 19.0, 31.0)
+
+# --- Gólems -----------------------------------------------------------------
+
+const GOLEM_SPEED := 2.6
+const GOLEM_CAPACITY := 4
+const GOLEM_HARVEST_INTERVAL := 0.6
+const GOLEM_DEPOSIT_INTERVAL := 0.15
+
+# --- Mejoras de la Herbolaria (por niveles) -----------------------------------
+
 const UPGRADES := {
-	"dedos_verdes": {
-		"name": "Dedos verdes",
-		"desc": "Cada toque da el doble de esporas.",
-		"cost": {"esporas": 50.0},
-		"effect": {"type": "tap_mult", "value": 2.0},
+	"capacidad": {
+		"name": "Cesta de mimbre",
+		"desc": "Llevas +2 esporas a la vez.",
+		"cost": 15.0, "growth": 1.75, "max": 10,
 	},
-	"abono_luciernaga": {
+	"velocidad": {
+		"name": "Botas de musgo",
+		"desc": "Te mueves un 10 % más rápido.",
+		"cost": 25.0, "growth": 1.7, "max": 8,
+	},
+	"crecimiento": {
 		"name": "Abono de luciérnaga",
-		"desc": "Los hongos cultivados producen el doble.",
-		"cost": {"esporas": 300.0},
-		"effect": {"type": "mushroom_mult", "value": 2.0},
+		"desc": "Los hongos vuelven a crecer un 12 % antes.",
+		"cost": 35.0, "growth": 1.8, "max": 8,
 	},
-	"savia_vigorizante": {
+	"valor": {
+		"name": "Runas del altar",
+		"desc": "Cada espora da un 25 % más de esencia.",
+		"cost": 60.0, "growth": 2.0, "max": 10,
+	},
+	"golem_capacidad": {
+		"name": "Brazos de piedra",
+		"desc": "Los gólems llevan +2 esporas.",
+		"cost": 80.0, "growth": 1.8, "max": 8,
+		"requires_golems": true,
+	},
+	"golem_velocidad": {
 		"name": "Savia vigorizante",
-		"desc": "Los gólems de musgo recolectan el doble.",
-		"cost": {"esporas": 800.0, "musgo": 40.0},
-		"effect": {"type": "golem_gather_mult", "target": "musgo", "value": 2.0},
-	},
-	"runas_purificacion": {
-		"name": "Runas de purificación",
-		"desc": "Los gólems purifican el doble de rápido.",
-		"cost": {"esporas": 1500.0, "esencia": 5.0},
-		"effect": {"type": "purify_mult", "value": 2.0},
-		"requires_zone": "claro",
-	},
-	"ritual_raiz": {
-		"name": "Ritual de la Raíz",
-		"desc": "Enseña a tu micelio a crear el gólem fúngico.",
-		"cost": {"esporas": 2500.0, "musgo": 100.0, "piedra": 50.0},
-		"effect": {"type": "unlock"},
-		"requires_zone": "claro",
-	},
-	"toque_resonante": {
-		"name": "Toque resonante",
-		"desc": "Cada toque suma además el 5 % de tus esporas por segundo.",
-		"cost": {"esporas": 10000.0},
-		"effect": {"type": "tap_percent", "value": 0.05},
-	},
-	"martillos_piedra": {
-		"name": "Martillos de piedra",
-		"desc": "Los gólems de piedra recolectan el doble.",
-		"cost": {"esporas": 20000.0, "piedra": 200.0},
-		"effect": {"type": "golem_gather_mult", "target": "piedra", "value": 2.0},
-		"requires_zone": "claro",
-	},
-	"micelio_profundo": {
-		"name": "Micelio profundo",
-		"desc": "Toda la producción aumenta un 50 %.",
-		"cost": {"esporas": 100000.0, "esencia": 20.0},
-		"effect": {"type": "global_mult", "value": 1.5},
-		"requires_zone": "cantera",
+		"desc": "Los gólems caminan un 15 % más rápido.",
+		"cost": 80.0, "growth": 1.8, "max": 8,
+		"requires_golems": true,
 	},
 }
 
 
-static func zone_index(zone_id: String) -> int:
-	for i in ZONES.size():
-		if ZONES[i]["id"] == zone_id:
-			return i
-	return -1
+static func item_value(item_type: int) -> float:
+	return ITEM_TYPES[item_type]["value"]
 
 
-static func resource_name(resource_id: String) -> String:
-	return RESOURCES.get(resource_id, {}).get("name", resource_id)
+static func patch_size(patch_id: String) -> Vector2:
+	var def: Dictionary = PATCHES[patch_id]
+	return Vector2(def["cols"] * def["spacing"], def["rows"] * def["spacing"])

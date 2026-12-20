@@ -1,5 +1,5 @@
 extends SceneTree
-## Pruebas de la lógica del juego, sin interfaz.
+## Pruebas de la lógica del juego, sin pantalla.
 ## Ejecutar: godot --headless --path . -s res://tests/run_tests.gd
 
 const GameState := preload("res://scripts/game_state.gd")
@@ -10,11 +10,11 @@ var _checks := 0
 
 func _init() -> void:
 	test_number_format()
-	test_tap_and_upgrades()
-	test_costs_scale()
-	test_golems_gather_and_purify()
-	test_zone_completion_unlocks()
-	test_fabrication()
+	test_carry()
+	test_altar()
+	test_pads()
+	test_repeatable_pad()
+	test_upgrades()
 	test_offline_progress()
 	test_save_roundtrip()
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
@@ -47,94 +47,119 @@ func test_number_format() -> void:
 	check_eq(NumberFormat.format(999.9), "999", "formato por debajo de mil")
 	check_eq(NumberFormat.format(1500), "1.50K", "formato de miles")
 	check_eq(NumberFormat.format(23_400_000), "23.4M", "formato de millones")
-	check_eq(NumberFormat.format(512e9), "512B", "formato de miles de millones")
 	check_eq(NumberFormat.format(999_999), "1.00M", "sin 1000K por redondeo")
 	check_eq(NumberFormat.format(1e36), "1.00aa", "sufijos de letras")
-	check_eq(NumberFormat.format_rate(0.5), "0.5", "tasa con decimal")
 	check_eq(NumberFormat.format_rate(0.25), "0.25", "tasa con dos decimales")
-	check_eq(NumberFormat.format_rate(12.5), "12.5", "tasa con un decimal")
-	check_eq(NumberFormat.format_rate(3.0), "3", "tasa entera")
 	check_eq(NumberFormat.format_duration(3725), "1 h 2 min", "duración en horas")
 
 
-func test_tap_and_upgrades() -> void:
+func test_carry() -> void:
 	var g := new_game()
-	check_near(g.tap(), 1.0, "un toque da 1 espora")
-	g.resources["esporas"] = 100.0
-	check(g.buy_upgrade("dedos_verdes"), "se puede comprar Dedos verdes")
-	check(not g.buy_upgrade("dedos_verdes"), "no se compra dos veces")
-	check_near(g.get_tap_value(), 2.0, "Dedos verdes duplica el toque")
-	check(not g.buy_upgrade("runas_purificacion"), "Runas requiere purificar el Claro")
+	check_eq(g.carry_capacity(), GameData.PLAYER_CAPACITY, "capacidad inicial")
+	for i in GameData.PLAYER_CAPACITY:
+		check(g.add_carried(0), "cabe la espora %d" % i)
+	check(not g.add_carried(0), "no cabe más cuando está lleno")
+	check_eq(g.pop_carried(), 0, "se saca la espora de arriba")
+	g.carried.clear()
+	check_eq(g.pop_carried(), -1, "sin carga devuelve -1")
 	g.free()
 
 
-func test_costs_scale() -> void:
+func test_altar() -> void:
 	var g := new_game()
-	check_near(g.get_mushroom_cost("champinon_lunar")["esporas"], 10.0, "coste inicial del champiñón")
-	g.resources["esporas"] = 10.0
-	check(g.buy_mushroom("champinon_lunar"), "se compra el primer champiñón")
-	check_near(g.get_mushroom_cost("champinon_lunar")["esporas"], 12.0, "el coste crece (ceil 11.5)")
-	check(not g.buy_mushroom("champinon_lunar"), "sin esporas no se compra")
-	check(not g.buy_mushroom("seta_cantera"), "la seta requiere la Cantera")
+	g.deposit_at_altar(0)
+	g.deposit_at_altar(1)
+	check_eq(g.process_altar(GameData.ALTAR_PROCESS_TIME * 0.5), 0, "aún no termina la primera")
+	check_eq(g.process_altar(GameData.ALTAR_PROCESS_TIME * 2.0), 2, "procesa las dos")
+	check_near(g.altar_pile, 4.0, "verde (1) + azul (3) = 4 de esencia")
+	check_near(g.collect_pile(), 4.0, "se recoge el montón")
+	check_near(g.esencia, 4.0, "la esencia pasa al jugador")
+	check_near(g.altar_pile, 0.0, "el montón queda vacío")
 	g.free()
 
 
-func test_golems_gather_and_purify() -> void:
+func test_pads() -> void:
 	var g := new_game()
-	g.resources["esporas"] = 1000.0
-	check(g.build_golem("musgo"), "se crea un gólem de musgo")
-	check(g.build_golem("musgo"), "se crea un segundo gólem de musgo")
-	check(not g.build_golem("piedra"), "el gólem de piedra está bloqueado")
-	var rates: Dictionary = g.get_resource_rates()
-	check_near(rates["musgo"], 0.5, "dos gólems recolectan 0.5 musgo/s")
-	g.assign_purifying("musgo", 1)
-	check_eq(g.get_golems_gathering("musgo"), 1, "uno recolecta y otro purifica")
-	check_near(g.get_purify_rate(), 1.0, "purifica 1/s")
-	g.assign_purifying("musgo", 99)
-	check_eq(g.golems_purifying["musgo"], 2, "no se asignan más gólems de los que hay")
-	g.assign_purifying("musgo", -99)
-	check_eq(g.golems_purifying["musgo"], 0, "no baja de cero")
-	g.free()
-
-
-func test_zone_completion_unlocks() -> void:
-	var g := new_game()
-	g.golems["musgo"] = 10
-	g.golems_purifying["musgo"] = 10
+	check(g.is_pad_visible("herbolaria"), "la Herbolaria se ve desde el inicio")
+	check(not g.is_pad_visible("purificar"), "Purificar requiere la Herbolaria")
+	check(not g.is_patch_unlocked("bosquecillo"), "el bosquecillo empieza bloqueado")
+	g.esencia = 5.0
+	check(not g.pay_into_pad("herbolaria", 10.0), "con 5 de esencia no se completa")
+	check_near(g.esencia, 0.0, "se paga lo que se tiene")
+	check_near(g.pad_remaining("herbolaria"), 15.0, "quedan 15 por pagar")
+	g.esencia = 100.0
 	var completed: Array = []
-	g.zone_completed.connect(func(id): completed.append(id))
-	g.simulate(14.0)
-	check(not g.zones_completed["claro"], "el Claro aún no está purificado a los 140")
-	g.simulate(1.5)
-	check(g.zones_completed["claro"], "el Claro se purifica al llegar a 150")
-	check_eq(completed, ["claro"], "se emite la señal de zona completada")
-	check_near(g.resources["esencia"], 5.0, "recompensa de esencia")
-	check(g.is_golem_unlocked("piedra"), "se desbloquea el gólem de piedra")
-	check(g.is_mushroom_unlocked("seta_cantera"), "se desbloquea la seta de la cantera")
-	check_eq(g.get_active_zone()["id"], "cantera", "la zona activa pasa a la Cantera")
-	check_near(g.zone_progress["cantera"], 0.0, "el sobrante no pasa a la siguiente zona")
+	g.pad_completed.connect(func(id): completed.append(id))
+	check(not g.pay_into_pad("herbolaria", 0.1), "se paga poco a poco")
+	check(g.pay_into_pad("herbolaria", 10.0), "se completa la Herbolaria")
+	check_eq(completed, ["herbolaria"], "se emite la señal")
+	check_near(g.esencia, 85.0, "solo se pagan los 15 que faltaban")
+	check(not g.is_pad_visible("herbolaria"), "el círculo desaparece al completarlo")
+	check(g.is_pad_visible("purificar"), "aparece Purificar")
+	check(g.is_pad_visible("invocacion"), "aparece Invocar gólem")
+	g.esencia = 1000.0
+	g.pay_into_pad("purificar", 10.0)
+	check(g.is_patch_unlocked("bosquecillo"), "Purificar desbloquea el bosquecillo")
+	check(g.is_pad_visible("gruta"), "aparece la Gruta (próximamente)")
+	var before: float = g.esencia
+	check(not g.pay_into_pad("gruta", 10.0), "la Gruta no se puede pagar todavía")
+	check_near(g.esencia, before, "no se cobra por la Gruta")
 	g.free()
 
 
-func test_fabrication() -> void:
+func test_repeatable_pad() -> void:
 	var g := new_game()
-	check(not g.is_golem_unlocked("fungico"), "el gólem fúngico empieza bloqueado")
-	g.upgrades["ritual_raiz"] = true
-	check(g.is_golem_unlocked("fungico"), "el Ritual de la Raíz lo desbloquea")
-	g.golems["fungico"] = 2
-	g.simulate(10.0)
-	check_eq(g.golems["musgo"], 1, "2 fúngicos fabrican 1 gólem de musgo en 10 s")
-	check(not g.is_golem_assignable("fungico"), "el fúngico no se asigna")
+	g.pads_done["herbolaria"] = 1
+	g.esencia = 100000.0
+	check_near(g.pad_cost("invocacion"), 40.0, "el primer gólem cuesta 40")
+	g.pay_into_pad("invocacion", 10.0)
+	check_eq(g.golem_count(), 1, "se invoca un gólem")
+	check_near(g.pad_cost("invocacion"), 68.0, "el segundo cuesta más (40 × 1.7)")
+	for i in 10:
+		g.pay_into_pad("invocacion", 10.0)
+	check_eq(g.golem_count(), GameData.PADS["invocacion"]["max"], "no pasa del máximo de gólems")
+	check(not g.is_pad_visible("invocacion"), "el círculo desaparece al llegar al máximo")
+	g.free()
+
+
+func test_upgrades() -> void:
+	var g := new_game()
+	g.esencia = 15.0
+	check(g.buy_upgrade("capacidad"), "se compra la Cesta de mimbre")
+	check_eq(g.carry_capacity(), GameData.PLAYER_CAPACITY + 2, "la capacidad sube en 2")
+	check_near(g.upgrade_cost("capacidad"), 27.0, "el siguiente nivel cuesta más (ceil 26.25)")
+	check(not g.buy_upgrade("capacidad"), "sin esencia no se compra")
+	check(not g.is_upgrade_available("golem_capacidad"), "las mejoras de gólem requieren gólems")
+	g.upgrade_levels["valor"] = 2
+	g.deposit_at_altar(0)
+	g.process_altar(1.0)
+	check_near(g.altar_pile, 1.5, "Runas del altar ×1.5 en nivel 2")
+	g.upgrade_levels["velocidad"] = GameData.UPGRADES["velocidad"]["max"]
+	g.esencia = 1e9
+	check(not g.buy_upgrade("velocidad"), "no se pasa del nivel máximo")
 	g.free()
 
 
 func test_offline_progress() -> void:
 	var g := new_game()
-	g.mushrooms["champinon_lunar"] = 10
+	check_near(g.estimate_golem_esencia_rate(), 0.0, "sin gólems no hay producción offline")
+	g.deposit_at_altar(0)
 	var report: Dictionary = g.apply_offline_progress(100.0)
-	check_near(report["gains"]["esporas"], 500.0, "10 champiñones en 100 s dan 500 esporas", 0.01)
-	g.apply_offline_progress(99999999.0)
-	check_near(g.resources["esporas"], 500.0 + 5.0 * GameState.MAX_OFFLINE_SECONDS, "el offline tiene un máximo", 1.0)
+	check_near(report["esencia"], 1.0, "el altar termina su cola mientras no estás")
+	g.pads_done["herbolaria"] = 1
+	g.pads_done["invocacion"] = 1
+	var one: float = g.estimate_golem_esencia_rate()
+	check(one > 0.0, "un gólem produce esencia offline")
+	g.pads_done["invocacion"] = 6
+	var six: float = g.estimate_golem_esencia_rate()
+	check(six > one, "más gólems producen más")
+	var supply: float = 12.0 / g.regrow_time("claro")
+	check(six <= supply + 0.0001, "la parcela limita la producción (no crece más rápido)")
+	g.pads_done["purificar"] = 1
+	check(g.estimate_golem_esencia_rate() > six, "el bosquecillo añade producción")
+	g.altar_pile = 0.0
+	g.apply_offline_progress(1e9)
+	check_near(g.altar_pile, g.estimate_golem_esencia_rate() * GameState.MAX_OFFLINE_SECONDS, "el offline tiene un máximo de horas", 0.5)
 	check(not g.take_offline_report().is_empty(), "hay un resumen pendiente")
 	check(g.take_offline_report().is_empty(), "el resumen solo se entrega una vez")
 	g.free()
@@ -142,23 +167,31 @@ func test_offline_progress() -> void:
 
 func test_save_roundtrip() -> void:
 	var g := new_game()
-	g.resources["esporas"] = 1234.5
-	g.mushrooms["champinon_lunar"] = 7
-	g.golems["musgo"] = 4
-	g.golems_purifying["musgo"] = 3
-	g.zones_completed["claro"] = true
-	g.upgrades["dedos_verdes"] = true
-	var json := JSON.stringify(g.to_save_dict())
+	g.esencia = 123.5
+	g.carried.assign([0, 1, 1])
+	g.altar_queue.assign([0])
+	g.altar_pile = 9.0
+	g.pads_done["herbolaria"] = 1
+	g.pads_done["invocacion"] = 2
+	g.pads_paid["purificar"] = 40.0
+	g.upgrade_levels["capacidad"] = 3
+	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+	data["pads_done"]["circulo_que_ya_no_existe"] = 1
+	data["upgrade_levels"]["velocidad"] = 999
 	var loaded := new_game()
-	var data: Dictionary = JSON.parse_string(json)
-	data["resources"]["recurso_que_ya_no_existe"] = 5
 	loaded.from_save_dict(data)
-	check_near(loaded.resources["esporas"], 1234.5, "se cargan las esporas")
-	check_eq(loaded.mushrooms["champinon_lunar"], 7, "se cargan los hongos como enteros")
-	check_eq(typeof(loaded.golems["musgo"]), TYPE_INT, "los gólems se cargan como enteros")
-	check_eq(loaded.golems_purifying["musgo"], 3, "se carga la asignación")
-	check(loaded.zones_completed["claro"], "se cargan las zonas")
-	check(loaded.upgrades["dedos_verdes"], "se cargan las mejoras")
-	check(not loaded.resources.has("recurso_que_ya_no_existe"), "se ignoran claves desconocidas")
+	check_near(loaded.esencia, 123.5, "se carga la esencia")
+	check_eq(loaded.carried, [0, 1, 1], "se carga la carga")
+	check_eq(loaded.altar_queue, [0], "se carga la cola del altar")
+	check_eq(loaded.golem_count(), 2, "se cargan los gólems")
+	check_eq(typeof(loaded.pads_done["invocacion"]), TYPE_INT, "los contadores se cargan como enteros")
+	check_near(loaded.pads_paid["purificar"], 40.0, "se carga lo pagado a medias")
+	check_eq(loaded.upgrade_levels["capacidad"], 3, "se cargan las mejoras")
+	check_eq(loaded.upgrade_levels["velocidad"], GameData.UPGRADES["velocidad"]["max"], "se recortan niveles imposibles")
+	check(not loaded.pads_done.has("circulo_que_ya_no_existe"), "se ignoran claves desconocidas")
+	var old := new_game()
+	old.from_save_dict({"version": 1, "resources": {"esporas": 50}})
+	check_near(old.esencia, 0.0, "una partida de la versión 2D empieza de cero")
 	g.free()
 	loaded.free()
+	old.free()

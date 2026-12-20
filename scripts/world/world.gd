@@ -1,0 +1,437 @@
+extends Node3D
+## Mundo 3D: construye el bosque, conecta jugador, gólems, parcelas, altar y círculos,
+## y gestiona las interacciones (cosechar, entregar, recoger y pagar).
+
+const CAMERA_YAW := 0.62  # radianes: vista diagonal tipo isométrica
+const CAMERA_PITCH := 0.95
+const CAMERA_DISTANCE := 15.5
+const CAMERA_FOV := 44.0
+const FLY_TIME := 0.28
+## La cámara mira un poco por delante del jugador para ver más del camino.
+const CAMERA_LOOK_AHEAD := 1.8
+
+var player: Player
+var altar: Altar
+var patches: Array[MushroomPatch] = []
+var pads: Dictionary = {}
+var golems: Array[Golem] = []
+var hud: Hud
+var camera: Camera3D
+
+var _fog_root: Node3D
+var _fog_wall: StaticBody3D
+var _dead_trees: Array[Node3D] = []
+var _herbolaria: Node3D
+var _shop_zone: Node3D
+var _harvest_timer := 0.0
+var _deposit_timer := 0.0
+var _pay_fx_timer := 0.0
+var _incoming := 0
+var _has_moved := false
+
+
+func _ready() -> void:
+	_build_environment()
+	_build_ground()
+	_build_bounds()
+	_build_forest()
+
+	altar = Altar.new()
+	add_child(altar)
+	for id in GameData.PATCHES:
+		var patch := MushroomPatch.new()
+		add_child(patch)
+		patch.setup(id)
+		patches.append(patch)
+	_build_fog()
+
+	player = Player.new()
+	player.position = GameData.PLAYER_SPAWN
+	player.camera_yaw = CAMERA_YAW
+	add_child(player)
+
+	camera = Camera3D.new()
+	camera.fov = CAMERA_FOV
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	add_child(camera)
+	_update_camera(1.0)
+
+	hud = Hud.new()
+	add_child(hud)
+	hud.reset_requested.connect(_on_reset_requested)
+
+	Game.pad_completed.connect(_on_pad_completed)
+	_sync_world(false)
+
+	var report: Dictionary = Game.take_offline_report()
+	if not report.is_empty() and report["esencia"] >= 1.0:
+		hud.show_popup("Mientras no estabas…",
+			"Tus gólems trabajaron durante %s y dejaron %s de esencia en el altar." % [
+				NumberFormat.format_duration(report["seconds"]), NumberFormat.format(report["esencia"])])
+
+
+func _process(delta: float) -> void:
+	var input := Vector2.ZERO if hud.is_blocking_input() else hud.joystick.output
+	player.move_input = input
+	if player.is_moving():
+		_has_moved = true
+	_update_camera(delta)
+	_handle_harvest(delta)
+	_handle_altar(delta)
+	_handle_pads(delta)
+	_handle_shop()
+	_update_hint()
+	# Si el juego volvió de segundo plano con progreso offline, avisamos.
+	var report: Dictionary = Game.take_offline_report()
+	if not report.is_empty() and report["esencia"] >= 1.0:
+		hud.toast("Tus gólems dejaron %s de esencia en el altar" % NumberFormat.format(report["esencia"]))
+
+
+func _update_camera(delta: float) -> void:
+	var horizontal := CAMERA_DISTANCE * cos(CAMERA_PITCH)
+	var offset := Vector3(sin(CAMERA_YAW) * horizontal, CAMERA_DISTANCE * sin(CAMERA_PITCH), cos(CAMERA_YAW) * horizontal)
+	var ahead := Vector3(-sin(CAMERA_YAW), 0, -cos(CAMERA_YAW)) * CAMERA_LOOK_AHEAD
+	var focus := player.global_position + ahead + Vector3(0, 0.5, 0)
+	var target := focus + offset
+	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 6.0))
+	camera.look_at(camera.global_position - offset, Vector3.UP)
+
+
+# --- Interacciones ------------------------------------------------------------
+
+func _handle_harvest(delta: float) -> void:
+	_harvest_timer -= delta
+	if _harvest_timer > 0.0:
+		return
+	if Game.carried.size() + _incoming >= Game.carry_capacity():
+		return
+	for patch in patches:
+		if not patch.is_unlocked() or not patch.contains_point(player.global_position, 0.6):
+			continue
+		var from: Variant = patch.harvest_near(player.global_position)
+		if from == null:
+			continue
+		_harvest_timer = GameData.PLAYER_HARVEST_INTERVAL
+		_incoming += 1
+		var item_type := patch.item_type
+		fly_item(Props.spore(item_type), from, player.carry_stack.top_global_position(), func():
+			_incoming -= 1
+			Game.add_carried(item_type)
+		)
+		return
+
+
+func _handle_altar(delta: float) -> void:
+	var pos := player.global_position
+	_deposit_timer -= delta
+	if altar.is_in_deposit(pos) and not Game.carried.is_empty() and _deposit_timer <= 0.0:
+		_deposit_timer = GameData.DEPOSIT_INTERVAL
+		var from := player.carry_stack.top_global_position() - Vector3(0, CarryStack.SPACING, 0)
+		var item_type := Game.pop_carried()
+		Game.deposit_at_altar(item_type)
+		fly_item(Props.spore(item_type), from, altar.crystal_point())
+	if altar.is_in_pile(pos) and Game.altar_pile >= 0.5:
+		var amount := Game.collect_pile()
+		var crystals := clampi(int(amount / 2.0), 1, 8)
+		for i in crystals:
+			var start := altar.pile_point() + Vector3(randf_range(-0.3, 0.3), 0.3 + i * 0.1, randf_range(-0.3, 0.3))
+			fly_item(Props.crystal(), start, player.global_position + Vector3(0, 1.0, 0), Callable(), FLY_TIME + i * 0.03)
+
+
+func _handle_pads(delta: float) -> void:
+	_pay_fx_timer -= delta
+	for id in pads.keys():
+		var pad: UnlockPad = pads[id]
+		if not pad.contains_point(player.global_position):
+			continue
+		var paying := Game.esencia > 0.0 and Game.pad_remaining(id) > 0.0
+		if paying and _pay_fx_timer <= 0.0 and not GameData.PADS[id].get("coming_soon", false):
+			_pay_fx_timer = 0.08
+			fly_item(Props.crystal(), player.global_position + Vector3(0, 1.0, 0), pad.global_position + Vector3(0, 0.1, 0))
+		Game.pay_into_pad(id, delta)
+
+
+func _handle_shop() -> void:
+	if _shop_zone == null:
+		hud.set_shop_open(false)
+		return
+	var p := player.global_position
+	var z := _shop_zone.global_position
+	hud.set_shop_open(Vector2(p.x - z.x, p.z - z.z).length() <= GameData.SHOP_ZONE_RADIUS)
+
+
+func _update_hint() -> void:
+	var text := ""
+	if not _has_moved:
+		text = "Arrastra el dedo por la pantalla para moverte"
+	elif Game.pads_done["herbolaria"] == 0:
+		if Game.altar_pile >= 1.0:
+			text = "Recoge la esencia del círculo violeta junto al altar"
+		elif not Game.carried.is_empty() and (not Game.can_carry_more() or Game.esencia < 1.0):
+			text = "Lleva las esporas al círculo azul del altar"
+		elif Game.esencia >= 1.0 and Game.carried.is_empty():
+			text = "Párate en el círculo rúnico para construir la Herbolaria"
+		elif Game.carried.is_empty() and Game.altar_queue.is_empty():
+			text = "Camina hasta los hongos lunares para cosecharlos"
+	elif Game.golem_count() == 0 and Game.esencia >= 10.0:
+		text = "Invoca un gólem: te ayudará a cosechar"
+	elif Game.pads_done["purificar"] == 0 and Game.golem_count() > 0 and Game.esencia >= 60.0:
+		text = "Purifica el bosquecillo al norte"
+	hud.set_hint(text)
+
+
+## Anima un objeto volando en arco de «from» a «to»; luego lo borra y llama a «on_done».
+func fly_item(node: Node3D, from: Vector3, to: Vector3, on_done := Callable(), duration := FLY_TIME) -> void:
+	add_child(node)
+	node.global_position = from
+	var tween := node.create_tween()
+	tween.tween_method(func(t: float):
+		node.global_position = from.lerp(to, t) + Vector3(0, sin(t * PI) * 1.2, 0)
+		node.scale = Vector3.ONE * lerpf(1.0, 0.7, t)
+	, 0.0, 1.0, duration)
+	tween.tween_callback(func():
+		if on_done.is_valid():
+			on_done.call()
+		node.queue_free()
+	)
+
+
+# --- Desbloqueos ----------------------------------------------------------------
+
+func _on_pad_completed(pad_id: String) -> void:
+	var def: Dictionary = GameData.PADS[pad_id]
+	if def.has("message"):
+		hud.toast(def["message"])
+	_sync_world(true)
+	Game.save_game()
+
+
+## Pone el mundo de acuerdo con el estado guardado: círculos, edificios, gólems y niebla.
+func _sync_world(animate: bool) -> void:
+	for id in GameData.PADS:
+		var should_show := Game.is_pad_visible(id)
+		if should_show and not pads.has(id):
+			var pad := UnlockPad.new()
+			add_child(pad)
+			pad.setup(id)
+			pads[id] = pad
+		elif not should_show and pads.has(id):
+			var old: UnlockPad = pads[id]
+			pads.erase(id)
+			_pop_out(old)
+
+	if Game.pads_done["herbolaria"] > 0 and _herbolaria == null:
+		_herbolaria = Props.herbolaria()
+		_herbolaria.position = GameData.HERBOLARIA_POS
+		add_child(_herbolaria)
+		_shop_zone = Node3D.new()
+		_shop_zone.position = GameData.HERBOLARIA_POS + GameData.SHOP_ZONE_OFFSET
+		add_child(_shop_zone)
+		_shop_zone.add_child(Props.disc(GameData.SHOP_ZONE_RADIUS, Color("2a1d40")))
+		_shop_zone.add_child(Props.ring(GameData.SHOP_ZONE_RADIUS, 0.1, Color("ffd27a")))
+		_shop_zone.add_child(Props.label("Tienda", Vector3(0, 0.6, 0), 52, Color("ffe7b0")))
+		if animate:
+			_pop_in(_herbolaria)
+
+	while golems.size() < Game.golem_count():
+		var golem := Golem.new()
+		golem.world = self
+		add_child(golem)
+		golem.global_position = GameData.SUMMON_SPAWN + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.4, 0.4))
+		golems.append(golem)
+		if animate:
+			_pop_in(golem)
+
+	if Game.pads_done[GameData.FOG_PAD] > 0 and _fog_root != null:
+		_clear_fog(animate)
+
+
+func _clear_fog(animate: bool) -> void:
+	_fog_wall.queue_free()
+	_fog_wall = null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	for dead in _dead_trees:
+		var alive := Props.tree(rng)
+		alive.position = dead.position
+		add_child(alive)
+		if animate:
+			_pop_in(alive, randf_range(0.2, 0.8))
+		dead.queue_free()
+	_dead_trees.clear()
+	if animate:
+		for puff in _fog_root.get_children():
+			var tween := puff.create_tween()
+			tween.tween_interval(randf_range(0.0, 0.5))
+			tween.tween_property(puff, "scale", Vector3.ONE * 0.01, 0.6).set_ease(Tween.EASE_IN)
+		var root := _fog_root
+		get_tree().create_timer(1.3).timeout.connect(root.queue_free)
+	else:
+		_fog_root.queue_free()
+	_fog_root = null
+
+
+func _pop_in(node: Node3D, delay := 0.0) -> void:
+	var target_scale := node.scale
+	node.scale = Vector3.ONE * 0.01
+	var tween := node.create_tween()
+	if delay > 0.0:
+		tween.tween_interval(delay)
+	tween.tween_property(node, "scale", target_scale, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _pop_out(node: Node3D) -> void:
+	node.set_process(false)
+	var tween := node.create_tween()
+	tween.tween_property(node, "scale", Vector3.ONE * 0.01, 0.25).set_ease(Tween.EASE_IN)
+	tween.tween_callback(node.queue_free)
+
+
+func _on_reset_requested() -> void:
+	Game.delete_save()
+	get_tree().reload_current_scene()
+
+
+# --- Construcción del escenario ----------------------------------------------
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("1a1430")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("7d74b8")
+	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.4
+	env.glow_bloom = 0.0
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+
+	var moon := DirectionalLight3D.new()
+	moon.rotation = Vector3(deg_to_rad(-58), deg_to_rad(35), 0)
+	moon.light_color = Color("f4ecff")
+	moon.light_energy = 1.35
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 40.0
+	add_child(moon)
+
+
+func _build_ground() -> void:
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(80, 80)
+	add_child(Props.mesh_node(ground, Props.mat(Color("23502f")), Vector3(0, 0, -6)))
+	# Claro central más claro.
+	var clearing := Props.disc(9.0, Color("3f7a3e"), 0.005)
+	clearing.position = Vector3(0, 0.005, 0)
+	clearing.scale = Vector3(1.0, 1.0, 1.2)
+	add_child(clearing)
+	# Camino de tierra hacia el norte.
+	add_child(Props.box(Vector3(2.2, 0.02, 13.0), Color("6b5a45"), Vector3(0, 0.01, -9.0)))
+
+
+func _build_bounds() -> void:
+	var b := GameData.BOUNDS
+	var walls := [
+		[Vector3(b.get_center().x, 1, b.position.y - 0.5), Vector3(b.size.x + 2, 2, 1)],
+		[Vector3(b.get_center().x, 1, b.end.y + 0.5), Vector3(b.size.x + 2, 2, 1)],
+		[Vector3(b.position.x - 0.5, 1, b.get_center().y), Vector3(1, 2, b.size.y + 2)],
+		[Vector3(b.end.x + 0.5, 1, b.get_center().y), Vector3(1, 2, b.size.y + 2)],
+	]
+	for w in walls:
+		add_child(_wall(w[0], w[1]))
+
+
+func _wall(pos: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = pos
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	return body
+
+
+func _build_forest() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var b := GameData.BOUNDS
+	# Anillo de árboles alrededor del mapa.
+	for i in 140:
+		var x := rng.randf_range(b.position.x - 7.0, b.end.x + 7.0)
+		var z := rng.randf_range(b.position.y - 7.0, b.end.y + 7.0)
+		var inside := x > b.position.x + 0.3 and x < b.end.x - 0.3 and z > b.position.y + 0.3 and z < b.end.y - 0.3
+		if inside:
+			continue
+		var t := Props.tree(rng)
+		t.position = Vector3(x, 0, z)
+		add_child(t)
+	# Rocas y hongos sueltos de decoración.
+	for i in 18:
+		var r := Props.rock(rng)
+		r.position = Vector3(rng.randf_range(b.position.x + 0.5, b.end.x - 0.5), 0, rng.randf_range(-8.0, b.end.y - 0.5))
+		if _is_clear_spot(r.position):
+			add_child(r)
+		else:
+			r.queue_free()
+	for i in 16:
+		var m := Props.mushroom(Color("d84f8a") if rng.randf() < 0.5 else Color("f0b44f"), rng.randf_range(0.6, 1.0))
+		m.position = Vector3(rng.randf_range(b.position.x + 0.5, b.end.x - 0.5), 0, rng.randf_range(-8.5, b.end.y - 0.5))
+		if _is_clear_spot(m.position):
+			add_child(m)
+		else:
+			m.queue_free()
+
+
+## Evita poner decoración encima de parcelas, altar, círculos o la Herbolaria.
+func _is_clear_spot(p: Vector3) -> bool:
+	var points: Array[Vector3] = [GameData.ALTAR_POS, GameData.ALTAR_POS + GameData.ALTAR_PILE_OFFSET,
+		GameData.ALTAR_POS + GameData.ALTAR_DEPOSIT_OFFSET, GameData.HERBOLARIA_POS, GameData.PLAYER_SPAWN,
+		GameData.SUMMON_SPAWN]
+	for id in GameData.PADS:
+		points.append(GameData.PADS[id]["pos"])
+	for q in points:
+		if Vector2(p.x - q.x, p.z - q.z).length() < 2.2:
+			return false
+	for id in GameData.PATCHES:
+		var c: Vector3 = GameData.PATCHES[id]["center"]
+		var s := GameData.patch_size(id)
+		if absf(p.x - c.x) < s.x * 0.5 + 1.2 and absf(p.z - c.z) < s.y * 0.5 + 1.2:
+			return false
+	return absf(p.x) > 1.4  # el camino central
+
+
+func _build_fog() -> void:
+	if Game.pads_done[GameData.FOG_PAD] > 0:
+		return
+	var rect := GameData.FOG_RECT
+	_fog_root = Node3D.new()
+	add_child(_fog_root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var fog_mat := Props.mat(Color(0.55, 0.53, 0.6, 0.55), 0.0, true)
+	for i in 46:
+		var m := SphereMesh.new()
+		var r := rng.randf_range(1.6, 2.8)
+		m.radius = r
+		m.height = r * 1.4
+		m.radial_segments = 12
+		m.rings = 6
+		var puff := Props.mesh_node(m, fog_mat, Vector3(
+			rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(0.2, 1.4),
+			rng.randf_range(rect.position.y, rect.end.y - r * 0.9)), false)
+		_fog_root.add_child(puff)
+	# Árboles marchitos dentro de la niebla.
+	for i in 12:
+		var t := Props.tree(rng, true)
+		t.position = Vector3(rng.randf_range(rect.position.x + 0.5, rect.end.x - 0.5), 0, rng.randf_range(rect.position.y + 0.5, rect.end.y - 1.5))
+		if _is_clear_spot(t.position):
+			add_child(t)
+			_dead_trees.append(t)
+		else:
+			t.queue_free()
+	# Muro invisible: no se puede entrar hasta purificar.
+	_fog_wall = _wall(Vector3(rect.get_center().x, 1, rect.end.y + 0.3), Vector3(rect.size.x, 2, 0.6))
+	add_child(_fog_wall)

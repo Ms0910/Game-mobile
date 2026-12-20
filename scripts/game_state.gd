@@ -1,36 +1,35 @@
 extends Node
-## Autoload «Game»: estado de la partida, simulación, compras, guardado y progreso offline.
-## No depende de la interfaz: la interfaz lee de aquí y llama a sus métodos.
+## Autoload «Game»: estado persistente de la partida, economía, guardado y progreso offline.
+## El mundo 3D (jugador, gólems, parcelas) llama a estos métodos; aquí no hay nada visual,
+## así que se puede probar sin pantalla.
 
-signal zone_completed(zone_id: String)
-signal golem_fabricated(golem_id: String, amount: int)
+signal pad_completed(pad_id: String)
 
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const AUTOSAVE_INTERVAL := 10.0
 const MAX_OFFLINE_SECONDS := 8.0 * 3600.0
 const MIN_OFFLINE_SECONDS := 10.0
-const OFFLINE_STEP_SECONDS := 5.0
-const OFFLINE_MAX_STEPS := 2000
+const PAD_MIN_RATE := 12.0
+const PAD_FILL_SECONDS := 1.2
 
 ## Desactívalo en pruebas para no tocar el guardado real.
 var save_enabled := true
 
-var resources: Dictionary = {}
-var mushrooms: Dictionary = {}
-var golems: Dictionary = {}
-var golems_purifying: Dictionary = {}
-var fabrication_progress: Dictionary = {}
-var zone_progress: Dictionary = {}
-var zones_completed: Dictionary = {}
-var upgrades: Dictionary = {}
-var total_taps := 0
-var total_esporas_earned := 0.0
+var esencia := 0.0
+var carried: Array[int] = []
+var altar_queue: Array[int] = []
+var altar_pile := 0.0
+var pads_paid: Dictionary = {}
+var pads_done: Dictionary = {}
+var upgrade_levels: Dictionary = {}
+var total_esencia := 0.0
+var total_harvested := 0
 
 ## Resumen del último progreso offline, para que la interfaz lo muestre una vez.
-## Formato: {"seconds": float, "gains": {recurso: cantidad}} o vacío.
 var pending_offline_report: Dictionary = {}
 
+var _altar_timer := 0.0
 var _autosave_timer := 0.0
 var _last_saved_at := 0.0
 
@@ -44,7 +43,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	simulate(delta)
 	_autosave_timer += delta
 	if _autosave_timer >= AUTOSAVE_INTERVAL:
 		_autosave_timer = 0.0
@@ -56,313 +54,312 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			save_game()
 		NOTIFICATION_APPLICATION_RESUMED:
-			# En móvil el juego no avanza en segundo plano: al volver aplicamos el tiempo perdido.
+			# En móvil el juego se congela en segundo plano: al volver aplicamos el tiempo perdido.
 			_apply_offline_since_last_save()
 
 
 func reset_state() -> void:
-	resources.clear()
-	for id in GameData.RESOURCES:
-		resources[id] = 0.0
-	mushrooms.clear()
-	for id in GameData.MUSHROOMS:
-		mushrooms[id] = 0
-	golems.clear()
-	golems_purifying.clear()
-	fabrication_progress.clear()
-	for id in GameData.GOLEMS:
-		golems[id] = 0
-		golems_purifying[id] = 0
-		fabrication_progress[id] = 0.0
-	zone_progress.clear()
-	zones_completed.clear()
-	for zone in GameData.ZONES:
-		zone_progress[zone["id"]] = 0.0
-		zones_completed[zone["id"]] = false
-	upgrades.clear()
+	esencia = 0.0
+	carried.clear()
+	altar_queue.clear()
+	altar_pile = 0.0
+	_altar_timer = 0.0
+	pads_paid.clear()
+	pads_done.clear()
+	for id in GameData.PADS:
+		pads_paid[id] = 0.0
+		pads_done[id] = 0
+	upgrade_levels.clear()
 	for id in GameData.UPGRADES:
-		upgrades[id] = false
-	total_taps = 0
-	total_esporas_earned = 0.0
+		upgrade_levels[id] = 0
+	total_esencia = 0.0
+	total_harvested = 0
 	pending_offline_report = {}
 
 
-# --- Simulación -------------------------------------------------------------
+# --- Estadísticas derivadas de las mejoras ------------------------------------
 
-func simulate(dt: float) -> void:
-	if dt <= 0.0:
-		return
-	var rates := get_resource_rates()
-	for id in rates:
-		add_resource(id, rates[id] * dt)
-
-	var zone := get_active_zone()
-	if not zone.is_empty():
-		var zone_id: String = zone["id"]
-		zone_progress[zone_id] = minf(zone_progress[zone_id] + get_purify_rate() * dt, zone["blight"])
-		if zone_progress[zone_id] >= zone["blight"]:
-			_complete_zone(zone_id)
-
-	for id in GameData.GOLEMS:
-		var def: Dictionary = GameData.GOLEMS[id]
-		if not def.has("fabricates") or golems[id] <= 0:
-			continue
-		fabrication_progress[id] += golems[id] * def["fabricate_rate"] * get_global_mult() * dt
-		var whole := int(floorf(fabrication_progress[id]))
-		if whole > 0:
-			fabrication_progress[id] -= whole
-			var target: String = def["fabricates"]
-			golems[target] += whole
-			golem_fabricated.emit(target, whole)
+func carry_capacity() -> int:
+	return GameData.PLAYER_CAPACITY + 2 * upgrade_levels["capacidad"]
 
 
-func add_resource(id: String, amount: float) -> void:
-	resources[id] = resources.get(id, 0.0) + amount
-	if id == "esporas" and amount > 0.0:
-		total_esporas_earned += amount
+func player_speed() -> float:
+	return GameData.PLAYER_SPEED * (1.0 + 0.10 * upgrade_levels["velocidad"])
 
 
-func tap() -> float:
-	var amount := get_tap_value()
-	add_resource("esporas", amount)
-	total_taps += 1
+func regrow_time(patch_id: String) -> float:
+	return GameData.PATCHES[patch_id]["regrow"] * pow(0.88, upgrade_levels["crecimiento"])
+
+
+func value_mult() -> float:
+	return 1.0 + 0.25 * upgrade_levels["valor"]
+
+
+func golem_count() -> int:
+	return pads_done["invocacion"]
+
+
+func golem_capacity() -> int:
+	return GameData.GOLEM_CAPACITY + 2 * upgrade_levels["golem_capacidad"]
+
+
+func golem_speed() -> float:
+	return GameData.GOLEM_SPEED * (1.0 + 0.15 * upgrade_levels["golem_velocidad"])
+
+
+# --- Carga del jugador ------------------------------------------------------
+
+func can_carry_more() -> bool:
+	return carried.size() < carry_capacity()
+
+
+func add_carried(item_type: int) -> bool:
+	if not can_carry_more():
+		return false
+	carried.append(item_type)
+	total_harvested += 1
+	return true
+
+
+## Saca el objeto de arriba de la pila. Devuelve -1 si no lleva nada.
+func pop_carried() -> int:
+	if carried.is_empty():
+		return -1
+	return carried.pop_back()
+
+
+# --- Altar ------------------------------------------------------------------
+
+func deposit_at_altar(item_type: int) -> void:
+	altar_queue.append(item_type)
+
+
+## Transforma esporas en esencia, una cada ALTAR_PROCESS_TIME. Devuelve cuántas procesó.
+func process_altar(dt: float) -> int:
+	if altar_queue.is_empty():
+		_altar_timer = 0.0
+		return 0
+	_altar_timer += dt
+	var processed := 0
+	while _altar_timer >= GameData.ALTAR_PROCESS_TIME and not altar_queue.is_empty():
+		_altar_timer -= GameData.ALTAR_PROCESS_TIME
+		var item_type: int = altar_queue.pop_front()
+		altar_pile += GameData.item_value(item_type) * value_mult()
+		processed += 1
+	return processed
+
+
+## Recoge el montón de esencia del altar. Devuelve la cantidad recogida.
+func collect_pile() -> float:
+	var amount := altar_pile
+	if amount <= 0.0:
+		return 0.0
+	altar_pile = 0.0
+	add_esencia(amount)
 	return amount
 
 
-func _complete_zone(zone_id: String) -> void:
-	if zones_completed[zone_id]:
-		return
-	zones_completed[zone_id] = true
-	var zone: Dictionary = GameData.ZONES[GameData.zone_index(zone_id)]
-	for id in zone["reward"]:
-		add_resource(id, zone["reward"][id])
-	zone_completed.emit(zone_id)
+func add_esencia(amount: float) -> void:
+	esencia += amount
+	total_esencia += amount
 
 
-# --- Multiplicadores y tasas ------------------------------------------------
+# --- Círculos rúnicos ---------------------------------------------------------
 
-func _upgrade_mult(effect_type: String, target := "") -> float:
-	var mult := 1.0
-	for id in GameData.UPGRADES:
-		if not upgrades[id]:
-			continue
-		var effect: Dictionary = GameData.UPGRADES[id]["effect"]
-		if effect["type"] != effect_type:
-			continue
-		if effect.has("target") and effect["target"] != target:
-			continue
-		mult *= effect["value"]
-	return mult
+func is_pad_done(pad_id: String) -> bool:
+	var def: Dictionary = GameData.PADS[pad_id]
+	if def.get("repeatable", false):
+		return pads_done[pad_id] >= def.get("max", 1)
+	return pads_done[pad_id] > 0
 
 
-func get_global_mult() -> float:
-	return _upgrade_mult("global_mult")
-
-
-func get_tap_value() -> float:
-	var value := GameData.TAP_BASE * _upgrade_mult("tap_mult") * get_global_mult()
-	var percent := 0.0
-	for id in GameData.UPGRADES:
-		var effect: Dictionary = GameData.UPGRADES[id]["effect"]
-		if upgrades[id] and effect["type"] == "tap_percent":
-			percent += effect["value"]
-	return value + get_resource_rates().get("esporas", 0.0) * percent
-
-
-func get_mushroom_rate(id: String) -> float:
-	return mushrooms[id] * GameData.MUSHROOMS[id]["production"] * _upgrade_mult("mushroom_mult") * get_global_mult()
-
-
-func get_golems_gathering(id: String) -> int:
-	return golems[id] - golems_purifying[id]
-
-
-func get_resource_rates() -> Dictionary:
-	var rates := {}
-	for id in GameData.RESOURCES:
-		rates[id] = 0.0
-	for id in GameData.MUSHROOMS:
-		rates["esporas"] += get_mushroom_rate(id)
-	var global_mult := get_global_mult()
-	for id in GameData.GOLEMS:
-		var gathering := get_golems_gathering(id)
-		if gathering <= 0:
-			continue
-		var mult := _upgrade_mult("golem_gather_mult", id) * global_mult
-		var gather: Dictionary = GameData.GOLEMS[id]["gather"]
-		for res in gather:
-			rates[res] += gathering * gather[res] * mult
-	return rates
-
-
-func get_purify_rate() -> float:
-	var rate := 0.0
-	for id in GameData.GOLEMS:
-		rate += golems_purifying[id] * GameData.GOLEMS[id]["purify"]
-	return rate * _upgrade_mult("purify_mult") * get_global_mult()
-
-
-# --- Zonas y desbloqueos ----------------------------------------------------
-
-## Devuelve la primera zona sin completar, o {} si están todas purificadas.
-func get_active_zone() -> Dictionary:
-	for zone in GameData.ZONES:
-		if not zones_completed[zone["id"]]:
-			return zone
-	return {}
-
-
-## Una zona es accesible si es la primera o si la anterior está purificada.
-func is_zone_accessible(zone_id: String) -> bool:
-	var index := GameData.zone_index(zone_id)
-	if index <= 0:
-		return index == 0
-	return zones_completed[GameData.ZONES[index - 1]["id"]]
-
-
-func is_mushroom_unlocked(id: String) -> bool:
-	return is_zone_accessible(GameData.MUSHROOMS[id]["zone"])
-
-
-func is_golem_unlocked(id: String) -> bool:
-	var def: Dictionary = GameData.GOLEMS[id]
-	if def.has("unlock_zone") and not zones_completed[def["unlock_zone"]]:
-		return false
-	if def.has("unlock_upgrade") and not upgrades[def["unlock_upgrade"]]:
-		return false
-	return true
-
-
-func is_upgrade_available(id: String) -> bool:
-	var def: Dictionary = GameData.UPGRADES[id]
-	if def.has("requires_zone") and not zones_completed[def["requires_zone"]]:
-		return false
-	return true
-
-
-func is_golem_assignable(id: String) -> bool:
-	return not GameData.GOLEMS[id].has("fabricates")
-
-
-# --- Costes y compras -------------------------------------------------------
-
-static func scaled_cost(base_cost: Dictionary, growth: float, owned: int) -> Dictionary:
-	var cost := {}
-	var factor := pow(growth, owned)
-	for id in base_cost:
-		cost[id] = ceilf(base_cost[id] * factor)
-	return cost
-
-
-func get_mushroom_cost(id: String) -> Dictionary:
-	var def: Dictionary = GameData.MUSHROOMS[id]
-	return scaled_cost(def["base_cost"], def["growth"], mushrooms[id])
-
-
-func get_golem_cost(id: String) -> Dictionary:
-	var def: Dictionary = GameData.GOLEMS[id]
-	return scaled_cost(def["base_cost"], def["growth"], golems[id])
-
-
-func get_upgrade_cost(id: String) -> Dictionary:
-	return GameData.UPGRADES[id]["cost"]
-
-
-func can_afford(cost: Dictionary) -> bool:
-	for id in cost:
-		if resources.get(id, 0.0) < cost[id]:
+func requirements_met(requires: Array) -> bool:
+	for req in requires:
+		if pads_done[req] <= 0:
 			return false
 	return true
 
 
-func _spend(cost: Dictionary) -> bool:
-	if not can_afford(cost):
+## Un círculo se ve si sus requisitos están completos y él aún no.
+func is_pad_visible(pad_id: String) -> bool:
+	return requirements_met(GameData.PADS[pad_id]["requires"]) and not is_pad_done(pad_id)
+
+
+func pad_cost(pad_id: String) -> float:
+	var def: Dictionary = GameData.PADS[pad_id]
+	if def.get("repeatable", false):
+		return ceilf(def["cost"] * pow(def["growth"], pads_done[pad_id]))
+	return def["cost"]
+
+
+func pad_remaining(pad_id: String) -> float:
+	return maxf(pad_cost(pad_id) - pads_paid[pad_id], 0.0)
+
+
+## Paga esencia poco a poco mientras el jugador está encima. Devuelve true al completarlo.
+func pay_into_pad(pad_id: String, dt: float) -> bool:
+	var def: Dictionary = GameData.PADS[pad_id]
+	if def.get("coming_soon", false) or not is_pad_visible(pad_id):
 		return false
-	for id in cost:
-		resources[id] -= cost[id]
+	var cost := pad_cost(pad_id)
+	var rate := maxf(cost / PAD_FILL_SECONDS, PAD_MIN_RATE)
+	var amount := minf(minf(rate * dt, esencia), pad_remaining(pad_id))
+	if amount > 0.0:
+		esencia -= amount
+		pads_paid[pad_id] += amount
+	if pads_paid[pad_id] >= cost - 0.0001:
+		pads_paid[pad_id] = 0.0
+		pads_done[pad_id] += 1
+		pad_completed.emit(pad_id)
+		return true
+	return false
+
+
+func is_patch_unlocked(patch_id: String) -> bool:
+	var req: String = GameData.PATCHES[patch_id].get("requires", "")
+	return req == "" or pads_done[req] > 0
+
+
+# --- Mejoras ----------------------------------------------------------------
+
+func upgrade_cost(upgrade_id: String) -> float:
+	var def: Dictionary = GameData.UPGRADES[upgrade_id]
+	return ceilf(def["cost"] * pow(def["growth"], upgrade_levels[upgrade_id]))
+
+
+func is_upgrade_maxed(upgrade_id: String) -> bool:
+	return upgrade_levels[upgrade_id] >= GameData.UPGRADES[upgrade_id]["max"]
+
+
+func is_upgrade_available(upgrade_id: String) -> bool:
+	if GameData.UPGRADES[upgrade_id].get("requires_golems", false) and golem_count() == 0:
+		return false
 	return true
 
 
-func buy_mushroom(id: String) -> bool:
-	if not is_mushroom_unlocked(id) or not _spend(get_mushroom_cost(id)):
+func can_buy_upgrade(upgrade_id: String) -> bool:
+	return is_upgrade_available(upgrade_id) and not is_upgrade_maxed(upgrade_id) and esencia >= upgrade_cost(upgrade_id)
+
+
+func buy_upgrade(upgrade_id: String) -> bool:
+	if not can_buy_upgrade(upgrade_id):
 		return false
-	mushrooms[id] += 1
+	esencia -= upgrade_cost(upgrade_id)
+	upgrade_levels[upgrade_id] += 1
 	return true
 
 
-func build_golem(id: String) -> bool:
-	if not is_golem_unlocked(id) or not _spend(get_golem_cost(id)):
-		return false
-	golems[id] += 1
-	return true
+# --- Progreso offline -------------------------------------------------------
+
+## Esencia por segundo que generan los gólems trabajando solos.
+## Cada gólem va a la parcela más valiosa con hongos libres; cada parcela
+## solo da tantos hongos como le permite su tiempo de crecimiento.
+func estimate_golem_esencia_rate() -> float:
+	var golems_left := float(golem_count())
+	if golems_left <= 0.0:
+		return 0.0
+	var patch_ids: Array = []
+	for id in GameData.PATCHES:
+		if is_patch_unlocked(id):
+			patch_ids.append(id)
+	patch_ids.sort_custom(func(a, b):
+		return GameData.item_value(GameData.PATCHES[a]["item"]) > GameData.item_value(GameData.PATCHES[b]["item"]))
+
+	var deposit_pos := GameData.ALTAR_POS + GameData.ALTAR_DEPOSIT_OFFSET
+	var capacity := float(golem_capacity())
+	var rate := 0.0
+	for id in patch_ids:
+		if golems_left <= 0.0:
+			break
+		var def: Dictionary = GameData.PATCHES[id]
+		var distance: float = (def["center"] as Vector3).distance_to(deposit_pos)
+		var cycle := capacity * GameData.GOLEM_HARVEST_INTERVAL + 2.0 * distance / golem_speed() + capacity * GameData.GOLEM_DEPOSIT_INTERVAL
+		var per_golem := capacity / cycle
+		var supply: float = def["cols"] * def["rows"] / regrow_time(id)
+		var golems_used := minf(golems_left, supply / per_golem)
+		rate += golems_used * per_golem * GameData.item_value(def["item"]) * value_mult()
+		golems_left -= golems_used
+	return rate
 
 
-func buy_upgrade(id: String) -> bool:
-	if upgrades[id] or not is_upgrade_available(id) or not _spend(get_upgrade_cost(id)):
-		return false
-	upgrades[id] = true
-	return true
+## Aplica el tiempo ausente: el altar termina su cola y los gólems siguen trabajando.
+## Todo va al montón del altar, para que el jugador lo recoja al volver.
+func apply_offline_progress(seconds: float) -> Dictionary:
+	seconds = clampf(seconds, 0.0, MAX_OFFLINE_SECONDS)
+	if seconds <= 0.0:
+		return {}
+	var pile_before := altar_pile
+	process_altar(seconds)
+	altar_pile += estimate_golem_esencia_rate() * seconds
+	var gained := altar_pile - pile_before
+	pending_offline_report = {"seconds": seconds, "esencia": gained}
+	return pending_offline_report
 
 
-## Mueve gólems entre recolectar y purificar. delta > 0 los manda a purificar.
-func assign_purifying(id: String, delta: int) -> void:
-	if not is_golem_assignable(id):
-		return
-	golems_purifying[id] = clampi(golems_purifying[id] + delta, 0, golems[id])
+func take_offline_report() -> Dictionary:
+	var report := pending_offline_report
+	pending_offline_report = {}
+	return report
 
 
-# --- Guardado y progreso offline --------------------------------------------
+# --- Guardado ---------------------------------------------------------------
 
 func to_save_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"saved_at": Time.get_unix_time_from_system(),
-		"resources": resources,
-		"mushrooms": mushrooms,
-		"golems": golems,
-		"golems_purifying": golems_purifying,
-		"fabrication_progress": fabrication_progress,
-		"zone_progress": zone_progress,
-		"zones_completed": zones_completed,
-		"upgrades": upgrades,
-		"total_taps": total_taps,
-		"total_esporas_earned": total_esporas_earned,
+		"esencia": esencia,
+		"carried": carried,
+		"altar_queue": altar_queue,
+		"altar_pile": altar_pile,
+		"pads_paid": pads_paid,
+		"pads_done": pads_done,
+		"upgrade_levels": upgrade_levels,
+		"total_esencia": total_esencia,
+		"total_harvested": total_harvested,
 	}
 
 
-## Carga un diccionario guardado. Ignora claves desconocidas para que
-## partidas antiguas sigan funcionando cuando cambie el contenido.
+## Carga un diccionario guardado. Ignora claves desconocidas y valores raros,
+## para que partidas antiguas sigan funcionando cuando cambie el contenido.
 func from_save_dict(data: Dictionary) -> void:
 	reset_state()
-	_merge_numbers(resources, data.get("resources", {}), false)
-	_merge_numbers(mushrooms, data.get("mushrooms", {}), true)
-	_merge_numbers(golems, data.get("golems", {}), true)
-	_merge_numbers(golems_purifying, data.get("golems_purifying", {}), true)
-	_merge_numbers(fabrication_progress, data.get("fabrication_progress", {}), false)
-	_merge_numbers(zone_progress, data.get("zone_progress", {}), false)
-	_merge_bools(zones_completed, data.get("zones_completed", {}))
-	_merge_bools(upgrades, data.get("upgrades", {}))
-	total_taps = int(data.get("total_taps", 0))
-	total_esporas_earned = float(data.get("total_esporas_earned", 0.0))
-	for id in golems:
-		golems_purifying[id] = clampi(golems_purifying[id], 0, golems[id])
+	if int(data.get("version", 0)) != SAVE_VERSION:
+		return  # Partida de la versión 2D: se empieza de cero.
+	esencia = maxf(float(data.get("esencia", 0.0)), 0.0)
+	altar_pile = maxf(float(data.get("altar_pile", 0.0)), 0.0)
+	total_esencia = float(data.get("total_esencia", 0.0))
+	total_harvested = int(data.get("total_harvested", 0))
+	_load_items(carried, data.get("carried", []))
+	_load_items(altar_queue, data.get("altar_queue", []))
+	while carried.size() > carry_capacity():
+		carried.pop_back()
+	_merge(pads_paid, data.get("pads_paid", {}), false)
+	_merge(pads_done, data.get("pads_done", {}), true)
+	_merge(upgrade_levels, data.get("upgrade_levels", {}), true)
+	for id in upgrade_levels:
+		upgrade_levels[id] = clampi(upgrade_levels[id], 0, GameData.UPGRADES[id]["max"])
+	for id in pads_done:
+		var def: Dictionary = GameData.PADS[id]
+		pads_done[id] = clampi(pads_done[id], 0, def.get("max", 1) if def.get("repeatable", false) else 1)
 
 
-func _merge_numbers(target: Dictionary, source: Variant, as_int: bool) -> void:
+func _load_items(target: Array[int], source: Variant) -> void:
+	if typeof(source) != TYPE_ARRAY:
+		return
+	for value in source:
+		var item_type := int(value)
+		if item_type >= 0 and item_type < GameData.ITEM_TYPES.size():
+			target.append(item_type)
+
+
+func _merge(target: Dictionary, source: Variant, as_int: bool) -> void:
 	if typeof(source) != TYPE_DICTIONARY:
 		return
 	for key in target:
 		if source.has(key):
-			var value: float = float(source[key])
+			var value := float(source[key])
 			target[key] = int(value) if as_int else value
-
-
-func _merge_bools(target: Dictionary, source: Variant) -> void:
-	if typeof(source) != TYPE_DICTIONARY:
-		return
-	for key in target:
-		if source.has(key):
-			target[key] = bool(source[key])
 
 
 func save_game() -> void:
@@ -380,8 +377,7 @@ func save_game() -> void:
 func load_game() -> void:
 	if not save_enabled or not FileAccess.file_exists(SAVE_PATH):
 		return
-	var text := FileAccess.get_file_as_string(SAVE_PATH)
-	var parsed: Variant = JSON.parse_string(text)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_warning("Partida guardada dañada; se empieza de cero.")
 		return
@@ -394,6 +390,7 @@ func delete_save() -> void:
 	reset_state()
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_last_saved_at = 0.0
 	save_game()
 
 
@@ -404,33 +401,3 @@ func _apply_offline_since_last_save() -> void:
 	if elapsed >= MIN_OFFLINE_SECONDS:
 		apply_offline_progress(elapsed)
 		save_game()
-
-
-## Simula el tiempo ausente en pasos (para que fabricación y zonas avancen bien)
-## y deja un resumen en pending_offline_report.
-func apply_offline_progress(seconds: float) -> Dictionary:
-	seconds = clampf(seconds, 0.0, MAX_OFFLINE_SECONDS)
-	if seconds <= 0.0:
-		return {}
-	var before := resources.duplicate()
-	var golems_before := golems.duplicate()
-	var steps := clampi(int(ceilf(seconds / OFFLINE_STEP_SECONDS)), 1, OFFLINE_MAX_STEPS)
-	var dt := seconds / steps
-	for i in steps:
-		simulate(dt)
-	var gains := {}
-	for id in resources:
-		var diff: float = resources[id] - before[id]
-		if diff > 0.0:
-			gains[id] = diff
-	var new_golems := 0
-	for id in golems:
-		new_golems += golems[id] - golems_before[id]
-	pending_offline_report = {"seconds": seconds, "gains": gains, "golems": new_golems}
-	return pending_offline_report
-
-
-func take_offline_report() -> Dictionary:
-	var report := pending_offline_report
-	pending_offline_report = {}
-	return report
