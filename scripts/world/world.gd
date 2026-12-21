@@ -55,6 +55,7 @@ var _fog_wall: StaticBody3D
 var _dead_trees: Array[Node3D] = []
 var _herbolaria: Node3D
 var _shop_zone: Node3D
+var _mirror_label: Label3D
 var _harvest_timer := 0.0
 var _deposit_timer := 0.0
 var _pay_fx_timer := 0.0
@@ -76,6 +77,8 @@ func _ready() -> void:
 		patch.setup(id)
 		patches.append(patch)
 	_build_fog()
+
+	_build_mirror()
 
 	player = Player.new()
 	player.position = GameData.PLAYER_SPAWN
@@ -118,6 +121,7 @@ func _process(delta: float) -> void:
 	_handle_altar(delta)
 	_handle_pads(delta)
 	_handle_shop()
+	_handle_mirror()
 	_update_hint()
 	# Si el juego volvió de segundo plano con progreso offline, avisamos.
 	var report: Dictionary = Game.take_offline_report()
@@ -149,6 +153,9 @@ func _update_camera(delta: float) -> void:
 	var horizontal := camera_distance * cos(camera_pitch)
 	var height := camera_distance * sin(camera_pitch)
 	var room := _camera_room(pivot, back)
+	if hud.is_style_open():
+		_update_mirror_camera(delta)
+		return
 	if horizontal > room:
 		# Sin sitio detrás: se sube manteniendo la distancia, en vez de acercarse.
 		horizontal = maxf(room, CAMERA_MIN_HORIZONTAL)
@@ -241,6 +248,33 @@ func _handle_shop() -> void:
 	var p := player.global_position
 	var z := _shop_zone.global_position
 	hud.set_shop_open(Vector2(p.x - z.x, p.z - z.z).length() <= GameData.SHOP_ZONE_RADIUS)
+
+
+## Espejo: dentro del círculo se abre el panel para cambiar el aspecto, la cámara se
+## pone delante y el personaje se gira hacia ella.
+func _handle_mirror() -> void:
+	var p := player.global_position
+	var m := GameData.MIRROR_POS
+	var inside := Vector2(p.x - m.x, p.z - m.z).length() <= GameData.MIRROR_RADIUS
+	hud.set_style_open(inside)
+	# El letrero quedaría entre la cámara y el personaje.
+	_mirror_label.visible = not inside
+	player.face_target = camera.global_position if inside else null
+
+
+func _update_mirror_camera(delta: float) -> void:
+	var dir := GameData.MIRROR_CAMERA_DIR.normalized()
+	var face := player.face_position()
+	var target := face + dir * GameData.MIRROR_CAMERA_DISTANCE + Vector3(0, 0.15, 0)
+	# La cara queda a un lado del panel: a la izquierda si el panel está a la derecha
+	# (pantalla ancha) o arriba si está abajo (vertical).
+	var right := (-dir).cross(Vector3.UP).normalized()
+	var look := face + (right * 0.42 if hud.is_wide() else Vector3(0, -0.45, 0))
+	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 6.0))
+	camera.look_at(look, Vector3.UP)
+	# Así el joystick va según lo que se ve: hacia abajo es acercarse a la cámara.
+	camera_yaw = atan2(dir.x, dir.z)
+	player.camera_yaw = camera_yaw
 
 
 func _update_hint() -> void:
@@ -495,7 +529,7 @@ func _build_forest() -> void:
 func _is_clear_spot(p: Vector3) -> bool:
 	var points: Array[Vector3] = [GameData.ALTAR_POS, GameData.ALTAR_POS + GameData.ALTAR_PILE_OFFSET,
 		GameData.ALTAR_POS + GameData.ALTAR_DEPOSIT_OFFSET, GameData.HERBOLARIA_POS, GameData.PLAYER_SPAWN,
-		GameData.SUMMON_SPAWN]
+		GameData.SUMMON_SPAWN, GameData.MIRROR_POS]
 	for id in GameData.PADS:
 		points.append(GameData.PADS[id]["pos"])
 	for q in points:
@@ -507,6 +541,17 @@ func _is_clear_spot(p: Vector3) -> bool:
 		if absf(p.x - c.x) < s.x * 0.5 + 1.2 and absf(p.z - c.z) < s.y * 0.5 + 1.2:
 			return false
 	return absf(p.x) > 1.4  # el camino central
+
+
+## Círculo del Espejo, junto a la salida.
+func _build_mirror() -> void:
+	var spot := Node3D.new()
+	spot.position = GameData.MIRROR_POS
+	add_child(spot)
+	spot.add_child(Props.disc(GameData.MIRROR_RADIUS, Color("1d2b45")))
+	spot.add_child(Props.ring(GameData.MIRROR_RADIUS, 0.1, Color("8fd8ff")))
+	_mirror_label = Props.label("Espejo", Vector3(0, 0.6, 0), 52, Color("c9eeff"))
+	spot.add_child(_mirror_label)
 
 
 func _build_fog() -> void:

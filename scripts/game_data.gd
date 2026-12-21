@@ -99,6 +99,32 @@ const SHOP_ZONE_OFFSET := Vector3(1.6, 0, -1.6)
 const SHOP_ZONE_RADIUS := 1.1
 const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
 
+# --- Espejo: personalizar el aspecto ----------------------------------------------
+## Te paras en el círculo y se abre el panel para cambiar pelo, ojos y boca. La cámara
+## se pone delante del personaje (en la dirección MIRROR_CAMERA_DIR desde el círculo).
+const MIRROR_POS := Vector3(4.8, 0, 1.2)
+const MIRROR_RADIUS := 1.0
+const MIRROR_CAMERA_DIR := Vector3(-1.0, 0.0, 0.35)
+const MIRROR_CAMERA_DISTANCE := 1.4
+## Colores que se pueden elegir en el espejo.
+const HAIR_COLORS := [
+	{"name": "Caoba", "color": Color(0.44, 0.17, 0.09)},
+	{"name": "Castaño", "color": Color(0.33, 0.21, 0.13)},
+	{"name": "Negro", "color": Color(0.09, 0.07, 0.07)},
+	{"name": "Rubio", "color": Color(0.86, 0.64, 0.32)},
+	{"name": "Pelirrojo", "color": Color(0.80, 0.30, 0.10)},
+	{"name": "Rosa", "color": Color(0.90, 0.46, 0.62)},
+	{"name": "Azul", "color": Color(0.26, 0.42, 0.78)},
+]
+const EYE_COLORS := [
+	{"name": "Marrón", "color": Color(0.40, 0.22, 0.10)},
+	{"name": "Avellana", "color": Color(0.55, 0.40, 0.15)},
+	{"name": "Verde", "color": Color(0.20, 0.50, 0.30)},
+	{"name": "Azul", "color": Color(0.20, 0.45, 0.80)},
+	{"name": "Gris", "color": Color(0.45, 0.50, 0.55)},
+	{"name": "Violeta", "color": Color(0.50, 0.30, 0.70)},
+]
+
 ## Zona cubierta por la Marchitez hasta completar FOG_PAD (rectángulo en x/z).
 const FOG_RECT := Rect2(-9.5, -21.5, 19.0, 12.3)
 const FOG_PAD := "purificar"

@@ -271,6 +271,23 @@ func _run() -> void:
 	await go(GameData.PLAYER_SPAWN, 0.3)
 	check(not shop.visible, "la tienda se cierra al salir")
 
+	# Espejo: se abre al entrar, cambia el aspecto al momento y se cierra al salir.
+	await go(GameData.MIRROR_POS, 0.4)
+	check(world.hud.is_style_open(), "el Espejo se abre al entrar en su círculo")
+	var hero = world.player.model()
+	var hair_before: String = hero.get_hair()
+	game.cycle_appearance("pelo", 1)
+	check(hero.get_hair() != hair_before and hero.get_hair() == game.appearance["pelo"],
+		"el Espejo cambia el peinado del personaje (%s)" % hero.get_hair())
+	game.cycle_appearance("boca", 1)
+	check(hero.get_face()["boca"] == game.appearance["boca"], "el Espejo cambia la boca")
+	var saved: Dictionary = game.to_save_dict()
+	check(saved["appearance"]["pelo"] == game.appearance["pelo"], "el aspecto se guarda en la partida")
+	game.cycle_appearance("pelo", -1)
+	game.cycle_appearance("boca", -1)
+	await go(GameData.PLAYER_SPAWN, 0.3)
+	check(not world.hud.is_style_open(), "el Espejo se cierra al salir")
+
 	game.esencia += 40.0
 	await go(GameData.PADS["invocacion"]["pos"], 2.0)
 	check(game.golem_count() == 1, "se invoca un gólem")

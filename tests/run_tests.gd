@@ -175,7 +175,10 @@ func test_save_roundtrip() -> void:
 	g.pads_done["invocacion"] = 2
 	g.pads_paid["purificar"] = 40.0
 	g.upgrade_levels["capacidad"] = 3
+	g.cycle_appearance("pelo", 1)
+	g.cycle_appearance("color_ojos", 2)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+	data["appearance"]["boca"] = "boca_que_no_existe"
 	data["pads_done"]["circulo_que_ya_no_existe"] = 1
 	data["upgrade_levels"]["velocidad"] = 999
 	var loaded := new_game()
@@ -189,6 +192,9 @@ func test_save_roundtrip() -> void:
 	check_eq(loaded.upgrade_levels["capacidad"], 3, "se cargan las mejoras")
 	check_eq(loaded.upgrade_levels["velocidad"], GameData.UPGRADES["velocidad"]["max"], "se recortan niveles imposibles")
 	check(not loaded.pads_done.has("circulo_que_ya_no_existe"), "se ignoran claves desconocidas")
+	check_eq(loaded.appearance["pelo"], g.appearance["pelo"], "se carga el peinado")
+	check_eq(loaded.appearance["color_ojos"], g.appearance["color_ojos"], "se carga el color de ojos")
+	check_eq(loaded.appearance["boca"], loaded.default_appearance()["boca"], "un rasgo que no existe vuelve al de por defecto")
 	var old := new_game()
 	old.from_save_dict({"version": 1, "resources": {"esporas": 50}})
 	check_near(old.esencia, 0.0, "una partida de la versión 2D empieza de cero")

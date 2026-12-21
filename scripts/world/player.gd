@@ -18,6 +18,9 @@ var move_input := Vector2.ZERO
 ## Giro de la cámara (tercera persona) alrededor del eje Y: «arriba» en el joystick es
 ## alejarse de la cámara. Lo actualiza el mundo cada fotograma.
 var camera_yaw := 0.0
+## Punto hacia el que se gira el personaje cuando está quieto (null = no se gira). Lo usa
+## el Espejo para que mire a la cámara.
+var face_target: Variant = null
 
 var carry_stack: CarryStack
 var _pivot: Node3D
@@ -44,6 +47,8 @@ func _ready() -> void:
 	_hero = HeroModel.create()
 	if _hero:
 		_pivot.add_child(_hero)
+		_apply_appearance()
+		Game.appearance_changed.connect(_apply_appearance)
 	else:
 		_spirit = SpiritModel.new()
 		_pivot.add_child(_spirit)
@@ -66,6 +71,9 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target_angle, minf(1.0, delta * 14.0))
+	elif face_target != null:
+		var to: Vector3 = face_target - global_position
+		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * 6.0))
 	_animate(delta, velocity.length() / maxf(Game.player_speed(), 0.01))
 	# La pila de esporas sube y baja con el cuerpo (al saltar, sobre todo).
 	if _hero:
@@ -108,6 +116,21 @@ func react_celebrate() -> void:
 		_hero.play_celebrate()
 	else:
 		_spirit.play_celebrate()
+
+
+## Pone el pelo, los ojos y la boca elegidos en el Espejo (Game.appearance).
+func _apply_appearance() -> void:
+	var look := Game.appearance
+	if look.get("pelo", "") != _hero.get_hair():
+		_hero.set_hair(look.get("pelo", HeroModel.DEFAULT_HAIR))
+	_hero.set_hair_color(Game.appearance_color("color_pelo"))
+	_hero.set_face({"ojos": look.get("ojos", "redondos"), "color_ojos": Game.appearance_color("color_ojos"),
+		"boca": look.get("boca", "sonrisa")})
+
+
+## Centro de la cara en el mundo (para que la cámara del Espejo la encuadre).
+func face_position() -> Vector3:
+	return _hero.face_center() if _hero else global_position + Vector3(0, 1.2, 0)
 
 
 ## Modelo en uso: HeroModel o SpiritModel.

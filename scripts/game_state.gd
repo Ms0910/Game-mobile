@@ -4,6 +4,7 @@ extends Node
 ## así que se puede probar sin pantalla.
 
 signal pad_completed(pad_id: String)
+signal appearance_changed
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 2
@@ -25,6 +26,10 @@ var pads_done: Dictionary = {}
 var upgrade_levels: Dictionary = {}
 var total_esencia := 0.0
 var total_harvested := 0
+## Aspecto del protagonista (se cambia en el Espejo). Claves de APPEARANCE_KEYS; los
+## colores van en hexadecimal.
+var appearance: Dictionary = {}
+const APPEARANCE_KEYS := ["pelo", "color_pelo", "ojos", "color_ojos", "boca"]
 
 ## Resumen del último progreso offline, para que la interfaz lo muestre una vez.
 var pending_offline_report: Dictionary = {}
@@ -75,6 +80,7 @@ func reset_state() -> void:
 	total_esencia = 0.0
 	total_harvested = 0
 	pending_offline_report = {}
+	appearance = default_appearance()
 
 
 # --- Estadísticas derivadas de las mejoras ------------------------------------
@@ -302,6 +308,59 @@ func take_offline_report() -> Dictionary:
 	return report
 
 
+# --- Aspecto del protagonista (Espejo) ----------------------------------------
+
+func default_appearance() -> Dictionary:
+	return {
+		"pelo": HeroModel.DEFAULT_HAIR,
+		"color_pelo": (GameData.HAIR_COLORS[0]["color"] as Color).to_html(false),
+		"ojos": HeroModel.DEFAULT_FACE["ojos"],
+		"color_ojos": (GameData.EYE_COLORS[0]["color"] as Color).to_html(false),
+		"boca": HeroModel.DEFAULT_FACE["boca"],
+	}
+
+
+## Valores que puede tomar cada clave del aspecto, en el orden en que se recorren.
+func appearance_options(key: String) -> Array:
+	match key:
+		"pelo":
+			return HeroModel.hair_names()
+		"ojos":
+			return HeroModel.EYE_STYLES
+		"boca":
+			return HeroModel.MOUTH_STYLES
+		"color_pelo":
+			return GameData.HAIR_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
+		"color_ojos":
+			return GameData.EYE_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
+	return []
+
+
+## Pasa al valor siguiente (step = 1) o anterior (step = -1) de una clave del aspecto.
+func cycle_appearance(key: String, step: int) -> void:
+	var options := appearance_options(key)
+	if options.is_empty():
+		return
+	var index := options.find(appearance.get(key, ""))
+	appearance[key] = options[wrapi(index + step, 0, options.size())]
+	appearance_changed.emit()
+	save_game()
+
+
+## Nombre para enseñar del valor actual de una clave («Ondulado», «Caoba»…).
+func appearance_label(key: String) -> String:
+	var value: String = appearance.get(key, "")
+	var presets: Array = GameData.HAIR_COLORS if key == "color_pelo" else (GameData.EYE_COLORS if key == "color_ojos" else [])
+	for preset in presets:
+		if (preset["color"] as Color).to_html(false) == value:
+			return preset["name"]
+	return value.capitalize()
+
+
+func appearance_color(key: String) -> Color:
+	return Color.html(appearance.get(key, "ffffff"))
+
+
 # --- Guardado ---------------------------------------------------------------
 
 func to_save_dict() -> Dictionary:
@@ -317,6 +376,7 @@ func to_save_dict() -> Dictionary:
 		"upgrade_levels": upgrade_levels,
 		"total_esencia": total_esencia,
 		"total_harvested": total_harvested,
+		"appearance": appearance,
 	}
 
 
@@ -342,6 +402,11 @@ func from_save_dict(data: Dictionary) -> void:
 	for id in pads_done:
 		var def: Dictionary = GameData.PADS[id]
 		pads_done[id] = clampi(pads_done[id], 0, def.get("max", 1) if def.get("repeatable", false) else 1)
+	var saved_look: Variant = data.get("appearance", {})
+	if typeof(saved_look) == TYPE_DICTIONARY:
+		for key in APPEARANCE_KEYS:
+			if saved_look.has(key) and appearance_options(key).has(saved_look[key]):
+				appearance[key] = saved_look[key]
 
 
 func _load_items(target: Array[int], source: Variant) -> void:

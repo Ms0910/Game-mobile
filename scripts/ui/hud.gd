@@ -28,6 +28,9 @@ var _shop_panel: PanelContainer
 var _shop_list: VBoxContainer
 var _shop_rows: Array[Callable] = []
 var _shop_key := ""
+## Panel del Espejo: cambia pelo, ojos y boca.
+var _style_panel: PanelContainer
+var _style_rows: Array[Callable] = []
 var _menu_panel: PanelContainer
 var _menu_stats: Label
 var _reset_button: Button
@@ -93,10 +96,11 @@ func _ready() -> void:
 	column.add_child(_hint_label)
 
 	_build_shop(column)
+	_build_style(column)
 	_build_menu()
 	_build_popup()
 
-	joystick.blockers = [_shop_panel, _menu_panel, _menu_button, _popup_overlay]
+	joystick.blockers = [_shop_panel, _style_panel, _menu_panel, _menu_button, _popup_overlay]
 	camera_drag.blockers = joystick.blockers
 	_apply_layout()
 	_root.get_viewport().size_changed.connect(_on_resized)
@@ -117,22 +121,24 @@ func _apply_layout() -> void:
 			spacer.visible = wide
 		_esencia_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_EXPAND_FILL
 		_esencia_panel.custom_minimum_size.x = 360.0 if wide else 0.0
-		if wide:
-			_shop_panel.reparent(_root, false)
-			# Debajo del menú y del aviso, que se dibujan encima.
-			_root.move_child(_shop_panel, _margin.get_index() + 1)
-			_shop_panel.custom_minimum_size = Vector2(SHOP_WIDTH_WIDE, 0)
-			_shop_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		else:
-			_shop_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-			_shop_panel.reparent(_column, false)
-			_shop_panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
+		for panel: PanelContainer in [_shop_panel, _style_panel]:
+			if wide:
+				panel.reparent(_root, false)
+				# Debajo del menú y del aviso, que se dibujan encima.
+				_root.move_child(panel, _margin.get_index() + 1)
+				panel.custom_minimum_size = Vector2(SHOP_WIDTH_WIDE, 0)
+				panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			else:
+				panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+				panel.reparent(_column, false)
+				panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
 	if wide:
 		# A la derecha, bajo la barra superior; más baja si la ventana es pequeña.
-		_shop_panel.offset_left = -SHOP_WIDTH_WIDE - 24.0
-		_shop_panel.offset_right = -24.0
-		_shop_panel.offset_top = 120.0
-		_shop_panel.offset_bottom = 120.0 + minf(SHOP_HEIGHT_WIDE, view.y - 144.0)
+		for panel: PanelContainer in [_shop_panel, _style_panel]:
+			panel.offset_left = -SHOP_WIDTH_WIDE - 24.0
+			panel.offset_right = -24.0
+			panel.offset_top = 120.0
+			panel.offset_bottom = 120.0 + minf(SHOP_HEIGHT_WIDE, view.y - 144.0)
 
 
 func _apply_safe_area() -> void:
@@ -225,6 +231,76 @@ func _build_shop(parent: Control) -> void:
 	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
 	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(leave)
+
+
+## Panel del Espejo: una fila por rasgo con ◀ valor ▶. Cada cambio se ve al momento en
+## el personaje (Game.appearance_changed) y se guarda.
+func _build_style(parent: Control) -> void:
+	_style_panel = PanelContainer.new()
+	_style_panel.visible = false
+	_style_panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
+	parent.add_child(_style_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	_style_panel.add_child(box)
+	var title := _label("Espejo", UITheme.FONT_SIZE_BIG, UITheme.ACCENT_LIGHT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var subtitle := _label("Cambia el aspecto de tu personaje", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(subtitle)
+	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["ojos", "Ojos"],
+			["color_ojos", "Color de ojos"], ["boca", "Boca"]]:
+		var key: String = row_def[0]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		var name_label := _label(row_def[1], UITheme.FONT_SIZE, UITheme.TEXT)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var prev := _arrow_button("◀")
+		row.add_child(prev)
+		var swatch := ColorRect.new()
+		swatch.custom_minimum_size = Vector2(26, 26)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		swatch.visible = key.begins_with("color_")
+		row.add_child(swatch)
+		var value := _label("", UITheme.FONT_SIZE, UITheme.GLOW)
+		value.custom_minimum_size = Vector2(170, 0)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(value)
+		var next := _arrow_button("▶")
+		row.add_child(next)
+		var refresh := func():
+			value.text = Game.appearance_label(key)
+			swatch.color = Game.appearance_color(key) if swatch.visible else Color.TRANSPARENT
+		prev.pressed.connect(func():
+			Game.cycle_appearance(key, -1)
+			refresh.call())
+		next.pressed.connect(func():
+			Game.cycle_appearance(key, 1)
+			refresh.call())
+		_style_rows.append(refresh)
+	Game.appearance_changed.connect(func():
+		for refresh_row in _style_rows:
+			refresh_row.call())
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(spacer)
+	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
+	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(leave)
+
+
+func _arrow_button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	# Sin foco: si no, Espacio (saltar) volvería a pulsarlo.
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(72, 64)
+	return button
 
 
 ## Hueco que centra la esencia en pantallas anchas (oculto en vertical).
@@ -364,9 +440,27 @@ func set_shop_open(open: bool) -> void:
 		_refresh_shop()
 
 
+func set_style_open(open: bool) -> void:
+	if open == _style_panel.visible:
+		return
+	_style_panel.visible = open
+	if open:
+		for row in _style_rows:
+			row.call()
+
+
+func is_style_open() -> bool:
+	return _style_panel.visible
+
+
+## true si en la disposición actual los paneles salen a la derecha (pantalla ancha).
+func is_wide() -> bool:
+	return _wide
+
+
 func set_hint(text: String) -> void:
 	_hint_label.text = text
-	_hint_label.visible = text != "" and not _shop_panel.visible
+	_hint_label.visible = text != "" and not _shop_panel.visible and not _style_panel.visible
 
 
 func toast(text: String) -> void:

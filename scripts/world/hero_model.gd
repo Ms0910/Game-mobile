@@ -141,6 +141,7 @@ var _head: BoneAttachment3D
 ## Paso de las coordenadas del OBJ en T-pose (las del pelo y la cara) a la cabeza.
 var _head_offset := Transform3D.IDENTITY
 var _hair: Node3D
+var _hair_name := ""
 var _hair_material: StandardMaterial3D
 var _face_material: ShaderMaterial
 ## Narices por estilo.
@@ -341,6 +342,7 @@ func set_hair(hair_name: String) -> bool:
 	if _hair:
 		_hair.queue_free()
 		_hair = null
+	_hair_name = ""
 	if hair_name == "":
 		return true
 	var path: String = HAIRS[CURRENT].get(hair_name, "")
@@ -349,11 +351,27 @@ func set_hair(hair_name: String) -> bool:
 		push_warning("No existe el peinado «%s»." % hair_name)
 		return false
 	_hair = scene.instantiate() as Node3D
+	_hair_name = hair_name
 	_hair.transform = _head_offset
 	_head.add_child(_hair)
 	for node in _hair.find_children("*", "MeshInstance3D", true, false):
 		(node as MeshInstance3D).material_override = _hair_material
 	return true
+
+
+## Peinado puesto ("" si no hay).
+func get_hair() -> String:
+	return _hair_name
+
+
+## Centro de la cara en el mundo (o la altura de la cabeza si no hay cara).
+func face_center() -> Vector3:
+	if _face_material != null and _head != null:
+		for node in _head.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.material_override == _face_material:
+				return (mi.global_transform * mi.get_aabb()).get_center()
+	return global_position + global_basis.y * STACK_HEIGHT * 0.85
 
 
 ## Color del pelo; las cejas lo siguen, un poco más oscuras.
