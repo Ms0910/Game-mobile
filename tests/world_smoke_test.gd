@@ -34,26 +34,33 @@ func go(pos: Vector3, seconds: float) -> void:
 	await wait(seconds)
 
 
+## Punto de la ventana (en fracciones de su tamaño). Los toques van en píxeles de la
+## ventana, que Godot escala a la pantalla base del proyecto.
+func screen(fx: float, fy: float) -> Vector2:
+	return Vector2(root.size) * Vector2(fx, fy)
+
+
 func test_joystick() -> void:
+	# La mitad izquierda de la pantalla es el joystick.
 	var start: Vector3 = world.player.global_position
 	var touch := InputEventScreenTouch.new()
 	touch.index = 0
 	touch.pressed = true
-	touch.position = Vector2(360, 900)
+	touch.position = screen(0.25, 0.8)
 	Input.parse_input_event(touch)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 0
-	drag.position = Vector2(360, 760)
+	drag.position = screen(0.25, 0.7)
 	Input.parse_input_event(drag)
 	await wait(0.5)
 	var moved: Vector3 = world.player.global_position - start
 	# Arrastrar hacia arriba en pantalla mueve al jugador «hacia delante» según la cámara.
-	var forward := Vector3(-sin(world.CAMERA_YAW), 0, -cos(world.CAMERA_YAW))
+	var forward := Vector3(-sin(world.camera_yaw), 0, -cos(world.camera_yaw))
 	check(moved.dot(forward) > 1.0, "el joystick mueve al jugador hacia delante (%s)" % moved)
 	touch = InputEventScreenTouch.new()
 	touch.index = 0
 	touch.pressed = false
-	touch.position = Vector2(360, 760)
+	touch.position = drag.position
 	Input.parse_input_event(touch)
 	await wait(0.2)
 	check(world.hud.joystick.output == Vector2.ZERO, "al soltar el dedo el joystick vuelve a cero")
@@ -66,9 +73,43 @@ func test_keyboard() -> void:
 	await wait(0.5)
 	Input.action_release(Controls.MOVE_UP)
 	var moved: Vector3 = world.player.global_position - start
-	var forward := Vector3(-sin(world.CAMERA_YAW), 0, -cos(world.CAMERA_YAW))
+	var forward := Vector3(-sin(world.camera_yaw), 0, -cos(world.camera_yaw))
 	check(moved.dot(forward) > 1.0, "el teclado mueve al jugador hacia delante (%s)" % moved)
 	await wait(0.2)
+
+
+func test_camera() -> void:
+	# Tercera persona: la cámara va detrás del jugador, mirándolo.
+	var cam: Camera3D = world.camera
+	var player_pos: Vector3 = world.player.global_position
+	var forward := Vector3(-sin(world.camera_yaw), 0, -cos(world.camera_yaw))
+	var to_cam := cam.global_position - player_pos
+	check(to_cam.dot(forward) < -1.0 and to_cam.y > 1.0, "la cámara está detrás y por encima del jugador (%s)" % to_cam)
+	var look := -cam.global_transform.basis.z
+	check(look.dot(forward) > 0.5, "la cámara mira hacia delante (%s)" % look)
+
+	# Arrastrar en la mitad derecha de la pantalla gira la cámara, no mueve al jugador.
+	var yaw_before: float = world.camera_yaw
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.pressed = true
+	touch.position = screen(0.75, 0.5)
+	Input.parse_input_event(touch)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.relative = screen(0.08, 0.0)
+	drag.position = touch.position + drag.relative
+	Input.parse_input_event(drag)
+	await wait(0.3)
+	touch = InputEventScreenTouch.new()
+	touch.index = 0
+	touch.pressed = false
+	touch.position = drag.position
+	Input.parse_input_event(touch)
+	await wait(0.1)
+	check(absf(angle_difference(yaw_before, world.camera_yaw)) > 0.3, "arrastrar a la derecha gira la cámara (%s → %s)" % [yaw_before, world.camera_yaw])
+	check(world.player.global_position.distance_to(player_pos) < 0.1, "girar la cámara no mueve al jugador")
+	check(world.hud.joystick.output == Vector2.ZERO, "el joystick no se activa en la mitad derecha")
 
 
 func test_model() -> void:
@@ -102,6 +143,7 @@ func _run() -> void:
 	test_model()
 	await test_joystick()
 	await test_keyboard()
+	await test_camera()
 	var patch_claro: Vector3 = GameData.PATCHES["claro"]["center"]
 	var altar: Node3D = world.altar
 

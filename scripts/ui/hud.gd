@@ -13,6 +13,8 @@ const SHOP_HEIGHT_WIDE := 660.0
 const SHOP_HEIGHT_TALL := 560.0
 
 var joystick: TouchJoystick
+## Giro de la cámara con el dedo (mitad derecha), clic derecho y rueda del ratón.
+var camera_drag: CameraDrag
 
 var _root: Control
 var _margin: MarginContainer
@@ -53,6 +55,8 @@ func _ready() -> void:
 
 	joystick = TouchJoystick.new()
 	_root.add_child(joystick)
+	camera_drag = CameraDrag.new()
+	_root.add_child(camera_drag)
 
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -93,6 +97,7 @@ func _ready() -> void:
 	_build_popup()
 
 	joystick.blockers = [_shop_panel, _menu_panel, _menu_button, _popup_overlay]
+	camera_drag.blockers = joystick.blockers
 	_apply_layout()
 	_root.get_viewport().size_changed.connect(_on_resized)
 
@@ -306,8 +311,8 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	if not Controls.uses_touch():
-		version_text += "
-Esc: menú  ·  F11: pantalla completa"
+		version_text += "\nClic derecho o Q/E: girar la cámara  ·  Rueda: acercar"
+		version_text += "\nEsc: menú  ·  F11: pantalla completa"
 	var version := _label(version_text, UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT_DIM)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(version)

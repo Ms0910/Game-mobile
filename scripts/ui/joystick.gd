@@ -1,7 +1,8 @@
 class_name TouchJoystick
 extends Control
-## Joystick flotante: toca en cualquier parte de la pantalla y arrastra para moverte.
-## Con el ratón también funciona (el proyecto emula toques desde el ratón).
+## Joystick flotante: toca en la mitad izquierda de la pantalla y arrastra para moverte
+## (la mitad derecha gira la cámara, ver CameraDrag). Con el ratón también funciona
+## (el proyecto emula toques desde el ratón).
 
 const RADIUS := 110.0
 const DEADZONE := 0.12
@@ -24,7 +25,8 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		if event.pressed and _touch_index == -1 and not _is_blocked(event.position):
+		if event.pressed and _touch_index == -1 and event.position.x < get_viewport_rect().size.x * 0.5 \
+				and not _is_blocked(event.position):
 			_touch_index = event.index
 			_origin = event.position
 			_knob = event.position

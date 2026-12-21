@@ -17,7 +17,9 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 
 | | Móvil | PC |
 |---|---|---|
-| Moverse | Arrastrar el dedo | WASD, flechas, stick o cruceta del mando (o arrastrar con el ratón) |
+| Moverse | Arrastrar el dedo en la mitad izquierda | WASD, flechas, stick izquierdo o cruceta del mando (o arrastrar con el ratón en la mitad izquierda) |
+| Girar la cámara | Arrastrar el dedo en la mitad derecha | Clic derecho y arrastrar, Q/E (R/F para inclinar) o stick derecho |
+| Acercar / alejar | — | Rueda del ratón |
 | Menú | Botón ≡ | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | — | **F11** o **Alt+Intro** |
 
@@ -66,5 +68,5 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/world/amanita_model.gd`. El modelo anterior de Blender sigue en `art/amanita/`;
   ver [docs/arte/README.md](docs/arte/README.md)
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
-- **Cámara y luz:** constantes al principio de `scripts/world/world.gd`
+- **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

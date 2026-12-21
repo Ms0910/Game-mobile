@@ -2,17 +2,41 @@ extends Node3D
 ## Mundo 3D: construye el bosque, conecta jugador, gólems, parcelas, altar y círculos,
 ## y gestiona las interacciones (cosechar, entregar, recoger y pagar).
 
-const CAMERA_YAW := 0.62  # radianes: vista diagonal tipo isométrica
-const CAMERA_PITCH := 0.76
-const CAMERA_DISTANCE := 13.5
+# --- Cámara en tercera persona -------------------------------------------------
+# Va detrás del personaje, mirándolo desde algo más arriba. Nunca sale del mapa (ni
+# se mete entre los árboles o en la niebla): si detrás no hay sitio, sube en vez de
+# acercarse, así no acaba dentro del sombrero.
+# Se gira con clic derecho, Q/E o el stick derecho (PC) o arrastrando el dedo por la
+# mitad derecha de la pantalla (móvil); la rueda del ratón acerca y aleja.
+
+## Giro inicial alrededor del eje Y: 0 mira hacia el norte, por el camino del bosque.
+const CAMERA_START_YAW := 0.0
+## Inclinación hacia abajo (radianes) al empezar, y sus límites.
+const CAMERA_PITCH := 0.36
+const CAMERA_PITCH_MIN := 0.08
+const CAMERA_PITCH_MAX := 1.1
+## Distancia de la cámara al personaje, y sus límites con la rueda del ratón.
+const CAMERA_DISTANCE := 5.5
+const CAMERA_DISTANCE_MIN := 3.0
+const CAMERA_DISTANCE_MAX := 9.0
+## Altura del punto alrededor del que gira la cámara (hombros del personaje).
+const CAMERA_PIVOT_HEIGHT := 1.5
+## La cámara mira algo por encima del personaje: así queda en la parte baja de la
+## pantalla y se ve más camino por delante.
+const CAMERA_LOOK_ABOVE := 0.7
+## Distancia mínima en planta cuando la cámara está pegada al borde del mapa.
+const CAMERA_MIN_HORIZONTAL := 0.8
+## Margen de la cámara con el borde del mapa (donde empiezan los árboles).
+const CAMERA_EDGE_MARGIN := 0.4
+## Velocidad de giro con teclado o mando (radianes por segundo).
+const CAMERA_TURN_SPEED := 2.6
 ## Ángulo de visión horizontal en pantallas verticales (móvil).
-const CAMERA_FOV := 44.0
-## Ángulo de visión vertical en pantallas horizontales (PC): con el horizontal fijo
-## se vería muy poco hacia delante en una pantalla ancha.
-const CAMERA_FOV_WIDE := 50.0
+const CAMERA_FOV := 62.0
+## Ángulo de visión vertical en pantallas horizontales (PC).
+const CAMERA_FOV_WIDE := 55.0
 const FLY_TIME := 0.28
-## La cámara mira un poco por delante del jugador para ver más del camino.
-const CAMERA_LOOK_AHEAD := 1.8
+## Color de la niebla lejana y del horizonte (azul de noche).
+const FOG_COLOR := Color("40506f")
 
 var player: Player
 var altar: Altar
@@ -21,6 +45,10 @@ var pads: Dictionary = {}
 var golems: Array[Golem] = []
 var hud: Hud
 var camera: Camera3D
+## Giro de la cámara alrededor del eje Y; «adelante» en el joystick es hacia donde mira.
+var camera_yaw := CAMERA_START_YAW
+var camera_pitch := CAMERA_PITCH
+var camera_distance := CAMERA_DISTANCE
 
 var _fog_root: Node3D
 var _fog_wall: StaticBody3D
@@ -51,16 +79,16 @@ func _ready() -> void:
 
 	player = Player.new()
 	player.position = GameData.PLAYER_SPAWN
-	player.camera_yaw = CAMERA_YAW
+	player.camera_yaw = camera_yaw
 	add_child(player)
-
-	camera = Camera3D.new()
-	add_child(camera)
-	_update_camera(1.0)
 
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_requested.connect(_on_reset_requested)
+
+	camera = Camera3D.new()
+	add_child(camera)
+	_update_camera(1.0)
 
 	Game.pad_completed.connect(_on_pad_completed)
 	_sync_world(false)
@@ -103,13 +131,48 @@ func _update_camera(delta: float) -> void:
 	else:
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
 		camera.fov = CAMERA_FOV
-	var horizontal := CAMERA_DISTANCE * cos(CAMERA_PITCH)
-	var offset := Vector3(sin(CAMERA_YAW) * horizontal, CAMERA_DISTANCE * sin(CAMERA_PITCH), cos(CAMERA_YAW) * horizontal)
-	var ahead := Vector3(-sin(CAMERA_YAW), 0, -cos(CAMERA_YAW)) * CAMERA_LOOK_AHEAD
-	var focus := player.global_position + ahead + Vector3(0, 0.5, 0)
-	var target := focus + offset
-	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 6.0))
-	camera.look_at(camera.global_position - offset, Vector3.UP)
+
+	# Giro: arrastre (dedo o clic derecho), teclas Q/E y stick derecho del mando.
+	if not hud.is_blocking_input():
+		var drag := hud.camera_drag.take_rotation()
+		var turn := Controls.camera_vector() * CAMERA_TURN_SPEED * delta
+		camera_yaw = wrapf(camera_yaw - drag.x - turn.x, -PI, PI)
+		camera_pitch = clampf(camera_pitch + drag.y + turn.y, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX)
+		camera_distance = clampf(camera_distance + hud.camera_drag.take_zoom(), CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX)
+	player.camera_yaw = camera_yaw
+
+	# Detrás del personaje (hacia +Z del giro) y por encima, según la inclinación.
+	var pivot := player.global_position + Vector3(0, CAMERA_PIVOT_HEIGHT, 0)
+	var back := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
+	var horizontal := camera_distance * cos(camera_pitch)
+	var height := camera_distance * sin(camera_pitch)
+	var room := _camera_room(pivot, back)
+	if horizontal > room:
+		# Sin sitio detrás: se sube manteniendo la distancia, en vez de acercarse.
+		horizontal = maxf(room, CAMERA_MIN_HORIZONTAL)
+		height = sqrt(maxf(camera_distance * camera_distance - horizontal * horizontal, 0.0))
+	var target := pivot + back * horizontal + Vector3(0, height, 0)
+	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 12.0))
+	camera.look_at(pivot + Vector3(0, CAMERA_LOOK_ABOVE, 0), Vector3.UP)
+
+
+## Distancia en planta que cabe desde `from` en la dirección `dir` sin salir del
+## mapa: dentro del borde de árboles y, mientras no se purifique, fuera de la niebla.
+func _camera_room(from: Vector3, dir: Vector3) -> float:
+	var area := GameData.BOUNDS.grow(-CAMERA_EDGE_MARGIN)
+	if _fog_wall != null:
+		var fog_edge := GameData.FOG_RECT.end.y + CAMERA_EDGE_MARGIN + 0.3
+		area = Rect2(area.position.x, fog_edge, area.size.x, area.end.y - fog_edge)
+	var room := INF
+	if dir.x > 0.001:
+		room = minf(room, (area.end.x - from.x) / dir.x)
+	elif dir.x < -0.001:
+		room = minf(room, (area.position.x - from.x) / dir.x)
+	if dir.z > 0.001:
+		room = minf(room, (area.end.y - from.z) / dir.z)
+	elif dir.z < -0.001:
+		room = minf(room, (area.position.y - from.z) / dir.z)
+	return maxf(room, 0.0)
 
 
 # --- Interacciones ------------------------------------------------------------
@@ -182,9 +245,9 @@ func _update_hint() -> void:
 	var text := ""
 	if not _has_moved:
 		if Controls.uses_touch():
-			text = "Arrastra el dedo por la pantalla para moverte"
+			text = "Arrastra a la izquierda para moverte y a la derecha para girar la cámara"
 		else:
-			text = "Muévete con WASD, las flechas o el mando (o arrastra con el ratón)"
+			text = "Muévete con WASD o las flechas · gira la cámara con clic derecho o Q/E"
 	elif Game.pads_done["herbolaria"] == 0:
 		if Game.altar_pile >= 1.0:
 			text = "Recoge la esencia del círculo violeta junto al altar"
@@ -318,8 +381,26 @@ func _on_reset_requested() -> void:
 
 func _build_environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("163628")  # verde bosque oscuro: se funde con los árboles del fondo
+	# Cielo de noche de luna: en tercera persona se ve el horizonte.
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("1d1a3f")
+	# Bajo el horizonte, el mismo color que la niebla: el suelo lejano se funde con él.
+	sky_mat.sky_horizon_color = FOG_COLOR
+	sky_mat.ground_horizon_color = FOG_COLOR
+	sky_mat.ground_bottom_color = FOG_COLOR
+	sky_mat.sun_angle_max = 6.0
+	sky_mat.sun_curve = 0.3
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	# Niebla solo a lo lejos: tapa el borde del suelo y funde el bosque con el cielo.
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = FOG_COLOR
+	env.fog_depth_begin = 16.0
+	env.fog_depth_end = 42.0
+	env.fog_sky_affect = 0.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("7d74b8")
 	env.ambient_light_energy = 0.5
@@ -342,7 +423,8 @@ func _build_environment() -> void:
 
 func _build_ground() -> void:
 	var ground := PlaneMesh.new()
-	ground.size = Vector2(80, 80)
+	# Grande para que llegue al horizonte: la niebla lejana tapa dónde acaba.
+	ground.size = Vector2(400, 400)
 	add_child(Props.mesh_node(ground, Props.mat(Color("23502f")), Vector3(0, 0, -6)))
 	# Claro central más claro.
 	var clearing := Props.disc(9.0, Color("3f7a3e"), 0.005)

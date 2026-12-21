@@ -12,20 +12,17 @@ const WORLD_SCALE := 1.45
 ## Suma de niveles de mejora para pasar a la apariencia «Mejorado» y «Avanzado».
 const LEVEL_2_UPGRADES := 6
 const LEVEL_3_UPGRADES := 18
-## Segundos quieto antes de girarse a mirar a la cámara.
-const FACE_CAMERA_AFTER := 0.8
-
 ## Dirección de entrada en pantalla (x derecha, y abajo), de longitud 0..1. La pone
 ## el mundo cada fotograma, desde el joystick táctil o el teclado/mando.
 var move_input := Vector2.ZERO
-## Giro de la cámara alrededor del eje Y, para que «arriba» en pantalla sea «adelante».
+## Giro de la cámara (tercera persona) alrededor del eje Y: «arriba» en el joystick es
+## alejarse de la cámara. Lo actualiza el mundo cada fotograma.
 var camera_yaw := 0.0
 
 var carry_stack: CarryStack
 var _pivot: Node3D
 var _amanita: AmanitaModel
 var _spirit: SpiritModel
-var _idle_time := 0.0
 
 
 func _ready() -> void:
@@ -41,7 +38,7 @@ func _ready() -> void:
 
 	_pivot = Node3D.new()
 	_pivot.scale = Vector3.ONE * WORLD_SCALE
-	_pivot.rotation.y = camera_yaw + PI  # empieza mirando a la cámara (el modelo mira a -z)
+	_pivot.rotation.y = camera_yaw  # empieza de espaldas a la cámara (el modelo mira a -z)
 	add_child(_pivot)
 	_amanita = AmanitaModel.create()
 	if _amanita:
@@ -66,14 +63,8 @@ func _physics_process(delta: float) -> void:
 	position.y = 0.0
 
 	if direction.length() > 0.05:
-		_idle_time = 0.0
 		var target_angle := atan2(-direction.x, -direction.z)
 		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target_angle, minf(1.0, delta * 14.0))
-	else:
-		# Quieto un momento: se gira para mirar a la cámara.
-		_idle_time += delta
-		if _idle_time > FACE_CAMERA_AFTER:
-			_pivot.rotation.y = lerp_angle(_pivot.rotation.y, camera_yaw + PI, minf(1.0, delta * 4.0))
 	_animate(delta, velocity.length() / maxf(Game.player_speed(), 0.01))
 	carry_stack.sync(Game.carried)
 
