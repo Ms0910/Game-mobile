@@ -113,11 +113,13 @@ func test_camera() -> void:
 
 
 func test_model() -> void:
-	# Con el .glb en el proyecto, el protagonista es el modelo de Meshy.
-	if not AmanitaModel.is_available():
+	# Con el .glb en el proyecto, el protagonista es el modelo de Meshy elegido en HeroModel.
+	if not HeroModel.is_available():
 		return
 	var model: Node3D = world.player.model()
-	check(model is AmanitaModel, "el protagonista usa el modelo de Meshy (AmanitaModel)")
+	check(model is HeroModel, "el protagonista usa un modelo de Meshy (HeroModel)")
+	for key in HeroModel.MODELS:
+		check(ResourceLoader.exists(HeroModel.MODELS[key]), "el modelo «%s» sigue en el proyecto" % key)
 	# Solo las mallas del .glb, sin la sombra ni los adornos de progresión.
 	var glb: Node3D = model.get("_model")
 	var triangles := 0
@@ -130,7 +132,7 @@ func test_model() -> void:
 		box = mbox if box.size == Vector3.ZERO else box.merge(mbox)
 	check(triangles > 5000 and triangles < 60000, "el modelo cabe en el presupuesto de móvil (%d triángulos)" % triangles)
 	check(absf(box.position.y) < 0.05, "los pies del modelo están en el suelo (y = %s)" % box.position.y)
-	check(absf(box.size.y - AmanitaModel.HEIGHT) < 0.05, "el modelo mide HEIGHT (%s)" % box.size.y)
+	check(absf(box.size.y - HeroModel.HEIGHT) < 0.05, "el modelo mide HEIGHT (%s)" % box.size.y)
 	# Sin esqueleto, la animación procedural mueve el cuerpo entero al andar.
 	model.animate(0.1, 1.0)
 	model.animate(0.1, 1.0)

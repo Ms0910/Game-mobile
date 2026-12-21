@@ -63,10 +63,12 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 ## Dónde cambiar cosas
 
 - **Números, costes y posiciones del mapa:** `scripts/game_data.gd`
-- **Protagonista:** modelo de Meshy AI optimizado para móvil (~31k triángulos,
-  texturas de 1024 px) en `assets/models/amanita_meshy.glb`, animado por código en
-  `scripts/world/amanita_model.gd`. El modelo anterior de Blender sigue en `art/amanita/`;
-  ver [docs/arte/README.md](docs/arte/README.md)
+- **Protagonista:** modelos de Meshy AI optimizados para móvil (~30k triángulos,
+  texturas de 1024 px), animados por código en `scripts/world/hero_model.gd`. Cuál se
+  usa lo elige `CURRENT` en ese archivo: ahora `"base"` (muñeco base,
+  `assets/models/protagonista_base.glb`); `"amanita"` vuelve a Amanita
+  (`assets/models/amanita_meshy.glb`). El modelo anterior de Blender sigue en
+  `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
 - **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

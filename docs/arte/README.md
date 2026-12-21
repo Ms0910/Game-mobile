@@ -95,7 +95,7 @@ El aspecto cambia según la suma de niveles de mejora comprados en la Herbolaria
 - Entre **3.000 y 7.000 triángulos** (suficiente detalle y buen rendimiento en móvil).
 - Aplicar escala (**Ctrl + A**) con escala 1.0; origen en los pies, en el centro.
 - El personaje **mira hacia −Y en Blender** (vista frontal). Al exportar a glTF llega
-  a Godot mirando hacia **+Z**; `AmanitaModel` lo gira media vuelta para que mire
+  a Godot mirando hacia **+Z**; `HeroModel` lo gira media vuelta para que mire
   hacia −Z, que es «delante» en el juego.
 - Materiales Principled BSDF: sombrero satinado (roughness 0.46), manchas mate (0.82),
   piel (0.58), hojas (0.8), cuero (0.64), madera (0.62), oro satinado (0.4, metálico 0.85).
@@ -136,7 +136,7 @@ Al integrarlas en el juego (todavía no se ha hecho) hay que tener en cuenta:
 - Los clips animan también el hueso `Cap` (el muelle), así que la inclinación del
   sombrero hacia atrás que pone el juego para la cámara se tendría que sumar encima.
 
-Ahora mismo, `scripts/world/amanita_model.gd` mueve los huesos por código (reposo,
+Ahora mismo, `scripts/world/hero_model.gd` mueve los huesos por código (reposo,
 caminar, transportar, cosechar, entregar y celebrar), porque el .glb del juego no
 trae animaciones. También inclina el hueso `Cap` hacia atrás para que la cámara del
 juego, que mira desde arriba, vea la cara bajo el ala del sombrero.
@@ -157,9 +157,9 @@ mayúsculas o minúsculas; vale en español o en inglés):
 
 1. Guarda el archivo como **`assets/models/protagonista.glb`**.
 2. Abre el proyecto en Godot (lo importa solo).
-3. Listo: `scripts/world/player.gd` crea un `AmanitaModel`, que lo escala a la
+3. Listo: `scripts/world/player.gd` crea un `HeroModel`, que lo escala a la
    altura correcta (`HEIGHT`), lo orienta y lo anima.
 
 Si el modelo se ve demasiado grande o pequeño en el mundo, ajusta `HEIGHT` en
-`scripts/world/amanita_model.gd` o `WORLD_SCALE` en `scripts/world/player.gd`.
+`scripts/world/hero_model.gd` o `WORLD_SCALE` en `scripts/world/player.gd`.
 Los adornos de los niveles 2 y 3 van pegados al hueso `Cap` (`BoneAttachment3D`).

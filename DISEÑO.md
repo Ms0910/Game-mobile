@@ -149,7 +149,7 @@ hojas con emblema en espiral y mochila con saco enrollado.
   La V2 refina la V1 (guardada en `art/amanita/v1/`): sombrero de amanita más alto y
   orgánico, capa de hojas en tres capas, mochila de cuero redondeada y mejores acabados.
   El juego lo usa desde `assets/models/protagonista.glb`.
-- **Animaciones:** procedurales sobre los huesos (`scripts/world/amanita_model.gd`):
+- **Animaciones:** procedurales sobre los huesos (`scripts/world/hero_model.gd`):
   reposo, caminar, transportar, cosechar, entregar y celebrar, y las 3 etapas de
   progresión (Inicial, Mejorado y Avanzado) según las mejoras compradas, con los
   adornos pegados al hueso del sombrero. El sombrero se inclina un poco hacia atrás
@@ -208,7 +208,7 @@ scripts/
   world/
     world.gd               Construye el escenario y gestiona las interacciones
     player.gd              El jugador: movimiento y modelo (.glb o provisional)
-    amanita_model.gd       Protagonista de Blender (.glb): orientación, adornos y animación de huesos
+    hero_model.gd          Protagonista de Blender (.glb): orientación, adornos y animación de huesos
     spirit_model.gd        Modelo provisional del protagonista (si falta el .glb)
     golem.gd               IA de los gólems
     mushroom_patch.gd      Parcela de hongos que vuelven a crecer

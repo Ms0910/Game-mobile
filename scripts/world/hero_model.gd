@@ -1,24 +1,35 @@
-class_name AmanitaModel
+class_name HeroModel
 extends Node3D
-## Protagonista: Amanita, el Espíritu del Hongo, generado con Meshy AI y optimizado
-## para móvil (~31k triángulos, texturas de 1024 px) en
-## res://assets/models/amanita_meshy.glb.
+## Modelo del protagonista, cargado de un .glb de Meshy AI optimizado para móvil
+## (~30k triángulos, texturas de 1024 px). Cuál se usa lo dice CURRENT; los demás
+## de MODELS se quedan en el proyecto para poder volver a ellos cambiando esa línea.
 ##
-## El .glb es una sola malla sin esqueleto ni animaciones, así que el cuerpo entero
+## Los .glb son una sola malla sin esqueleto ni animaciones, así que el cuerpo entero
 ## se anima por código (rebote al andar, contoneo, reverencia al entregar,
 ## aplastamiento al cosechar y salto con giro al celebrar), con la misma interfaz
 ## que SpiritModel (set_level, animate, play_pickup, play_deliver, play_celebrate).
-## Si una versión futura del .glb trae animaciones (por ejemplo, con «Rig & Animate»
+## Si un .glb trae animaciones (por ejemplo, riggeado en Mixamo o con «Rig & Animate»
 ## de Meshy) cuyos nombres encajan con ANIM_NAMES, se reproducen esas en su lugar.
 ##
 ## Ejes: dentro del .glb «delante» es +Z; este nodo lo gira media vuelta para que
 ## mire a -Z, como SpiritModel y el resto del juego.
 
-const MODEL_PATH := "res://assets/models/amanita_meshy.glb"
+## Modelos disponibles para el protagonista.
+const MODELS := {
+	## Muñeco base (Meshy «Character Turnaround Study»), pensado para riggear.
+	"base": "res://assets/models/protagonista_base.glb",
+	## Amanita, el Espíritu del Hongo.
+	"amanita": "res://assets/models/amanita_meshy.glb",
+}
+## Modelo en uso. Para volver a Amanita: "amanita".
+const CURRENT := "base"
+const MODEL_PATH: String = MODELS[CURRENT]
 ## Altura en el juego antes de la escala del jugador.
 const HEIGHT := 1.2
-## Altura donde empieza la pila de esporas (encima del sombrero).
+## Altura donde empieza la pila de esporas (encima de la cabeza o el sombrero).
 const STACK_HEIGHT := HEIGHT * 1.08
+## Fracción de la altura a partir de la que se mide la cabeza o el sombrero.
+const TOP_PART := 0.6
 ## Los adornos de progresión se diseñaron para un modelo de 1 m mostrado a 1.2 m.
 const DECO_SCALE := HEIGHT
 
@@ -63,14 +74,14 @@ static func is_available() -> bool:
 
 
 ## Crea el modelo; devuelve null si el .glb no existe o no se puede cargar.
-static func create() -> AmanitaModel:
+static func create() -> HeroModel:
 	if not is_available():
 		return null
 	var scene := load(MODEL_PATH) as PackedScene
 	if scene == null:
 		push_warning("No se pudo cargar %s; se usa el modelo provisional." % MODEL_PATH)
 		return null
-	var model := AmanitaModel.new()
+	var model := HeroModel.new()
 	model._build(scene.instantiate() as Node3D)
 	return model
 
@@ -88,9 +99,9 @@ func _build(glb: Node3D) -> void:
 	var center := aabb.get_center()
 	_model.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * s), Vector3.ZERO)
 	_model.position = -(_model.transform.basis * Vector3(center.x, aabb.position.y, center.z))
-	_cap_radius = maxf(aabb.size.x, aabb.size.z) * 0.5 * s
 
 	_collect_points()
+	_cap_radius = _top_radius()
 	_build_decorations()
 
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -99,6 +110,16 @@ func _build(glb: Node3D) -> void:
 	if _anim:
 		_anim.animation_finished.connect(func(_name): _anim_one_shot = "")
 	set_level(1)
+
+
+## Radio en planta de la parte alta del modelo (el sombrero de Amanita o la cabeza),
+## donde se colocan los adornos. No vale el ancho total: incluiría los brazos.
+func _top_radius() -> float:
+	var radius := 0.0
+	for p in _points:
+		if p.y > HEIGHT * TOP_PART:
+			radius = maxf(radius, Vector2(p.x, p.z).length())
+	return radius if radius > 0.01 else HEIGHT * 0.3
 
 
 ## Caja que envuelve todas las mallas, en el espacio de `root` (sin estar en el árbol).

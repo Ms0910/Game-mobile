@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## El Espíritu del Hongo. Se mueve con el joystick táctil o, en PC, con WASD, las
 ## flechas o un mando (ver Controls).
 ##
-## Modelo: AmanitaModel (el .glb de Meshy, assets/models/amanita_meshy.glb) si está
+## Modelo: HeroModel (el .glb de Meshy elegido en HeroModel.CURRENT) si está
 ## en el proyecto; si no, SpiritModel, la versión provisional hecha con formas simples.
 
 ## Escala en el mundo: el protagonista se ve algo más grande que los gólems.
@@ -21,7 +21,7 @@ var camera_yaw := 0.0
 
 var carry_stack: CarryStack
 var _pivot: Node3D
-var _amanita: AmanitaModel
+var _hero: HeroModel
 var _spirit: SpiritModel
 
 
@@ -40,15 +40,15 @@ func _ready() -> void:
 	_pivot.scale = Vector3.ONE * WORLD_SCALE
 	_pivot.rotation.y = camera_yaw  # empieza de espaldas a la cámara (el modelo mira a -z)
 	add_child(_pivot)
-	_amanita = AmanitaModel.create()
-	if _amanita:
-		_pivot.add_child(_amanita)
+	_hero = HeroModel.create()
+	if _hero:
+		_pivot.add_child(_hero)
 	else:
 		_spirit = SpiritModel.new()
 		_pivot.add_child(_spirit)
 
 	carry_stack = CarryStack.new()
-	var stack_height := AmanitaModel.STACK_HEIGHT if _amanita else SpiritModel.STACK_HEIGHT
+	var stack_height := HeroModel.STACK_HEIGHT if _hero else SpiritModel.STACK_HEIGHT
 	carry_stack.position = Vector3(0, stack_height * WORLD_SCALE, 0)
 	add_child(carry_stack)
 
@@ -76,29 +76,29 @@ func is_moving() -> bool:
 # --- Reacciones (las llama el mundo) --------------------------------------------
 
 func react_pickup() -> void:
-	if _amanita:
-		_amanita.play_pickup()
+	if _hero:
+		_hero.play_pickup()
 	else:
 		_spirit.play_pickup()
 
 
 func react_deliver() -> void:
-	if _amanita:
-		_amanita.play_deliver()
+	if _hero:
+		_hero.play_deliver()
 	else:
 		_spirit.play_deliver()
 
 
 func react_celebrate() -> void:
-	if _amanita:
-		_amanita.play_celebrate()
+	if _hero:
+		_hero.play_celebrate()
 	else:
 		_spirit.play_celebrate()
 
 
-## Modelo en uso: AmanitaModel o SpiritModel.
+## Modelo en uso: HeroModel o SpiritModel.
 func model() -> Node3D:
-	return _amanita if _amanita else _spirit
+	return _hero if _hero else _spirit
 
 
 func _animate(delta: float, speed01: float) -> void:
@@ -106,10 +106,10 @@ func _animate(delta: float, speed01: float) -> void:
 	for id in Game.upgrade_levels:
 		total_levels += Game.upgrade_levels[id]
 	var level := 3 if total_levels >= LEVEL_3_UPGRADES else (2 if total_levels >= LEVEL_2_UPGRADES else 1)
-	if _amanita:
-		_amanita.carrying = not Game.carried.is_empty()
-		_amanita.set_level(level)
-		_amanita.animate(delta, speed01)
+	if _hero:
+		_hero.carrying = not Game.carried.is_empty()
+		_hero.set_level(level)
+		_hero.animate(delta, speed01)
 	else:
 		_spirit.set_level(level)
 		_spirit.animate(delta, speed01)
