@@ -28,13 +28,14 @@ import sys
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-ARGS = sys.argv[sys.argv.index("--") + 1:]
+ALL_ARGS = sys.argv[sys.argv.index("--") + 1:]
+ARGS = [a for a in ALL_ARGS if not a.startswith("--estilo=")]
+STYLE = next((a.split("=", 1)[1] for a in ALL_ARGS if a.startswith("--estilo=")), "corto")
 OBJ_PATH = ARGS[0]
 OUT_PATH = ARGS[1]
 VIEWS = ARGS[2] if len(ARGS) > 2 else ""
 
 SEED = 7
-random.seed(SEED)
 
 # --- Medidas de la cabeza (coordenadas de Blender tras importar el OBJ: Z arriba, la
 # cara mira a -Y) ----------------------------------------------------------------------
@@ -78,6 +79,77 @@ LAYER_MAX = 0.012  # y del más cercano
 CROWN_LOCKS = 7  # mechones del remolino de la coronilla
 FILL_GAP = 0.03  # distancia a partir de la cual un trozo de casquete cuenta como hueco
 FILL_TRIES = 2500
+# Mechones largos: largo, ancho y grosor (fracción del ancho), mínimo y máximo.
+LONG_LENGTH = (0.15, 0.26)
+LONG_WIDTH = (0.065, 0.085)
+LONG_FLAT = (0.24, 0.30)
+# Volumen: cuánto se separa la masa de pelo de la cabeza arriba, y en cuánta altura sobre
+# la línea del pelo llega a ese máximo (0 = pegado a la cabeza).
+VOLUME = 0.0
+VOLUME_RAMP = 0.10
+# Ondas: cuánto se separan las puntas de la cabeza y cuánto se ondula cada mechón de lado.
+CURL_OUT = 0.0
+CURL_SIDE = 0.0
+# Mechones de punta en lo alto de la cabeza, y cuánto se levantan.
+TUFTS = 0
+TUFT_RISE = 0.0
+# Sección de los mechones: cuánto se hincha la parte de abajo (0 = plana) y cuánto se
+# afila la punta (mayor = punta más corta y redonda).
+UNDERSIDE = 0.35
+TIP_SHARPNESS = 3.0
+# Separación de los mechones cortos de la línea del pelo.
+EDGE_SPACING = 0.034
+
+# Peinados. Cada uno cambia algunos de los valores de arriba; «corto» los deja como están.
+STYLES = {
+    "corto": {},
+    # Como el de la ficha del personaje: masa con volumen, mechones gruesos que se ondulan
+    # y abren las puntas, remolinos de punta arriba y flequillo de lado sobre la frente.
+    "ondulado": {
+        "SEED": 11,
+        "LOCKS": 55,
+        "LOCK_SIDES": 6,
+        "LOCK_RINGS": 7,
+        "LONG_LENGTH": (0.17, 0.27),
+        "LONG_WIDTH": (0.100, 0.130),
+        "LONG_FLAT": (0.38, 0.46),
+        "UNDERSIDE": 0.70,
+        "TIP_SHARPNESS": 2.2,
+        "EDGE_SPACING": 0.045,
+        "VOLUME": 0.034,
+        "VOLUME_RAMP": 0.11,
+        "CURL_OUT": 0.022,
+        "CURL_SIDE": 0.016,
+        "TUFTS": 6,
+        "TUFT_RISE": 0.024,
+        "LAYER_MAX": 0.016,
+        "FILL_GAP": 0.034,
+        "HAIRLINE": [
+            (0.00, 0.800),
+            (0.55, 0.790),
+            (0.90, 0.735),
+            (1.15, 0.680),
+            (1.42, 0.712),  # encima de la oreja, más alto: la masa tiene volumen
+            (1.95, 0.705),
+            (2.35, 0.590),
+            (math.pi, 0.530),
+        ],
+        "OVERHANG": [
+            (0.00, 0.105),  # flequillo hasta cerca de las cejas
+            (0.60, 0.080),
+            (0.95, 0.040),
+            (1.15, 0.045),  # patillas
+            (1.42, 0.004),  # deja ver la oreja
+            (1.95, 0.008),
+            (2.35, 0.055),
+            (math.pi, 0.060),  # nuca
+        ],
+    },
+}
+if STYLE not in STYLES:
+    sys.exit("Peinado desconocido: %s (hay: %s)" % (STYLE, ", ".join(STYLES)))
+globals().update(STYLES[STYLE])
+random.seed(SEED)
 
 
 def interp(table, x):
@@ -101,6 +173,14 @@ def hairline_z(p):
 
 def in_head(p):
     return (p - HEAD_CENTER).length < HEAD_RADIUS and p.z > 0.45
+
+
+def volume(p):
+    """Separación extra de la masa de pelo en p: 0 en la línea del pelo, VOLUME arriba."""
+    if VOLUME <= 0.0:
+        return 0.0
+    t = min(1.0, max(0.0, (p.z - hairline_z(p) + 0.015) / VOLUME_RAMP))
+    return VOLUME * t * t * (3 - 2 * t)
 
 
 # --- Escena -----------------------------------------------------------------------------
@@ -184,7 +264,9 @@ for v in bm_hair.verts:
     t = min(1.0, dist[v] / CAP_BLEND)
     t = t * t * (3 - 2 * t)
     loc, n = surface(v.co)
-    v.co = loc + n * (CAP_LIFT_EDGE + (CAP_LIFT_IN - CAP_LIFT_EDGE) * t)
+    # Con volumen, el casquete se infla casi tanto como la masa de pelo, para que nunca se
+    # vea hueco entre los mechones.
+    v.co = loc + n * (CAP_LIFT_EDGE + (CAP_LIFT_IN - CAP_LIFT_EDGE) * t + volume(loc) * 0.85 * t)
     cap_color[v] = 0.40 + 0.10 * t
 cap_boundary = [v.co.copy() for v in bm_hair.verts if v.is_boundary]
 print("casquete: %d caras" % len(bm_hair.faces))
@@ -306,13 +388,14 @@ def layer_for(root):
     return LAYER_MIN + (LAYER_MAX - LAYER_MIN) * (1.0 - t)
 
 
-def add_lock(root, length, width, flatness, tuck, layer, jitter_amount):
+def add_lock(root, length, width, flatness, tuck, layer, jitter_amount, tuft=0.0):
     """Un mechón: tira aplanada que se afila hacia la punta. Devuelve False si no cabe.
 
     layer: altura sobre el casquete. Es la misma en todo el mechón, y es mayor cuanto más
     cerca de la coronilla nace: así, donde dos mechones se pisan, siempre va encima el que
     viene de más arriba (como las tejas) y no se atraviesan.
     tuck: 0..1, cuánto baja la punta hacia la piel (los de la línea del pelo).
+    tuft: cuánto se levanta la punta de la cabeza (mechones de punta).
     """
     raw = grow(root, length, jitter_amount)
     covered.extend(raw[1:])
@@ -321,7 +404,10 @@ def add_lock(root, length, width, flatness, tuck, layer, jitter_amount):
     pts = resample(raw, LOCK_RINGS)
     thick = width * flatness
     tint = random.uniform(0.86, 1.0)
-    rings = []
+    # Hacia qué lado se ondula este mechón.
+    wave = random.choice((-1.0, 1.0)) * random.uniform(0.6, 1.0) if CURL_SIDE > 0 else 0.0
+    centers = []
+    normals = []
     for i, p in enumerate(pts):
         s = i / (len(pts) - 1)
         loc, n = surface(p)
@@ -330,17 +416,33 @@ def add_lock(root, length, width, flatness, tuck, layer, jitter_amount):
         base = CAP_LIFT_IN * 0.55 - (CAP_LIFT_IN * 0.55 - 0.0025) * tuck * s ** 1.5
         rise = min(1.0, s / 0.25)
         rise = rise * rise * (3 - 2 * rise)
-        lift = base + layer * rise + 0.15 * below
+        lift = base + layer * rise + 0.15 * below + volume(loc)
+        # Las puntas se abren hacia fuera (ondas), salvo en la fila de la línea del pelo.
+        flare = min(1.0, max(0.0, (s - 0.45) / 0.55))
+        lift += CURL_OUT * flare * flare * (1.0 - tuck) + tuft * s ** 1.4
         if i == 0:
-            lift = CAP_LIFT_IN * 0.4  # la raíz queda dentro del casquete
-        c = loc + n * lift
-        nxt = pts[min(i + 1, len(pts) - 1)]
-        prv = pts[max(i - 1, 0)]
+            # La raíz queda dentro del casquete.
+            lift = CAP_LIFT_IN * 0.4 + volume(loc) * 0.6
+        centers.append(loc + n * lift)
+        normals.append(n)
+    # Onda de lado: el mechón se curva hacia un lado y la punta vuelve un poco.
+    if wave:
+        for i in range(1, len(centers)):
+            s = i / (len(centers) - 1)
+            t = (centers[min(i + 1, len(centers) - 1)] - centers[i - 1]).normalized()
+            side = t.cross(normals[i]).normalized()
+            centers[i] = centers[i] + side * wave * CURL_SIDE * math.sin(math.pi * s * 1.25)
+    rings = []
+    for i, c in enumerate(centers):
+        s = i / (len(centers) - 1)
+        n = normals[i]
+        nxt = centers[min(i + 1, len(centers) - 1)]
+        prv = centers[max(i - 1, 0)]
         t = (nxt - prv).normalized()
         b = t.cross(n).normalized()
         nn = b.cross(t).normalized()
         # Ancha casi todo el largo y afilada al final.
-        taper = (1.0 - s ** 3) ** 0.7 * (0.8 + 0.2 * min(1.0, s * 4.0))
+        taper = (1.0 - s ** TIP_SHARPNESS) ** 0.7 * (0.8 + 0.2 * min(1.0, s * 4.0))
         if i == len(pts) - 1:
             rings.append([bm_hair.verts.new(c)])
             continue
@@ -349,7 +451,7 @@ def add_lock(root, length, width, flatness, tuck, layer, jitter_amount):
             ang = 2 * math.pi * a / LOCK_SIDES
             up = math.sin(ang)
             # Sección como una hoja: lomo arriba, casi plana por debajo.
-            off = b * math.cos(ang) * width * 0.5 * taper + nn * up * thick * 0.5 * taper * (1.0 if up > 0 else 0.35)
+            off = b * math.cos(ang) * width * 0.5 * taper + nn * up * thick * 0.5 * taper * (1.0 if up > 0 else UNDERSIDE)
             ring.append(bm_hair.verts.new(c + off))
         rings.append(ring)
 
@@ -379,8 +481,8 @@ cap_total = sum(cap_areas)
 # Mechones largos repartidos por toda la cabeza. Cada uno, más bajo cuanto más lejos de
 # la coronilla nace.
 for root in sample_roots(LOCKS, 0.034):
-    made += add_lock(root, random.uniform(0.15, 0.26), random.uniform(0.065, 0.085),
-                     random.uniform(0.24, 0.30), 0.0, layer_for(root), 0.12)
+    made += add_lock(root, random.uniform(*LONG_LENGTH), random.uniform(*LONG_WIDTH),
+                     random.uniform(*LONG_FLAT), 0.0, layer_for(root), 0.12)
 # Remolino: mechones que nacen en la coronilla y giran tapándola (es lo que más se ve con
 # la cámara del juego, desde arriba).
 for k in range(CROWN_LOCKS):
@@ -390,9 +492,19 @@ for k in range(CROWN_LOCKS):
     root = surface(loc + Matrix.Rotation(a, 3, n) @ tangent * 0.018)[0]
     made += add_lock(root, random.uniform(0.11, 0.15), random.uniform(0.060, 0.075),
                      random.uniform(0.24, 0.30), 0.0, LAYER_MAX + 0.003, 0.05)
+# Mechones de punta en lo alto, por encima de todo (los remolinos rebeldes de la ficha).
+tufts = 0
+while tufts < TUFTS:
+    p = random_point_on(cap_list, cap_areas, cap_total)
+    if p.z < 0.84 or (p - WHORL).length > 0.20:
+        continue
+    if add_lock(p, random.uniform(0.07, 0.10), random.uniform(0.080, 0.100),
+                random.uniform(0.42, 0.50), 0.0, LAYER_MAX + 0.006, 0.20, TUFT_RISE):
+        made += 1
+    tufts += 1
 # Fila de la línea del pelo: mechones cortos, por debajo de todos, que tapan el borde del
 # casquete y bajan la punta hasta la piel: la piel pasa al pelo poco a poco, sin corte.
-for root in edge_roots(0.034, 0.035):
+for root in edge_roots(EDGE_SPACING, 0.035):
     made += add_lock(root, random.uniform(0.05, 0.08), random.uniform(0.040, 0.052),
                      random.uniform(0.20, 0.24), 1.0, LAYER_MIN * 0.5, 0.10)
 # Huecos: donde el casquete quede a la vista, otro mechón que nazca un poco más arriba.
@@ -404,8 +516,8 @@ for _ in range(FILL_TRIES):
     if any((p - q).length < FILL_GAP for q in covered):
         continue
     root = surface(p - flow(*surface(p)) * 0.035)[0]
-    if add_lock(root, random.uniform(0.10, 0.18), random.uniform(0.060, 0.080),
-                random.uniform(0.24, 0.30), 0.0, layer_for(root), 0.10):
+    if add_lock(root, random.uniform(0.10, 0.18), random.uniform(LONG_WIDTH[0] * 0.92, LONG_WIDTH[1] * 0.94),
+                random.uniform(*LONG_FLAT), 0.0, layer_for(root), 0.10):
         made += 1
         filled += 1
 print("huecos rellenados: %d" % filled)

@@ -44,6 +44,7 @@ const ANIMATIONS := {
 const HAIRS := {
 	"mixamo": {
 		"corto": "res://assets/models/pelo/pelo_corto.glb",
+		"ondulado": "res://assets/models/pelo/pelo_ondulado.glb",
 	},
 }
 ## Altura del OBJ en T-pose (art/personaje_tpose/), en metros: con ella se pasa el
@@ -52,8 +53,8 @@ const HAIR_SOURCE_HEIGHT := 1.9034
 ## Hueso del que cuelgan el peinado y la cara.
 const HEAD_BONES := ["mixamorig_Head", "Head"]
 ## Peinado y color con los que empieza el protagonista ("" = sin pelo).
-const DEFAULT_HAIR := "corto"
-const DEFAULT_HAIR_COLOR := Color(0.33, 0.21, 0.13)
+const DEFAULT_HAIR := "ondulado"
+const DEFAULT_HAIR_COLOR := Color(0.44, 0.17, 0.09)
 
 ## Cara por modelo (la genera art/cara/crear_cara.py): una lámina sobre la cara donde el
 ## shader FACE_SHADER dibuja ojos, cejas, boca y rubor, y las narices en 3D.
@@ -69,12 +70,13 @@ const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
 ## Cara con la que empieza el protagonista. set_face acepta estas mismas claves.
 const DEFAULT_FACE := {
 	"ojos": "redondos",
-	"color_ojos": Color(0.36, 0.22, 0.12),
+	"color_ojos": Color(0.40, 0.22, 0.10),
 	"tamano_ojos": 1.0,
-	"cejas": "suaves",
+	"cejas": "gruesas",
 	"boca": "sonrisa",
 	"nariz": "boton",
 	"rubor": 0.5,
+	"pecas": 0.6,
 }
 ## Duración de un parpadeo y espera entre parpadeos (mínima, máxima), en segundos.
 const BLINK_TIME := 0.14
@@ -283,6 +285,8 @@ func set_face(options: Dictionary) -> bool:
 				_face_material.set_shader_parameter("eye_size", value)
 			"rubor":
 				_face_material.set_shader_parameter("blush", value)
+			"pecas":
+				_face_material.set_shader_parameter("freckles", value)
 			_:
 				push_warning("Rasgo de la cara desconocido: «%s»." % key)
 				ok = false

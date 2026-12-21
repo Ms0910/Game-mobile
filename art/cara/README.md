@@ -3,9 +3,11 @@
 La cara tiene dos partes, las dos colgadas del hueso de la cabeza (como el pelo), así que
 siguen todas las animaciones:
 
-- **Ojos, cejas, boca y rubor:** se dibujan con un shader
-  ([`assets/shaders/cara.gdshader`](../../assets/shaders/cara.gdshader)) sobre una lámina
-  que es una copia de la cara separada 1,5 mm de la piel. No hay texturas: cada rasgo es una
+- **Ojos, cejas, boca, pecas y rubor:** se dibujan con un shader, al estilo de la ficha del
+  personaje (ojos grandes con blanco a los lados, iris que se aclara hacia abajo, pestañas
+  gruesas con la punta hacia fuera y dos brillos; cejas gruesas; sonrisa con hoyuelos).
+  El shader ([`assets/shaders/cara.gdshader`](../../assets/shaders/cara.gdshader)) los
+  pinta sobre una lámina que es una copia de la cara separada 1,5 mm de la piel. No hay texturas: cada rasgo es una
   forma con borde suavizado, nítida a cualquier tamaño. Cambiarlos es cambiar parámetros.
 - **Nariz:** pequeña y en 3D, medio hundida en la piel. Usa el mismo material que el
   cuerpo, así que sale del mismo color de piel.
@@ -23,10 +25,11 @@ siguen todas las animaciones:
 | `ojos` | `redondos`, `almendrados`, `grandes`, `felices` |
 | `color_ojos` | cualquier `Color` |
 | `tamano_ojos` | 1.0 = normal (0,8–1,2 queda bien) |
-| `cejas` | `suaves`, `gruesas`, `ninguna` (su color sigue al del pelo) |
+| `cejas` | `suaves`, `gruesas` (por defecto), `ninguna` (su color sigue al del pelo) |
 | `boca` | `sonrisa`, `abierta`, `neutra`, `sorpresa`, `gato` |
 | `nariz` | `boton`, `respingona`, `ancha`, `ninguna` |
 | `rubor` | 0 a 1 |
+| `pecas` | 0 a 1 (0,6 por defecto) |
 
 ```gdscript
 hero.set_face({"ojos": "almendrados", "color_ojos": Color(0.2, 0.5, 0.3), "boca": "abierta"})
