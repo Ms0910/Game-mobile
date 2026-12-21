@@ -1,8 +1,8 @@
 class_name TouchJoystick
 extends Control
 ## Joystick flotante: toca en la mitad izquierda de la pantalla y arrastra para moverte
-## (la mitad derecha gira la cámara, ver CameraDrag). Con el ratón también funciona
-## (el proyecto emula toques desde el ratón).
+## (la mitad derecha gira la cámara, ver CameraDrag). Solo con el dedo: en PC no se
+## emulan toques con el ratón, así que el clic izquierdo no lo activa.
 
 const RADIUS := 110.0
 const DEADZONE := 0.12

@@ -5,13 +5,13 @@ extends Node3D
 ## en el proyecto para poder volver a ellos cambiando esa línea.
 ##
 ## Animación, con la misma interfaz que SpiritModel (set_level, animate, play_pickup,
-## play_deliver, play_celebrate):
+## play_deliver, play_celebrate) más play_jump:
 ## - Si el modelo tiene esqueleto y animaciones (las de ANIMATIONS, o clips dentro del
 ##   archivo cuyos nombres encajan con ANIM_NAMES), se reproducen esas: reposo,
-##   caminar, correr y saltar al celebrar.
+##   caminar, correr y saltar.
 ## - Lo que no tenga clip se anima por código moviendo el cuerpo entero: rebote al
-##   andar, contoneo, reverencia al entregar, aplastamiento al cosechar y salto con
-##   giro al celebrar. Los modelos sin esqueleto (los .glb) usan solo esto.
+##   andar, contoneo, reverencia al entregar, aplastamiento al cosechar, salto y salto
+##   con giro al celebrar. Los modelos sin esqueleto (los .glb) usan solo esto.
 ##
 ## Ejes: dentro del modelo «delante» es +Z; este nodo lo gira media vuelta para que
 ## mire a -Z, como SpiritModel y el resto del juego.
@@ -35,7 +35,7 @@ const ANIMATIONS := {
 		"idle": "res://assets/models/personaje/idle.fbx",
 		"walk": "res://assets/models/personaje/walking.fbx",
 		"run": "res://assets/models/personaje/run.fbx",
-		"celebrate": "res://assets/models/personaje/jump.fbx",
+		"jump": "res://assets/models/personaje/jump.fbx",
 	},
 }
 ## Papeles que se repiten en bucle (el resto se reproduce una vez).
@@ -43,19 +43,26 @@ const LOOPING := ["idle", "walk", "run", "carry"]
 ## Hueso de la cadera: se le quita el avance horizontal de las animaciones, porque
 ## quien mueve al personaje es el juego (si no, avanzaría y volvería a saltos).
 const HIP_BONES := ["mixamorig_Hips", "Hips"]
-## Hueso de la cabeza: los adornos de nivel lo siguen al animarse.
-const HEAD_BONES := ["mixamorig_Head", "Head"]
 ## A partir de esta fracción de la velocidad máxima se corre en vez de caminar.
 const RUN_FROM := 0.6
 ## Altura en el juego antes de la escala del jugador.
 const HEIGHT := 1.2
-## Altura donde empieza la pila de esporas (encima de la cabeza o el sombrero).
+## Altura donde empieza la pila de esporas (encima de la cabeza).
 const STACK_HEIGHT := HEIGHT * 1.08
-## Fracción de la altura a partir de la que se mide la cabeza o el sombrero (por
-## encima de los brazos de un modelo en T-pose).
-const TOP_PART := 0.72
-## Los adornos de progresión se diseñaron para un modelo de 1 m mostrado a 1.2 m.
-const DECO_SCALE := HEIGHT
+
+# --- Salto ----------------------------------------------------------------------
+# El salto de Mixamo es de pie y lento (2,2 s con la preparación): se acelera y,
+# mientras el clip está en el aire, el cuerpo entero sube de verdad.
+
+## Velocidad del clip de salto.
+const JUMP_SPEED := 1.5
+## Tramo del clip (en segundos del clip) en el que los pies no tocan el suelo.
+const JUMP_AIR_FROM := 0.78
+const JUMP_AIR_TO := 1.32
+## Altura del salto (antes de la escala del jugador).
+const JUMP_HEIGHT := 0.45
+## Duración del salto por código (modelos sin clip de salto), en segundos.
+const JUMP_TIME := 0.55
 
 ## Nombres de clip aceptados por papel (sin distinguir mayúsculas; basta con que el
 ## nombre del clip contenga una de estas palabras).
@@ -64,13 +71,11 @@ const ANIM_NAMES := {
 	"walk": ["walk", "caminar"],
 	"run": ["run", "correr"],
 	"carry": ["carry", "transportar"],
+	"jump": ["jump", "saltar"],
 	"pickup": ["pickup", "harvest", "cosechar"],
 	"deliver": ["deliver", "entregar"],
-	"celebrate": ["celebrate", "celebrar", "cheer", "dance", "jump"],
+	"celebrate": ["celebrate", "celebrar", "cheer", "dance"],
 }
-
-const PURPLE := Color("9b7bff")
-const GOLD := Color("f5d76e")
 
 var carrying := false
 
@@ -79,27 +84,23 @@ var _model: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
 var _anim_one_shot := ""
-var _deco_level2: Node3D
-var _deco_level3: Node3D
 var _time := 0.0
 var _walk_time := 0.0
 var _walk_amount := 0.0
 var _squash := 0.0
 var _lean := 0.0
 var _celebrate := 0.0
+## Salto por código: de 1 (despega) a 0 (ha caído).
+var _hop := 0.0
 var _level := 1
-## Vértices y normales de la malla, en el espacio de _body (para colocar adornos).
-var _points := PackedVector3Array()
-var _normals := PackedVector3Array()
-var _cap_radius := 0.4
 
 
-## true si el .glb está en el proyecto.
+## true si el archivo del modelo está en el proyecto.
 static func is_available() -> bool:
 	return ResourceLoader.exists(MODEL_PATH)
 
 
-## Crea el modelo; devuelve null si el .glb no existe o no se puede cargar.
+## Crea el modelo; devuelve null si el archivo no existe o no se puede cargar.
 static func create() -> HeroModel:
 	if not is_available():
 		return null
@@ -129,17 +130,12 @@ func _build(glb: Node3D) -> void:
 	var skeletons := _model.find_children("*", "Skeleton3D", true, false)
 	_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 
-	_collect_points()
-	_cap_radius = _top_radius()
-	_build_decorations()
-
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_load_animations()
 	if _anim and _anim.get_animation_list().is_empty():
 		_anim = null
 	if _anim:
 		_anim.animation_finished.connect(func(_name): _anim_one_shot = "")
-	set_level(1)
 
 
 ## Añade al AnimationPlayer del modelo las animaciones de ANIMATIONS[CURRENT], cada
@@ -186,31 +182,15 @@ func _strip_root_motion(clip: Animation) -> void:
 			clip.track_set_key_value(t, k, Vector3(start.x, v.y, start.z))
 
 
-## Radio en planta de la parte alta del modelo (el sombrero de Amanita o la cabeza),
-## donde se colocan los adornos. No vale el ancho total: incluiría los brazos.
-func _top_radius() -> float:
-	var radius := 0.0
-	for p in _points:
-		if p.y > HEIGHT * TOP_PART:
-			radius = maxf(radius, Vector2(p.x, p.z).length())
-	return radius if radius > 0.01 else HEIGHT * 0.3
-
-
 ## Caja que envuelve todas las mallas, en el espacio de `root` (sin estar en el árbol).
 func _local_aabb(root: Node3D) -> AABB:
 	var result := AABB()
 	var first := true
-	for mi in _meshes(root):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
 		var box := _xform_to(root, mi) * mi.get_aabb()
 		result = box if first else result.merge(box)
 		first = false
-	return result
-
-
-func _meshes(root: Node3D) -> Array[MeshInstance3D]:
-	var result: Array[MeshInstance3D] = []
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		result.append(node as MeshInstance3D)
 	return result
 
 
@@ -224,118 +204,12 @@ func _xform_to(root: Node3D, node: Node3D) -> Transform3D:
 	return xform
 
 
-func _collect_points() -> void:
-	for mi in _meshes(_model):
-		if mi.mesh == null:
-			continue
-		var xform := _model.transform * _xform_to(_model, mi)
-		for surface in mi.mesh.get_surface_count():
-			var arrays := mi.mesh.surface_get_arrays(surface)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			for i in verts.size():
-				_points.append(xform * verts[i])
-				_normals.append((xform.basis * (norms[i] if i < norms.size() else Vector3.UP)).normalized())
+# --- Progresión -----------------------------------------------------------------
 
-
-# --- Adornos de progresión (sobre el sombrero) -------------------------------------
-
-func _build_decorations() -> void:
-	if _points.is_empty():
-		return
-	# Nivel 2: hojas y una florecilla sobre el sombrero (delante, a la vista).
-	_deco_level2 = Node3D.new()
-	_body.add_child(_deco_level2)
-	for spec in [[-28.0, 0.5, 0.3], [-58.0, 0.38, 1.4], [-6.0, 0.66, 2.3]]:
-		var leaf := Props.sphere(0.075, Color("6fae4f"))
-		_deco_level2.add_child(_on_cap(leaf, spec[0], spec[1], -0.008, Vector3(1.7, 0.35, 0.8), spec[2]))
-	var flower := Node3D.new()
-	for i in 5:
-		var angle := TAU * i / 5.0
-		flower.add_child(_ellipsoid(0.03, Color("ffd1e8"), Vector3(cos(angle) * 0.036, 0, sin(angle) * 0.036), Vector3(1, 0.4, 1)))
-	flower.add_child(_ellipsoid(0.021, GOLD, Vector3(0, 0.01, 0), Vector3.ONE, 0.5))
-	_deco_level2.add_child(_on_cap(flower, -38.0, 0.5, -0.022, Vector3.ONE, 0.0))
-
-	# Nivel 3: hongos mágicos violetas que brillan.
-	_deco_level3 = Node3D.new()
-	_body.add_child(_deco_level3)
-	for spec in [[20.0, 0.5, 0.4], [55.0, 0.7, 0.3], [-10.0, 0.37, 0.26]]:
-		_deco_level3.add_child(_on_cap(Props.mushroom(PURPLE, spec[2]), spec[0], spec[1], -0.02, Vector3.ONE, 0.0))
-	var glow := _ellipsoid(0.034, PURPLE, Vector3.ZERO, Vector3.ONE, 1.6)
-	_deco_level3.add_child(_on_cap(glow, 35.0, 0.31, -0.11, Vector3.ONE, 0.0))
-
-	_follow_head([_deco_level2, _deco_level3])
-
-
-## Con esqueleto, cuelga los adornos (colocados en el espacio de _body, en reposo) del
-## hueso de la cabeza, para que la sigan cuando se mueve con las animaciones.
-func _follow_head(nodes: Array) -> void:
-	if _skeleton == null:
-		return
-	var head := -1
-	for bone_name in HEAD_BONES:
-		head = _skeleton.find_bone(bone_name)
-		if head >= 0:
-			break
-	if head < 0:
-		return
-	var attach := BoneAttachment3D.new()
-	attach.bone_name = _skeleton.get_bone_name(head)
-	_skeleton.add_child(attach)
-	# Del espacio de _body al del hueso en reposo.
-	var body_from_bone := _model.transform * _xform_to(_model, _skeleton) * _skeleton.get_bone_global_rest(head)
-	var holder := Node3D.new()
-	holder.transform = body_from_bone.affine_inverse()
-	attach.add_child(holder)
-	for node in nodes:
-		node.reparent(holder, false)
-
-
-## Punto más alto de la malla (el sombrero) sobre una posición en planta, y su normal.
-## azimuth_deg: -90 = delante, 0 = derecha del personaje; radius01: 0 centro, 1 borde.
-func _cap_point(azimuth_deg: float, radius01: float) -> Array:
-	var theta := deg_to_rad(azimuth_deg)
-	var r := radius01 * _cap_radius
-	# Delante es -Z en el espacio de _body.
-	var target := Vector2(-r * cos(theta), r * sin(theta))
-	var search := _cap_radius * 0.08
-	var best := -1
-	for i in _points.size():
-		var p := _points[i]
-		if Vector2(p.x, p.z).distance_to(target) < search and (best < 0 or p.y > _points[best].y):
-			best = i
-	if best < 0:
-		return [Vector3(target.x, HEIGHT, target.y), Vector3.UP]
-	return [_points[best], _normals[best]]
-
-
-func _on_cap(node: Node3D, azimuth_deg: float, radius01: float, sink: float, axis_scale: Vector3, spin: float) -> Node3D:
-	var point := _cap_point(azimuth_deg, radius01)
-	var surface: Vector3 = point[0]
-	var up: Vector3 = point[1]
-	var ref := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
-	var side := up.cross(ref).normalized()
-	var fwd := side.cross(up).normalized()
-	var basis := Basis(side, up, fwd) * Basis(Vector3.UP, spin) * Basis.from_scale(axis_scale * DECO_SCALE)
-	node.transform = Transform3D(basis, surface - up * sink * DECO_SCALE)
-	return node
-
-
-func _ellipsoid(radius: float, color: Color, pos: Vector3, axis_scale: Vector3, emission := 0.0) -> MeshInstance3D:
-	var node := Props.sphere(radius, color, pos, emission)
-	node.scale = axis_scale
-	return node
-
-
-# --- Progresión visual ----------------------------------------------------------
-
-## 1 = Inicial, 2 = Mejorado (hojas y flor), 3 = Avanzado (hongos mágicos).
+## 1 = Inicial, 2 = Mejorado, 3 = Avanzado. Se guarda, pero este modelo no cambia
+## de aspecto con el nivel.
 func set_level(level: int) -> void:
 	_level = clampi(level, 1, 3)
-	if _deco_level2:
-		_deco_level2.visible = _level >= 2
-	if _deco_level3:
-		_deco_level3.visible = _level >= 3
 
 
 func get_level() -> int:
@@ -354,15 +228,45 @@ func play_deliver() -> void:
 		_lean = 1.0
 
 
+## Al celebrar salta (con el clip de salto si lo hay; si no, salto con giro).
 func play_celebrate() -> void:
-	if not _play_clip("celebrate"):
+	if _play_clip("celebrate"):
+		return
+	if _find_clip("jump") != "":
+		play_jump()
+	else:
 		_celebrate = 1.0
+
+
+## Salta. Devuelve false si ya estaba en el aire.
+func play_jump() -> bool:
+	if is_jumping():
+		return false
+	var clip := _find_clip("jump")
+	if clip != "":
+		_anim_one_shot = clip
+		_anim.play(clip, 0.1, JUMP_SPEED)
+	else:
+		_hop = 1.0
+	return true
+
+
+## true mientras dura un salto (con su preparación y su caída).
+func is_jumping() -> bool:
+	return _hop > 0.0 or (_anim_one_shot != "" and _anim_one_shot == _find_clip("jump"))
+
+
+## Altura a la que va el cuerpo sobre los pies (salto y rebote al andar), antes de
+## la escala del jugador. La usa el jugador para que la pila de esporas lo siga.
+func body_lift() -> float:
+	return _body.position.y
 
 
 ## Llamar cada fotograma. speed01: 0 parado, 1 a velocidad máxima.
 func animate(delta: float, speed01: float) -> void:
-	# Con clips, el esqueleto hace el reposo y la marcha; el cuerpo entero solo añade
-	# lo que no tenga clip (reverencia, aplastamiento, salto con giro).
+	# Con clips, el esqueleto hace el reposo, la marcha y el salto; el cuerpo entero
+	# solo añade lo que no tenga clip (reverencia, aplastamiento, salto con giro) y la
+	# subida mientras el clip de salto está en el aire.
 	var clips := _anim != null
 	if clips:
 		_animate_clips(speed01)
@@ -372,6 +276,10 @@ func animate(delta: float, speed01: float) -> void:
 	_squash = move_toward(_squash, 0.0, delta * 4.0)
 	_lean = move_toward(_lean, 0.0, delta * 5.0)
 	_celebrate = move_toward(_celebrate, 0.0, delta * 1.4)
+	var hop_before := _hop
+	_hop = move_toward(_hop, 0.0, delta / JUMP_TIME)
+	if hop_before > 0.0 and _hop == 0.0:
+		_squash = maxf(_squash, 0.5)  # aterriza
 
 	var walk := 0.0 if clips else _walk_amount
 	var step := sin(_walk_time)
@@ -386,6 +294,7 @@ func animate(delta: float, speed01: float) -> void:
 		jump = sin(clampf(t * 2.0, 0.0, 1.0) * PI) * 0.42
 		spin = smoothstep(0.0, 0.5, t) * TAU
 		cheer = sin(clampf(t * 1.25, 0.0, 1.0) * PI)
+	jump += _jump_height()
 	var bow := sin(_lean * PI)
 	var sq := _squash * sin(_squash * PI)
 
@@ -399,13 +308,28 @@ func animate(delta: float, speed01: float) -> void:
 	_body.scale = Vector3(1.0 + sq * 0.1 + cheer * 0.04, 1.0 + breathe * 0.015 * (1.0 - walk) - sq * 0.13, 1.0 + sq * 0.1 + cheer * 0.04)
 
 
+## Altura del salto en este momento: con clip, en su tramo en el aire; sin clip, por
+## el salto por código.
+func _jump_height() -> float:
+	if _hop > 0.0:
+		return sin((1.0 - _hop) * PI) * JUMP_HEIGHT
+	if _anim and _anim_one_shot != "" and _anim.current_animation == _anim_one_shot \
+			and _anim_one_shot == _find_clip("jump"):
+		var t := _anim.current_animation_position
+		if t > JUMP_AIR_FROM and t < JUMP_AIR_TO:
+			return sin((t - JUMP_AIR_FROM) / (JUMP_AIR_TO - JUMP_AIR_FROM) * PI) * JUMP_HEIGHT
+	return 0.0
+
+
 # --- Animaciones con esqueleto (si el modelo las tiene) ----------------------------
 
 func _animate_clips(speed01: float) -> void:
 	var moving := speed01 > 0.1
-	# Moverse corta un clip de una vez (por ejemplo, el salto de celebrar).
-	if _anim_one_shot != "" and not moving:
-		return
+	if _anim_one_shot != "":
+		# El salto se termina aunque se mueva; los demás clips de una vez los corta
+		# moverse.
+		if not moving or _anim_one_shot == _find_clip("jump"):
+			return
 	_anim_one_shot = ""
 	var wanted := "idle"
 	if moving:

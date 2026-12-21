@@ -262,6 +262,8 @@ func _rebuild_shop() -> void:
 		var level := _label("", UITheme.FONT_SIZE_SMALL, UITheme.GLOW)
 		info.add_child(level)
 		var buy := Button.new()
+		# Sin foco: si no, Espacio (saltar) volvería a pulsar el último botón comprado.
+		buy.focus_mode = Control.FOCUS_NONE
 		buy.custom_minimum_size = Vector2(190, 84)
 		buy.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL + 1)
 		UITheme.style_buy_button(buy)
@@ -311,7 +313,8 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	if not Controls.uses_touch():
-		version_text += "\nClic derecho o Q/E: girar la cámara  ·  Rueda: acercar"
+		version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
+		version_text += "\nClic derecho o Q/E: girar la cámara"
 		version_text += "\nEsc: menú  ·  F11: pantalla completa"
 	var version := _label(version_text, UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT_DIM)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

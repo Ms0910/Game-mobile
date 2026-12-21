@@ -25,7 +25,7 @@ Pack» de Mixamo, el juego usa:
 | `idle.fbx` | Reposo |
 | `walking.fbx` | Caminar (velocidad baja) |
 | `run.fbx` (*standard run*) | Correr (a partir del 60 % de la velocidad) |
-| `jump.fbx` | Celebrar |
+| `jump.fbx` | Saltar (Espacio o botón A) y celebrar |
 
 Las animaciones del pack no van en el sitio: el juego le quita a la cadera el avance
 horizontal al cargarlas. Los giros y desplazamientos laterales del pack están en

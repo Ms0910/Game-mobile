@@ -109,6 +109,8 @@ func _process(delta: float) -> void:
 	if hud.is_blocking_input():
 		input = Vector2.ZERO
 	player.move_input = input
+	if Controls.jump_pressed() and not hud.is_blocking_input():
+		player.jump()
 	if player.is_moving():
 		_has_moved = true
 	_update_camera(delta)

@@ -1,7 +1,7 @@
 class_name CameraDrag
 extends Control
-## Gira la cámara arrastrando: con el dedo (o clic izquierdo) en la mitad derecha de la
-## pantalla, o con clic derecho en cualquier parte. La rueda del ratón acerca y aleja.
+## Gira la cámara arrastrando: con el dedo en la mitad derecha de la pantalla, o con
+## clic derecho en cualquier parte. La rueda del ratón acerca y aleja.
 ## El mundo recoge cada fotograma lo acumulado con take_rotation() y take_zoom().
 
 ## Radianes por píxel arrastrado (en píxeles de la ventana base del proyecto).

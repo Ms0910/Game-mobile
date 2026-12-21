@@ -78,6 +78,32 @@ func test_keyboard() -> void:
 	await wait(0.2)
 
 
+func test_mouse_does_not_move() -> void:
+	# En PC el clic izquierdo no es el joystick táctil: arrastrar no mueve al jugador.
+	if not OS.has_feature("pc"):
+		return
+	check(not Input.is_emulating_touch_from_mouse(), "en PC no se emulan toques con el ratón")
+	var start: Vector3 = world.player.global_position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = screen(0.25, 0.8)
+	Input.parse_input_event(press)
+	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	motion.position = screen(0.25, 0.6)
+	motion.relative = screen(0.0, -0.2)
+	Input.parse_input_event(motion)
+	await wait(0.4)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = motion.position
+	Input.parse_input_event(release)
+	check(world.hud.joystick.output == Vector2.ZERO, "el clic izquierdo no activa el joystick")
+	check(world.player.global_position.distance_to(start) < 0.05, "arrastrar con el clic izquierdo no mueve al jugador")
+
+
 func test_camera() -> void:
 	# Tercera persona: la cámara va detrás del jugador, mirándolo.
 	var cam: Camera3D = world.camera
@@ -110,6 +136,53 @@ func test_camera() -> void:
 	check(absf(angle_difference(yaw_before, world.camera_yaw)) > 0.3, "arrastrar a la derecha gira la cámara (%s → %s)" % [yaw_before, world.camera_yaw])
 	check(world.player.global_position.distance_to(player_pos) < 0.1, "girar la cámara no mueve al jugador")
 	check(world.hud.joystick.output == Vector2.ZERO, "el joystick no se activa en la mitad derecha")
+
+	# Q gira la vista hacia la derecha (la cámara rodea al personaje por la izquierda)
+	# y E hacia la izquierda.
+	for spec in [[KEY_Q, -1.0], [KEY_E, 1.0]]:
+		var before: float = world.camera_yaw
+		var key := InputEventKey.new()
+		key.physical_keycode = spec[0]
+		key.pressed = true
+		Input.parse_input_event(key)
+		await wait(0.3)
+		key = InputEventKey.new()
+		key.physical_keycode = spec[0]
+		key.pressed = false
+		Input.parse_input_event(key)
+		await wait(0.05)
+		var turned := angle_difference(before, world.camera_yaw)
+		check(turned * spec[1] > 0.3, "%s gira la cámara hacia su lado (%s)" % [OS.get_keycode_string(spec[0]), turned])
+
+
+func test_jump() -> void:
+	# Espacio salta: el cuerpo sube y vuelve al suelo, y no se puede saltar en el aire.
+	var model: Node3D = world.player.model()
+	if not model.has_method("play_jump"):
+		return
+	await wait(0.3)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SPACE
+	key.pressed = true
+	Input.parse_input_event(key)
+	await process_frame
+	await process_frame
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_SPACE
+	key.pressed = false
+	Input.parse_input_event(key)
+	check(world.player.is_jumping(), "Espacio hace saltar al jugador")
+	check(not world.player.jump(), "no se puede volver a saltar en el aire")
+	var anim: AnimationPlayer = model.get("_anim")
+	if anim:
+		check(anim.current_animation == "jump", "se reproduce la animación de salto (%s)" % anim.current_animation)
+	var highest := 0.0
+	for i in 150:
+		await process_frame
+		highest = maxf(highest, model.body_lift())
+	check(highest > HeroModel.JUMP_HEIGHT * 0.8, "el cuerpo sube al saltar (%s)" % highest)
+	check(not world.player.is_jumping(), "el salto termina")
+	check(absf(model.body_lift()) < 0.01, "vuelve al suelo (%s)" % model.body_lift())
 
 
 func test_model() -> void:
@@ -170,7 +243,9 @@ func _run() -> void:
 	test_model()
 	await test_joystick()
 	await test_keyboard()
+	await test_mouse_does_not_move()
 	await test_camera()
+	await test_jump()
 	var patch_claro: Vector3 = GameData.PATCHES["claro"]["center"]
 	var altar: Node3D = world.altar
 

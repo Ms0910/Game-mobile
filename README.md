@@ -17,9 +17,10 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 
 | | Móvil | PC |
 |---|---|---|
-| Moverse | Arrastrar el dedo en la mitad izquierda | WASD, flechas, stick izquierdo o cruceta del mando (o arrastrar con el ratón en la mitad izquierda) |
-| Girar la cámara | Arrastrar el dedo en la mitad derecha | Clic derecho y arrastrar, Q/E (R/F para inclinar) o stick derecho |
+| Moverse | Arrastrar el dedo en la mitad izquierda | WASD, flechas, stick izquierdo o cruceta del mando (el clic izquierdo no mueve) |
+| Girar la cámara | Arrastrar el dedo en la mitad derecha | Clic derecho y arrastrar, stick derecho, o Q/E (la cámara rodea al personaje; R/F para inclinar) |
 | Acercar / alejar | — | Rueda del ratón |
+| Saltar | — | **Espacio** o botón **A** del mando |
 | Menú | Botón ≡ | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | — | **F11** o **Alt+Intro** |
 

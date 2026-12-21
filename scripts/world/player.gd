@@ -23,6 +23,7 @@ var carry_stack: CarryStack
 var _pivot: Node3D
 var _hero: HeroModel
 var _spirit: SpiritModel
+var _stack_height := 0.0
 
 
 func _ready() -> void:
@@ -48,8 +49,8 @@ func _ready() -> void:
 		_pivot.add_child(_spirit)
 
 	carry_stack = CarryStack.new()
-	var stack_height := HeroModel.STACK_HEIGHT if _hero else SpiritModel.STACK_HEIGHT
-	carry_stack.position = Vector3(0, stack_height * WORLD_SCALE, 0)
+	_stack_height = (HeroModel.STACK_HEIGHT if _hero else SpiritModel.STACK_HEIGHT) * WORLD_SCALE
+	carry_stack.position = Vector3(0, _stack_height, 0)
 	add_child(carry_stack)
 
 
@@ -66,6 +67,9 @@ func _physics_process(delta: float) -> void:
 		var target_angle := atan2(-direction.x, -direction.z)
 		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target_angle, minf(1.0, delta * 14.0))
 	_animate(delta, velocity.length() / maxf(Game.player_speed(), 0.01))
+	# La pila de esporas sube y baja con el cuerpo (al saltar, sobre todo).
+	if _hero:
+		carry_stack.position.y = _stack_height + _hero.body_lift() * WORLD_SCALE
 	carry_stack.sync(Game.carried)
 
 
@@ -74,6 +78,16 @@ func is_moving() -> bool:
 
 
 # --- Reacciones (las llama el mundo) --------------------------------------------
+
+## Salta (Espacio o botón A). Devuelve false si ya estaba saltando o el modelo no
+## sabe saltar.
+func jump() -> bool:
+	return _hero.play_jump() if _hero else false
+
+
+func is_jumping() -> bool:
+	return _hero != null and _hero.is_jumping()
+
 
 func react_pickup() -> void:
 	if _hero:
