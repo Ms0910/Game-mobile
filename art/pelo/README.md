@@ -172,11 +172,11 @@ solo una, y `-- todos` hace también los peinados). En el Espejo salen en este o
 |---|---|---|
 | `ninguna` (por defecto) | Sin barba | 0 |
 | `sombra` («De tres días») | Solo la sombra de la barba, con puntitos de pelo cortado | ~4 200 |
-| `bigote` | Bigote de mechones finos que se curvan hasta las comisuras | ~1 500 |
-| `perilla` | Bigote y barbilla unidos alrededor de la boca | ~4 700 |
-| `corta` | Barba recortada por mejillas, mandíbula y barbilla | ~23 000 |
-| `completa` | Más espesa, con los mechones cayendo por debajo de la mandíbula | ~26 000 |
-| `larga` | La completa, más una barba que baja en pico hasta el pecho | ~35 000 |
+| `bigote` | Bigote de mechones finos que van de comisura a comisura | ~1 500 |
+| `perilla` | El bigote, y la barbilla subiendo por los lados de la boca hasta él | ~6 900 |
+| `corta` | Barba recortada por mejillas, mandíbula y barbilla, con bigote | ~24 000 |
+| `completa` | Más espesa, con los mechones cayendo por debajo de la mandíbula | ~27 500 |
+| `larga` | La completa, más una barba que baja en pico hasta el pecho | ~36 000 |
 | `mago` («De mago») | Muy larga, hasta la barriga: ondula, adelanta la punta y lleva un bigote que cae por los lados de la boca hasta ella | ~42 000 |
 
 Cómo están hechas:
@@ -185,10 +185,15 @@ Cómo están hechas:
   altura de la boca, que ve bien la mandíbula y la parte de debajo de la barbilla.
 - **Región:** una máscara de borde suave dice dónde crece (`BEARD_TOP` es la línea de las
   mejillas). Deja un hueco para la boca (`MOUTH_Y`, `MOUTH_HOLE`, la de
-  `assets/shaders/cara.gdshader`) y no baja al cuello.
+  `assets/shaders/cara.gdshader`), algo más grande que los labios para que ningún mechón los
+  toque, y no baja al cuello. En las barbas con bigote (`band = false`) tampoco cubre la
+  franja de encima del labio: ahí va el bigote.
+- **Bigote:** mechones finos curvados (`_mustache`), cada uno de una pieza de una comisura a
+  la otra (sin raya en medio), más gruesos y oscuros en el centro y en punta a los lados, por
+  encima de la barba. Lo llevan el bigote, la perilla, la corta, la completa y la larga; la
+  de mago lo lleva caído hasta la barba.
 - **«Barba»:** casquete separado 2,5 mm de la piel en el borde (por encima de la lámina de
-  la cara) y más hacia dentro, con mechones cortos que caen hacia abajo (el bigote, hacia
-  los lados). El borde del casquete sigue la línea de la máscara, sin escalones.
+  la cara) y más hacia dentro, con mechones cortos que caen hacia abajo. El borde del casquete sigue la línea de la máscara, sin escalones.
 - **«Sombra»:** la piel sin afeitar, semitransparente (alfa en el color de vértice) y con
   puntitos de pelo cortado, justo por debajo de la lámina de la cara, así la boca se dibuja
   encima. En la

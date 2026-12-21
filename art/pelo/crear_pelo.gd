@@ -1288,7 +1288,7 @@ const VERT_CELL := 0.02
 ## Boca (la que dibuja cara.gdshader): altura del centro, y medio ancho y medio alto del
 ## hueco que deja la barba.
 const MOUTH_Y := 0.508
-const MOUTH_HOLE := Vector2(0.031, 0.0135)
+const MOUTH_HOLE := Vector2(0.034, 0.016)
 ## Línea de arriba de la barba en las mejillas: altura según el ángulo (0 = centro de la
 ## cara): baja desde el bigote hasta las comisuras y sube hasta las patillas.
 const BEARD_TOP := [[0.0, 0.541], [0.10, 0.538], [0.18, 0.528], [0.30, 0.514], [0.50, 0.524],
@@ -1299,6 +1299,9 @@ const BEARD_BASE := {
 	# Dónde crece: "completa" (bigote, mejillas, mandíbula y barbilla), "perilla" (bigote y
 	# barbilla unidos alrededor de la boca) o "bigote".
 	"region": "completa",
+	# Si la región incluye la franja de encima del labio. Si no, el bigote son los mechones
+	# curvados de _mustache() (mustache = true), que quedan más limpios.
+	"band": true,
 	# Casquete: separación de la piel en el borde y hacia dentro (con la barba, el volumen).
 	"shell": true, "lift_edge": 0.0025, "lift_in": 0.006,
 	# Mechones: cuántos, largo, ancho, grosor (fracción del ancho), altura sobre el casquete.
@@ -1326,17 +1329,20 @@ const BEARD_STYLES := {
 		"stubble": 0.0},
 	"perilla": {
 		"seed": 33, "region": "perilla", "locks": 90, "lift_in": 0.008, "root_gap": 0.008,
+		"band": false, "mustache": true,
 		"length": [0.030, 0.050], "width": [0.020, 0.028], "flat": [0.22, 0.30],
 		"layer": [0.0006, 0.0024], "hang": 0.012, "stubble": 0.25, "fringe": 0.004,
 	},
-	"corta": {},
+	"corta": {"band": false, "mustache": true},
 	"completa": {
 		"seed": 35, "locks": 190, "lift_in": 0.013, "root_gap": 0.013,
+		"band": false, "mustache": true,
 		"length": [0.050, 0.080], "width": [0.032, 0.042], "flat": [0.26, 0.32],
 		"layer": [0.0010, 0.0040], "hang": 0.028, "shade_root": 0.62,
 	},
 	"larga": {
 		"seed": 36, "locks": 190, "lift_in": 0.013, "root_gap": 0.013,
+		"band": false, "mustache": true,
 		"length": [0.050, 0.080], "width": [0.032, 0.042], "flat": [0.26, 0.32],
 		"layer": [0.0010, 0.0040], "hang": 0.028, "shade_root": 0.62,
 		"long": 0.19, "long_width": 0.13, "long_locks": 100, "wave": 0.008, "tip_curl": 0.005,
@@ -1345,6 +1351,7 @@ const BEARD_STYLES := {
 	# que cae hasta ella.
 	"mago": {
 		"seed": 37, "locks": 200, "lift_in": 0.015, "root_gap": 0.013,
+		"band": false,
 		"length": [0.060, 0.090], "width": [0.034, 0.044], "flat": [0.26, 0.32],
 		"layer": [0.0010, 0.0040], "hang": 0.035, "shade_root": 0.62,
 		"long": 0.40, "long_width": 0.17, "long_locks": 105, "wave": 0.022, "tip_curl": 0.03,
@@ -1371,11 +1378,17 @@ func _beard_mask(p: Vector3, grow := 0.0) -> float:
 		"completa":
 			m = _edge(_interp(BEARD_TOP, a) + grow - p.y, 0.008) * _edge(1.40 + grow * 4.0 - absf(a), 0.05)
 		"perilla":
-			m = _edge(0.042 + grow - x, 0.008) * _edge(0.541 + grow - p.y, 0.006) * front
+			# Barbilla y, a los lados de la boca, hasta donde acaba el bigote.
+			var side := 0.016 * _edge(MOUTH_Y + 0.010 - p.y, 0.008)
+			m = _edge(0.042 + side + grow - x, 0.008) * _edge(0.541 + grow - p.y, 0.006) * front
 		_:
 			var low := 0.511 - 0.014 * pow(minf(x / 0.046, 1.0), 2.0)
 			m = _edge(0.046 + grow - x, 0.008) * _edge(0.541 + grow - p.y, 0.006) \
 				* _edge(p.y - low + grow, 0.005) * front
+	# Sin la franja de encima del labio, si el bigote va aparte.
+	if not B["band"]:
+		m *= 1.0 - front * _edge(0.050 - x, 0.012) * _edge(p.y - (MOUTH_Y + 0.006), 0.006) \
+			* _edge(0.560 - p.y, 0.01)
 	# Ni el cuello ni la boca.
 	m *= _edge(rr - 0.088 + grow, 0.012) * _edge(p.y - 0.385 + grow, 0.010)
 	var e := Vector2(x / MOUTH_HOLE.x, (p.y - MOUTH_Y) / MOUTH_HOLE.y).length()
@@ -1586,7 +1599,7 @@ func _beard_lock(root: Vector3) -> bool:
 		travelled += step
 		var sn2 := _surface(p)
 		var m := _beard_mask(sn2[0])
-		if m < 0.35:
+		if m < 0.45:
 			if B["hang"] > 0.0 and (sn2[0] as Vector3).y < 0.47 and pts.size() > 2:
 				hanging = step
 				p = pts[-1]
@@ -1631,38 +1644,49 @@ func _face_point(x: float, y: float) -> Array:
 	return [o + Vector3(0, 0, hit[0]), hit[1]]
 
 
-## Bigote: en cada lado, mechones finos que salen del centro, sobre el labio, y se curvan
-## hacia la comisura hasta acabar en punta. Con "droop" (el de mago) siguen bajando por los
-## lados de la boca hasta la barba, y van por encima de ella.
+## Bigote: mechones finos que van de una comisura a la otra por encima del labio, de una
+## pieza (sin raya en medio), más gruesos en el centro y en punta a los lados. Con "droop"
+## (el de mago), al pasar la comisura siguen bajando por los lados de la boca hasta la
+## barba. Van por encima de la barba, si la hay.
 func _mustache() -> void:
 	var droop: bool = B["droop"]
-	var over: float = B["lift_in"] if droop else 0.0
-	for side in [-1.0, 1.0]:
-		var strands := 9 if droop else 7
-		for k in strands:
-			var t := float(k) / (strands - 1)
-			var cs := []
-			var ns := []
-			var ws := []
-			var count := 18 if droop else 12
-			var tip := rng.randf_range(-0.002, 0.002)
-			for i in count:
-				var s := float(i) / (count - 1)
-				var x: float
-				var y: float
-				if droop:
-					# Hacia el lado hasta pasar la comisura y luego hacia abajo.
-					x = side * lerpf(-0.004, 0.058 + 0.006 * t, _smooth(s / 0.55))
-					y = lerpf(lerpf(0.541, 0.514, t), 0.507, _smooth(s / 0.45)) - 0.075 * _smooth((s - 0.35) / 0.65) + tip
-				else:
-					x = side * lerpf(-0.004, 0.056 - 0.006 * t, s)
-					y = lerpf(lerpf(0.540, 0.514, t), 0.500 + tip, pow(s, 1.7))
-				var fp := _face_point(x, y)
-				var lift: float = 0.0028 + over + lerpf(0.003, 0.007, sin(PI * t)) * (1.0 - 0.6 * s)
-				cs.append((fp[0] as Vector3) + (fp[1] as Vector3) * lift)
-				ns.append(fp[1])
-				ws.append(lerpf(0.013 if droop else 0.012, 0.0025, pow(s, 1.4)))
-			_tube(cs, ns, ws, 0.6, 0.6, rng.randf_range(0.88, 1.0), 5, 0.72)
+	var over: float = B["lift_in"] * 0.8 if B["shell"] else 0.0
+	var strands := 9 if droop else 7
+	for k in strands:
+		var t := float(k) / (strands - 1)
+		var cs := []
+		var ns := []
+		var ws := []
+		var half := 18 if droop else 12
+		var tips := [rng.randf_range(-0.002, 0.002), rng.randf_range(-0.002, 0.002)]
+		for i in half * 2 - 1:
+			# u de -1 (punta izquierda) a 1 (punta derecha); s = lo lejos que está del centro.
+			var u := float(i) / (half - 1) - 1.0
+			var s := absf(u)
+			var side := signf(u)
+			var tip: float = tips[0 if u < 0.0 else 1]
+			var x: float
+			var y: float
+			if droop:
+				x = side * lerpf(0.0, 0.058 + 0.006 * t, _smooth(s / 0.55))
+				y = lerpf(lerpf(0.541, 0.514, t), 0.507, _smooth(s / 0.45)) - 0.075 * _smooth((s - 0.35) / 0.65) + tip * s
+			else:
+				x = side * lerpf(0.0, 0.056 - 0.006 * t, s)
+				y = lerpf(lerpf(0.541, 0.517, t), 0.502 + tip, pow(s, 1.7))
+			var fp := _face_point(x, y)
+			var lift: float = 0.0028 + over + lerpf(0.003, 0.007, sin(PI * t)) * (1.0 - 0.6 * s)
+			cs.append((fp[0] as Vector3) + (fp[1] as Vector3) * lift)
+			ns.append(fp[1])
+			ws.append(lerpf(0.013 if droop else 0.012, 0.0025, pow(s, 1.4)))
+		var tint := rng.randf_range(0.88, 1.0)
+		var first := _v.size()
+		_tube(cs, ns, ws, 0.6, 0.6, tint, 5, 0.72)
+		# El tubo va de punta a punta: la «raíz» (más oscura, UV.y = 0) es el centro.
+		for i in range(first, _v.size()):
+			var a := absf(_uv[i].y * 2.0 - 1.0)
+			_uv[i].y = a
+			var shade := (0.72 + 0.28 * pow(a, 0.7)) * tint
+			_c[i] = Color(shade, shade, shade, 1.0)
 
 
 ## Lo más adelante que llega el cuerpo a la altura y (pecho y barriga), en z.
