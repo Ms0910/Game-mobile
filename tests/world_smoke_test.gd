@@ -161,6 +161,12 @@ func test_jump() -> void:
 	if not model.has_method("play_jump"):
 		return
 	await wait(0.3)
+	var skeleton: Skeleton3D = model.get("_skeleton")
+	if skeleton:
+		# Los clips de Mixamo traen la cadera a otra altura: sin corregirla el personaje
+		# flotaba media altura por encima de su sombra.
+		var feet := feet_height(skeleton)
+		check(absf(feet) < 0.06, "los pies pisan el suelo en reposo (%.3f m)" % feet)
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_SPACE
 	key.pressed = true
@@ -177,12 +183,27 @@ func test_jump() -> void:
 	if anim:
 		check(anim.current_animation == "jump", "se reproduce la animación de salto (%s)" % anim.current_animation)
 	var highest := 0.0
+	var takeoff := -1.0
 	for i in 150:
 		await process_frame
 		highest = maxf(highest, model.body_lift())
+		if takeoff < 0.0 and model.body_lift() > 0.02:
+			takeoff = (i + 1) / 60.0
+	if anim:
+		check(takeoff > 0.0 and takeoff < 0.3, "despega poco después de pulsar (%.2f s)" % takeoff)
 	check(highest > HeroModel.JUMP_HEIGHT * 0.8, "el cuerpo sube al saltar (%s)" % highest)
 	check(not world.player.is_jumping(), "el salto termina")
 	check(absf(model.body_lift()) < 0.01, "vuelve al suelo (%s)" % model.body_lift())
+
+
+## Altura sobre el suelo del pie más bajo (huesos de pies y dedos de los pies).
+func feet_height(skeleton: Skeleton3D) -> float:
+	var lowest := INF
+	for i in skeleton.get_bone_count():
+		var bone := skeleton.get_bone_name(i)
+		if bone.ends_with("Foot") or bone.ends_with("ToeBase"):
+			lowest = minf(lowest, (skeleton.global_transform * skeleton.get_bone_global_pose(i).origin).y)
+	return lowest - world.player.global_position.y
 
 
 func test_model() -> void:

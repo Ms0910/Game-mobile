@@ -86,6 +86,12 @@ const LOOPING := ["idle", "walk", "run", "carry"]
 ## Hueso de la cadera: se le quita el avance horizontal de las animaciones, porque
 ## quien mueve al personaje es el juego (si no, avanzaría y volvería a saltos).
 const HIP_BONES := ["mixamorig_Hips", "Hips"]
+## Manos: el rig de Mixamo tiene una sola cadena de dedo por mano («Index») y el
+## pulgar y media palma están pesados a ella, así que cuando un clip cierra el puño la
+## mano entera se dobla como una manopla. De cada clip se conserva solo esta parte
+## del giro de los dedos (0 = rectos, 1 = como en el clip) y de la muñeca.
+const FINGER_CURL := 0.3
+const WRIST_TURN := 0.6
 ## A partir de esta fracción de la velocidad máxima se corre en vez de caminar.
 const RUN_FROM := 0.6
 ## Altura en el juego antes de la escala del jugador.
@@ -94,16 +100,26 @@ const HEIGHT := 1.2
 const STACK_HEIGHT := HEIGHT * 1.08
 
 # --- Salto ----------------------------------------------------------------------
-# El salto de Mixamo es de pie y lento (2,2 s con la preparación): se acelera y,
-# mientras el clip está en el aire, el cuerpo entero sube de verdad.
+# El salto de Mixamo es de pie y lento (2,2 s): se agacha 0,8 s antes de despegar y
+# tarda casi 1 s en recuperarse al caer. Para que responda al pulsar se empieza ya
+# agachado, la preparación y la recuperación van rápidas y el tramo en el aire más
+# despacio; al acabar la recuperación se vuelve a andar o al reposo sin esperar al
+# final del clip. Mientras está en el aire el cuerpo entero sube de verdad.
 
-## Velocidad del clip de salto.
-const JUMP_SPEED := 1.5
+## Segundo del clip de salto en el que se empieza (al fondo de la sentadilla).
+const JUMP_START := 0.45
 ## Tramo del clip (en segundos del clip) en el que los pies no tocan el suelo.
-const JUMP_AIR_FROM := 0.78
-const JUMP_AIR_TO := 1.32
-## Altura del salto (antes de la escala del jugador).
-const JUMP_HEIGHT := 0.45
+const JUMP_AIR_FROM := 0.8
+const JUMP_AIR_TO := 1.27
+## Segundo del clip en el que el salto termina (ya recuperado de la caída).
+const JUMP_END := 1.6
+## Velocidad del clip antes de despegar, en el aire y al caer.
+const JUMP_SPEED_PREP := 2.0
+const JUMP_SPEED_AIR := 1.1
+const JUMP_SPEED_LAND := 1.8
+## Altura que sube el cuerpo, antes de la escala del jugador. Con clip se suma a lo
+## que ya encoge las piernas el propio clip (unos 0,29 m los pies).
+const JUMP_HEIGHT := 0.35
 ## Duración del salto por código (modelos sin clip de salto), en segundos.
 const JUMP_TIME := 0.55
 
@@ -391,7 +407,7 @@ func _load_animations() -> void:
 	if _anim == null:
 		_anim = AnimationPlayer.new()
 		_model.add_child(_anim)
-	var library := AnimationLibrary.new()
+	var clips := {}
 	for role in files:
 		var scene := load(files[role]) as PackedScene
 		if scene == null:
@@ -402,9 +418,17 @@ func _load_animations() -> void:
 		if player and not player.get_animation_list().is_empty():
 			var clip := player.get_animation(player.get_animation_list()[0]).duplicate(true) as Animation
 			clip.loop_mode = Animation.LOOP_LINEAR if role in LOOPING else Animation.LOOP_NONE
-			_strip_root_motion(clip)
-			library.add_animation(role, clip)
+			clips[role] = clip
 		source.free()
+	# La misma bajada de cadera para todos los clips, medida en el de reposo: así se
+	# conservan las diferencias entre ellos (agacharse, subir al saltar).
+	var reference: Animation = clips.get("idle", clips.values()[0] if not clips.is_empty() else null)
+	var hips_drop := _hips_drop(reference)
+	var library := AnimationLibrary.new()
+	for role in clips:
+		_strip_root_motion(clips[role], hips_drop)
+		_soften_hands(clips[role])
+		library.add_animation(role, clips[role])
 	# Los clips apuntan a «Skeleton3D:hueso» desde la raíz del modelo, que es el padre
 	# del AnimationPlayer (su root_node por defecto, «..»).
 	if _anim.has_animation_library(""):
@@ -412,8 +436,27 @@ func _load_animations() -> void:
 	_anim.add_animation_library("", library)
 
 
-## Deja fija la posición horizontal de la cadera (conserva el sube y baja).
-func _strip_root_motion(clip: Animation) -> void:
+## Cuánto hay que bajar la cadera de los clips para que el personaje pise el suelo.
+## Los clips de Mixamo («Without Skin») guardan la cadera a su altura sobre el suelo,
+## pero en el esqueleto del personaje la cadera en reposo está casi en el origen: sin
+## esta corrección el personaje flota media altura por encima de su sombra.
+func _hips_drop(reference: Animation) -> float:
+	if reference == null:
+		return 0.0
+	for t in reference.get_track_count():
+		if reference.track_get_type(t) != Animation.TYPE_POSITION_3D:
+			continue
+		var bone := String(reference.track_get_path(t)).get_slice(":", 1)
+		var index := _skeleton.find_bone(bone)
+		if bone in HIP_BONES and index != -1 and reference.track_get_key_count(t) > 0:
+			var first: Vector3 = reference.track_get_key_value(t, 0)
+			return first.y - _skeleton.get_bone_rest(index).origin.y
+	return 0.0
+
+
+## Deja fija la posición horizontal de la cadera (conserva el sube y baja) y la baja
+## `drop` para que los pies pisen el suelo.
+func _strip_root_motion(clip: Animation, drop := 0.0) -> void:
 	for t in clip.get_track_count():
 		if clip.track_get_type(t) != Animation.TYPE_POSITION_3D:
 			continue
@@ -423,7 +466,23 @@ func _strip_root_motion(clip: Animation) -> void:
 		var start: Vector3 = clip.track_get_key_value(t, 0)
 		for k in clip.track_get_key_count(t):
 			var v: Vector3 = clip.track_get_key_value(t, k)
-			clip.track_set_key_value(t, k, Vector3(start.x, v.y, start.z))
+			clip.track_set_key_value(t, k, Vector3(start.x, v.y - drop, start.z))
+
+
+## Acerca los giros de dedos y muñecas a la pose de reposo (FINGER_CURL, WRIST_TURN).
+func _soften_hands(clip: Animation) -> void:
+	for t in clip.get_track_count():
+		if clip.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(clip.track_get_path(t)).get_slice(":", 1)
+		var index := _skeleton.find_bone(bone)
+		if not bone.contains("Hand") or index == -1:
+			continue
+		var keep := WRIST_TURN if bone.ends_with("Hand") else FINGER_CURL
+		var rest := _skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
+		for k in clip.track_get_key_count(t):
+			var q: Quaternion = clip.track_get_key_value(t, k)
+			clip.track_set_key_value(t, k, rest.slerp(q, keep))
 
 
 ## Caja que envuelve todas las mallas, en el espacio de `root` (sin estar en el árbol).
@@ -489,7 +548,9 @@ func play_jump() -> bool:
 	var clip := _find_clip("jump")
 	if clip != "":
 		_anim_one_shot = clip
-		_anim.play(clip, 0.1, JUMP_SPEED)
+		_anim.play(clip, 0.08)
+		_anim.seek(JUMP_START, true)
+		_anim.speed_scale = JUMP_SPEED_PREP
 	else:
 		_hop = 1.0
 	return true
@@ -513,6 +574,7 @@ func animate(delta: float, speed01: float) -> void:
 	# subida mientras el clip de salto está en el aire.
 	var clips := _anim != null
 	if clips:
+		_update_jump_clip()
 		_animate_clips(speed01)
 	_update_blink(delta)
 	_time += delta
@@ -567,6 +629,24 @@ func _jump_height() -> float:
 
 
 # --- Animaciones con esqueleto (si el modelo las tiene) ----------------------------
+
+## Velocidad del clip de salto según el tramo y fin del salto al recuperarse.
+func _update_jump_clip() -> void:
+	var jump := _find_clip("jump")
+	if jump == "" or _anim_one_shot != jump or _anim.current_animation != jump:
+		_anim.speed_scale = 1.0
+		return
+	var t := _anim.current_animation_position
+	if t >= JUMP_END:
+		_anim_one_shot = ""
+		_anim.speed_scale = 1.0
+	elif t < JUMP_AIR_FROM:
+		_anim.speed_scale = JUMP_SPEED_PREP
+	elif t < JUMP_AIR_TO:
+		_anim.speed_scale = JUMP_SPEED_AIR
+	else:
+		_anim.speed_scale = JUMP_SPEED_LAND
+
 
 func _animate_clips(speed01: float) -> void:
 	var moving := speed01 > 0.1

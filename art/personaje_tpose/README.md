@@ -27,9 +27,24 @@ Pack» de Mixamo, el juego usa:
 | `run.fbx` (*standard run*) | Correr (a partir del 60 % de la velocidad) |
 | `jump.fbx` | Saltar (Espacio o botón A) y celebrar |
 
-Las animaciones del pack no van en el sitio: el juego le quita a la cadera el avance
-horizontal al cargarlas. Los giros y desplazamientos laterales del pack están en
-`mixamo_extra/` por si se usan más adelante.
+Al cargar los clips, `HeroModel` (`scripts/world/hero_model.gd`) les hace tres ajustes:
+
+- **Cadera:** le quita el avance horizontal (las animaciones del pack no van en el sitio)
+  y la baja a la altura del esqueleto del personaje. Los clips «Without Skin» guardan la
+  cadera a su altura sobre el suelo, pero en el esqueleto la cadera en reposo está casi
+  en el origen; sin bajarla el personaje flotaba media altura sobre su sombra.
+- **Manos:** el rig tiene una sola cadena de dedo por mano («Index») y el pulgar y media
+  palma están pesados a ella, así que al cerrar el puño (sobre todo al correr) la mano
+  entera se doblaba como una manopla. Se conserva solo el 30 % del giro de los dedos
+  (`FINGER_CURL`) y el 60 % del de la muñeca (`WRIST_TURN`). Para manos de verdad hay
+  que volver a riggear en Mixamo con el esqueleto completo (*Skeleton LOD: Standard*,
+  5 dedos) y descargar de nuevo las animaciones; entonces se puede subir `FINGER_CURL`.
+- **Salto:** empieza ya agachado (`JUMP_START`), con la preparación y la caída rápidas y
+  el tramo en el aire más lento, y termina al recuperarse (`JUMP_END`) sin esperar al
+  final del clip: despega ~0,17 s después de pulsar y dura 0,8 s en total.
+
+Los giros y desplazamientos laterales del pack están en `mixamo_extra/` por si se usan
+más adelante.
 
 ## Normales
 
