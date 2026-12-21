@@ -354,9 +354,17 @@ func _run() -> void:
 	game.cycle_appearance("orejas", 1)
 	check(not ears.visible, "las orejas humanas quitan las de elfo")
 	game.cycle_appearance("color_piel", 4)
-	var skin: StandardMaterial3D = hero.get("_skin_material")
+	var skin: ShaderMaterial = hero.get("_skin_material")
 	check(hero.get_skin_color().is_equal_approx(game.appearance_color("color_piel")) and skin != null
-		and skin.albedo_color.r < 0.9, "el Espejo cambia el color de la piel (%s)" % game.appearance_label("color_piel"))
+		and (skin.get_shader_parameter("skin_tint") as Color).r < 0.9,
+		"el Espejo cambia el color de la piel (%s)" % game.appearance_label("color_piel"))
+	var body: MeshInstance3D = hero.call("_skinned_mesh")
+	var zones: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var flushed := 0
+	for c in zones:
+		flushed += int(c.r > 0.5)
+	check(skin.shader.resource_path.ends_with("piel.gdshader") and flushed > 200,
+		"la piel lleva su shader y zonas más rosadas (%d vértices)" % flushed)
 	game.cycle_appearance("color_piel", -4)
 	game.cycle_appearance("nariz", -1)
 	game.cycle_appearance("cejas", -1)

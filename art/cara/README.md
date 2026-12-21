@@ -27,8 +27,25 @@ siguen todas las animaciones:
   arriba de la oreja humana y la alarga hacia arriba, hacia atrás y un poco hacia fuera hasta
   acabar en punta, con el hueco de la cara de fuera en sombra. También se construyen en el
   juego, con la piel del cuerpo.
-- **Color de piel:** `set_skin_color` tiñe la textura del cuerpo (en una copia de su
-  material) para que su tono medio sea el pedido, y con ella la nariz y las orejas de elfo.
+- **Piel:** el cuerpo, las narices y las orejas de elfo usan
+  [`assets/shaders/piel.gdshader`](../../assets/shaders/piel.gdshader), que imita cómo la
+  luz entra en la piel (el renderizador Compatibility no tiene dispersión de verdad):
+  - **Borde de la sombra cálido:** la luz envuelve más en rojo que en verde y azul, así
+    que donde la luz pasa a sombra, y en el borde de las sombras proyectadas, la piel se ve
+    rojiza. Es lo que más la hace parecer piel y no plástico.
+  - **Zonas:** nariz, orejas, codos, nudillos, rodillas y pies, más rosados. Frente, nariz y
+    barbilla, con algo más de brillo. Orejas y dedos, finos. En el cuerpo las calcula
+    `HeroModel` al cargar (`SKIN_ZONES`, `EAR_BOX`) a partir de la postura en reposo y
+    los huesos, y las guarda en el color de vértice de una copia de su malla (mismos
+    vértices y en el mismo orden). En las narices y las orejas de elfo van fijas.
+  - **Orejas translúcidas:** a contraluz se iluminan de rojo (también las de elfo).
+  - **Brillo bajo y suave**, mate en el cuerpo; **pelusilla**, un borde claro muy suave del
+    lado de la luz; y un **grano** fino que solo se ve de cerca.
+
+  Los poros y arrugas se dejaron fuera a propósito: con estas proporciones chocan con el
+  estilo y no se verían a la distancia de la cámara.
+- **Color de piel:** `set_skin_color` tiñe la textura del cuerpo (el `skin_tint` del shader
+  de piel) para que su tono medio sea el pedido, y con ella la nariz y las orejas de elfo.
   La lámina de la cara tiñe igual los labios, las sombras, el rubor y las pecas, para que
   no queden pintados encima. La textura solo se puede oscurecer: el tono más claro es el
   suyo (`SKIN_TEXTURE_TONE`).
@@ -40,6 +57,7 @@ siguen todas las animaciones:
 | `godot_cara_*.png`, `godot_cejas_finas.png` | Otras combinaciones de ojos, cejas y boca |
 | `godot_cejas_perfil.png` | De perfil: las cejas (aquí las finas) salen de la frente |
 | `godot_orejas_elfo*.png` | Orejas de elfo de frente y de tres cuartos |
+| `godot_piel.png` | Antes y después del shader de piel: de frente, y de espaldas a contraluz (la oreja de elfo se ilumina) |
 | `godot_pieles.png` | Varios colores de piel (trigueña, morena, oscura, muy oscura, verde élfico, lavanda) |
 | `godot_parpadeo.png`, `godot_juego.png` | A medio parpadeo y a la distancia de la cámara del juego |
 | `../../assets/models/cara/cara.glb` | Lámina («Cara», ~950 triángulos) y narices («Nariz_boton», «Nariz_respingona», «Nariz_ancha», 168 cada una) |

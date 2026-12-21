@@ -74,6 +74,30 @@ const FACE_SHADER := "res://assets/shaders/cara.gdshader"
 ## Shader del pelo y de la barba (pelos finos y brillo de pelo) y de la sombra de la barba.
 const HAIR_SHADER := "res://assets/shaders/pelo.gdshader"
 const STUBBLE_SHADER := "res://assets/shaders/barba_sombra.gdshader"
+## Piel (cuerpo, narices y orejas de elfo): borde de la sombra cálido, zonas más rosadas,
+## orejas translúcidas, brillo suave y pelusilla. Las zonas del cuerpo van en el color de
+## vértice (r = rosado, g = brillo, b = fino), calculadas con SKIN_ZONES al cargar.
+const SKIN_SHADER := "res://assets/shaders/piel.gdshader"
+## Zonas de la piel: [rosado, brillo, fino] y dónde, en el OBJ en T-pose. Cada una es un
+## punto o un tramo entre dos huesos (sus dos lados, si es de un lado), con su radio; o la
+## caja de las orejas.
+const SKIN_ZONES := [
+	# Nariz, frente y barbilla (algo más de brillo), mejillas.
+	{"at": Vector3(0.0, 0.560, 0.225), "r": 0.040, "z": [0.55, 0.9, 0.3]},
+	{"at": Vector3(0.0, 0.700, 0.200), "r": 0.090, "z": [0.0, 0.7, 0.0]},
+	{"at": Vector3(0.0, 0.440, 0.185), "r": 0.040, "z": [0.2, 0.4, 0.0]},
+	{"at": Vector3(0.115, 0.525, 0.180), "r": 0.050, "z": [0.35, 0.0, 0.0]},
+	# Codos, manos y dedos (los dedos, finos), rodillas (por delante) y pies.
+	{"bone": "ForeArm", "r": 0.055, "z": [0.6, 0.0, 0.0]},
+	{"bone": "Hand", "to": "HandIndex4", "r": 0.050, "z": [0.65, 0.1, 0.0]},
+	{"bone": "HandIndex1", "to": "HandIndex4", "r": 0.030, "z": [0.0, 0.0, 0.55]},
+	{"bone": "Leg", "r": 0.075, "z": [0.5, 0.0, 0.0], "offset": Vector3(0.0, 0.0, 0.05)},
+	{"bone": "Foot", "to": "Toe_End", "r": 0.070, "z": [0.55, 0.0, 0.15]},
+]
+## Caja de las orejas humanas (|x|, y, z) en el OBJ: rosadas y finas.
+const EAR_BOX := [Vector2(0.215, 0.290), Vector2(0.520, 0.680), Vector2(-0.085, 0.060)]
+## Mallas del cuerpo ya con las zonas en el color de vértice (se hacen una vez).
+static var _zoned_meshes := {}
 ## Estilos de cada rasgo (ojos y boca, en el orden en que los numera el shader).
 const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
 const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "ninguna"]
@@ -191,13 +215,14 @@ var _hair_material: ShaderMaterial
 var _face_material: ShaderMaterial
 ## Material de la piel: copia del del cuerpo (para teñirla sin tocar el archivo importado),
 ## que usan también las narices y las orejas de elfo.
-var _skin_material: StandardMaterial3D
+var _skin_material: Material
 var _skin_color := SKIN_TEXTURE_TONE
 ## Orejas de elfo: malla de cada estilo ya hecho y nodo donde se ven.
 var _ear_meshes := {}
 var _ear_node: MeshInstance3D
 ## Piel de las orejas de elfo: la del cuerpo con la sombra del hueco (color de vértices).
-var _ear_material: StandardMaterial3D
+var _ear_material: Material
+var _nose_material: Material
 var _beard: Node3D
 var _beard_material: ShaderMaterial
 var _stubble_material: ShaderMaterial
@@ -308,11 +333,22 @@ func _setup_face(body: MeshInstance3D) -> void:
 	_head.add_child(face)
 	_face_material = ShaderMaterial.new()
 	_face_material.shader = load(FACE_SHADER)
-	# Las narices usan el material del cuerpo: sus UV apuntan a la piel de su textura.
+	# Las narices y las orejas de elfo usan la textura del cuerpo (sus UV apuntan a su piel)
+	# con el shader de piel; el cuerpo, además, con sus zonas en el color de vértice.
 	var skin := body.get_active_material(0)
-	if skin is StandardMaterial3D:
+	if skin is StandardMaterial3D and ResourceLoader.exists(SKIN_SHADER):
+		var texture := (skin as StandardMaterial3D).albedo_texture
+		body.mesh = _zoned_body_mesh(body)
+		_skin_material = _make_skin_material(texture, true, Vector4.ZERO, false)
+		_nose_material = _make_skin_material(texture, false, Vector4(0.5, 0.8, 0.3, 1.0), false)
+		_ear_material = _make_skin_material(texture, false, Vector4(0.75, 0.15, 1.0, 1.0), true)
+		body.set_surface_override_material(0, _skin_material)
+		skin = _nose_material
+	elif skin is StandardMaterial3D:
 		_skin_material = (skin as StandardMaterial3D).duplicate()
 		body.set_surface_override_material(0, _skin_material)
+		_ear_material = _skin_material.duplicate()
+		(_ear_material as StandardMaterial3D).vertex_color_use_as_albedo = true
 		skin = _skin_material
 	for node in face.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
@@ -330,9 +366,7 @@ func _setup_face(body: MeshInstance3D) -> void:
 				_setup_brows(mi)
 	_ear_node = MeshInstance3D.new()
 	_ear_node.name = "Orejas"
-	if _skin_material:
-		_ear_material = _skin_material.duplicate()
-		_ear_material.vertex_color_use_as_albedo = true
+	if _ear_material:
 		_ear_node.material_override = _ear_material
 	else:
 		_ear_node.material_override = skin
@@ -349,6 +383,74 @@ func _setup_face(body: MeshInstance3D) -> void:
 	# Antes que la lámina de la cara, que está por encima y pinta la boca sobre la sombra.
 	_stubble_material.render_priority = -1
 	set_face(DEFAULT_FACE)
+
+
+func _make_skin_material(texture: Texture2D, from_color: bool, zones: Vector4, shade: bool) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load(SKIN_SHADER)
+	material.set_shader_parameter("albedo_tex", texture)
+	material.set_shader_parameter("zones_from_color", from_color)
+	material.set_shader_parameter("zones", zones)
+	material.set_shader_parameter("shade_from_color", shade)
+	return material
+
+
+## Copia de la malla del cuerpo con las zonas de la piel en el color de vértice (mismos
+## vértices en el mismo orden, así que la piel y los pesos de la barba no cambian).
+func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
+	var source := body.mesh
+	if _zoned_meshes.has(source):
+		return _zoned_meshes[source]
+	var arrays := source.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var s := body.get_aabb().size.y / HAIR_SOURCE_HEIGHT
+	# Huesos en el OBJ en T-pose, por nombre sin «mixamorig_» ni lado.
+	var to_obj := (_xform_to(_skeleton, body) * Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)).affine_inverse()
+	var bones := {}
+	for b in _skeleton.get_bone_count():
+		var bone_name := _skeleton.get_bone_name(b).trim_prefix("mixamorig_")
+		bones[bone_name] = to_obj * _skeleton.get_bone_global_rest(b).origin
+	var parts := []
+	for zone in SKIN_ZONES:
+		if zone.has("at"):
+			for side in ([1.0, -1.0] if zone["at"].x != 0.0 else [1.0]):
+				var p: Vector3 = zone["at"] * Vector3(side, 1, 1)
+				parts.append([p, p, zone["r"], zone["z"]])
+			continue
+		for side in ["Left", "Right"]:
+			var a = bones.get(side + zone["bone"])
+			var b = bones.get(side + zone.get("to", zone["bone"]))
+			if a == null or b == null:
+				continue
+			var off: Vector3 = zone.get("offset", Vector3.ZERO)
+			parts.append([a + off, b + off, zone["r"], zone["z"]])
+	var colors := PackedColorArray()
+	colors.resize(verts.size())
+	for i in verts.size():
+		var q := verts[i] / s
+		var z := Vector3.ZERO
+		for part in parts:
+			var a: Vector3 = part[0]
+			var ab: Vector3 = part[1] - a
+			var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+			var d := q.distance_to(a + ab * t) / float(part[2])
+			var w := exp(-d * d)
+			var zz: Array = part[3]
+			z = z.max(Vector3(zz[0], zz[1], zz[2]) * w)
+		# Orejas: rosadas y finas.
+		var ear := smoothstep(EAR_BOX[0].x, EAR_BOX[0].x + 0.02, absf(q.x)) 			* smoothstep(EAR_BOX[1].x, EAR_BOX[1].x + 0.02, q.y) * (1.0 - smoothstep(EAR_BOX[1].y - 0.02, EAR_BOX[1].y, q.y)) 			* smoothstep(EAR_BOX[2].x, EAR_BOX[2].x + 0.02, q.z) * (1.0 - smoothstep(EAR_BOX[2].y - 0.02, EAR_BOX[2].y, q.z)) 			* (1.0 - smoothstep(0.30, 0.40, absf(q.x)))
+		z = z.max(Vector3(0.8, 0.15, 1.0) * ear)
+		colors[i] = Color(z.x, z.y, z.z, 1.0)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var flags := 0
+	var bone_count := (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).size() if arrays[Mesh.ARRAY_BONES] != null else 0
+	if bone_count == verts.size() * 8:
+		flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	mesh.surface_set_material(0, source.surface_get_material(0))
+	_zoned_meshes[source] = mesh
+	return mesh
 
 
 ## Pone la barba del estilo dado ("ninguna" la quita).
@@ -497,10 +599,11 @@ func set_skin_color(color: Color) -> void:
 	_skin_color = color
 	var tint := Color(minf(1.0, color.r / SKIN_TEXTURE_TONE.r), minf(1.0, color.g / SKIN_TEXTURE_TONE.g),
 			minf(1.0, color.b / SKIN_TEXTURE_TONE.b))
-	if _skin_material:
-		_skin_material.albedo_color = tint
-	if _ear_material:
-		_ear_material.albedo_color = tint
+	for material in [_skin_material, _nose_material, _ear_material]:
+		if material is ShaderMaterial:
+			(material as ShaderMaterial).set_shader_parameter("skin_tint", tint)
+		elif material is StandardMaterial3D:
+			(material as StandardMaterial3D).albedo_color = tint
 	if _face_material:
 		_face_material.set_shader_parameter("skin_tint", tint)
 
