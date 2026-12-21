@@ -78,9 +78,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   anterior de Blender sigue en `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
 - **Pelo y cara del protagonista:** se generan con los scripts de `art/pelo/` y `art/cara/`
   (ver sus README). En el juego se cambian en el **Espejo**, el círculo azul a la derecha
-  de la salida: peinado, color del pelo, ojos, color de ojos y boca. Se guardan en la
-  partida (`Game.appearance`); los colores que se pueden elegir están en `HAIR_COLORS` y
-  `EYE_COLORS` de `scripts/game_data.gd`.
+  de la salida: peinado, color del pelo, color de piel, cejas, ojos, color de ojos, nariz,
+  boca y orejas (humanas o de elfo). Se guardan en la partida (`Game.appearance`); los
+  colores que se pueden elegir están en `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de
+  `scripts/game_data.gd`.
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
 - **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

@@ -51,6 +51,9 @@ uniform float mouth_size = 1.0;
 uniform float blush : hint_range(0.0, 1.0) = 0.5;
 uniform vec3 blush_color : source_color = vec3(1.0, 0.50, 0.46);
 uniform float freckles : hint_range(0.0, 1.0) = 0.6;
+// Tinte del color de piel (HeroModel.set_skin_color): los labios, las sombras, el rubor y
+// las pecas lo siguen para que no queden pintados encima de una piel más oscura.
+uniform vec3 skin_tint : source_color = vec3(1.0);
 
 // --- Utilidades -------------------------------------------------------------------------
 
@@ -142,12 +145,12 @@ vec4 eye(vec4 dst, vec2 q, float side, float aa, inout float glow) {
 	float crease_t = clamp(t * 0.95, -1.0, 1.0);
 	float crease_y = lid_up(crease_t, hu, tilt) + crease_gap * (1.0 - 0.35 * crease_t * crease_t);
 	float crease_side = smoothstep(1.08, 0.55, abs(t - 0.1));
-	dst = over(dst, SKIN_SHADOW, band(q.y - crease_y, 0.0016) * 0.20 * crease_side);
+	dst = over(dst, (SKIN_SHADOW * skin_tint), band(q.y - crease_y, 0.0016) * 0.20 * crease_side);
 	// Un poco de sombra en el párpado, entre las pestañas y el pliegue.
 	float lid_zone = smoothstep(up_open - 0.0005, up_open + 0.002, q.y) * (1.0 - smoothstep(crease_y - 0.002, crease_y + 0.0005, q.y));
-	dst = over(dst, SKIN_SHADOW, lid_zone * 0.08 * inside_x);
+	dst = over(dst, (SKIN_SHADOW * skin_tint), lid_zone * 0.08 * inside_x);
 	// Ojera muy suave debajo.
-	dst = over(dst, SKIN_SHADOW, band(q.y - (lo - 0.0035), 0.0025) * 0.06 * smoothstep(1.1, 0.3, abs(t)));
+	dst = over(dst, (SKIN_SHADOW * skin_tint), band(q.y - (lo - 0.0035), 0.0025) * 0.06 * smoothstep(1.1, 0.3, abs(t)));
 
 	// Hueco del ojo.
 	float m = cover(q.y - up, aa) * cover(lo - q.y, aa) * inside_x;
@@ -159,7 +162,7 @@ vec4 eye(vec4 dst, vec2 q, float side, float aa, inout float glow) {
 		vec3 white = SCLERA * shade;
 		// Lagrimal rosado.
 		float car = sd_ellipse(vec2(xo + rx * 0.90, q.y - lo * 0.2), vec2(rx * 0.12, (up_open - lo) * 0.32));
-		white = mix(white, CARUNCLE * shade, (1.0 - smoothstep(-0.0015, 0.0015, car)) * 0.55);
+		white = mix(white, (CARUNCLE * skin_tint) * shade, (1.0 - smoothstep(-0.0015, 0.0015, car)) * 0.55);
 		dst = over(dst, white, m);
 
 		// Iris: no cambia de sitio al parpadear (lo tapa el párpado).
@@ -230,13 +233,13 @@ vec4 lips(vec4 dst, vec2 q, float aa, float w, float lift_l, float lift_r, float
 	float in_x = smoothstep(1.02, 0.88, abs(t));
 
 	// Sombra bajo el labio de abajo.
-	dst = over(dst, SKIN_SHADOW, band(q.y - (bottom - 0.0028), 0.0022) * 0.14 * smoothstep(1.0, 0.2, abs(t)));
+	dst = over(dst, (SKIN_SHADOW * skin_tint), band(q.y - (bottom - 0.0028), 0.0022) * 0.14 * smoothstep(1.0, 0.2, abs(t)));
 	// Labio de abajo (más claro, con un brillo) y de arriba (un poco más oscuro).
 	float low_lip = cover(bottom - q.y, soft) * cover(q.y - (ym - g_lo), soft) * in_x;
 	float shine = band(q.y - (bottom * 0.45 + (ym - g_lo) * 0.55), hl * 0.25) * band(tc, 0.45);
-	dst = over(dst, mix(LIP, LIP * 1.15 + vec3(0.06), shine * 0.6), low_lip * 0.42);
+	dst = over(dst, mix((LIP * skin_tint), (LIP * skin_tint) * 1.15 + vec3(0.06), shine * 0.6), low_lip * 0.42);
 	float up_lip = cover(q.y - top, soft) * cover((ym + g_up) - q.y, soft) * in_x;
-	dst = over(dst, LIP * 0.92, up_lip * 0.50);
+	dst = over(dst, (LIP * skin_tint) * 0.92, up_lip * 0.50);
 
 	if (open > 0.0) {
 		// Boca abierta: interior oscuro, dientes de arriba y la lengua al fondo.
@@ -251,18 +254,18 @@ vec4 lips(vec4 dst, vec2 q, float aa, float w, float lift_l, float lift_r, float
 		dst = over(dst, inner, hole * 0.95);
 		// Borde de la abertura, suave.
 		float edge = max(band(q.y - (ym + g_up), 0.0006), band(q.y - (ym - g_lo), 0.0006));
-		dst = over(dst, LIP_LINE, edge * 0.35 * in_x);
+		dst = over(dst, (LIP_LINE * skin_tint), edge * 0.35 * in_x);
 	} else {
 		// Línea entre los labios: suave, más fina en las comisuras.
 		float lw = mix(0.0004, 0.0008, k);
-		dst = over(dst, LIP_LINE, band(q.y - ym, lw + aa * 0.5) * 0.65 * smoothstep(1.06, 0.85, abs(t)));
+		dst = over(dst, (LIP_LINE * skin_tint), band(q.y - ym, lw + aa * 0.5) * 0.65 * smoothstep(1.06, 0.85, abs(t)));
 	}
 	// Sombra en las comisuras.
 	for (int i = 0; i < 2; i++) {
 		float s = i == 0 ? -1.0 : 1.0;
 		float lc = s < 0.0 ? lift_l : lift_r;
 		float dc = length(q - vec2(s * w * 1.0, lc - open * 0.1));
-		dst = over(dst, SKIN_SHADOW, band(dc, 0.0016) * 0.25);
+		dst = over(dst, (SKIN_SHADOW * skin_tint), band(dc, 0.0016) * 0.25);
 	}
 	return dst;
 }
@@ -290,17 +293,17 @@ void fragment() {
 
 	// Sombra suave bajo la nariz.
 	float ns = sd_ellipse(p - NOSE - vec2(0.0, -0.016), vec2(0.013, 0.0045));
-	col = over(col, SKIN_SHADOW, (1.0 - smoothstep(-0.004, 0.004, ns)) * 0.20);
+	col = over(col, (SKIN_SHADOW * skin_tint), (1.0 - smoothstep(-0.004, 0.004, ns)) * 0.20);
 
 	for (int i = 0; i < 2; i++) {
 		float side = i == 0 ? -1.0 : 1.0;
 		vec2 c = vec2(side * eye_spacing, eye_height);
 		float db = sd_ellipse(p - vec2(side * (eye_spacing + 0.016), eye_height - 0.046), vec2(0.026, 0.014));
-		col = over(col, blush_color, (1.0 - smoothstep(-0.010, 0.005, db)) * 0.35 * blush);
+		col = over(col, (blush_color * skin_tint), (1.0 - smoothstep(-0.010, 0.005, db)) * 0.35 * blush);
 		for (int f = 0; f < 9; f++) {
 			vec3 fr = FRECKLES[f];
 			float df = length(p - vec2(side * fr.x, fr.y)) - fr.z;
-			col = over(col, FRECKLE, cover(df, aa) * 0.55 * freckles);
+			col = over(col, (FRECKLE * skin_tint), cover(df, aa) * 0.55 * freckles);
 		}
 		col = eye(col, p - c, side, aa, glow);
 	}

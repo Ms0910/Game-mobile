@@ -100,7 +100,8 @@ const SHOP_ZONE_RADIUS := 1.1
 const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
 
 # --- Espejo: personalizar el aspecto ----------------------------------------------
-## Te paras en el círculo y se abre el panel para cambiar pelo, cejas, ojos y boca. La cámara
+## Te paras en el círculo y se abre el panel para cambiar pelo, piel, cejas, ojos, nariz,
+## boca y orejas. La cámara
 ## se pone delante del personaje (en la dirección MIRROR_CAMERA_DIR desde el círculo).
 const MIRROR_POS := Vector3(4.8, 0, 1.2)
 const MIRROR_RADIUS := 1.0
@@ -118,7 +119,21 @@ const HAIR_COLORS := [
 ]
 ## Nombres para enseñar de los estilos que no son su clave con mayúscula (las claves van
 ## sin tildes).
-const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara"}
+const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo"}
+## Colores de piel: el tono medio que tendrá (HeroModel.set_skin_color). El primero es el
+## de la textura tal cual; la textura solo se puede oscurecer, no aclarar.
+const SKIN_COLORS := [
+	{"name": "Clara", "color": Color(0.99, 0.77, 0.65)},
+	{"name": "Rosada", "color": Color(0.97, 0.70, 0.62)},
+	{"name": "Dorada", "color": Color(0.92, 0.70, 0.50)},
+	{"name": "Trigueña", "color": Color(0.82, 0.58, 0.42)},
+	{"name": "Morena", "color": Color(0.66, 0.43, 0.29)},
+	{"name": "Oscura", "color": Color(0.46, 0.29, 0.19)},
+	{"name": "Muy oscura", "color": Color(0.31, 0.19, 0.13)},
+	{"name": "Verde élfico", "color": Color(0.62, 0.78, 0.52)},
+	{"name": "Azul", "color": Color(0.52, 0.64, 0.86)},
+	{"name": "Lavanda", "color": Color(0.76, 0.64, 0.88)},
+]
 const EYE_COLORS := [
 	{"name": "Marrón", "color": Color(0.40, 0.22, 0.10)},
 	{"name": "Avellana", "color": Color(0.55, 0.40, 0.15)},

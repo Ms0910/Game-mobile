@@ -68,6 +68,11 @@ const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
 const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "ninguna"]
 const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
 const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
+## Orejas: las humanas son las del cuerpo; las demás, piezas de Ears (scripts/world/ears.gd).
+const EAR_STYLES := ["humanas", "puntiagudas", "elfo"]
+## Tono medio de la piel en la textura del cuerpo. Para poner otro color de piel se tiñe
+## la textura con color / SKIN_TEXTURE_TONE (así el tono medio sale el pedido).
+const SKIN_TEXTURE_TONE := Color(0.99, 0.77, 0.65)
 ## Cara con la que empieza el protagonista. set_face acepta estas mismas claves.
 const DEFAULT_FACE := {
 	"ojos": "normales",
@@ -76,6 +81,7 @@ const DEFAULT_FACE := {
 	"cejas": "naturales",
 	"boca": "sonrisa",
 	"nariz": "boton",
+	"orejas": "humanas",
 	"rubor": 0.5,
 	"pecas": 0.6,
 }
@@ -161,6 +167,16 @@ var _hair: Node3D
 var _hair_name := ""
 var _hair_material: StandardMaterial3D
 var _face_material: ShaderMaterial
+## Material de la piel: copia del del cuerpo (para teñirla sin tocar el archivo importado),
+## que usan también las narices y las orejas de elfo.
+var _skin_material: StandardMaterial3D
+var _skin_color := SKIN_TEXTURE_TONE
+## Orejas de elfo: malla de cada estilo ya hecho y nodo donde se ven.
+var _ear_meshes := {}
+var _ear_node: MeshInstance3D
+## Piel de las orejas de elfo: la del cuerpo con la sombra del hueco (color de vértices).
+var _ear_material: StandardMaterial3D
+var _skin_uv := Vector2.ZERO
 ## Cejas 3D: constructor, malla de cada estilo ya hecho y nodo donde se ven.
 var _brows: Brows
 var _brow_meshes := {}
@@ -268,18 +284,71 @@ func _setup_face(body: MeshInstance3D) -> void:
 	_face_material.shader = load(FACE_SHADER)
 	# Las narices usan el material del cuerpo: sus UV apuntan a la piel de su textura.
 	var skin := body.get_active_material(0)
+	if skin is StandardMaterial3D:
+		_skin_material = (skin as StandardMaterial3D).duplicate()
+		body.set_surface_override_material(0, _skin_material)
+		skin = _skin_material
 	for node in face.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if String(mi.name).begins_with("Nariz_"):
 			_noses[String(mi.name).trim_prefix("Nariz_")] = mi
 			mi.material_override = skin
+			var uvs = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] if mi.mesh else null
+			if uvs is PackedVector2Array and not (uvs as PackedVector2Array).is_empty():
+				_skin_uv = uvs[0]
 		else:
 			mi.material_override = _face_material
 			# Está pegada a la piel: si proyectara sombra, oscurecería la cara entera.
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if _brows == null and mi.mesh != null:
 				_setup_brows(mi)
+	_ear_node = MeshInstance3D.new()
+	_ear_node.name = "Orejas"
+	if _skin_material:
+		_ear_material = _skin_material.duplicate()
+		_ear_material.vertex_color_use_as_albedo = true
+		_ear_node.material_override = _ear_material
+	else:
+		_ear_node.material_override = skin
+	_ear_node.visible = false
+	face.add_child(_ear_node)
 	set_face(DEFAULT_FACE)
+
+
+## Pone las orejas del estilo dado ("humanas" deja solo las del cuerpo).
+func _set_ears(style: String) -> bool:
+	if style == "humanas":
+		if _ear_node:
+			_ear_node.visible = false
+		return true
+	if not Ears.STYLES.has(style):
+		push_warning("No existen las orejas «%s» (hay: %s)." % [style, ", ".join(EAR_STYLES)])
+		return false
+	if _ear_node == null:
+		return false
+	if not _ear_meshes.has(style):
+		_ear_meshes[style] = Ears.build(style, _skin_uv)
+	_ear_node.mesh = _ear_meshes[style]
+	_ear_node.visible = true
+	return true
+
+
+## Color de la piel (el tono medio que tendrá). Tiñe el cuerpo, la nariz y las orejas, y
+## la cara adapta a él los labios, las sombras y el rubor.
+func set_skin_color(color: Color) -> void:
+	_skin_color = color
+	var tint := Color(minf(1.0, color.r / SKIN_TEXTURE_TONE.r), minf(1.0, color.g / SKIN_TEXTURE_TONE.g),
+			minf(1.0, color.b / SKIN_TEXTURE_TONE.b))
+	if _skin_material:
+		_skin_material.albedo_color = tint
+	if _ear_material:
+		_ear_material.albedo_color = tint
+	if _face_material:
+		_face_material.set_shader_parameter("skin_tint", tint)
+
+
+func get_skin_color() -> Color:
+	return _skin_color
 
 
 ## Prepara las cejas 3D sobre la lámina de la cara (se construyen al elegir el estilo).
@@ -335,6 +404,10 @@ func set_face(options: Dictionary) -> bool:
 					continue
 				for nose in _noses:
 					(_noses[nose] as MeshInstance3D).visible = nose == value
+			"orejas":
+				if not _set_ears(value):
+					ok = false
+					continue
 			"color_ojos":
 				_face_material.set_shader_parameter("eye_color", value)
 			"tamano_ojos":

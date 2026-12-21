@@ -21,6 +21,16 @@ siguen todas las animaciones:
   pelo, un poco más oscuro.
 - **Nariz:** pequeña y en 3D, medio hundida en la piel. Usa el mismo material que el
   cuerpo, así que sale del mismo color de piel.
+- **Orejas:** las humanas son las del cuerpo. Las de elfo
+  ([`scripts/world/ears.gd`](../../scripts/world/ears.gd)) son una pieza que tapa la parte de
+  arriba de la oreja humana y la alarga hacia arriba, hacia atrás y un poco hacia fuera hasta
+  acabar en punta, con el hueco de la cara de fuera en sombra. También se construyen en el
+  juego, con la piel del cuerpo.
+- **Color de piel:** `set_skin_color` tiñe la textura del cuerpo (en una copia de su
+  material) para que su tono medio sea el pedido, y con ella la nariz y las orejas de elfo.
+  La lámina de la cara tiñe igual los labios, las sombras, el rubor y las pecas, para que
+  no queden pintados encima. La textura solo se puede oscurecer: el tono más claro es el
+  suyo (`SKIN_TEXTURE_TONE`).
 
 | Archivo | Qué es |
 |---|---|
@@ -28,6 +38,8 @@ siguen todas las animaciones:
 | `godot_cara.png` | La cara por defecto (ojos normales, cejas naturales, sonrisa) |
 | `godot_cara_*.png`, `godot_cejas_finas.png` | Otras combinaciones de ojos, cejas y boca |
 | `godot_cejas_perfil.png` | De perfil: las cejas (aquí las finas) salen de la frente |
+| `godot_orejas_elfo*.png` | Orejas de elfo de frente y de tres cuartos |
+| `godot_pieles.png` | Varios colores de piel (trigueña, morena, oscura, muy oscura, verde élfico, lavanda) |
 | `godot_parpadeo.png`, `godot_juego.png` | A medio parpadeo y a la distancia de la cámara del juego |
 | `../../assets/models/cara/cara.glb` | Lámina («Cara», ~950 triángulos) y narices («Nariz_boton», «Nariz_respingona», «Nariz_ancha», 168 cada una) |
 
@@ -40,14 +52,19 @@ siguen todas las animaciones:
 | `tamano_ojos` | 1.0 = normal (0,8–1,2 queda bien) |
 | `cejas` | `naturales` (por defecto), `rectas`, `arqueadas`, `gruesas`, `finas`, `ninguna` |
 | `boca` | `sonrisa` (por defecto), `abierta` (con dientes), `neutra`, `sorpresa`, `picara` (media sonrisa) |
-| `nariz` | `boton`, `respingona`, `ancha`, `ninguna` |
+| `nariz` | `boton` (por defecto), `respingona`, `ancha`, `ninguna` |
+| `orejas` | `humanas` (por defecto), `puntiagudas` (de elfo cortas), `elfo` (largas) |
 | `rubor` | 0 a 1 |
 | `pecas` | 0 a 1 (0,6 por defecto) |
 
 ```gdscript
 hero.set_face({"ojos": "almendrados", "color_ojos": Color(0.2, 0.5, 0.3), "boca": "abierta"})
 hero.get_face()  # lo que hay puesto, con las mismas claves (para guardarlo)
+hero.set_skin_color(Color(0.66, 0.43, 0.29))  # tono medio de la piel
 ```
+
+Los colores de piel del Espejo están en `SKIN_COLORS` de `scripts/game_data.gd`: siete
+naturales, de clara a muy oscura, y tres de fantasía (verde élfico, azul y lavanda).
 
 El personaje parpadea solo cada 2–5 s (`BLINK_TIME`, `BLINK_EVERY` en `hero_model.gd`).
 
@@ -71,6 +88,8 @@ blender -b --factory-startup -P art/cara/crear_cara.py -- <carpeta>/personaje_mi
   de la curva y cola, grosor, cuánto sale de la piel y cuánto adelgaza la cola), y el
   nombre en `BROW_STYLES` de `hero_model.gd` para que salga en el Espejo. No hace falta
   Blender.
+- **Orejas nuevas:** una entrada más en `STYLES` de `ears.gd` (bordes de delante y de detrás,
+  punta, grosor y cuánto se curva el borde) y el nombre en `EAR_STYLES` de `hero_model.gd`.
 - **Narices nuevas:** una entrada más en `NOSES` de `crear_cara.py` (radios, giro de la
   punta y cuánto se hunde). Vuelve a generar y añade el nombre a `NOSE_STYLES`.
 - **Posición de los rasgos:** `eye_spacing`, `eye_height` y `mouth_height` en el shader. Las

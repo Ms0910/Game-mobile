@@ -178,6 +178,8 @@ func test_save_roundtrip() -> void:
 	g.cycle_appearance("pelo", 1)
 	g.cycle_appearance("color_ojos", 2)
 	g.cycle_appearance("cejas", 2)
+	g.cycle_appearance("color_piel", 3)
+	g.cycle_appearance("orejas", 2)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
 	data["appearance"]["boca"] = "boca_que_no_existe"
 	data["pads_done"]["circulo_que_ya_no_existe"] = 1
@@ -196,6 +198,9 @@ func test_save_roundtrip() -> void:
 	check_eq(loaded.appearance["pelo"], g.appearance["pelo"], "se carga el peinado")
 	check_eq(loaded.appearance["color_ojos"], g.appearance["color_ojos"], "se carga el color de ojos")
 	check_eq(loaded.appearance["cejas"], g.appearance["cejas"], "se cargan las cejas")
+	check_eq(loaded.appearance["color_piel"], g.appearance["color_piel"], "se carga el color de piel")
+	check_eq(loaded.appearance["orejas"], "elfo", "se cargan las orejas")
+	check_eq(g.appearance_label("color_piel"), "Trigueña", "el color de piel se enseña por su nombre")
 	check_eq(loaded.appearance["boca"], loaded.default_appearance()["boca"], "un rasgo que no existe vuelve al de por defecto")
 	var old := new_game()
 	old.from_save_dict({"version": 1, "resources": {"esporas": 50}})

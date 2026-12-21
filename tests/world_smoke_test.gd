@@ -311,6 +311,21 @@ func _run() -> void:
 	check(saved["appearance"]["pelo"] == game.appearance["pelo"], "el aspecto se guarda en la partida")
 	game.cycle_appearance("pelo", -1)
 	game.cycle_appearance("boca", -1)
+	game.cycle_appearance("nariz", 1)
+	check(hero.get_face()["nariz"] == game.appearance["nariz"], "el Espejo cambia la nariz")
+	game.appearance["orejas"] = "humanas"
+	game.cycle_appearance("orejas", 2)
+	var ears: MeshInstance3D = hero.get("_ear_node")
+	check(hero.get_face()["orejas"] == "elfo" and ears != null and ears.visible and ears.mesh != null,
+		"el Espejo pone orejas de elfo")
+	game.cycle_appearance("orejas", 1)
+	check(not ears.visible, "las orejas humanas quitan las de elfo")
+	game.cycle_appearance("color_piel", 4)
+	var skin: StandardMaterial3D = hero.get("_skin_material")
+	check(hero.get_skin_color().is_equal_approx(game.appearance_color("color_piel")) and skin != null
+		and skin.albedo_color.r < 0.9, "el Espejo cambia el color de la piel (%s)" % game.appearance_label("color_piel"))
+	game.cycle_appearance("color_piel", -4)
+	game.cycle_appearance("nariz", -1)
 	game.cycle_appearance("cejas", -1)
 	await go(GameData.PLAYER_SPAWN, 0.3)
 	check(not world.hud.is_style_open(), "el Espejo se cierra al salir")

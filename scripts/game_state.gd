@@ -29,7 +29,8 @@ var total_harvested := 0
 ## Aspecto del protagonista (se cambia en el Espejo). Claves de APPEARANCE_KEYS; los
 ## colores van en hexadecimal.
 var appearance: Dictionary = {}
-const APPEARANCE_KEYS := ["pelo", "color_pelo", "cejas", "ojos", "color_ojos", "boca"]
+const APPEARANCE_KEYS := ["pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
+	"boca", "orejas"]
 
 ## Resumen del último progreso offline, para que la interfaz lo muestre una vez.
 var pending_offline_report: Dictionary = {}
@@ -317,6 +318,9 @@ func default_appearance() -> Dictionary:
 		"cejas": HeroModel.DEFAULT_FACE["cejas"],
 		"ojos": HeroModel.DEFAULT_FACE["ojos"],
 		"color_ojos": (GameData.EYE_COLORS[0]["color"] as Color).to_html(false),
+		"color_piel": (GameData.SKIN_COLORS[0]["color"] as Color).to_html(false),
+		"nariz": HeroModel.DEFAULT_FACE["nariz"],
+		"orejas": HeroModel.DEFAULT_FACE["orejas"],
 		"boca": HeroModel.DEFAULT_FACE["boca"],
 	}
 
@@ -336,6 +340,12 @@ func appearance_options(key: String) -> Array:
 			return GameData.HAIR_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
 		"color_ojos":
 			return GameData.EYE_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
+		"color_piel":
+			return GameData.SKIN_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
+		"nariz":
+			return HeroModel.NOSE_STYLES
+		"orejas":
+			return HeroModel.EAR_STYLES
 	return []
 
 
@@ -353,7 +363,8 @@ func cycle_appearance(key: String, step: int) -> void:
 ## Nombre para enseñar del valor actual de una clave («Ondulado», «Caoba»…).
 func appearance_label(key: String) -> String:
 	var value: String = appearance.get(key, "")
-	var presets: Array = GameData.HAIR_COLORS if key == "color_pelo" else (GameData.EYE_COLORS if key == "color_ojos" else [])
+	var presets: Array = {"color_pelo": GameData.HAIR_COLORS, "color_ojos": GameData.EYE_COLORS,
+		"color_piel": GameData.SKIN_COLORS}.get(key, [])
 	for preset in presets:
 		if (preset["color"] as Color).to_html(false) == value:
 			return preset["name"]

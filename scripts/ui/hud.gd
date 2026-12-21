@@ -28,7 +28,7 @@ var _shop_panel: PanelContainer
 var _shop_list: VBoxContainer
 var _shop_rows: Array[Callable] = []
 var _shop_key := ""
-## Panel del Espejo: cambia pelo, cejas, ojos y boca.
+## Panel del Espejo: cambia pelo, piel, cejas, ojos, nariz, boca y orejas.
 var _style_panel: PanelContainer
 var _style_rows: Array[Callable] = []
 var _menu_panel: PanelContainer
@@ -249,12 +249,22 @@ func _build_style(parent: Control) -> void:
 	var subtitle := _label("Cambia el aspecto de tu personaje", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(subtitle)
-	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["cejas", "Cejas"], ["ojos", "Ojos"],
-			["color_ojos", "Color de ojos"], ["boca", "Boca"]]:
+	# Las filas no caben todas en pantallas bajas: van en una lista que se desliza.
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 10)
+	scroll.add_child(rows)
+	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["color_piel", "Color de piel"],
+			["cejas", "Cejas"], ["ojos", "Ojos"], ["color_ojos", "Color de ojos"], ["nariz", "Nariz"],
+			["boca", "Boca"], ["orejas", "Orejas"]]:
 		var key: String = row_def[0]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		box.add_child(row)
+		rows.add_child(row)
 		var name_label := _label(row_def[1], UITheme.FONT_SIZE, UITheme.TEXT)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
@@ -285,10 +295,6 @@ func _build_style(parent: Control) -> void:
 	Game.appearance_changed.connect(func():
 		for refresh_row in _style_rows:
 			refresh_row.call())
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(spacer)
 	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
 	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(leave)
