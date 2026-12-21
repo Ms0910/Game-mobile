@@ -208,6 +208,7 @@ func test_save_roundtrip() -> void:
 	check_eq(g.default_appearance()["barba"], "ninguna", "se empieza sin barba")
 	g.cycle_appearance("barba", 1)
 	check_eq(g.appearance_label("barba"), "De tres días", "la barba de tres días se enseña por su nombre")
+	check("mago" in g.appearance_options("barba"), "hay barba de mago")
 	g.cycle_appearance("barba", 4)
 	var with_beard := new_game()
 	with_beard.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))

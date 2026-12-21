@@ -80,7 +80,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   (ver sus README). En el juego se cambian en el **Espejo**, el círculo azul a la derecha
   de la salida: peinado (corto, ondulado, rapado, largo, melena, coleta, moño, afro,
   cresta o calvo), color del pelo, color de piel, cejas, ojos, color de ojos, nariz, boca,
-  barba (de tres días, bigote, perilla, corta, completa o larga) y orejas (humanas o de
+  barba (de tres días, bigote, perilla, corta, completa, larga o de mago) y orejas (humanas o de
   elfo). Se guardan en la partida (`Game.appearance`); los
   colores que se pueden elegir están en `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de
   `scripts/game_data.gd`.

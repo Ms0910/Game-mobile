@@ -15,7 +15,8 @@ siguen todas las animaciones:
   frente, gruesa y redondeada junto a la nariz, en punta hacia la cola y abultada en el
   centro, así que le da la luz y se ve de perfil. Su shader
   ([`assets/shaders/ceja.gdshader`](../../assets/shaders/ceja.gdshader)) le dibuja pelos (de
-  pie al inicio, tumbados hacia la cola) y deja el contorno con pelos sueltos. No vienen de
+  pie al inicio, tumbados hacia la cola), cada uno con su tono, con brillo de pelo (una banda
+  que sigue la dirección de los pelos) y el contorno con pelos sueltos. No vienen de
   Blender: [`scripts/world/brows.gd`](../../scripts/world/brows.gd) las construye en el
   juego sobre la lámina de la cara, que ya sigue la forma de la piel. Su color sigue al del
   pelo, un poco más oscuro.
@@ -54,7 +55,7 @@ siguen todas las animaciones:
 | `boca` | `sonrisa` (por defecto), `abierta` (con dientes), `neutra`, `sorpresa`, `picara` (media sonrisa) |
 | `nariz` | `boton` (por defecto), `respingona`, `ancha`, `ninguna` |
 | `orejas` | `humanas` (por defecto), `puntiagudas` (de elfo cortas), `elfo` (largas) |
-| `barba` | `ninguna` (por defecto), `sombra`, `bigote`, `perilla`, `corta`, `completa`, `larga` (las genera [`art/pelo/crear_pelo.gd`](../pelo/README.md#barbas)) |
+| `barba` | `ninguna` (por defecto), `sombra`, `bigote`, `perilla`, `corta`, `completa`, `larga`, `mago` (las genera [`art/pelo/crear_pelo.gd`](../pelo/README.md#barbas)) |
 | `rubor` | 0 a 1 |
 | `pecas` | 0 a 1 (0,6 por defecto) |
 

@@ -12,6 +12,32 @@ Hay dos generadores:
 
 ![El largo, la melena, la coleta y el moño de lado](godot_peinados_lado.png)
 
+## Cómo se ve: el shader del pelo
+
+El pelo y la barba usan [`assets/shaders/pelo.gdshader`](../../assets/shaders/pelo.gdshader).
+No lleva texturas: lo saca todo del UV de los mechones (x da la vuelta al mechón e y va de
+la raíz a la punta, así que la tangente sigue el mechón).
+
+- **Hebras:** bandas finas a lo largo de cada mechón, de grosor y tono variables, que se
+  juntan hacia la punta. De lejos, cuando son más finas que un píxel, se funden en el color
+  medio y no parpadean.
+- **Brillo de pelo (Kajiya-Kay):** en vez de un punto de luz, una banda que cruza los
+  mechones. Lleva dos: una estrecha y clara, y otra más ancha del color del pelo, corrida
+  hacia la punta. Las hebras la rompen en hilos.
+- **Raíz más oscura que la punta:** sale del gris del color de vértice o, en los peinados de
+  Blender, que no lo traen, del propio UV.
+- **Luz por los bordes y luz que atraviesa un poco:** la sombra no corta en seco y el pelo
+  oscuro no queda como una mancha.
+- **Rizos:** lo que no es un mechón (casquetes, la cortina del pelo largo, el afro) lleva
+  `UV = (0, -1)` (`CAP_UV`). Ahí el shader dibuja rizos pequeños con un brillo suave y
+  redondo.
+
+La barba usa el mismo shader, con las hebras más marcadas y menos brillo. Su sombra
+([`assets/shaders/barba_sombra.gdshader`](../../assets/shaders/barba_sombra.gdshader))
+dibuja puntitos de pelo cortado. Las cejas
+([`assets/shaders/ceja.gdshader`](../../assets/shaders/ceja.gdshader)) tienen el mismo
+brillo de pelo, que sigue la dirección de sus pelos, y cada pelo con su propio tono.
+
 ## Peinados
 
 Salen en el Espejo en este orden:
@@ -36,7 +62,7 @@ Salen en el Espejo en este orden:
 | `pelo_<nombre>_*.png` | Vistas en Blender del corto y del ondulado |
 | `godot_ondulado_*.png` | El ondulado en Godot, con el color caoba por defecto |
 | `godot_peinados.png`, `godot_peinados_lado.png` | Todos los peinados en Godot |
-| `godot_barbas.png` | Las barbas en Godot |
+| `godot_barbas.png`, `godot_barba_mago.png` | Las barbas en Godot |
 | `../../assets/models/pelo/pelo_<nombre>.glb` | Los peinados que usa el juego |
 | `../../assets/models/barba/barba_<nombre>.glb` | Las barbas que usa el juego |
 
@@ -134,7 +160,9 @@ Luego genera el `.glb` con `--estilo=<nombre>` y añádelo a `HAIRS`.
 
 ## Barbas
 
-![Las seis barbas](godot_barbas.png)
+![Las barbas](godot_barbas.png)
+
+![La barba de mago, con pelo largo canoso y orejas de elfo](godot_barba_mago.png)
 
 `crear_pelo.gd` también genera las barbas, como
 `../../assets/models/barba/barba_<nombre>.glb` (`-- barbas` las hace todas, `-- barba_corta`
@@ -143,12 +171,13 @@ solo una, y `-- todos` hace también los peinados). En el Espejo salen en este o
 | Nombre | Cómo es | Triángulos |
 |---|---|---|
 | `ninguna` (por defecto) | Sin barba | 0 |
-| `sombra` («De tres días») | Solo la sombra de la barba, con grano | ~16 400 |
+| `sombra` («De tres días») | Solo la sombra de la barba, con puntitos de pelo cortado | ~4 200 |
 | `bigote` | Bigote de mechones finos que se curvan hasta las comisuras | ~1 500 |
-| `perilla` | Bigote y barbilla unidos alrededor de la boca | ~6 800 |
-| `corta` | Barba recortada por mejillas, mandíbula y barbilla | ~36 000 |
-| `completa` | Más espesa, con los mechones cayendo por debajo de la mandíbula | ~40 000 |
-| `larga` | La completa, más una barba que cuelga de la barbilla en pico | ~47 000 |
+| `perilla` | Bigote y barbilla unidos alrededor de la boca | ~4 700 |
+| `corta` | Barba recortada por mejillas, mandíbula y barbilla | ~23 000 |
+| `completa` | Más espesa, con los mechones cayendo por debajo de la mandíbula | ~26 000 |
+| `larga` | La completa, más una barba que baja en pico hasta el pecho | ~35 000 |
+| `mago` («De mago») | Muy larga, hasta la barriga: ondula, adelanta la punta y lleva un bigote que cae por los lados de la boca hasta ella | ~42 000 |
 
 Cómo están hechas:
 
@@ -160,10 +189,15 @@ Cómo están hechas:
 - **«Barba»:** casquete separado 2,5 mm de la piel en el borde (por encima de la lámina de
   la cara) y más hacia dentro, con mechones cortos que caen hacia abajo (el bigote, hacia
   los lados). El borde del casquete sigue la línea de la máscara, sin escalones.
-- **«Sombra»:** la piel sin afeitar, semitransparente y con grano (alfa en el color de
-  vértice), justo por debajo de la lámina de la cara, así la boca se dibuja encima. En la
+- **«Sombra»:** la piel sin afeitar, semitransparente (alfa en el color de vértice) y con
+  puntitos de pelo cortado, justo por debajo de la lámina de la cara, así la boca se dibuja
+  encima. En la
   de tres días es lo único que hay; en las demás asoma 6 mm por el borde para que la barba
   no acabe en un corte.
+- **Barba larga y de mago:** dos capas de mechones que nacen en la parte de abajo de la
+  barba (mandíbula y barbilla) y bajan juntándose en punta. Los de los lados acaban más
+  arriba, así que sale en pico, y todos ondulan a la vez (`wave`). Debajo va un alma más
+  oscura. Ningún punto se acerca al pecho a menos de 3,5 cm (`_body_front`).
 - **Se mueve con la piel:** la barbilla y la mandíbula siguen en parte al cuello (al correr
   se separan hasta 4 cm del hueso de la cabeza), así que la barba no puede ir pegada a la
   cabeza como el pelo. Cada vértice guarda en el UV2 qué vértice de la piel tiene debajo,

@@ -32,6 +32,9 @@ extends SceneTree
 ## multiplica por el color del pelo.
 
 const OUT_PATH := "res://assets/models/pelo/pelo_%s.glb"
+## UV de lo que no es un mechón (casquetes, cortina, afro): assets/shaders/pelo.gdshader no le
+## dibuja hebras sino rizos.
+const CAP_UV := Vector2(0.0, -1.0)
 const ALL_STYLES := ["rapado", "largo", "melena", "coleta", "mono", "afro", "cresta"]
 
 const HEAD_CENTER := Vector3(0.0, 0.73, -0.008)
@@ -554,7 +557,7 @@ func _sheet(points: Array, shades: Array, inside: Vector3, wrap: bool, double :=
 			var row := []
 			for c in points[r].size():
 				var shade: float = shades[r][c] * (0.85 if side == 1 else 1.0)
-				row.append(_vert(points[r][c], shade, Vector2.ZERO))
+				row.append(_vert(points[r][c], shade, CAP_UV))
 			ids.append(row)
 		for r in points.size() - 1:
 			var cols: int = points[r].size()
@@ -1275,7 +1278,7 @@ func _spikes() -> void:
 #   asoma un poco por el borde, así que la barba no acaba en un corte.
 
 const BEARD_OUT := "res://assets/models/barba/barba_%s.glb"
-const ALL_BEARDS := ["sombra", "bigote", "perilla", "corta", "completa", "larga"]
+const ALL_BEARDS := ["sombra", "bigote", "perilla", "corta", "completa", "larga", "mago"]
 ## Centro del mapa de la barba: dentro de la cabeza, a la altura de la boca, desde donde se
 ## ven la cara de abajo, la mandíbula y la parte de debajo de la barbilla.
 const BEARD_CENTER := Vector3(0.0, 0.56, -0.02)
@@ -1307,9 +1310,13 @@ const BEARD_BASE := {
 	# Sombra: opacidad y cuánto pasa del borde de la barba.
 	"stubble": 0.32, "fringe": 0.006,
 	# Barba que cuelga de la barbilla: largo (0 = no hay) y ancho arriba.
-	"long": 0.0, "long_width": 0.11,
+	# Barba que cuelga de la barbilla: largo (0 = no hay), ancho arriba, cuántos mechones,
+	# cuánto ondula de lado y cuánto se adelanta la punta.
+	"long": 0.0, "long_width": 0.11, "long_locks": 90, "wave": 0.0, "tip_curl": 0.0,
 	# Bigote de mechones finos curvados (además de lo que crezca en la región).
 	"mustache": false,
+	# Bigote que baja por los lados de la boca hasta la barba (el de mago).
+	"droop": false,
 }
 
 const BEARD_STYLES := {
@@ -1331,7 +1338,17 @@ const BEARD_STYLES := {
 	"larga": {
 		"seed": 36, "locks": 190, "lift_in": 0.013, "root_gap": 0.013,
 		"length": [0.050, 0.080], "width": [0.032, 0.042], "flat": [0.26, 0.32],
-		"layer": [0.0010, 0.0040], "hang": 0.028, "shade_root": 0.62, "long": 0.17,
+		"layer": [0.0010, 0.0040], "hang": 0.028, "shade_root": 0.62,
+		"long": 0.19, "long_width": 0.13, "long_locks": 100, "wave": 0.008, "tip_curl": 0.005,
+	},
+	# De mago: muy larga (hasta la barriga), ondulada, con la punta hacia delante y un bigote
+	# que cae hasta ella.
+	"mago": {
+		"seed": 37, "locks": 200, "lift_in": 0.015, "root_gap": 0.013,
+		"length": [0.060, 0.090], "width": [0.034, 0.044], "flat": [0.26, 0.32],
+		"layer": [0.0010, 0.0040], "hang": 0.035, "shade_root": 0.62,
+		"long": 0.40, "long_width": 0.17, "long_locks": 105, "wave": 0.022, "tip_curl": 0.03,
+		"mustache": true, "droop": true,
 	},
 }
 
@@ -1398,11 +1415,12 @@ func _make_beard(style: String) -> void:
 		fringe.append(frow)
 	var inside := BEARD_CENTER
 	_skin_refs = true
-	# Sombra (su propia malla, semitransparente).
+	# Sombra (su propia malla, semitransparente). Con la mitad de puntos basta: el grano fino
+	# lo dibuja su shader.
 	var sid := {}
-	for r in rows:
-		for c in cols:
-			var q := [[r, c], [r, c + 1], [r + 1, c + 1], [r + 1, c]]
+	for r in range(0, rows, 2):
+		for c in range(0, cols, 2):
+			var q := [[r, c], [r, c + 2], [r + 2, c + 2], [r + 2, c]]
 			var any := false
 			for k in q:
 				any = any or fringe[k[0]][k[1]] > 0.02
@@ -1459,7 +1477,7 @@ func _make_beard(style: String) -> void:
 								m = iso
 						var t := _smooth((m - iso) / (1.0 - iso))
 						var lift: float = B["lift_edge"] + (B["lift_in"] - B["lift_edge"]) * t
-						vid[key] = _vert(p + n * lift, B["shade_cap"] + 0.15 * t, Vector2.ZERO)
+						vid[key] = _vert(p + n * lift, B["shade_cap"] + 0.15 * t, CAP_UV)
 					ids.append(vid[key])
 				_tri(ids[0], ids[1], ids[2], inside)
 				_tri(ids[0], ids[2], ids[3], inside)
@@ -1614,52 +1632,84 @@ func _face_point(x: float, y: float) -> Array:
 
 
 ## Bigote: en cada lado, mechones finos que salen del centro, sobre el labio, y se curvan
-## hacia la comisura hasta acabar en punta.
+## hacia la comisura hasta acabar en punta. Con "droop" (el de mago) siguen bajando por los
+## lados de la boca hasta la barba, y van por encima de ella.
 func _mustache() -> void:
+	var droop: bool = B["droop"]
+	var over: float = B["lift_in"] if droop else 0.0
 	for side in [-1.0, 1.0]:
-		var strands := 7
+		var strands := 9 if droop else 7
 		for k in strands:
 			var t := float(k) / (strands - 1)
 			var cs := []
 			var ns := []
 			var ws := []
-			var count := 12
+			var count := 18 if droop else 12
 			var tip := rng.randf_range(-0.002, 0.002)
 			for i in count:
 				var s := float(i) / (count - 1)
-				var x: float = side * lerpf(-0.004, 0.056 - 0.006 * t, s)
-				var y := lerpf(lerpf(0.540, 0.514, t), 0.500 + tip, pow(s, 1.7))
+				var x: float
+				var y: float
+				if droop:
+					# Hacia el lado hasta pasar la comisura y luego hacia abajo.
+					x = side * lerpf(-0.004, 0.058 + 0.006 * t, _smooth(s / 0.55))
+					y = lerpf(lerpf(0.541, 0.514, t), 0.507, _smooth(s / 0.45)) - 0.075 * _smooth((s - 0.35) / 0.65) + tip
+				else:
+					x = side * lerpf(-0.004, 0.056 - 0.006 * t, s)
+					y = lerpf(lerpf(0.540, 0.514, t), 0.500 + tip, pow(s, 1.7))
 				var fp := _face_point(x, y)
-				var lift := 0.0028 + lerpf(0.003, 0.007, sin(PI * t)) * (1.0 - 0.6 * s)
+				var lift: float = 0.0028 + over + lerpf(0.003, 0.007, sin(PI * t)) * (1.0 - 0.6 * s)
 				cs.append((fp[0] as Vector3) + (fp[1] as Vector3) * lift)
 				ns.append(fp[1])
-				ws.append(lerpf(0.012, 0.0025, pow(s, 1.4)))
+				ws.append(lerpf(0.013 if droop else 0.012, 0.0025, pow(s, 1.4)))
 			_tube(cs, ns, ws, 0.6, 0.6, rng.randf_range(0.88, 1.0), 5, 0.72)
 
 
-## Barba larga: mechones que salen de la parte de abajo de la barba (mandíbula y barbilla)
-## y se juntan en punta por debajo, por delante de un alma más oscura.
+## Lo más adelante que llega el cuerpo a la altura y (pecho y barriga), en z.
+func _body_front(y: float) -> float:
+	var k := DRAPE_A / 2 * DRAPE_ROWS
+	var fr := clampf((y - DRAPE_Y0) / DRAPE_DY, 0.0, DRAPE_ROWS - 1.001)
+	var r0 := floori(fr)
+	return HEAD_CENTER.z + lerpf(_drape_raw[k + r0], _drape_raw[k + r0 + 1], fr - r0)
+
+
+## Barba larga: dos capas de mechones que salen de la parte de abajo de la barba (mandíbula
+## y barbilla) y bajan juntándose en punta, ondulando todos a la vez, por delante de un alma
+## más oscura. Nunca se acerca al pecho a menos de 3,5 cm.
 func _long_beard(pts: Array, nrm: Array, mask: Array) -> void:
 	var length: float = B["long"]
+	var width: float = B["long_width"]
+	var wave: float = B["wave"]
 	var chin: Vector3 = _surface(BEARD_CENTER + Vector3(0.0, -0.62, 0.78))[0]
-	var tip := Vector3(0.0, chin.y - length, chin.z + 0.03)
-	var steps := 14
+	var tip := Vector3(0.0, chin.y - length, chin.z + 0.03 + B["tip_curl"])
+	var phase := rng.randf() * TAU
+	# Onda común: hacia un lado y otro, más cuanto más abajo.
+	var sway := func(y: float) -> float:
+		var d := (chin.y - y) / length
+		return wave * sin(phase + d * TAU * 1.2) * _smooth(d / 0.3)
+	var clear := func(p: Vector3) -> Vector3:
+		p.x += sway.call(p.y)
+		if p.y < 0.385:
+			p.z = maxf(p.z, _body_front(p.y) + 0.035)
+		return p
+	var steps := 20
 	var core_c := []
 	var core_n := []
 	var core_w := []
 	for i in steps + 1:
 		var s := float(i) / steps
-		core_c.append(_bezier(chin + Vector3(0, 0.015, -0.025), chin + Vector3(0, -0.05, 0.0),
-			tip + Vector3(0, 0.07, -0.005), tip, s))
+		var c: Vector3 = _bezier(chin + Vector3(0, 0.015, -0.03), chin + Vector3(0, -0.06, 0.0),
+			tip + Vector3(0, length * 0.4, -0.01), tip, s)
+		core_c.append(clear.call(c))
 		core_n.append(Vector3(0, 0, 1))
-		core_w.append(B["long_width"] * pow(1.0 - s, 0.9) + 0.004)
+		core_w.append(width * 0.85 * pow(1.0 - s, 0.85) + 0.004)
 	_tube(core_c, core_n, core_w, 0.35, 1.0, 0.8, 8, 0.45)
 	# Raíces por la parte de abajo de la barba, separadas entre sí.
 	var roots := []
 	for r in pts.size():
 		for c in pts[r].size():
 			var p: Vector3 = pts[r][c]
-			if mask[r][c] > 0.6 and p.y < 0.465 and p.z > 0.0 and absf(p.x) < 0.13:
+			if mask[r][c] > 0.6 and p.y < 0.47 and p.z > -0.01 and absf(p.x) < 0.14:
 				roots.append([p, nrm[r][c]])
 	for i in range(roots.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -1668,11 +1718,11 @@ func _long_beard(pts: Array, nrm: Array, mask: Array) -> void:
 		roots[j] = tmp
 	var chosen := []
 	for rn in roots:
-		if chosen.size() >= 70:
+		if chosen.size() >= B["long_locks"]:
 			break
 		var far := true
 		for q in chosen:
-			if (q[0] as Vector3).distance_to(rn[0]) < 0.016:
+			if (q[0] as Vector3).distance_to(rn[0]) < 0.012:
 				far = false
 				break
 		if far:
@@ -1680,22 +1730,29 @@ func _long_beard(pts: Array, nrm: Array, mask: Array) -> void:
 	for rn in chosen:
 		var p: Vector3 = rn[0]
 		var n: Vector3 = rn[1]
-		var side := clampf(p.x / 0.13, -1.0, 1.0)
+		var side := clampf(p.x / 0.14, -1.0, 1.0)
+		# Los de delante, encima: un poco más separados del alma.
+		var front := clampf((p.z - 0.05) / 0.15, 0.0, 1.0)
 		var start: Vector3 = p + n * B["lift_in"] * 0.6
 		# Los de los lados acaban más arriba: la barba sale en pico.
-		var end := tip + Vector3(side * 0.025, (absf(side) * 0.55 + rng.randf_range(0.0, 0.2)) * length * 0.6,
-			-absf(side) * 0.01 + rng.randf_range(0.0, 0.012))
-		var c1: Vector3 = start + n * 0.02 + Vector3(0, -0.03, 0.012)
-		var c2 := end + Vector3(side * 0.03, length * 0.35, 0.01)
+		var reach := 1.0 - absf(side) * 0.45 - rng.randf_range(0.0, 0.22)
+		var end := Vector3(tip.x + side * 0.02, chin.y - length * reach, tip.z - absf(side) * 0.012)
+		end.z += lerpf(-0.012, 0.012, front)
+		var c1: Vector3 = start + n * 0.025 + Vector3(0, -0.035, 0.012)
+		var c2 := end + Vector3(side * width * 0.35 * (1.0 - reach * 0.5), length * reach * 0.45, 0.012 * front)
 		var cs := []
 		var ns := []
 		var ws := []
-		var count := 12
-		var width := rng.randf_range(0.030, 0.040)
+		var count := maxi(10, int(length * reach / 0.024))
+		var w0 := rng.randf_range(0.026, 0.036) * (1.0 + 0.3 * front)
+		var twist := rng.randf_range(-0.008, 0.008)
 		var fwd := Vector3(side * 0.6, 0.0, 1.0).normalized()
 		for i in count:
 			var s := float(i) / (count - 1)
-			cs.append(_bezier(start, c1, c2, end, s))
+			var q: Vector3 = _bezier(start, c1, c2, end, s)
+			q.x += twist * sin(s * PI * 3.0)
+			q.z += 0.006 * front * _smooth(s / 0.3)
+			cs.append(clear.call(q) if s > 0.05 else q)
 			ns.append(n.lerp(fwd, _smooth(s / 0.4)).normalized())
-			ws.append(width * pow(1.0 - pow(s, 2.5), 0.7) * lerpf(0.5, 1.0, _smooth(s / 0.2)))
+			ws.append(w0 * pow(1.0 - pow(s, 2.2), 0.7) * lerpf(0.5, 1.0, _smooth(s / 0.15)))
 		_tube(cs, ns, ws, 0.35, 0.5, rng.randf_range(0.86, 1.0), 5, 0.6)

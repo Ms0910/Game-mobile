@@ -116,11 +116,14 @@ const HAIR_COLORS := [
 	{"name": "Pelirrojo", "color": Color(0.80, 0.30, 0.10)},
 	{"name": "Rosa", "color": Color(0.90, 0.46, 0.62)},
 	{"name": "Azul", "color": Color(0.26, 0.42, 0.78)},
+	{"name": "Canoso", "color": Color(0.62, 0.60, 0.57)},
+	{"name": "Blanco", "color": Color(0.90, 0.88, 0.84)},
 ]
 ## Nombres para enseñar de los estilos que no son su clave con mayúscula (las claves van
 ## sin tildes).
 const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo",
-	"mono": "Moño", "sombra": "De tres días"}
+	"mono": "Moño", "sombra": "De tres días",
+	"mago": "De mago"}
 ## Colores de piel: el tono medio que tendrá (HeroModel.set_skin_color). El primero es el
 ## de la textura tal cual; la textura solo se puede oscurecer, no aclarar.
 const SKIN_COLORS := [

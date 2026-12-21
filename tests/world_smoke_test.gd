@@ -330,7 +330,7 @@ func _run() -> void:
 	check(all_beards, "se pueden poner todas las barbas")
 	game.cycle_appearance("barba", 1)
 	check(hero.get_face()["barba"] == "larga", "el Espejo cambia la barba")
-	game.appearance["barba"] = "larga"
+	game.appearance["barba"] = "mago"
 	game.cycle_appearance("barba", 1)
 	check(hero.get_face()["barba"] == "ninguna" and hero.get("_beard") == null, "sin barba no queda ninguna")
 	game.cycle_appearance("boca", 1)

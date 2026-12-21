@@ -71,6 +71,9 @@ const FACES := {
 	"mixamo": "res://assets/models/cara/cara.glb",
 }
 const FACE_SHADER := "res://assets/shaders/cara.gdshader"
+## Shader del pelo y de la barba (pelos finos y brillo de pelo) y de la sombra de la barba.
+const HAIR_SHADER := "res://assets/shaders/pelo.gdshader"
+const STUBBLE_SHADER := "res://assets/shaders/barba_sombra.gdshader"
 ## Estilos de cada rasgo (ojos y boca, en el orden en que los numera el shader).
 const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
 const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "ninguna"]
@@ -80,7 +83,7 @@ const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
 const EAR_STYLES := ["humanas", "puntiagudas", "elfo"]
 ## Barbas (las genera art/pelo/crear_pelo.gd, en las mismas coordenadas que el pelo). Cada
 ## .glb trae «Barba» (mechones, opaca) y «Sombra» (piel sin afeitar, semitransparente).
-const BEARD_STYLES := ["ninguna", "sombra", "bigote", "perilla", "corta", "completa", "larga"]
+const BEARD_STYLES := ["ninguna", "sombra", "bigote", "perilla", "corta", "completa", "larga", "mago"]
 const BEARD_PATH := "res://assets/models/barba/barba_%s.glb"
 ## La barba se mueve con la piel que tiene debajo (copia sus pesos de hueso), porque la
 ## barbilla y la mandíbula siguen en parte al cuello. Por encima de BEARD_RIGID_TOP va con la
@@ -184,7 +187,7 @@ var _head: BoneAttachment3D
 var _head_offset := Transform3D.IDENTITY
 var _hair: Node3D
 var _hair_name := ""
-var _hair_material: StandardMaterial3D
+var _hair_material: ShaderMaterial
 var _face_material: ShaderMaterial
 ## Material de la piel: copia del del cuerpo (para teñirla sin tocar el archivo importado),
 ## que usan también las narices y las orejas de elfo.
@@ -196,8 +199,8 @@ var _ear_node: MeshInstance3D
 ## Piel de las orejas de elfo: la del cuerpo con la sombra del hueco (color de vértices).
 var _ear_material: StandardMaterial3D
 var _beard: Node3D
-var _beard_material: StandardMaterial3D
-var _stubble_material: StandardMaterial3D
+var _beard_material: ShaderMaterial
+var _stubble_material: ShaderMaterial
 ## Mallas de barba ya enganchadas a la piel, por estilo (se hacen la primera vez).
 var _beard_meshes := {}
 var _skin_uv := Vector2.ZERO
@@ -286,10 +289,9 @@ func _setup_head() -> void:
 	var to_skeleton := _xform_to(_skeleton, body) * Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)
 	_head_offset = _skeleton.get_bone_global_rest(head).affine_inverse() * to_skeleton
 	if HAIRS.has(CURRENT):
-		_hair_material = StandardMaterial3D.new()
 		# El .glb trae el gris (sombra entre mechones); el color lo pone set_hair_color.
-		_hair_material.vertex_color_use_as_albedo = true
-		_hair_material.roughness = 0.75
+		_hair_material = ShaderMaterial.new()
+		_hair_material.shader = load(HAIR_SHADER)
 		set_hair(DEFAULT_HAIR)
 	_setup_face(body)
 	set_hair_color(DEFAULT_HAIR_COLOR)
@@ -337,13 +339,13 @@ func _setup_face(body: MeshInstance3D) -> void:
 	_ear_node.visible = false
 	face.add_child(_ear_node)
 	# La barba sigue al color del pelo (set_hair_color), un poco más oscura.
-	_beard_material = StandardMaterial3D.new()
-	_beard_material.vertex_color_use_as_albedo = true
-	_beard_material.roughness = 0.8
-	_stubble_material = StandardMaterial3D.new()
-	_stubble_material.vertex_color_use_as_albedo = true
-	_stubble_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_stubble_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_beard_material = ShaderMaterial.new()
+	_beard_material.shader = load(HAIR_SHADER)
+	# Pelo de barba: más rizado (pelos más marcados) y con menos brillo.
+	_beard_material.set_shader_parameter("strand_contrast", 0.40)
+	_beard_material.set_shader_parameter("shine", 0.16)
+	_stubble_material = ShaderMaterial.new()
+	_stubble_material.shader = load(STUBBLE_SHADER)
 	# Antes que la lámina de la cara, que está por encima y pinta la boca sobre la sombra.
 	_stubble_material.render_priority = -1
 	set_face(DEFAULT_FACE)
@@ -675,10 +677,10 @@ func face_center() -> Vector3:
 ## Color del pelo; las cejas y la barba lo siguen, un poco más oscuras.
 func set_hair_color(color: Color) -> void:
 	if _hair_material:
-		_hair_material.albedo_color = color
+		_hair_material.set_shader_parameter("hair_color", color)
 	if _beard_material:
-		_beard_material.albedo_color = color.darkened(0.1)
-		_stubble_material.albedo_color = color.darkened(0.25)
+		_beard_material.set_shader_parameter("hair_color", color.darkened(0.1))
+		_stubble_material.set_shader_parameter("hair_color", color.darkened(0.25))
 	if _brow_material:
 		_brow_material.set_shader_parameter("brow_color", color.darkened(0.15))
 
