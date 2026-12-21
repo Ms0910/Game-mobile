@@ -56,6 +56,16 @@ static func build() -> Theme:
 
 	theme.set_stylebox("panel", "PanelContainer", box(PANEL, 16, PANEL_BORDER, 2, 16))
 
+	# Campo de texto (el nombre del personaje).
+	theme.set_stylebox("normal", "LineEdit", box(Color(0.05, 0.04, 0.1, 0.9), 12, PANEL_BORDER, 2, 16))
+	theme.set_stylebox("focus", "LineEdit", box(Color.TRANSPARENT, 12, ACCENT_LIGHT, 2, 16))
+	theme.set_stylebox("read_only", "LineEdit", box(BUTTON_DISABLED, 12, PANEL_BORDER, 2, 16))
+	theme.set_color("font_color", "LineEdit", TEXT)
+	theme.set_color("font_placeholder_color", "LineEdit", TEXT_DIM.darkened(0.2))
+	theme.set_color("caret_color", "LineEdit", GLOW)
+	theme.set_color("selection_color", "LineEdit", ACCENT.darkened(0.3))
+	theme.set_font_size("font_size", "LineEdit", FONT_SIZE + 2)
+
 	var bar_bg := box(Color(0.05, 0.04, 0.1, 0.9), 10, PANEL_BORDER, 2, 0)
 	var bar_fill := box(GLOW.darkened(0.15), 10, Color.TRANSPARENT, 0, 0)
 	theme.set_stylebox("background", "ProgressBar", bar_bg)
@@ -78,6 +88,20 @@ static func build() -> Theme:
 	theme.set_stylebox("grabber_highlight", "VScrollBar", box(ACCENT, 6, Color.TRANSPARENT, 0, 4))
 	theme.set_stylebox("grabber_pressed", "VScrollBar", box(ACCENT_LIGHT, 6, Color.TRANSPARENT, 0, 4))
 	return theme
+
+
+## Márgenes de arriba y abajo para no quedar bajo la muesca o la barra del sistema del
+## móvil, en las coordenadas de la interfaz de `control`. Nunca menos de los mínimos.
+static func safe_margins(control: Control, min_top := 20.0, min_bottom := 24.0) -> Vector2:
+	var top := min_top
+	var bottom := min_bottom
+	var window_size := DisplayServer.window_get_size()
+	if window_size.y > 0 and OS.has_feature("mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		var ratio := control.get_viewport_rect().size.y / float(window_size.y)
+		top = maxf(top, safe.position.y * ratio + 8.0)
+		bottom = maxf(bottom, (window_size.y - safe.end.y) * ratio + 8.0)
+	return Vector2(top, bottom)
 
 
 ## Estilo verde para los botones de compra.

@@ -40,7 +40,14 @@ godot --headless --path . -s res://tests/run_tests.gd
 # Bucle completo en el mundo 3D: joystick, cosechar, entregar, recoger,
 # construir, tienda, gólems y purificar
 godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
+
+# Creación de personaje: nombre, aspecto, vista previa, encuadre en PC y móvil
+# y paso al bosque
+godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.gd
 ```
+
+Las pruebas no escriben en la partida real (la de guardado usa
+`user://prueba_guardado.json`).
 
 ## Exportar
 
@@ -76,14 +83,22 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
   Los modelos sin esqueleto se animan por código moviendo el cuerpo entero. El modelo
   anterior de Blender sigue en `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
+- **Creación de personaje:** la primera vez (o tras «Reiniciar partida») el juego empieza
+  en `scenes/character_creation.tscn` (`scripts/ui/character_creation.gd`): nombre y
+  aspecto con el personaje en 3D. La escena de arranque, `scenes/boot.tscn`, decide si
+  se va ahí o directo al bosque. El nombre (2 a 16 letras) y sus reglas están en
+  `scripts/character_profile.gd`.
 - **Pelo y cara del protagonista:** se generan con los scripts de `art/pelo/` y `art/cara/`
-  (ver sus README). En el juego se cambian en el **Espejo**, el círculo azul a la derecha
-  de la salida: peinado (corto, ondulado, rapado, largo, melena, coleta, moño, afro,
-  cresta o calvo), color del pelo, color de piel, cejas, ojos, color de ojos, nariz, boca,
-  barba (de tres días, bigote, perilla, corta, completa, larga o de mago) y orejas (humanas o de
-  elfo). Se guardan en la partida (`Game.appearance`); los
-  colores que se pueden elegir están en `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de
-  `scripts/game_data.gd`.
+  (ver sus README). Se eligen al crear el personaje y luego se cambian en el **Espejo**,
+  el círculo azul a la derecha de la salida: peinado (corto, ondulado, rapado, largo,
+  melena, coleta, moño, afro, cresta o calvo), color del pelo, color de piel, cejas, ojos,
+  color de ojos, nariz, boca, barba (de tres días, bigote, perilla, corta, completa, larga
+  o de mago) y orejas (humanas o de elfo). Las filas de los dos sitios son el mismo
+  componente, `scripts/ui/appearance_editor.gd`. Los colores que se pueden elegir están en
+  `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de `scripts/game_data.gd`.
+- **Partida guardada:** `user://save.json` (en Windows,
+  `%APPDATA%\Godot\app_userdata\Reino Micelial\`), con su copia `save.bak.json`. El formato
+  y la migración entre versiones están en `scripts/game_state.gd` (`SAVE_VERSION`).
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
 - **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

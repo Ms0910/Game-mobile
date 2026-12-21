@@ -242,6 +242,8 @@ var _brow_material: ShaderMaterial
 ## Narices por estilo.
 var _noses := {}
 var _face := {}
+## Lámina de la cara (la encuentra face_center la primera vez).
+var _face_sheet: MeshInstance3D
 var _blink_wait := 2.0
 var _blink_time := -1.0
 
@@ -251,11 +253,26 @@ static func is_available() -> bool:
 	return ResourceLoader.exists(MODEL_PATH)
 
 
+## Escenas que siempre hacen falta (cuerpo, cara y animaciones), cargadas una sola vez:
+## al pasar de la pantalla de creación al mundo no se vuelven a leer del disco. Los
+## peinados y las barbas no se guardan aquí: solo se usa uno a la vez y pesan más.
+static var _core_scenes := {}
+
+
+static func _load_core(path: String) -> PackedScene:
+	if not _core_scenes.has(path):
+		var scene := load(path) as PackedScene
+		if scene == null:
+			return null
+		_core_scenes[path] = scene
+	return _core_scenes[path]
+
+
 ## Crea el modelo; devuelve null si el archivo no existe o no se puede cargar.
 static func create() -> HeroModel:
 	if not is_available():
 		return null
-	var scene := load(MODEL_PATH) as PackedScene
+	var scene := _load_core(MODEL_PATH)
 	if scene == null:
 		push_warning("No se pudo cargar %s; se usa el modelo provisional." % MODEL_PATH)
 		return null
@@ -332,7 +349,7 @@ func _setup_face(body: MeshInstance3D) -> void:
 	var path: String = FACES.get(CURRENT, "")
 	if path == "" or not ResourceLoader.exists(path) or not ResourceLoader.exists(FACE_SHADER):
 		return
-	var face := (load(path) as PackedScene).instantiate() as Node3D
+	var face := _load_core(path).instantiate() as Node3D
 	face.name = "Cara"
 	face.transform = _head_offset
 	_head.add_child(face)
@@ -787,12 +804,30 @@ func get_hair() -> String:
 
 ## Centro de la cara en el mundo (o la altura de la cabeza si no hay cara).
 func face_center() -> Vector3:
-	if _face_material != null and _head != null:
+	# Se llama cada fotograma con el Espejo abierto: la lámina se busca una sola vez.
+	if _face_sheet == null and _face_material != null and _head != null:
 		for node in _head.find_children("*", "MeshInstance3D", true, false):
-			var mi := node as MeshInstance3D
-			if mi.material_override == _face_material:
-				return (mi.global_transform * mi.get_aabb()).get_center()
+			if (node as MeshInstance3D).material_override == _face_material:
+				_face_sheet = node
+				break
+	if _face_sheet != null:
+		return (_face_sheet.global_transform * _face_sheet.get_aabb()).get_center()
 	return global_position + global_basis.y * STACK_HEIGHT * 0.85
+
+
+## Pone el aspecto de un personaje (nombre aparte): peinado, colores y cara. Lo usan el
+## jugador del mundo y la vista previa de la pantalla de creación.
+func apply_profile(profile: CharacterProfile) -> void:
+	var look := profile.appearance
+	var hair: String = look.get("pelo", DEFAULT_HAIR)
+	if hair != get_hair():
+		set_hair(hair)
+	set_hair_color(profile.color("color_pelo"))
+	set_skin_color(profile.color("color_piel"))
+	var face := {"color_ojos": profile.color("color_ojos")}
+	for key in ["cejas", "ojos", "boca", "nariz", "orejas", "barba"]:
+		face[key] = look.get(key, DEFAULT_FACE[key])
+	set_face(face)
 
 
 ## Color del pelo; las cejas y la barba lo siguen, un poco más oscuras.
@@ -817,7 +852,7 @@ func _load_animations() -> void:
 		_model.add_child(_anim)
 	var clips := {}
 	for role in files:
-		var scene := load(files[role]) as PackedScene
+		var scene := _load_core(files[role])
 		if scene == null:
 			push_warning("No se pudo cargar la animación %s" % files[role])
 			continue

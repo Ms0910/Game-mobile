@@ -118,18 +118,9 @@ func react_celebrate() -> void:
 		_spirit.play_celebrate()
 
 
-## Pone el aspecto elegido en el Espejo (Game.appearance).
+## Pone el aspecto del personaje (el de la creación, o el que se cambie en el Espejo).
 func _apply_appearance() -> void:
-	var look := Game.appearance
-	if look.get("pelo", "") != _hero.get_hair():
-		_hero.set_hair(look.get("pelo", HeroModel.DEFAULT_HAIR))
-	_hero.set_hair_color(Game.appearance_color("color_pelo"))
-	_hero.set_skin_color(Game.appearance_color("color_piel"))
-	var face := HeroModel.DEFAULT_FACE
-	_hero.set_face({"cejas": look.get("cejas", face["cejas"]), "ojos": look.get("ojos", face["ojos"]),
-		"color_ojos": Game.appearance_color("color_ojos"), "boca": look.get("boca", face["boca"]),
-		"nariz": look.get("nariz", face["nariz"]), "orejas": look.get("orejas", face["orejas"]),
-		"barba": look.get("barba", face["barba"])})
+	_hero.apply_profile(Game.character)
 
 
 ## Centro de la cara en el mundo (para que la cámara del Espejo la encuadre).

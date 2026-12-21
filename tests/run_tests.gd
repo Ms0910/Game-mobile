@@ -17,6 +17,10 @@ func _init() -> void:
 	test_upgrades()
 	test_offline_progress()
 	test_save_roundtrip()
+	test_character_profile()
+	test_create_character()
+	test_save_migration_v2()
+	test_save_files()
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -181,7 +185,7 @@ func test_save_roundtrip() -> void:
 	g.cycle_appearance("color_piel", 3)
 	g.cycle_appearance("orejas", 2)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
-	data["appearance"]["boca"] = "boca_que_no_existe"
+	data["character"]["appearance"]["boca"] = "boca_que_no_existe"
 	data["pads_done"]["circulo_que_ya_no_existe"] = 1
 	data["upgrade_levels"]["velocidad"] = 999
 	var loaded := new_game()
@@ -202,22 +206,142 @@ func test_save_roundtrip() -> void:
 	check_eq(loaded.appearance["orejas"], "elfo", "se cargan las orejas")
 	check_eq(g.appearance_label("color_piel"), "Trigueña", "el color de piel se enseña por su nombre")
 	for hair_name in ["largo", "coleta", "mono", "afro", "calvo"]:
-		check(hair_name in g.appearance_options("pelo"), "hay peinado «%s»" % hair_name)
+		check(hair_name in CharacterProfile.options("pelo"), "hay peinado «%s»" % hair_name)
 	g.appearance["pelo"] = "mono"
 	check_eq(g.appearance_label("pelo"), "Moño", "el moño se enseña con su tilde")
-	check_eq(g.default_appearance()["barba"], "ninguna", "se empieza sin barba")
+	check_eq(CharacterProfile.default_appearance()["barba"], "ninguna", "se empieza sin barba")
 	g.cycle_appearance("barba", 1)
 	check_eq(g.appearance_label("barba"), "De tres días", "la barba de tres días se enseña por su nombre")
-	check("mago" in g.appearance_options("barba"), "hay barba de mago")
+	check("mago" in CharacterProfile.options("barba"), "hay barba de mago")
 	g.cycle_appearance("barba", 4)
 	var with_beard := new_game()
 	with_beard.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))
 	check_eq(with_beard.appearance["barba"], "completa", "se carga la barba")
 	with_beard.free()
-	check_eq(loaded.appearance["boca"], loaded.default_appearance()["boca"], "un rasgo que no existe vuelve al de por defecto")
+	check_eq(loaded.appearance["boca"], CharacterProfile.default_appearance()["boca"], "un rasgo que no existe vuelve al de por defecto")
 	var old := new_game()
 	old.from_save_dict({"version": 1, "resources": {"esporas": 50}})
 	check_near(old.esencia, 0.0, "una partida de la versión 2D empieza de cero")
 	g.free()
 	loaded.free()
 	old.free()
+
+
+func test_character_profile() -> void:
+	check_eq(CharacterProfile.sanitize_name("   Brumo    del  Musgo  "), "Brumo del Musgo", "se limpian los espacios del nombre")
+	check_eq(CharacterProfile.sanitize_name("Supercalifragilístico"), "Supercalifragilí", "el nombre se corta en NAME_MAX")
+	check(CharacterProfile.is_valid_name("Ñandú"), "valen tildes y eñes")
+	check(CharacterProfile.is_valid_name("Ana-María O'Neil"), "valen guiones y apóstrofos")
+	check(CharacterProfile.is_valid_name("Al"), "vale un nombre de dos letras")
+	check(CharacterProfile.is_valid_name("Lía-2"), "valen guiones y números")
+	check(not CharacterProfile.is_valid_name(""), "un nombre vacío no vale")
+	check(not CharacterProfile.is_valid_name(" a "), "una sola letra no vale")
+	check(not CharacterProfile.is_valid_name("<script>"), "no valen símbolos")
+	check(not CharacterProfile.is_valid_name("-Brumo"), "no puede empezar por guion")
+	check(CharacterProfile.name_error("x") != "", "se explica por qué no vale")
+
+	var p := CharacterProfile.new()
+	check(not p.is_created(), "un perfil nuevo aún no está creado")
+	check_eq(p.appearance, CharacterProfile.default_appearance(), "empieza con el aspecto por defecto")
+	check(not p.set_trait("pelo", "peinado_que_no_existe"), "no se pone un peinado que no existe")
+	check(not p.set_trait("alas", "grandes"), "no se pone un rasgo que no existe")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var all_valid := true
+	for i in 50:
+		p.randomize_appearance(rng)
+		for key in CharacterProfile.APPEARANCE_KEYS:
+			all_valid = all_valid and CharacterProfile.options(key).has(p.appearance[key])
+	check(all_valid, "el aspecto al azar siempre es válido")
+	var names_valid := true
+	for i in 50:
+		names_valid = names_valid and CharacterProfile.is_valid_name(CharacterProfile.random_name(rng))
+	check(names_valid, "los nombres al azar siempre valen")
+
+	p.name = "Brumo"
+	p.created_at = 1766300000
+	var copy := p.duplicate_profile()
+	copy.appearance["pelo"] = "afro"
+	p.appearance["pelo"] = "corto"
+	check_eq(copy.appearance["pelo"], "afro", "cambiar el original no cambia la copia")
+	var loaded := CharacterProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check_eq(loaded.name, "Brumo", "se carga el nombre")
+	check_eq(loaded.created_at, 1766300000, "se carga cuándo se creó")
+	check_eq(loaded.appearance, p.appearance, "se carga el aspecto")
+	var hacked := CharacterProfile.from_dict({"name": "<b>x</b>", "created_at": 99, "appearance": {"pelo": 7}})
+	check(not hacked.is_created() and hacked.name == "", "un nombre inválido deja el perfil sin crear")
+	check_eq(hacked.appearance["pelo"], HeroModel.DEFAULT_HAIR, "un valor raro vuelve al de por defecto")
+	check(not CharacterProfile.from_dict("basura").is_created(), "datos que no son un diccionario dan un perfil vacío")
+
+
+func test_create_character() -> void:
+	var g := new_game()
+	check(not g.has_character(), "una partida nueva no tiene personaje")
+	var draft := CharacterProfile.new()
+	draft.name = "  "
+	check(not g.create_character(draft), "no se crea sin nombre")
+	check(not g.has_character(), "sigue sin personaje")
+	draft.name = "  Musgo   Viejo "
+	draft.set_trait("pelo", "afro")
+	check(g.create_character(draft), "se crea el personaje")
+	check(g.has_character(), "ya hay personaje")
+	check_eq(g.character.name, "Musgo Viejo", "el nombre se guarda limpio")
+	check_eq(g.appearance["pelo"], "afro", "el aspecto del borrador pasa a la partida")
+	draft.set_trait("pelo", "corto")
+	check_eq(g.appearance["pelo"], "afro", "el borrador ya no está enlazado con la partida")
+	check(g.take_welcome(), "hay un saludo pendiente")
+	check(not g.take_welcome(), "el saludo solo se da una vez")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+	check_eq(int(saved["version"]), 3, "se guarda en la versión 3")
+	check_eq(saved["character"]["name"], "Musgo Viejo", "el nombre va dentro de character")
+	var loaded := new_game()
+	loaded.from_save_dict(saved)
+	check(loaded.has_character() and loaded.character.name == "Musgo Viejo", "se carga el personaje")
+	g.free()
+	loaded.free()
+
+
+func test_save_migration_v2() -> void:
+	var g := new_game()
+	g.from_save_dict({"version": 2, "esencia": 77.0, "pads_done": {"herbolaria": 1},
+		"appearance": {"pelo": "cresta", "barba": "mago", "boca": "no_existe"}})
+	check_near(g.esencia, 77.0, "una partida v2 conserva el progreso")
+	check_eq(g.pads_done["herbolaria"], 1, "una partida v2 conserva los círculos")
+	check_eq(g.appearance["pelo"], "cresta", "una partida v2 conserva el aspecto")
+	check_eq(g.appearance["barba"], "mago", "una partida v2 conserva la barba")
+	check_eq(g.appearance["boca"], CharacterProfile.default_appearance()["boca"], "un rasgo v2 inválido vuelve al de por defecto")
+	check(not g.has_character(), "una partida v2 pide crear el personaje (falta el nombre)")
+	g.from_save_dict({"version": 99, "esencia": 5.0})
+	check_near(g.esencia, 0.0, "una partida de una versión futura no se lee a medias")
+	g.free()
+
+
+## Guardado de verdad en disco, en un archivo de prueba (no toca la partida real).
+func test_save_files() -> void:
+	var g := new_game()
+	g.save_enabled = true
+	g.save_path = "user://prueba_guardado.json"
+	g.delete_save()
+	g.esencia = 10.0
+	g.save_game()
+	check(FileAccess.file_exists(g.save_path), "se escribe la partida")
+	check(not FileAccess.file_exists(g.save_path.get_basename() + ".tmp.json"), "no queda el archivo temporal")
+	g.esencia = 20.0
+	g.save_game()
+	check(FileAccess.file_exists(g.backup_path()), "la partida anterior queda como copia")
+	var loaded := new_game()
+	loaded.save_enabled = true
+	loaded.save_path = g.save_path
+	loaded.load_game()
+	check_near(loaded.esencia, 20.0, "se carga la última partida")
+	# Partida dañada (se cortó a medias): se usa la copia.
+	var file := FileAccess.open(g.save_path, FileAccess.WRITE)
+	file.store_string("{\"version\": 3, \"esenc")
+	file.close()
+	loaded.load_game()
+	check_near(loaded.esencia, 10.0, "con la partida dañada se carga la copia")
+	g.delete_save()
+	check(not FileAccess.file_exists(g.save_path) and not FileAccess.file_exists(g.backup_path()),
+		"borrar la partida borra también la copia")
+	g.free()
+	loaded.free()

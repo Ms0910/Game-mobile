@@ -4,10 +4,15 @@ extends Node
 ## así que se puede probar sin pantalla.
 
 signal pad_completed(pad_id: String)
+## El aspecto del personaje cambió (Espejo): el modelo del mundo se vuelve a dibujar.
 signal appearance_changed
 
+## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
+## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
+## antes de reemplazarla. user:// en Windows es %APPDATA%/Godot/app_userdata/<proyecto>.
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 2
+## 3: el personaje (nombre y aspecto) va en "character". 2: solo había "appearance".
+const SAVE_VERSION := 3
 const AUTOSAVE_INTERVAL := 10.0
 const MAX_OFFLINE_SECONDS := 8.0 * 3600.0
 const MIN_OFFLINE_SECONDS := 10.0
@@ -16,6 +21,8 @@ const PAD_FILL_SECONDS := 1.2
 
 ## Desactívalo en pruebas para no tocar el guardado real.
 var save_enabled := true
+## Dónde se guarda; las pruebas usan otro archivo.
+var save_path := SAVE_PATH
 
 var esencia := 0.0
 var carried: Array[int] = []
@@ -26,15 +33,18 @@ var pads_done: Dictionary = {}
 var upgrade_levels: Dictionary = {}
 var total_esencia := 0.0
 var total_harvested := 0
-## Aspecto del protagonista (se cambia en el Espejo). Claves de APPEARANCE_KEYS; los
-## colores van en hexadecimal.
-var appearance: Dictionary = {}
-const APPEARANCE_KEYS := ["pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz", "barba",
-	"boca", "orejas"]
+## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
+## creación y su aspecto se cambia después en el Espejo.
+var character := CharacterProfile.new()
+## Atajo al aspecto del personaje (el mismo diccionario, no una copia).
+var appearance: Dictionary:
+	get:
+		return character.appearance
 
 ## Resumen del último progreso offline, para que la interfaz lo muestre una vez.
 var pending_offline_report: Dictionary = {}
 
+var _welcome_pending := false
 var _altar_timer := 0.0
 var _autosave_timer := 0.0
 var _last_saved_at := 0.0
@@ -81,7 +91,7 @@ func reset_state() -> void:
 	total_esencia = 0.0
 	total_harvested = 0
 	pending_offline_report = {}
-	appearance = default_appearance()
+	character = CharacterProfile.new()
 
 
 # --- Estadísticas derivadas de las mejoras ------------------------------------
@@ -309,73 +319,54 @@ func take_offline_report() -> Dictionary:
 	return report
 
 
-# --- Aspecto del protagonista (Espejo) ----------------------------------------
+# --- Personaje ----------------------------------------------------------------
 
-func default_appearance() -> Dictionary:
-	return {
-		"pelo": HeroModel.DEFAULT_HAIR,
-		"color_pelo": (GameData.HAIR_COLORS[0]["color"] as Color).to_html(false),
-		"cejas": HeroModel.DEFAULT_FACE["cejas"],
-		"ojos": HeroModel.DEFAULT_FACE["ojos"],
-		"color_ojos": (GameData.EYE_COLORS[0]["color"] as Color).to_html(false),
-		"color_piel": (GameData.SKIN_COLORS[0]["color"] as Color).to_html(false),
-		"nariz": HeroModel.DEFAULT_FACE["nariz"],
-		"orejas": HeroModel.DEFAULT_FACE["orejas"],
-		"barba": HeroModel.DEFAULT_FACE["barba"],
-		"boca": HeroModel.DEFAULT_FACE["boca"],
-	}
+## true si ya se pasó por la pantalla de creación (si no, el juego empieza por ella).
+func has_character() -> bool:
+	return character.is_created()
 
 
-## Valores que puede tomar cada clave del aspecto, en el orden en que se recorren.
-func appearance_options(key: String) -> Array:
-	match key:
-		"pelo":
-			return HeroModel.hair_names()
-		"cejas":
-			return HeroModel.BROW_STYLES
-		"ojos":
-			return HeroModel.EYE_STYLES
-		"boca":
-			return HeroModel.MOUTH_STYLES
-		"color_pelo":
-			return GameData.HAIR_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
-		"color_ojos":
-			return GameData.EYE_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
-		"color_piel":
-			return GameData.SKIN_COLORS.map(func(c): return (c["color"] as Color).to_html(false))
-		"nariz":
-			return HeroModel.NOSE_STYLES
-		"orejas":
-			return HeroModel.EAR_STYLES
-		"barba":
-			return HeroModel.BEARD_STYLES
-	return []
-
-
-## Pasa al valor siguiente (step = 1) o anterior (step = -1) de una clave del aspecto.
-func cycle_appearance(key: String, step: int) -> void:
-	var options := appearance_options(key)
-	if options.is_empty():
-		return
-	var index := options.find(appearance.get(key, ""))
-	appearance[key] = options[wrapi(index + step, 0, options.size())]
+## Guarda el personaje hecho en la pantalla de creación y la partida, al momento.
+## Devuelve false si el nombre no vale.
+func create_character(profile: CharacterProfile) -> bool:
+	var clean := CharacterProfile.sanitize_name(profile.name)
+	if not CharacterProfile.is_valid_name(clean):
+		return false
+	character = profile.duplicate_profile()
+	character.name = clean
+	if character.created_at <= 0:
+		character.created_at = int(Time.get_unix_time_from_system())
+	_welcome_pending = true
 	appearance_changed.emit()
 	save_game()
+	return true
 
 
-## Nombre para enseñar del valor actual de una clave («Ondulado», «Caoba»…).
+## true una sola vez tras crear el personaje, para que el mundo lo salude.
+func take_welcome() -> bool:
+	var pending := _welcome_pending
+	_welcome_pending = false
+	return pending
+
+
+## Pasa al valor siguiente (step = 1) o anterior (step = -1) de un rasgo del aspecto.
+## No guarda al momento: lo hace el autoguardado o el Espejo al cerrarse.
+func cycle_appearance(key: String, step: int) -> void:
+	character.cycle(key, step)
+	appearance_changed.emit()
+
+
+## Avisa de que el aspecto cambió (lo llama el Espejo, que edita Game.character).
+func notify_appearance_changed() -> void:
+	appearance_changed.emit()
+
+
 func appearance_label(key: String) -> String:
-	var value: String = appearance.get(key, "")
-	var presets: Array = {"color_pelo": GameData.HAIR_COLORS, "color_ojos": GameData.EYE_COLORS,
-		"color_piel": GameData.SKIN_COLORS}.get(key, [])
-	for preset in presets:
-		if (preset["color"] as Color).to_html(false) == value:
-			return preset["name"]
-	return GameData.STYLE_NAMES.get(value, value.capitalize())
+	return character.label(key)
 
 
 func appearance_color(key: String) -> Color:
-	return Color.html(appearance.get(key, "ffffff"))
+	return character.color(key)
 
 
 # --- Guardado ---------------------------------------------------------------
@@ -393,7 +384,7 @@ func to_save_dict() -> Dictionary:
 		"upgrade_levels": upgrade_levels,
 		"total_esencia": total_esencia,
 		"total_harvested": total_harvested,
-		"appearance": appearance,
+		"character": character.to_dict(),
 	}
 
 
@@ -401,8 +392,9 @@ func to_save_dict() -> Dictionary:
 ## para que partidas antiguas sigan funcionando cuando cambie el contenido.
 func from_save_dict(data: Dictionary) -> void:
 	reset_state()
-	if int(data.get("version", 0)) != SAVE_VERSION:
-		return  # Partida de la versión 2D: se empieza de cero.
+	var version := int(data.get("version", 0))
+	if version < 2 or version > SAVE_VERSION:
+		return  # Partida de la versión 2D (o de una más nueva que esta): se empieza de cero.
 	esencia = maxf(float(data.get("esencia", 0.0)), 0.0)
 	altar_pile = maxf(float(data.get("altar_pile", 0.0)), 0.0)
 	total_esencia = float(data.get("total_esencia", 0.0))
@@ -419,11 +411,13 @@ func from_save_dict(data: Dictionary) -> void:
 	for id in pads_done:
 		var def: Dictionary = GameData.PADS[id]
 		pads_done[id] = clampi(pads_done[id], 0, def.get("max", 1) if def.get("repeatable", false) else 1)
-	var saved_look: Variant = data.get("appearance", {})
-	if typeof(saved_look) == TYPE_DICTIONARY:
-		for key in APPEARANCE_KEYS:
-			if saved_look.has(key) and appearance_options(key).has(saved_look[key]):
-				appearance[key] = saved_look[key]
+	if version >= 3:
+		character = CharacterProfile.from_dict(data.get("character", {}))
+	else:
+		# Versión 2: el aspecto ya existía, pero sin nombre. Se conserva y el personaje queda
+		# sin crear: la pantalla de creación pide el nombre con ese aspecto ya puesto, y el
+		# progreso sigue intacto.
+		character.load_appearance(data.get("appearance", {}))
 
 
 func _load_items(target: Array[int], source: Variant) -> void:
@@ -444,36 +438,75 @@ func _merge(target: Dictionary, source: Variant, as_int: bool) -> void:
 			target[key] = int(value) if as_int else value
 
 
+## Escribe la partida sin riesgo de dejarla a medias: primero en un archivo temporal y,
+## si salió bien, la partida anterior pasa a ser la copia (backup_path) y el temporal
+## ocupa su lugar. Si se corta en medio, queda la partida anterior o su copia.
 func save_game() -> void:
 	if not save_enabled:
 		return
 	var data := to_save_dict()
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var temp := _temp_path()
+	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
-		push_warning("No se pudo guardar la partida: %s" % FileAccess.get_open_error())
+		push_warning("No se pudo guardar la partida: %s" % error_string(FileAccess.get_open_error()))
 		return
-	file.store_string(JSON.stringify(data))
+	var written := file.store_string(JSON.stringify(data))
+	file.close()
+	if not written:
+		push_warning("No se pudo escribir la partida.")
+		return
+	if FileAccess.file_exists(save_path):
+		DirAccess.rename_absolute(save_path, backup_path())
+	var err := DirAccess.rename_absolute(temp, save_path)
+	if err != OK:
+		push_warning("No se pudo guardar la partida: %s" % error_string(err))
+		return
 	_last_saved_at = data["saved_at"]
 
 
+## Carga la partida; si está dañada o no está, prueba con la copia.
 func load_game() -> void:
-	if not save_enabled or not FileAccess.file_exists(SAVE_PATH):
+	if not save_enabled:
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	for path in [save_path, backup_path()]:
+		var data := _read_save(path)
+		if data.is_empty():
+			continue
+		from_save_dict(data)
+		_last_saved_at = float(data.get("saved_at", 0.0))
+		_apply_offline_since_last_save()
+		return
+
+
+## Copia de la partida anterior (save.bak.json junto a save.json).
+func backup_path() -> String:
+	return save_path.get_basename() + ".bak.json"
+
+
+func _temp_path() -> String:
+	return save_path.get_basename() + ".tmp.json"
+
+
+func _read_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("Partida guardada dañada; se empieza de cero.")
-		return
-	from_save_dict(parsed)
-	_last_saved_at = float(parsed.get("saved_at", 0.0))
-	_apply_offline_since_last_save()
+		push_warning("Partida dañada en %s." % path)
+		return {}
+	return parsed
 
 
+## Borra la partida y su copia. La próxima vez el juego empieza por la creación de
+## personaje.
 func delete_save() -> void:
 	reset_state()
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	_last_saved_at = 0.0
-	save_game()
+	if not save_enabled:
+		return
+	for path in [save_path, backup_path(), _temp_path()]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 
 
 func _apply_offline_since_last_save() -> void:

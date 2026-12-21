@@ -12,7 +12,7 @@ func _initialize() -> void:
 	game = root.get_node("Game")
 	game.save_enabled = false
 	game.reset_state()
-	world = load("res://scenes/main.tscn").instantiate()
+	world = load(Scenes.WORLD).instantiate()
 	root.add_child(world)
 	_run.call_deferred()
 
@@ -341,7 +341,7 @@ func _run() -> void:
 	check(brows != null and brows.visible and brows.mesh != null and brows.mesh.get_aabb().size.x > 0.1,
 		"las cejas 3D están puestas sobre la cara")
 	var saved: Dictionary = game.to_save_dict()
-	check(saved["appearance"]["pelo"] == game.appearance["pelo"], "el aspecto se guarda en la partida")
+	check(saved["character"]["appearance"]["pelo"] == game.appearance["pelo"], "el aspecto se guarda en la partida")
 	game.cycle_appearance("pelo", -1)
 	game.cycle_appearance("boca", -1)
 	game.cycle_appearance("nariz", 1)

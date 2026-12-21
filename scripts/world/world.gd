@@ -96,9 +96,12 @@ func _ready() -> void:
 	Game.pad_completed.connect(_on_pad_completed)
 	_sync_world(false)
 
+	if Game.take_welcome():
+		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
 	var report: Dictionary = Game.take_offline_report()
 	if not report.is_empty() and report["esencia"] >= 1.0:
-		hud.show_popup("Mientras no estabas…",
+		var title := "¡Hola de nuevo, %s!" % Game.character.name if Game.has_character() else "Mientras no estabas…"
+		hud.show_popup(title,
 			"Tus gólems trabajaron durante %s y dejaron %s de esencia en el altar." % [
 				NumberFormat.format_duration(report["seconds"]), NumberFormat.format(report["esencia"])])
 
@@ -408,9 +411,10 @@ func _pop_out(node: Node3D) -> void:
 	tween.tween_callback(node.queue_free)
 
 
+## Partida nueva: se borra todo y se vuelve a crear el personaje.
 func _on_reset_requested() -> void:
 	Game.delete_save()
-	get_tree().reload_current_scene()
+	get_tree().change_scene_to_file(Scenes.CHARACTER_CREATION)
 
 
 # --- Construcción del escenario ----------------------------------------------

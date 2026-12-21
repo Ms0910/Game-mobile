@@ -127,7 +127,17 @@ pero se ganan **Esporas ancestrales** para un árbol de talentos permanente
 
 ## 12. Sistemas transversales
 
-- **Guardado automático** cada 10 s, al completar un círculo y al salir o minimizar la app.
+- **Creación de personaje** al empezar una partida: nombre (2 a 16 letras; vale cualquier
+  idioma, con números, espacios, guiones y apóstrofos) y aspecto, con el personaje en 3D
+  que se gira arrastrando y un encuadre de cara o de cuerpo entero. Hay nombre y aspecto
+  al azar. Hasta pulsar «Comenzar» solo se edita una copia: no se guarda nada a medias.
+- **Guardado automático** cada 10 s, al completar un círculo, al crear el personaje, al
+  salir del Espejo y al salir o minimizar la app. Se escribe en un archivo temporal que
+  luego sustituye a la partida, y la partida anterior queda como copia: si un guardado
+  se corta (batería, cierre forzado) se carga la copia.
+- **Versiones del guardado:** cada partida lleva `version`. Al cambiar el formato se migra
+  en vez de borrar: las partidas v2 (sin nombre) conservan el progreso y el aspecto, y la
+  pantalla de creación solo pide el nombre.
 - **Progreso offline** (máx. 8 h): los gólems siguen trabajando. Se calcula con su
   ritmo real (distancia a la parcela, carga, velocidad) limitado por lo que crecen
   los hongos, y todo se deja en el montón del altar para recogerlo al volver.
@@ -186,6 +196,7 @@ El resto (gólems, hongos, árboles, edificios) sigue con formas simples en
 - [x] Consejos de tutorial en pantalla
 - [x] Guardado automático y progreso offline
 - [x] Protagonista modelado en Blender, con esqueleto y animaciones procedurales
+- [x] Creación de personaje (nombre y aspecto) y Espejo para cambiar el aspecto después
 
 Siguiente versión (ideas en orden de prioridad):
 
@@ -199,10 +210,15 @@ Siguiente versión (ideas en orden de prioridad):
 
 ```
 project.godot              Configuración (vertical, renderer Compatibility)
-scenes/main.tscn           Escena principal (nodo World)
+scenes/boot.tscn           Arranque: va a la creación de personaje o al bosque
+scenes/character_creation.tscn  Creación de personaje
+scenes/main.tscn           El bosque (nodo World)
 scripts/
+  boot.gd                  Script del arranque
+  scenes.gd                Rutas de las escenas
   game_data.gd             Contenido, números y posiciones del mapa
-  game_state.gd            Autoload «Game»: economía, guardado y offline (sin nada visual)
+  game_state.gd            Autoload «Game»: economía, personaje, guardado y offline (sin nada visual)
+  character_profile.gd     El personaje: nombre y aspecto, validación y formato de guardado
   number_format.gd         Formato de números grandes
   ui_theme.gd              Tema visual de la interfaz
   world/
@@ -217,14 +233,17 @@ scripts/
     carry_stack.gd         Pila de esporas sobre la cabeza
     props.gd               Piezas 3D provisionales (formas simples)
   ui/
-    hud.gd                 Interfaz: esencia, carga, tienda, menú, avisos
+    hud.gd                 Interfaz: esencia, carga, tienda, Espejo, menú, avisos
+    character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
+    appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
     joystick.gd            Joystick táctil flotante
 docs/arte/                 Ficha del protagonista y especificaciones de arte
 art/amanita/               Fuente del protagonista: script de Blender, .blend, .glb y renders
 assets/models/             Modelos que usa el juego (.glb)
 tests/
-  run_tests.gd             Pruebas de la economía
+  run_tests.gd             Pruebas de la economía, el personaje y el guardado
   world_smoke_test.gd      Prueba del bucle completo en el mundo 3D
+  character_creation_test.gd  Prueba de la pantalla de creación de personaje
 ```
 
 La economía vive en `game_state.gd`, separada del mundo 3D, para poder probarla

@@ -30,7 +30,7 @@ var _shop_rows: Array[Callable] = []
 var _shop_key := ""
 ## Panel del Espejo: cambia pelo, piel, cejas, ojos, nariz, boca, barba y orejas.
 var _style_panel: PanelContainer
-var _style_rows: Array[Callable] = []
+var _style_editor: AppearanceEditor
 var _menu_panel: PanelContainer
 var _menu_stats: Label
 var _reset_button: Button
@@ -142,18 +142,11 @@ func _apply_layout() -> void:
 
 
 func _apply_safe_area() -> void:
-	var top := 20.0
-	var bottom := 24.0
-	var window_size := DisplayServer.window_get_size()
-	if window_size.y > 0 and OS.has_feature("mobile"):
-		var safe := DisplayServer.get_display_safe_area()
-		var ratio := _root.get_viewport_rect().size.y / float(window_size.y)
-		top = maxf(top, safe.position.y * ratio + 8.0)
-		bottom = maxf(bottom, (window_size.y - safe.end.y) * ratio + 8.0)
+	var safe := UITheme.safe_margins(_root)
 	_margin.add_theme_constant_override("margin_left", 18)
 	_margin.add_theme_constant_override("margin_right", 18)
-	_margin.add_theme_constant_override("margin_top", int(top))
-	_margin.add_theme_constant_override("margin_bottom", int(bottom))
+	_margin.add_theme_constant_override("margin_top", int(safe.x))
+	_margin.add_theme_constant_override("margin_bottom", int(safe.y))
 
 
 # --- Construcción -------------------------------------------------------------
@@ -254,59 +247,16 @@ func _build_style(parent: Control) -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 10)
-	scroll.add_child(rows)
-	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["color_piel", "Color de piel"],
-			["cejas", "Cejas"], ["ojos", "Ojos"], ["color_ojos", "Color de ojos"], ["nariz", "Nariz"],
-			["boca", "Boca"], ["barba", "Barba"], ["orejas", "Orejas"]]:
-		var key: String = row_def[0]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		rows.add_child(row)
-		var name_label := _label(row_def[1], UITheme.FONT_SIZE, UITheme.TEXT)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_label)
-		var prev := _arrow_button("◀")
-		row.add_child(prev)
-		var swatch := ColorRect.new()
-		swatch.custom_minimum_size = Vector2(26, 26)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		swatch.visible = key.begins_with("color_")
-		row.add_child(swatch)
-		var value := _label("", UITheme.FONT_SIZE, UITheme.GLOW)
-		value.custom_minimum_size = Vector2(170, 0)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(value)
-		var next := _arrow_button("▶")
-		row.add_child(next)
-		var refresh := func():
-			value.text = Game.appearance_label(key)
-			swatch.color = Game.appearance_color(key) if swatch.visible else Color.TRANSPARENT
-		prev.pressed.connect(func():
-			Game.cycle_appearance(key, -1)
-			refresh.call())
-		next.pressed.connect(func():
-			Game.cycle_appearance(key, 1)
-			refresh.call())
-		_style_rows.append(refresh)
+	_style_editor = AppearanceEditor.new()
+	_style_editor.profile = Game.character
+	_style_editor.changed.connect(func(_key): Game.notify_appearance_changed())
+	scroll.add_child(_style_editor)
 	Game.appearance_changed.connect(func():
-		for refresh_row in _style_rows:
-			refresh_row.call())
+		if _style_panel.visible:
+			_style_editor.refresh())
 	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
 	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(leave)
-
-
-func _arrow_button(text: String) -> Button:
-	var button := Button.new()
-	button.text = text
-	# Sin foco: si no, Espacio (saltar) volvería a pulsarlo.
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(72, 64)
-	return button
 
 
 ## Hueco que centra la esencia en pantallas anchas (oculto en vertical).
@@ -451,8 +401,11 @@ func set_style_open(open: bool) -> void:
 		return
 	_style_panel.visible = open
 	if open:
-		for row in _style_rows:
-			row.call()
+		# Game.character se sustituye al crear o cargar una partida: se vuelve a enlazar.
+		_style_editor.profile = Game.character
+	else:
+		# Los cambios del Espejo se guardan al salir de él, no en cada clic.
+		Game.save_game()
 
 
 func is_style_open() -> bool:
@@ -507,8 +460,8 @@ func _process(delta: float) -> void:
 	if _shop_panel.visible:
 		_refresh_shop()
 	if _menu_panel.visible:
-		_menu_stats.text = "Esporas cosechadas: %d\nEsencia total: %s\nGólems: %d" % [
-			Game.total_harvested, NumberFormat.format(Game.total_esencia), Game.golem_count()]
+		_menu_stats.text = "Personaje: %s\nEsporas cosechadas: %d\nEsencia total: %s\nGólems: %d" % [
+			Game.character.name, Game.total_harvested, NumberFormat.format(Game.total_esencia), Game.golem_count()]
 
 
 func _refresh_shop() -> void:
