@@ -1,32 +1,45 @@
 # Cara del protagonista
 
-La cara tiene dos partes, las dos colgadas del hueso de la cabeza (como el pelo), así que
+La cara tiene tres partes, todas colgadas del hueso de la cabeza (como el pelo), así que
 siguen todas las animaciones:
 
-- **Ojos, cejas, boca, pecas y rubor:** se dibujan con un shader, al estilo de la ficha del
-  personaje (ojos grandes con blanco a los lados, iris que se aclara hacia abajo, pestañas
-  gruesas con la punta hacia fuera y dos brillos; cejas gruesas; sonrisa con hoyuelos).
-  El shader ([`assets/shaders/cara.gdshader`](../../assets/shaders/cara.gdshader)) los
+- **Ojos, boca, pecas y rubor:** se dibujan con un shader, con proporciones normales en vez
+  de ojos de muñeco: párpados con forma (el de arriba más alto hacia dentro, el rabillo un
+  poco subido), iris que no llena el ojo, blanco sombreado en las esquinas y bajo el
+  párpado, lagrimal rosado, pestañas finas y pliegue del párpado. La boca son labios del
+  color de la piel algo más rosados, con arco de Cupido, sin contorno: se funden con la
+  piel en vez de verse pintados. El shader ([`assets/shaders/cara.gdshader`](../../assets/shaders/cara.gdshader)) los
   pinta sobre una lámina que es una copia de la cara separada 1,5 mm de la piel. No hay texturas: cada rasgo es una
   forma con borde suavizado, nítida a cualquier tamaño. Cambiarlos es cambiar parámetros.
+- **Cejas:** en 3D, como la nariz. Cada estilo es una tira curva que sigue la piel de la
+  frente, gruesa y redondeada junto a la nariz, en punta hacia la cola y abultada en el
+  centro, así que le da la luz y se ve de perfil. Su shader
+  ([`assets/shaders/ceja.gdshader`](../../assets/shaders/ceja.gdshader)) le dibuja pelos (de
+  pie al inicio, tumbados hacia la cola) y deja el contorno con pelos sueltos. No vienen de
+  Blender: [`scripts/world/brows.gd`](../../scripts/world/brows.gd) las construye en el
+  juego sobre la lámina de la cara, que ya sigue la forma de la piel. Su color sigue al del
+  pelo, un poco más oscuro.
 - **Nariz:** pequeña y en 3D, medio hundida en la piel. Usa el mismo material que el
   cuerpo, así que sale del mismo color de piel.
 
 | Archivo | Qué es |
 |---|---|
 | `crear_cara.py` | Genera la lámina y las narices (Blender 5.3) |
-| `godot_*.png` | Cómo se ve en Godot con varias combinaciones, parpadeando y con la cámara del juego |
+| `godot_cara.png` | La cara por defecto (ojos normales, cejas naturales, sonrisa) |
+| `godot_cara_*.png`, `godot_cejas_finas.png` | Otras combinaciones de ojos, cejas y boca |
+| `godot_cejas_perfil.png` | De perfil: las cejas (aquí las finas) salen de la frente |
+| `godot_parpadeo.png`, `godot_juego.png` | A medio parpadeo y a la distancia de la cámara del juego |
 | `../../assets/models/cara/cara.glb` | Lámina («Cara», ~950 triángulos) y narices («Nariz_boton», «Nariz_respingona», «Nariz_ancha», 168 cada una) |
 
 ## Estilos
 
 | Clave en `set_face` | Valores |
 |---|---|
-| `ojos` | `redondos`, `almendrados`, `grandes`, `felices` |
+| `ojos` | `normales` (por defecto), `almendrados`, `grandes`, `caidos` |
 | `color_ojos` | cualquier `Color` |
 | `tamano_ojos` | 1.0 = normal (0,8–1,2 queda bien) |
-| `cejas` | `suaves`, `gruesas` (por defecto), `ninguna` (su color sigue al del pelo) |
-| `boca` | `sonrisa`, `abierta`, `neutra`, `sorpresa`, `gato` |
+| `cejas` | `naturales` (por defecto), `rectas`, `arqueadas`, `gruesas`, `finas`, `ninguna` |
+| `boca` | `sonrisa` (por defecto), `abierta` (con dientes), `neutra`, `sorpresa`, `picara` (media sonrisa) |
 | `nariz` | `boton`, `respingona`, `ancha`, `ninguna` |
 | `rubor` | 0 a 1 |
 | `pecas` | 0 a 1 (0,6 por defecto) |
@@ -49,12 +62,19 @@ blender -b --factory-startup -P art/cara/crear_cara.py -- <carpeta>/personaje_mi
 
 ## Añadir estilos
 
-- **Ojos o bocas nuevos:** en el shader. Cada estilo es una rama en `eye()` o `mouth()`,
-  medida en metros desde el centro de la cara. Añade el nombre al final de `EYE_STYLES` o
+- **Ojos o bocas nuevos:** en el shader. Un ojo es una rama más en `eye_shape()` (semiancho,
+  altura de cada párpado y cuánto sube el rabillo) y una boca, una llamada más a `lips()`
+  en `mouth()` (ancho, cuánto sube cada comisura, cuánto se abre y grosor de cada labio),
+  todo en metros desde el centro de la cara. Añade el nombre al final de `EYE_STYLES` o
   `MOUTH_STYLES` en `hero_model.gd`, en el mismo orden.
+- **Cejas nuevas:** una entrada más en `STYLES` de `brows.gd` (inicio, punto de control
+  de la curva y cola, grosor, cuánto sale de la piel y cuánto adelgaza la cola), y el
+  nombre en `BROW_STYLES` de `hero_model.gd` para que salga en el Espejo. No hace falta
+  Blender.
 - **Narices nuevas:** una entrada más en `NOSES` de `crear_cara.py` (radios, giro de la
   punta y cuánto se hunde). Vuelve a generar y añade el nombre a `NOSE_STYLES`.
-- **Posición de los rasgos:** `eye_spacing`, `eye_height` y `mouth_height` en el shader.
+- **Posición de los rasgos:** `eye_spacing`, `eye_height` y `mouth_height` en el shader. Las
+  cejas tienen su posición en `STYLES`: si se mueven los ojos, hay que moverlas también.
 
 ## Arreglo de la luz del cuerpo
 

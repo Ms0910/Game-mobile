@@ -1,6 +1,6 @@
 """
-crear_cara.py — Genera la cara del protagonista en Blender: la lámina donde se dibujan ojos,
-cejas y boca, y las narices.
+crear_cara.py — Genera la cara del protagonista en Blender: la lámina donde se dibujan ojos y
+boca, y las narices (las cejas 3D las construye el juego sobre la lámina: scripts/world/brows.gd).
 
 Uso (desde la raíz del repositorio):
 
@@ -14,8 +14,8 @@ Uso (desde la raíz del repositorio):
 Qué lleva el .glb:
 - «Cara»: copia de la parte delantera de la cara, separada 1,5 mm de la piel. Sus UV son una
   proyección de frente: 1 unidad de UV = FACE_UV_SIZE metros y (0,5; 0,5) es el centro de
-  la cara (FACE_CENTER). El juego dibuja encima los ojos, cejas y boca con un shader
-  (scripts/world/face.gdshader), así que cambiarlos es cambiar parámetros, sin texturas.
+  la cara (FACE_CENTER). El juego dibuja encima los ojos y la boca con un shader
+  (assets/shaders/cara.gdshader), así que cambiarlos es cambiar parámetros, sin texturas.
 - «Nariz_<estilo>»: narices pequeñas en 3D, una por estilo. Están medio hundidas en la
   piel, así que el borde no se ve como una pieza aparte, y sus UV apuntan a un punto de piel
   de la textura del cuerpo: con el mismo material que el cuerpo salen de su mismo color.

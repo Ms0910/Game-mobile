@@ -28,7 +28,7 @@ var _shop_panel: PanelContainer
 var _shop_list: VBoxContainer
 var _shop_rows: Array[Callable] = []
 var _shop_key := ""
-## Panel del Espejo: cambia pelo, ojos y boca.
+## Panel del Espejo: cambia pelo, cejas, ojos y boca.
 var _style_panel: PanelContainer
 var _style_rows: Array[Callable] = []
 var _menu_panel: PanelContainer
@@ -249,7 +249,7 @@ func _build_style(parent: Control) -> void:
 	var subtitle := _label("Cambia el aspecto de tu personaje", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(subtitle)
-	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["ojos", "Ojos"],
+	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["cejas", "Cejas"], ["ojos", "Ojos"],
 			["color_ojos", "Color de ojos"], ["boca", "Boca"]]:
 		var key: String = row_def[0]
 		var row := HBoxContainer.new()

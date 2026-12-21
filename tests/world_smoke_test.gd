@@ -302,10 +302,16 @@ func _run() -> void:
 		"el Espejo cambia el peinado del personaje (%s)" % hero.get_hair())
 	game.cycle_appearance("boca", 1)
 	check(hero.get_face()["boca"] == game.appearance["boca"], "el Espejo cambia la boca")
+	game.cycle_appearance("cejas", 1)
+	check(hero.get_face()["cejas"] == game.appearance["cejas"], "el Espejo cambia las cejas")
+	var brows: MeshInstance3D = hero.get("_brow_node")
+	check(brows != null and brows.visible and brows.mesh != null and brows.mesh.get_aabb().size.x > 0.1,
+		"las cejas 3D están puestas sobre la cara")
 	var saved: Dictionary = game.to_save_dict()
 	check(saved["appearance"]["pelo"] == game.appearance["pelo"], "el aspecto se guarda en la partida")
 	game.cycle_appearance("pelo", -1)
 	game.cycle_appearance("boca", -1)
+	game.cycle_appearance("cejas", -1)
 	await go(GameData.PLAYER_SPAWN, 0.3)
 	check(not world.hud.is_style_open(), "el Espejo se cierra al salir")
 

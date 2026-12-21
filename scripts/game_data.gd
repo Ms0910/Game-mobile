@@ -100,7 +100,7 @@ const SHOP_ZONE_RADIUS := 1.1
 const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
 
 # --- Espejo: personalizar el aspecto ----------------------------------------------
-## Te paras en el círculo y se abre el panel para cambiar pelo, ojos y boca. La cámara
+## Te paras en el círculo y se abre el panel para cambiar pelo, cejas, ojos y boca. La cámara
 ## se pone delante del personaje (en la dirección MIRROR_CAMERA_DIR desde el círculo).
 const MIRROR_POS := Vector3(4.8, 0, 1.2)
 const MIRROR_RADIUS := 1.0
@@ -116,6 +116,9 @@ const HAIR_COLORS := [
 	{"name": "Rosa", "color": Color(0.90, 0.46, 0.62)},
 	{"name": "Azul", "color": Color(0.26, 0.42, 0.78)},
 ]
+## Nombres para enseñar de los estilos que no son su clave con mayúscula (las claves van
+## sin tildes).
+const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara"}
 const EYE_COLORS := [
 	{"name": "Marrón", "color": Color(0.40, 0.22, 0.10)},
 	{"name": "Avellana", "color": Color(0.55, 0.40, 0.15)},

@@ -57,22 +57,23 @@ const DEFAULT_HAIR := "ondulado"
 const DEFAULT_HAIR_COLOR := Color(0.44, 0.17, 0.09)
 
 ## Cara por modelo (la genera art/cara/crear_cara.py): una lámina sobre la cara donde el
-## shader FACE_SHADER dibuja ojos, cejas, boca y rubor, y las narices en 3D.
+## shader FACE_SHADER dibuja ojos, boca, pecas y rubor, y las narices en 3D. Las cejas son
+## 3D y se construyen sobre esa lámina (Brows, en scripts/world/brows.gd).
 const FACES := {
 	"mixamo": "res://assets/models/cara/cara.glb",
 }
 const FACE_SHADER := "res://assets/shaders/cara.gdshader"
-## Estilos de cada rasgo, en el orden en que los numera el shader.
-const EYE_STYLES := ["redondos", "almendrados", "grandes", "felices"]
-const BROW_STYLES := ["suaves", "gruesas", "ninguna"]
-const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "gato"]
+## Estilos de cada rasgo (ojos y boca, en el orden en que los numera el shader).
+const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
+const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "ninguna"]
+const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
 const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
 ## Cara con la que empieza el protagonista. set_face acepta estas mismas claves.
 const DEFAULT_FACE := {
-	"ojos": "redondos",
+	"ojos": "normales",
 	"color_ojos": Color(0.40, 0.22, 0.10),
 	"tamano_ojos": 1.0,
-	"cejas": "gruesas",
+	"cejas": "naturales",
 	"boca": "sonrisa",
 	"nariz": "boton",
 	"rubor": 0.5,
@@ -160,6 +161,11 @@ var _hair: Node3D
 var _hair_name := ""
 var _hair_material: StandardMaterial3D
 var _face_material: ShaderMaterial
+## Cejas 3D: constructor, malla de cada estilo ya hecho y nodo donde se ven.
+var _brows: Brows
+var _brow_meshes := {}
+var _brow_node: MeshInstance3D
+var _brow_material: ShaderMaterial
 ## Narices por estilo.
 var _noses := {}
 var _face := {}
@@ -249,7 +255,7 @@ func _setup_head() -> void:
 	set_hair_color(DEFAULT_HAIR_COLOR)
 
 
-## Carga la lámina de la cara (ojos, cejas, boca y rubor por shader) y las narices.
+## Carga la lámina de la cara (ojos, boca y rubor por shader), las cejas 3D y las narices.
 func _setup_face(body: MeshInstance3D) -> void:
 	var path: String = FACES.get(CURRENT, "")
 	if path == "" or not ResourceLoader.exists(path) or not ResourceLoader.exists(FACE_SHADER):
@@ -271,7 +277,38 @@ func _setup_face(body: MeshInstance3D) -> void:
 			mi.material_override = _face_material
 			# Está pegada a la piel: si proyectara sombra, oscurecería la cara entera.
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if _brows == null and mi.mesh != null:
+				_setup_brows(mi)
 	set_face(DEFAULT_FACE)
+
+
+## Prepara las cejas 3D sobre la lámina de la cara (se construyen al elegir el estilo).
+func _setup_brows(sheet: MeshInstance3D) -> void:
+	_brows = Brows.new(sheet.mesh)
+	_brow_material = Brows.make_material()
+	_brow_node = MeshInstance3D.new()
+	_brow_node.name = "Cejas"
+	_brow_node.transform = sheet.transform
+	_brow_node.material_override = _brow_material
+	_brow_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.get_parent().add_child(_brow_node)
+
+
+## Pone las cejas del estilo dado ("ninguna" las quita).
+func _set_brows(style: String) -> bool:
+	if _brow_node == null:
+		return false
+	if style == "ninguna":
+		_brow_node.visible = false
+		return true
+	if not Brows.STYLES.has(style):
+		push_warning("No existen las cejas «%s» (hay: %s)." % [style, ", ".join(BROW_STYLES)])
+		return false
+	if not _brow_meshes.has(style):
+		_brow_meshes[style] = _brows.build(style)
+	_brow_node.mesh = _brow_meshes[style]
+	_brow_node.visible = true
+	return true
 
 
 ## Cambia rasgos de la cara. Acepta cualquiera de las claves de DEFAULT_FACE; las que no
@@ -286,7 +323,9 @@ func set_face(options: Dictionary) -> bool:
 			"ojos":
 				ok = _set_style("eye_style", EYE_STYLES, value) and ok
 			"cejas":
-				ok = _set_style("brow_style", BROW_STYLES, value) and ok
+				if not _set_brows(value):
+					ok = false
+					continue
 			"boca":
 				ok = _set_style("mouth_style", MOUTH_STYLES, value) and ok
 			"nariz":
@@ -394,8 +433,8 @@ func face_center() -> Vector3:
 func set_hair_color(color: Color) -> void:
 	if _hair_material:
 		_hair_material.albedo_color = color
-	if _face_material:
-		_face_material.set_shader_parameter("brow_color", color.darkened(0.25))
+	if _brow_material:
+		_brow_material.set_shader_parameter("brow_color", color.darkened(0.15))
 
 
 ## Añade al AnimationPlayer del modelo las animaciones de ANIMATIONS[CURRENT], cada

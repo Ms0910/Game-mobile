@@ -29,7 +29,7 @@ var total_harvested := 0
 ## Aspecto del protagonista (se cambia en el Espejo). Claves de APPEARANCE_KEYS; los
 ## colores van en hexadecimal.
 var appearance: Dictionary = {}
-const APPEARANCE_KEYS := ["pelo", "color_pelo", "ojos", "color_ojos", "boca"]
+const APPEARANCE_KEYS := ["pelo", "color_pelo", "cejas", "ojos", "color_ojos", "boca"]
 
 ## Resumen del último progreso offline, para que la interfaz lo muestre una vez.
 var pending_offline_report: Dictionary = {}
@@ -314,6 +314,7 @@ func default_appearance() -> Dictionary:
 	return {
 		"pelo": HeroModel.DEFAULT_HAIR,
 		"color_pelo": (GameData.HAIR_COLORS[0]["color"] as Color).to_html(false),
+		"cejas": HeroModel.DEFAULT_FACE["cejas"],
 		"ojos": HeroModel.DEFAULT_FACE["ojos"],
 		"color_ojos": (GameData.EYE_COLORS[0]["color"] as Color).to_html(false),
 		"boca": HeroModel.DEFAULT_FACE["boca"],
@@ -325,6 +326,8 @@ func appearance_options(key: String) -> Array:
 	match key:
 		"pelo":
 			return HeroModel.hair_names()
+		"cejas":
+			return HeroModel.BROW_STYLES
 		"ojos":
 			return HeroModel.EYE_STYLES
 		"boca":
@@ -354,7 +357,7 @@ func appearance_label(key: String) -> String:
 	for preset in presets:
 		if (preset["color"] as Color).to_html(false) == value:
 			return preset["name"]
-	return value.capitalize()
+	return GameData.STYLE_NAMES.get(value, value.capitalize())
 
 
 func appearance_color(key: String) -> Color:
