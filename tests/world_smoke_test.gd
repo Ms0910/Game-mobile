@@ -300,6 +300,22 @@ func _run() -> void:
 	game.cycle_appearance("pelo", 1)
 	check(hero.get_hair() != hair_before and hero.get_hair() == game.appearance["pelo"],
 		"el Espejo cambia el peinado del personaje (%s)" % hero.get_hair())
+	# Todos los peinados se pueden poner; el calvo no lleva malla de pelo.
+	var hair_ok := true
+	for hair_name in HeroModel.hair_names():
+		hero.set_hair(hair_name)
+		var hair_node: Node3D = hero.get("_hair")
+		var has_mesh := hair_node != null and not hair_node.find_children("*", "MeshInstance3D", true, false).is_empty()
+		if hero.get_hair() != hair_name or has_mesh != (hair_name != "calvo"):
+			hair_ok = false
+	check(hair_ok, "se pueden poner todos los peinados (%d)" % HeroModel.hair_names().size())
+	hero.set_hair("coleta")
+	var band := (hero.get("_hair") as Node3D).find_child("Goma*", true, false) as MeshInstance3D
+	check(band != null and band.material_override == null, "la goma de la coleta conserva su color")
+	hero.set_hair("largo")
+	var long_hair := (hero.get("_hair") as Node3D).find_child("Pelo*", true, false) as MeshInstance3D
+	check(long_hair != null and long_hair.get_aabb().position.y < 0.3, "el pelo largo cae por la espalda")
+	hero.set_hair(game.appearance["pelo"])
 	game.cycle_appearance("boca", 1)
 	check(hero.get_face()["boca"] == game.appearance["boca"], "el Espejo cambia la boca")
 	game.cycle_appearance("cejas", 1)

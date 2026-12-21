@@ -201,6 +201,10 @@ func test_save_roundtrip() -> void:
 	check_eq(loaded.appearance["color_piel"], g.appearance["color_piel"], "se carga el color de piel")
 	check_eq(loaded.appearance["orejas"], "elfo", "se cargan las orejas")
 	check_eq(g.appearance_label("color_piel"), "Trigueña", "el color de piel se enseña por su nombre")
+	for hair_name in ["largo", "coleta", "mono", "afro", "calvo"]:
+		check(hair_name in g.appearance_options("pelo"), "hay peinado «%s»" % hair_name)
+	g.appearance["pelo"] = "mono"
+	check_eq(g.appearance_label("pelo"), "Moño", "el moño se enseña con su tilde")
 	check_eq(loaded.appearance["boca"], loaded.default_appearance()["boca"], "un rasgo que no existe vuelve al de por defecto")
 	var old := new_game()
 	old.from_save_dict({"version": 1, "resources": {"esporas": 50}})

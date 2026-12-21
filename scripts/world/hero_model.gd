@@ -45,6 +45,14 @@ const HAIRS := {
 	"mixamo": {
 		"corto": "res://assets/models/pelo/pelo_corto.glb",
 		"ondulado": "res://assets/models/pelo/pelo_ondulado.glb",
+		"rapado": "res://assets/models/pelo/pelo_rapado.glb",
+		"largo": "res://assets/models/pelo/pelo_largo.glb",
+		"melena": "res://assets/models/pelo/pelo_melena.glb",
+		"coleta": "res://assets/models/pelo/pelo_coleta.glb",
+		"mono": "res://assets/models/pelo/pelo_mono.glb",
+		"afro": "res://assets/models/pelo/pelo_afro.glb",
+		"cresta": "res://assets/models/pelo/pelo_cresta.glb",
+		"calvo": "",
 	},
 }
 ## Altura del OBJ en T-pose (art/personaje_tpose/), en metros: con ella se pasa el
@@ -463,7 +471,7 @@ func _skinned_mesh() -> MeshInstance3D:
 	return null
 
 
-## Cambia el peinado ("" lo quita). Devuelve false si ese peinado no existe.
+## Cambia el peinado ("" lo quita, igual que "calvo"). Devuelve false si ese peinado no existe.
 func set_hair(hair_name: String) -> bool:
 	if _head == null or _hair_material == null:
 		return false
@@ -473,8 +481,16 @@ func set_hair(hair_name: String) -> bool:
 	_hair_name = ""
 	if hair_name == "":
 		return true
-	var path: String = HAIRS[CURRENT].get(hair_name, "")
-	var scene := load(path) as PackedScene if path != "" and ResourceLoader.exists(path) else null
+	var hairs: Dictionary = HAIRS[CURRENT]
+	if not hairs.has(hair_name):
+		push_warning("No existe el peinado «%s»." % hair_name)
+		return false
+	var path: String = hairs[hair_name]
+	if path == "":
+		# Calvo: sin malla de pelo.
+		_hair_name = hair_name
+		return true
+	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
 		push_warning("No existe el peinado «%s»." % hair_name)
 		return false
@@ -483,7 +499,9 @@ func set_hair(hair_name: String) -> bool:
 	_hair.transform = _head_offset
 	_head.add_child(_hair)
 	for node in _hair.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).material_override = _hair_material
+		# La goma de la coleta y el moño trae su propio color.
+		if not String(node.name).begins_with("Goma"):
+			(node as MeshInstance3D).material_override = _hair_material
 	return true
 
 

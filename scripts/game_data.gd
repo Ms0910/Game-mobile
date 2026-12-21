@@ -119,7 +119,8 @@ const HAIR_COLORS := [
 ]
 ## Nombres para enseñar de los estilos que no son su clave con mayúscula (las claves van
 ## sin tildes).
-const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo"}
+const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo",
+	"mono": "Moño"}
 ## Colores de piel: el tono medio que tendrá (HeroModel.set_skin_color). El primero es el
 ## de la textura tal cual; la textura solo se puede oscurecer, no aclarar.
 const SKIN_COLORS := [
