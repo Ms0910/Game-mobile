@@ -94,6 +94,11 @@ const SKIN_ZONES := [
 	{"bone": "Leg", "r": 0.075, "z": [0.5, 0.0, 0.0], "offset": Vector3(0.0, 0.0, 0.05)},
 	{"bone": "Foot", "to": "Toe_End", "r": 0.070, "z": [0.55, 0.0, 0.15]},
 ]
+## Sombra de los pliegues (oclusión ambiental) por vértice, calculada una vez fuera del juego
+## con art/cara/crear_sombras_piel.gd: va en el alfa del color de vértice. Las axilas, que en
+## la T-pose están abiertas, se añaden aquí (centro, radio y cuánto oscurecen).
+const SKIN_AO := {"mixamo": "res://assets/models/personaje/personaje_mixamo_ao.res"}
+const ARMPIT := [Vector3(0.135, 0.235, -0.030), 0.070, 0.55]
 ## Caja de las orejas humanas (|x|, y, z) en el OBJ: rosadas y finas.
 const EAR_BOX := [Vector2(0.215, 0.290), Vector2(0.520, 0.680), Vector2(-0.085, 0.060)]
 ## Mallas del cuerpo ya con las zonas en el color de vértice (se hacen una vez).
@@ -424,6 +429,13 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 				continue
 			var off: Vector3 = zone.get("offset", Vector3.ZERO)
 			parts.append([a + off, b + off, zone["r"], zone["z"]])
+	var ao_image: Image = null
+	var ao_path: String = SKIN_AO.get(CURRENT, "")
+	if ao_path != "" and ResourceLoader.exists(ao_path):
+		ao_image = load(ao_path) as Image
+		if ao_image != null and ao_image.get_width() * ao_image.get_height() < verts.size():
+			push_warning("La sombra de los pliegues no es de esta malla: no se usa.")
+			ao_image = null
 	var colors := PackedColorArray()
 	colors.resize(verts.size())
 	for i in verts.size():
@@ -440,7 +452,13 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 		# Orejas: rosadas y finas.
 		var ear := smoothstep(EAR_BOX[0].x, EAR_BOX[0].x + 0.02, absf(q.x)) 			* smoothstep(EAR_BOX[1].x, EAR_BOX[1].x + 0.02, q.y) * (1.0 - smoothstep(EAR_BOX[1].y - 0.02, EAR_BOX[1].y, q.y)) 			* smoothstep(EAR_BOX[2].x, EAR_BOX[2].x + 0.02, q.z) * (1.0 - smoothstep(EAR_BOX[2].y - 0.02, EAR_BOX[2].y, q.z)) 			* (1.0 - smoothstep(0.30, 0.40, absf(q.x)))
 		z = z.max(Vector3(0.8, 0.15, 1.0) * ear)
-		colors[i] = Color(z.x, z.y, z.z, 1.0)
+		var ao := 1.0
+		if ao_image != null:
+			ao = ao_image.get_pixel(i % ao_image.get_width(), i / ao_image.get_width()).r
+		var armpit := Vector3(ARMPIT[0].x * signf(q.x), ARMPIT[0].y, ARMPIT[0].z)
+		var da := q.distance_to(armpit) / float(ARMPIT[1])
+		ao *= 1.0 - float(ARMPIT[2]) * exp(-da * da)
+		colors[i] = Color(z.x, z.y, z.z, ao)
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var flags := 0
 	var bone_count := (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).size() if arrays[Mesh.ARRAY_BONES] != null else 0

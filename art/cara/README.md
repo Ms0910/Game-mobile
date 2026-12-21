@@ -41,6 +41,16 @@ siguen todas las animaciones:
   - **Orejas translúcidas:** a contraluz se iluminan de rojo (también las de elfo).
   - **Brillo bajo y suave**, mate en el cuerpo; **pelusilla**, un borde claro muy suave del
     lado de la luz; y un **grano** fino que solo se ve de cerca.
+  - **Sombra de los pliegues:** más oscuro, y algo rojizo, bajo la barbilla, en el cuello,
+    detrás y dentro de las orejas, entre los dedos, entre las piernas y en las axilas.
+    [`crear_sombras_piel.gd`](crear_sombras_piel.gd) la calcula una vez fuera del juego:
+    lanza 48 rayos desde cada vértice del cuerpo con la física de Godot (tarda un par de
+    segundos) y la guarda en `assets/models/personaje/personaje_mixamo_ao.res`, un píxel
+    por vértice. `HeroModel` la pone en el alfa del color de vértice al cargar, así que al
+    jugar no cuesta nada. Las axilas, abiertas en la T-pose, se añaden como zona
+    (`ARMPIT`). Si cambia la malla del cuerpo, hay que volver a calcularla
+    (`godot --headless --path . -s res://art/cara/crear_sombras_piel.gd`); si no coincide
+    el número de vértices, el juego no la usa.
 
   Los poros y arrugas se dejaron fuera a propósito: con estas proporciones chocan con el
   estilo y no se verían a la distancia de la cámara.
@@ -53,6 +63,7 @@ siguen todas las animaciones:
 | Archivo | Qué es |
 |---|---|
 | `crear_cara.py` | Genera la lámina y las narices (Blender 5.3) |
+| `crear_sombras_piel.gd` | Calcula la sombra de los pliegues del cuerpo (Godot) |
 | `godot_cara.png` | La cara por defecto (ojos normales, cejas naturales, sonrisa) |
 | `godot_cara_*.png`, `godot_cejas_finas.png` | Otras combinaciones de ojos, cejas y boca |
 | `godot_cejas_perfil.png` | De perfil: las cejas (aquí las finas) salen de la frente |

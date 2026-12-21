@@ -361,10 +361,13 @@ func _run() -> void:
 	var body: MeshInstance3D = hero.call("_skinned_mesh")
 	var zones: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var flushed := 0
+	var creased := 0
 	for c in zones:
 		flushed += int(c.r > 0.5)
+		creased += int(c.a < 0.8)
 	check(skin.shader.resource_path.ends_with("piel.gdshader") and flushed > 200,
 		"la piel lleva su shader y zonas más rosadas (%d vértices)" % flushed)
+	check(creased > 500, "la piel lleva la sombra de los pliegues (%d vértices)" % creased)
 	game.cycle_appearance("color_piel", -4)
 	game.cycle_appearance("nariz", -1)
 	game.cycle_appearance("cejas", -1)

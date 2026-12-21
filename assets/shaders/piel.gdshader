@@ -12,6 +12,9 @@
 // - Brillo bajo y suave (nunca un punto blanco duro), mate en el cuerpo.
 // - Pelusilla: un borde claro muy suave en la silueta, del lado de la luz.
 // - Grano muy fino que solo se ve de cerca.
+// - Sombra de los pliegues (alfa del color de vértice, calculada fuera del juego): más
+//   oscuro y algo más rojizo bajo la barbilla, entre los dedos, en las axilas… Oscurece
+//   sobre todo la luz de ambiente y un poco la directa.
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
@@ -38,6 +41,10 @@ uniform float shine_oily = 0.16;
 uniform float fuzz = 0.20;
 // Grano fino (de cerca).
 uniform float grain = 0.045;
+// Cuánto oscurecen los pliegues la luz de ambiente y la directa, y su color.
+uniform float cavity = 0.85;
+uniform float cavity_direct = 0.55;
+uniform vec3 cavity_color : source_color = vec3(0.62, 0.42, 0.40);
 
 varying vec4 v_zones;
 varying float v_shade;
@@ -72,6 +79,12 @@ void fragment() {
 	base *= 1.0 + grain * (noise2(g) - 0.5) * 2.0 * detail;
 	ALBEDO = base * v_shade;
 	ROUGHNESS = mix(0.75, 0.45, v_zones.g);
+	// Pliegues: la luz de ambiente (AO) y, en light(), algo de la directa; con tinte cálido.
+	// (0,95 ya es al aire; por debajo de 0,35, del todo metido.)
+	float ao = smoothstep(0.35, 0.95, v_zones.a);
+	AO = mix(1.0, ao, cavity);
+	AO_LIGHT_AFFECT = 0.0;
+	ALBEDO *= mix(cavity_color, vec3(1.0), mix(1.0, ao, cavity_direct));
 }
 
 void light() {
