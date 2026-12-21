@@ -101,7 +101,7 @@ const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
 
 # --- Espejo: personalizar el aspecto ----------------------------------------------
 ## Te paras en el círculo y se abre el panel para cambiar pelo, piel, cejas, ojos, nariz,
-## boca y orejas. La cámara
+## boca, barba y orejas. La cámara
 ## se pone delante del personaje (en la dirección MIRROR_CAMERA_DIR desde el círculo).
 const MIRROR_POS := Vector3(4.8, 0, 1.2)
 const MIRROR_RADIUS := 1.0
@@ -120,7 +120,7 @@ const HAIR_COLORS := [
 ## Nombres para enseñar de los estilos que no son su clave con mayúscula (las claves van
 ## sin tildes).
 const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo",
-	"mono": "Moño"}
+	"mono": "Moño", "sombra": "De tres días"}
 ## Colores de piel: el tono medio que tendrá (HeroModel.set_skin_color). El primero es el
 ## de la textura tal cual; la textura solo se puede oscurecer, no aclarar.
 const SKIN_COLORS := [

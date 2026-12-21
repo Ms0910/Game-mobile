@@ -32,11 +32,13 @@ Salen en el Espejo en este orden:
 | Archivo | Qué es |
 |---|---|
 | `crear_pelo.py` | El generador de Blender (Blender 5.3) |
-| `crear_pelo.gd` | El generador de Godot |
+| `crear_pelo.gd` | El generador de Godot (peinados y barbas) |
 | `pelo_<nombre>_*.png` | Vistas en Blender del corto y del ondulado |
 | `godot_ondulado_*.png` | El ondulado en Godot, con el color caoba por defecto |
 | `godot_peinados.png`, `godot_peinados_lado.png` | Todos los peinados en Godot |
+| `godot_barbas.png` | Las barbas en Godot |
 | `../../assets/models/pelo/pelo_<nombre>.glb` | Los peinados que usa el juego |
+| `../../assets/models/barba/barba_<nombre>.glb` | Las barbas que usa el juego |
 
 ## Volver a generarlos
 
@@ -130,10 +132,56 @@ recogido… Después añádela a `ALL_STYLES`, genérala y ponla en `HAIRS`, en
 
 Luego genera el `.glb` con `--estilo=<nombre>` y añádelo a `HAIRS`.
 
+## Barbas
+
+![Las seis barbas](godot_barbas.png)
+
+`crear_pelo.gd` también genera las barbas, como
+`../../assets/models/barba/barba_<nombre>.glb` (`-- barbas` las hace todas, `-- barba_corta`
+solo una, y `-- todos` hace también los peinados). En el Espejo salen en este orden:
+
+| Nombre | Cómo es | Triángulos |
+|---|---|---|
+| `ninguna` (por defecto) | Sin barba | 0 |
+| `sombra` («De tres días») | Solo la sombra de la barba, con grano | ~16 400 |
+| `bigote` | Bigote de mechones finos que se curvan hasta las comisuras | ~1 500 |
+| `perilla` | Bigote y barbilla unidos alrededor de la boca | ~6 800 |
+| `corta` | Barba recortada por mejillas, mandíbula y barbilla | ~36 000 |
+| `completa` | Más espesa, con los mechones cayendo por debajo de la mandíbula | ~40 000 |
+| `larga` | La completa, más una barba que cuelga de la barbilla en pico | ~47 000 |
+
+Cómo están hechas:
+
+- **Mapa de la barbilla:** un segundo mapa de la piel, desde dentro de la cabeza a la
+  altura de la boca, que ve bien la mandíbula y la parte de debajo de la barbilla.
+- **Región:** una máscara de borde suave dice dónde crece (`BEARD_TOP` es la línea de las
+  mejillas). Deja un hueco para la boca (`MOUTH_Y`, `MOUTH_HOLE`, la de
+  `assets/shaders/cara.gdshader`) y no baja al cuello.
+- **«Barba»:** casquete separado 2,5 mm de la piel en el borde (por encima de la lámina de
+  la cara) y más hacia dentro, con mechones cortos que caen hacia abajo (el bigote, hacia
+  los lados). El borde del casquete sigue la línea de la máscara, sin escalones.
+- **«Sombra»:** la piel sin afeitar, semitransparente y con grano (alfa en el color de
+  vértice), justo por debajo de la lámina de la cara, así la boca se dibuja encima. En la
+  de tres días es lo único que hay; en las demás asoma 6 mm por el borde para que la barba
+  no acabe en un corte.
+- **Se mueve con la piel:** la barbilla y la mandíbula siguen en parte al cuello (al correr
+  se separan hasta 4 cm del hueso de la cabeza), así que la barba no puede ir pegada a la
+  cabeza como el pelo. Cada vértice guarda en el UV2 qué vértice de la piel tiene debajo,
+  y el juego (`HeroModel._skin_beard_mesh`) le copia sus pesos de hueso y usa la misma
+  `Skin` que el cuerpo. Cerca de la boca (por encima de `BEARD_RIGID_TOP`) va con la
+  cabeza, como la lámina de la cara, para no separarse de la boca dibujada.
+
+Para hacer otra barba, añade una entrada a `BEARD_STYLES` en `crear_pelo.gd` (y a
+`ALL_BEARDS`) con los valores que cambien de `BEARD_BASE`, y su nombre a
+`HeroModel.BEARD_STYLES`. Si los índices de vértice del cuerpo cambian (otro modelo u otra
+importación del FBX), hay que volver a generar las barbas.
+
 ## En el juego
 
 - `HeroModel.DEFAULT_HAIR` y `DEFAULT_HAIR_COLOR`: peinado y color con los que empieza
   (`ondulado`, caoba).
+- `set_face({"barba": "corta"})`: cambia la barba (`"ninguna"` la quita). Sigue el color
+  del pelo, un poco más oscuro.
 - `set_hair("largo")`, `set_hair("coleta")`…: cambia el peinado. `set_hair("calvo")` y
   `set_hair("")` lo quitan.
 - `set_hair_color(Color(...))`: cambia el color (las cejas lo siguen).

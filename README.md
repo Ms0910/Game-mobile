@@ -79,8 +79,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Pelo y cara del protagonista:** se generan con los scripts de `art/pelo/` y `art/cara/`
   (ver sus README). En el juego se cambian en el **Espejo**, el círculo azul a la derecha
   de la salida: peinado (corto, ondulado, rapado, largo, melena, coleta, moño, afro,
-  cresta o calvo), color del pelo, color de piel, cejas, ojos, color de ojos, nariz, boca y
-  orejas (humanas o de elfo). Se guardan en la partida (`Game.appearance`); los
+  cresta o calvo), color del pelo, color de piel, cejas, ojos, color de ojos, nariz, boca,
+  barba (de tres días, bigote, perilla, corta, completa o larga) y orejas (humanas o de
+  elfo). Se guardan en la partida (`Game.appearance`); los
   colores que se pueden elegir están en `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de
   `scripts/game_data.gd`.
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`

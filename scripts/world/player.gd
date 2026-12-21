@@ -128,7 +128,8 @@ func _apply_appearance() -> void:
 	var face := HeroModel.DEFAULT_FACE
 	_hero.set_face({"cejas": look.get("cejas", face["cejas"]), "ojos": look.get("ojos", face["ojos"]),
 		"color_ojos": Game.appearance_color("color_ojos"), "boca": look.get("boca", face["boca"]),
-		"nariz": look.get("nariz", face["nariz"]), "orejas": look.get("orejas", face["orejas"])})
+		"nariz": look.get("nariz", face["nariz"]), "orejas": look.get("orejas", face["orejas"]),
+		"barba": look.get("barba", face["barba"])})
 
 
 ## Centro de la cara en el mundo (para que la cámara del Espejo la encuadre).

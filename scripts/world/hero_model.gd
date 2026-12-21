@@ -78,6 +78,16 @@ const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
 const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
 ## Orejas: las humanas son las del cuerpo; las demás, piezas de Ears (scripts/world/ears.gd).
 const EAR_STYLES := ["humanas", "puntiagudas", "elfo"]
+## Barbas (las genera art/pelo/crear_pelo.gd, en las mismas coordenadas que el pelo). Cada
+## .glb trae «Barba» (mechones, opaca) y «Sombra» (piel sin afeitar, semitransparente).
+const BEARD_STYLES := ["ninguna", "sombra", "bigote", "perilla", "corta", "completa", "larga"]
+const BEARD_PATH := "res://assets/models/barba/barba_%s.glb"
+## La barba se mueve con la piel que tiene debajo (copia sus pesos de hueso), porque la
+## barbilla y la mandíbula siguen en parte al cuello. Por encima de BEARD_RIGID_TOP va con la
+## cabeza, como la lámina de la cara (así no se separa de la boca dibujada); por debajo de
+## BEARD_RIGID_BOTTOM, del todo con la piel. Alturas en el OBJ en T-pose.
+const BEARD_RIGID_TOP := 0.53
+const BEARD_RIGID_BOTTOM := 0.48
 ## Tono medio de la piel en la textura del cuerpo. Para poner otro color de piel se tiñe
 ## la textura con color / SKIN_TEXTURE_TONE (así el tono medio sale el pedido).
 const SKIN_TEXTURE_TONE := Color(0.99, 0.77, 0.65)
@@ -90,6 +100,7 @@ const DEFAULT_FACE := {
 	"boca": "sonrisa",
 	"nariz": "boton",
 	"orejas": "humanas",
+	"barba": "ninguna",
 	"rubor": 0.5,
 	"pecas": 0.6,
 }
@@ -184,6 +195,11 @@ var _ear_meshes := {}
 var _ear_node: MeshInstance3D
 ## Piel de las orejas de elfo: la del cuerpo con la sombra del hueco (color de vértices).
 var _ear_material: StandardMaterial3D
+var _beard: Node3D
+var _beard_material: StandardMaterial3D
+var _stubble_material: StandardMaterial3D
+## Mallas de barba ya enganchadas a la piel, por estilo (se hacen la primera vez).
+var _beard_meshes := {}
 var _skin_uv := Vector2.ZERO
 ## Cejas 3D: constructor, malla de cada estilo ya hecho y nodo donde se ven.
 var _brows: Brows
@@ -320,7 +336,139 @@ func _setup_face(body: MeshInstance3D) -> void:
 		_ear_node.material_override = skin
 	_ear_node.visible = false
 	face.add_child(_ear_node)
+	# La barba sigue al color del pelo (set_hair_color), un poco más oscura.
+	_beard_material = StandardMaterial3D.new()
+	_beard_material.vertex_color_use_as_albedo = true
+	_beard_material.roughness = 0.8
+	_stubble_material = StandardMaterial3D.new()
+	_stubble_material.vertex_color_use_as_albedo = true
+	_stubble_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_stubble_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	# Antes que la lámina de la cara, que está por encima y pinta la boca sobre la sombra.
+	_stubble_material.render_priority = -1
 	set_face(DEFAULT_FACE)
+
+
+## Pone la barba del estilo dado ("ninguna" la quita).
+func _set_beard(style: String) -> bool:
+	if not BEARD_STYLES.has(style):
+		push_warning("No existe la barba «%s» (hay: %s)." % [style, ", ".join(BEARD_STYLES)])
+		return false
+	if _face.get("barba", "") == style and (_beard != null or style == "ninguna"):
+		return true
+	if _beard:
+		_beard.queue_free()
+		_beard = null
+	if style == "ninguna" or _head == null:
+		return true
+	var path := BEARD_PATH % style
+	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		push_warning("Falta el modelo de la barba «%s»." % style)
+		return false
+	var body := _skinned_mesh()
+	if not _beard_meshes.has(style):
+		var parts := []
+		var source := scene.instantiate() as Node3D
+		for node in source.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			parts.append([String(mi.name), _skin_beard_mesh(mi.mesh, body)])
+		source.free()
+		_beard_meshes[style] = parts
+	_beard = Node3D.new()
+	_beard.name = "Barba"
+	var skinned := body != null and (_beard_meshes[style] as Array).all(func(p): return p[1] != null)
+	if skinned:
+		# Junto al cuerpo y con su misma piel (Skin), para deformarse igual que él.
+		body.get_parent().add_child(_beard)
+		_beard.transform = Transform3D.IDENTITY
+	else:
+		_beard.transform = _head_offset
+		_head.add_child(_beard)
+	for part in _beard_meshes[style]:
+		var mi := MeshInstance3D.new()
+		mi.name = part[0]
+		_beard.add_child(mi)
+		if skinned:
+			mi.mesh = part[1]
+			mi.transform = body.transform
+			mi.skin = body.skin
+			mi.skeleton = mi.get_path_to(_skeleton)
+		else:
+			var original := scene.instantiate() as Node3D
+			var found := original.find_child(part[0], true, false) as MeshInstance3D
+			mi.mesh = found.mesh if found else null
+			original.free()
+		if String(part[0]).begins_with("Sombra"):
+			mi.material_override = _stubble_material
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.material_override = _beard_material
+	return true
+
+
+## Copia de una malla de barba (en el OBJ en T-pose) en el espacio de la malla del cuerpo y
+## con los pesos de hueso de la piel que tiene debajo (el UV2 de cada vértice dice cuál es:
+## índice = x + 256·y, lo pone art/pelo/crear_pelo.gd). null si no se puede.
+func _skin_beard_mesh(source: Mesh, body: MeshInstance3D) -> ArrayMesh:
+	if source == null or body == null or body.skin == null:
+		return null
+	var arrays := source.surface_get_arrays(0)
+	var refs = arrays[Mesh.ARRAY_TEX_UV2]
+	var body_arrays := body.mesh.surface_get_arrays(0)
+	var body_bones = body_arrays[Mesh.ARRAY_BONES]
+	var body_weights = body_arrays[Mesh.ARRAY_WEIGHTS]
+	if not refs is PackedVector2Array or not body_bones is PackedInt32Array:
+		return null
+	var body_count := (body_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var per: int = body_bones.size() / body_count
+	var head_bind := -1
+	for i in body.skin.get_bind_count():
+		if String(body.skin.get_bind_name(i)) == String(_head.bone_name):
+			head_bind = i
+	if head_bind == -1:
+		return null
+	var s := body.get_aabb().size.y / HAIR_SOURCE_HEIGHT
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	bones.resize(verts.size() * per)
+	weights.resize(verts.size() * per)
+	for i in verts.size():
+		var ref: Vector2 = refs[i]
+		var b := clampi(roundi(ref.x) + 256 * roundi(ref.y), 0, body_count - 1)
+		var h := 1.0 - smoothstep(BEARD_RIGID_BOTTOM, BEARD_RIGID_TOP, verts[i].y)
+		# Pesos de la piel (por h) más la cabeza (por 1 - h); se quedan los más fuertes.
+		var ids := [head_bind]
+		var ws := [1.0 - h]
+		for k in per:
+			var w: float = body_weights[b * per + k] * h
+			if w <= 0.0:
+				continue
+			var bone: int = body_bones[b * per + k]
+			var at := ids.find(bone)
+			if at == -1:
+				ids.append(bone)
+				ws.append(w)
+			else:
+				ws[at] += w
+		var order := range(ids.size())
+		order.sort_custom(func(x, y): return ws[x] > ws[y])
+		var total := 0.0
+		for k in mini(per, order.size()):
+			total += ws[order[k]]
+		for k in per:
+			var use := k < order.size() and total > 0.0
+			bones[i * per + k] = ids[order[k]] if use else 0
+			weights[i * per + k] = ws[order[k]] / total if use else 0.0
+		verts[i] = verts[i] * s
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+		Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0)
+	return mesh
 
 
 ## Pone las orejas del estilo dado ("humanas" deja solo las del cuerpo).
@@ -414,6 +562,10 @@ func set_face(options: Dictionary) -> bool:
 					(_noses[nose] as MeshInstance3D).visible = nose == value
 			"orejas":
 				if not _set_ears(value):
+					ok = false
+					continue
+			"barba":
+				if not _set_beard(value):
 					ok = false
 					continue
 			"color_ojos":
@@ -520,10 +672,13 @@ func face_center() -> Vector3:
 	return global_position + global_basis.y * STACK_HEIGHT * 0.85
 
 
-## Color del pelo; las cejas lo siguen, un poco más oscuras.
+## Color del pelo; las cejas y la barba lo siguen, un poco más oscuras.
 func set_hair_color(color: Color) -> void:
 	if _hair_material:
 		_hair_material.albedo_color = color
+	if _beard_material:
+		_beard_material.albedo_color = color.darkened(0.1)
+		_stubble_material.albedo_color = color.darkened(0.25)
 	if _brow_material:
 		_brow_material.set_shader_parameter("brow_color", color.darkened(0.15))
 

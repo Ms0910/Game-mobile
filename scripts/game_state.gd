@@ -29,7 +29,7 @@ var total_harvested := 0
 ## Aspecto del protagonista (se cambia en el Espejo). Claves de APPEARANCE_KEYS; los
 ## colores van en hexadecimal.
 var appearance: Dictionary = {}
-const APPEARANCE_KEYS := ["pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
+const APPEARANCE_KEYS := ["pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz", "barba",
 	"boca", "orejas"]
 
 ## Resumen del último progreso offline, para que la interfaz lo muestre una vez.
@@ -321,6 +321,7 @@ func default_appearance() -> Dictionary:
 		"color_piel": (GameData.SKIN_COLORS[0]["color"] as Color).to_html(false),
 		"nariz": HeroModel.DEFAULT_FACE["nariz"],
 		"orejas": HeroModel.DEFAULT_FACE["orejas"],
+		"barba": HeroModel.DEFAULT_FACE["barba"],
 		"boca": HeroModel.DEFAULT_FACE["boca"],
 	}
 
@@ -346,6 +347,8 @@ func appearance_options(key: String) -> Array:
 			return HeroModel.NOSE_STYLES
 		"orejas":
 			return HeroModel.EAR_STYLES
+		"barba":
+			return HeroModel.BEARD_STYLES
 	return []
 
 

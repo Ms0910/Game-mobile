@@ -316,6 +316,23 @@ func _run() -> void:
 	var long_hair := (hero.get("_hair") as Node3D).find_child("Pelo*", true, false) as MeshInstance3D
 	check(long_hair != null and long_hair.get_aabb().position.y < 0.3, "el pelo largo cae por la espalda")
 	hero.set_hair(game.appearance["pelo"])
+	# Barba: se pone desde el Espejo, se mueve con la piel (misma Skin que el cuerpo) y se quita.
+	game.appearance["barba"] = "ninguna"
+	game.cycle_appearance("barba", 5)
+	var beard: Node3D = hero.get("_beard")
+	var beard_parts := beard.find_children("*", "MeshInstance3D", true, false) if beard else []
+	check(hero.get_face()["barba"] == "completa" and beard_parts.size() == 2
+		and beard_parts.all(func(mi): return mi.skin != null and mi.mesh != null),
+		"el Espejo pone una barba que sigue a la piel")
+	var all_beards := true
+	for beard_name in HeroModel.BEARD_STYLES:
+		all_beards = hero.set_face({"barba": beard_name}) and all_beards
+	check(all_beards, "se pueden poner todas las barbas")
+	game.cycle_appearance("barba", 1)
+	check(hero.get_face()["barba"] == "larga", "el Espejo cambia la barba")
+	game.appearance["barba"] = "larga"
+	game.cycle_appearance("barba", 1)
+	check(hero.get_face()["barba"] == "ninguna" and hero.get("_beard") == null, "sin barba no queda ninguna")
 	game.cycle_appearance("boca", 1)
 	check(hero.get_face()["boca"] == game.appearance["boca"], "el Espejo cambia la boca")
 	game.cycle_appearance("cejas", 1)

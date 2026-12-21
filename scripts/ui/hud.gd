@@ -28,7 +28,7 @@ var _shop_panel: PanelContainer
 var _shop_list: VBoxContainer
 var _shop_rows: Array[Callable] = []
 var _shop_key := ""
-## Panel del Espejo: cambia pelo, piel, cejas, ojos, nariz, boca y orejas.
+## Panel del Espejo: cambia pelo, piel, cejas, ojos, nariz, boca, barba y orejas.
 var _style_panel: PanelContainer
 var _style_rows: Array[Callable] = []
 var _menu_panel: PanelContainer
@@ -260,7 +260,7 @@ func _build_style(parent: Control) -> void:
 	scroll.add_child(rows)
 	for row_def in [["pelo", "Peinado"], ["color_pelo", "Color del pelo"], ["color_piel", "Color de piel"],
 			["cejas", "Cejas"], ["ojos", "Ojos"], ["color_ojos", "Color de ojos"], ["nariz", "Nariz"],
-			["boca", "Boca"], ["orejas", "Orejas"]]:
+			["boca", "Boca"], ["barba", "Barba"], ["orejas", "Orejas"]]:
 		var key: String = row_def[0]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)

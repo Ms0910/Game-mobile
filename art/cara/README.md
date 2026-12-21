@@ -54,6 +54,7 @@ siguen todas las animaciones:
 | `boca` | `sonrisa` (por defecto), `abierta` (con dientes), `neutra`, `sorpresa`, `picara` (media sonrisa) |
 | `nariz` | `boton` (por defecto), `respingona`, `ancha`, `ninguna` |
 | `orejas` | `humanas` (por defecto), `puntiagudas` (de elfo cortas), `elfo` (largas) |
+| `barba` | `ninguna` (por defecto), `sombra`, `bigote`, `perilla`, `corta`, `completa`, `larga` (las genera [`art/pelo/crear_pelo.gd`](../pelo/README.md#barbas)) |
 | `rubor` | 0 a 1 |
 | `pecas` | 0 a 1 (0,6 por defecto) |
 
