@@ -64,11 +64,17 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
 - **Números, costes y posiciones del mapa:** `scripts/game_data.gd`
 - **Protagonista:** modelos de Meshy AI optimizados para móvil (~30k triángulos,
-  texturas de 1024 px), animados por código en `scripts/world/hero_model.gd`. Cuál se
-  usa lo elige `CURRENT` en ese archivo: ahora `"base"` (muñeco base,
-  `assets/models/protagonista_base.glb`); `"amanita"` vuelve a Amanita
-  (`assets/models/amanita_meshy.glb`). El modelo anterior de Blender sigue en
-  `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
+  texturas de 1024 px), en `scripts/world/hero_model.gd`. Cuál se usa lo elige
+  `CURRENT` en ese archivo:
+  - `"mixamo"` (el actual): personaje en T-pose riggeado en Mixamo, con animaciones
+    de reposo, caminar, correr y saltar (al celebrar), en `assets/models/personaje/`.
+    Las animaciones de cada modelo se declaran en `ANIMATIONS`; el resto del pack de
+    Mixamo (giros y desplazamientos laterales) está en `art/personaje_tpose/mixamo_extra/`.
+  - `"base"`: muñeco base sin esqueleto (`assets/models/protagonista_base.glb`).
+  - `"amanita"`: Amanita sin esqueleto (`assets/models/amanita_meshy.glb`).
+
+  Los modelos sin esqueleto se animan por código moviendo el cuerpo entero. El modelo
+  anterior de Blender sigue en `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
 - **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

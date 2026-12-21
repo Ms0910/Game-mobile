@@ -120,12 +120,15 @@ func test_model() -> void:
 	check(model is HeroModel, "el protagonista usa un modelo de Meshy (HeroModel)")
 	for key in HeroModel.MODELS:
 		check(ResourceLoader.exists(HeroModel.MODELS[key]), "el modelo «%s» sigue en el proyecto" % key)
-	# Solo las mallas del .glb, sin la sombra ni los adornos de progresión.
+	# Solo las mallas del archivo del modelo, sin la sombra ni los adornos de progresión
+	# (que, con esqueleto, cuelgan del hueso de la cabeza dentro del modelo).
 	var glb: Node3D = model.get("_model")
 	var triangles := 0
 	var box := AABB()
 	for node in glb.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
+		if mi.owner != glb:
+			continue
 		for s in mi.mesh.get_surface_count():
 			triangles += mi.mesh.surface_get_array_index_len(s) / 3
 		var mbox := model.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
@@ -133,11 +136,33 @@ func test_model() -> void:
 	check(triangles > 5000 and triangles < 60000, "el modelo cabe en el presupuesto de móvil (%d triángulos)" % triangles)
 	check(absf(box.position.y) < 0.05, "los pies del modelo están en el suelo (y = %s)" % box.position.y)
 	check(absf(box.size.y - HeroModel.HEIGHT) < 0.05, "el modelo mide HEIGHT (%s)" % box.size.y)
-	# Sin esqueleto, la animación procedural mueve el cuerpo entero al andar.
+	var anim: AnimationPlayer = model.get("_anim")
+	if anim == null:
+		# Sin esqueleto, la animación procedural mueve el cuerpo entero al andar.
+		model.animate(0.1, 1.0)
+		model.animate(0.1, 1.0)
+		var body: Node3D = model.get("_body")
+		check(not body.transform.is_equal_approx(Transform3D.IDENTITY), "el cuerpo se anima al andar")
+		return
+	# Con esqueleto: reposo, caminar y correr según la velocidad.
+	for role in HeroModel.ANIMATIONS.get(HeroModel.CURRENT, {}):
+		check(anim.has_animation(role), "el modelo tiene la animación «%s»" % role)
+	model.animate(0.1, 0.0)
+	check(anim.current_animation == "idle", "quieto reproduce el reposo (%s)" % anim.current_animation)
+	model.animate(0.1, 0.3)
+	check(anim.current_animation == "walk", "despacio camina (%s)" % anim.current_animation)
 	model.animate(0.1, 1.0)
-	model.animate(0.1, 1.0)
-	var body: Node3D = model.get("_body")
-	check(not body.transform.is_equal_approx(Transform3D.IDENTITY), "el cuerpo se anima al andar")
+	check(anim.current_animation == "run", "a toda velocidad corre (%s)" % anim.current_animation)
+	model.animate(0.1, 0.0)
+	# La cadera no avanza: quien mueve al personaje es el juego.
+	for role in ["walk", "run"]:
+		var clip := anim.get_animation(role)
+		for t in clip.get_track_count():
+			if clip.track_get_type(t) == Animation.TYPE_POSITION_3D and String(clip.track_get_path(t)).ends_with("Hips"):
+				var first: Vector3 = clip.track_get_key_value(t, 0)
+				var last: Vector3 = clip.track_get_key_value(t, clip.track_get_key_count(t) - 1)
+				check(is_equal_approx(first.z, last.z) and is_equal_approx(first.x, last.x),
+					"«%s» va en el sitio (cadera de %s a %s)" % [role, first, last])
 
 
 func _run() -> void:
