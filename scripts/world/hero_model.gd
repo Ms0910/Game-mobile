@@ -38,6 +38,47 @@ const ANIMATIONS := {
 		"jump": "res://assets/models/personaje/jump.fbx",
 	},
 }
+## Peinados por modelo (los genera art/pelo/crear_pelo.py). Cada .glb está en las mismas
+## coordenadas que el OBJ en T-pose que se subió a Mixamo (metros, Y arriba), y se cuelga
+## del hueso de la cabeza para que la siga al animarse.
+const HAIRS := {
+	"mixamo": {
+		"corto": "res://assets/models/pelo/pelo_corto.glb",
+	},
+}
+## Altura del OBJ en T-pose (art/personaje_tpose/), en metros: con ella se pasa el
+## peinado a la escala a la que Mixamo dejó la malla.
+const HAIR_SOURCE_HEIGHT := 1.9034
+## Hueso del que cuelgan el peinado y la cara.
+const HEAD_BONES := ["mixamorig_Head", "Head"]
+## Peinado y color con los que empieza el protagonista ("" = sin pelo).
+const DEFAULT_HAIR := "corto"
+const DEFAULT_HAIR_COLOR := Color(0.33, 0.21, 0.13)
+
+## Cara por modelo (la genera art/cara/crear_cara.py): una lámina sobre la cara donde el
+## shader FACE_SHADER dibuja ojos, cejas, boca y rubor, y las narices en 3D.
+const FACES := {
+	"mixamo": "res://assets/models/cara/cara.glb",
+}
+const FACE_SHADER := "res://assets/shaders/cara.gdshader"
+## Estilos de cada rasgo, en el orden en que los numera el shader.
+const EYE_STYLES := ["redondos", "almendrados", "grandes", "felices"]
+const BROW_STYLES := ["suaves", "gruesas", "ninguna"]
+const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "gato"]
+const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
+## Cara con la que empieza el protagonista. set_face acepta estas mismas claves.
+const DEFAULT_FACE := {
+	"ojos": "redondos",
+	"color_ojos": Color(0.36, 0.22, 0.12),
+	"tamano_ojos": 1.0,
+	"cejas": "suaves",
+	"boca": "sonrisa",
+	"nariz": "boton",
+	"rubor": 0.5,
+}
+## Duración de un parpadeo y espera entre parpadeos (mínima, máxima), en segundos.
+const BLINK_TIME := 0.14
+const BLINK_EVERY := Vector2(2.2, 5.0)
 ## Papeles que se repiten en bucle (el resto se reproduce una vez).
 const LOOPING := ["idle", "walk", "run", "carry"]
 ## Hueso de la cadera: se le quita el avance horizontal de las animaciones, porque
@@ -93,6 +134,18 @@ var _celebrate := 0.0
 ## Salto por código: de 1 (despega) a 0 (ha caído).
 var _hop := 0.0
 var _level := 1
+## Punto del hueso de la cabeza del que cuelgan el pelo y la cara.
+var _head: BoneAttachment3D
+## Paso de las coordenadas del OBJ en T-pose (las del pelo y la cara) a la cabeza.
+var _head_offset := Transform3D.IDENTITY
+var _hair: Node3D
+var _hair_material: StandardMaterial3D
+var _face_material: ShaderMaterial
+## Narices por estilo.
+var _noses := {}
+var _face := {}
+var _blink_wait := 2.0
+var _blink_time := -1.0
 
 
 ## true si el archivo del modelo está en el proyecto.
@@ -129,6 +182,7 @@ func _build(glb: Node3D) -> void:
 
 	var skeletons := _model.find_children("*", "Skeleton3D", true, false)
 	_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+	_setup_head()
 
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_load_animations()
@@ -136,6 +190,174 @@ func _build(glb: Node3D) -> void:
 		_anim = null
 	if _anim:
 		_anim.animation_finished.connect(func(_name): _anim_one_shot = "")
+
+
+# --- Cabeza: pelo y cara ---------------------------------------------------------
+
+## Peinados disponibles para el modelo en uso.
+static func hair_names() -> Array:
+	return HAIRS.get(CURRENT, {}).keys()
+
+
+## Cuelga del hueso de la cabeza el pelo y la cara, con los valores por defecto.
+func _setup_head() -> void:
+	if _skeleton == null:
+		return
+	var head := -1
+	for bone_name in HEAD_BONES:
+		head = _skeleton.find_bone(bone_name)
+		if head != -1:
+			break
+	var body := _skinned_mesh()
+	if head == -1 or body == null:
+		return
+	_head = BoneAttachment3D.new()
+	_head.name = "Cabeza"
+	_head.bone_name = _skeleton.get_bone_name(head)
+	_skeleton.add_child(_head)
+	# El pelo y la cara están en metros, como el OBJ; la malla del personaje, a la escala
+	# que le dejó Mixamo. Se pasa a la malla y de ahí a la cabeza en reposo.
+	var s := body.get_aabb().size.y / HAIR_SOURCE_HEIGHT
+	var to_skeleton := _xform_to(_skeleton, body) * Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)
+	_head_offset = _skeleton.get_bone_global_rest(head).affine_inverse() * to_skeleton
+	if HAIRS.has(CURRENT):
+		_hair_material = StandardMaterial3D.new()
+		# El .glb trae el gris (sombra entre mechones); el color lo pone set_hair_color.
+		_hair_material.vertex_color_use_as_albedo = true
+		_hair_material.roughness = 0.75
+		set_hair(DEFAULT_HAIR)
+	_setup_face(body)
+	set_hair_color(DEFAULT_HAIR_COLOR)
+
+
+## Carga la lámina de la cara (ojos, cejas, boca y rubor por shader) y las narices.
+func _setup_face(body: MeshInstance3D) -> void:
+	var path: String = FACES.get(CURRENT, "")
+	if path == "" or not ResourceLoader.exists(path) or not ResourceLoader.exists(FACE_SHADER):
+		return
+	var face := (load(path) as PackedScene).instantiate() as Node3D
+	face.name = "Cara"
+	face.transform = _head_offset
+	_head.add_child(face)
+	_face_material = ShaderMaterial.new()
+	_face_material.shader = load(FACE_SHADER)
+	# Las narices usan el material del cuerpo: sus UV apuntan a la piel de su textura.
+	var skin := body.get_active_material(0)
+	for node in face.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if String(mi.name).begins_with("Nariz_"):
+			_noses[String(mi.name).trim_prefix("Nariz_")] = mi
+			mi.material_override = skin
+		else:
+			mi.material_override = _face_material
+			# Está pegada a la piel: si proyectara sombra, oscurecería la cara entera.
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	set_face(DEFAULT_FACE)
+
+
+## Cambia rasgos de la cara. Acepta cualquiera de las claves de DEFAULT_FACE; las que no
+## vengan se quedan como estaban. Devuelve false si algún valor no existe.
+func set_face(options: Dictionary) -> bool:
+	if _face_material == null:
+		return false
+	var ok := true
+	for key in options:
+		var value = options[key]
+		match key:
+			"ojos":
+				ok = _set_style("eye_style", EYE_STYLES, value) and ok
+			"cejas":
+				ok = _set_style("brow_style", BROW_STYLES, value) and ok
+			"boca":
+				ok = _set_style("mouth_style", MOUTH_STYLES, value) and ok
+			"nariz":
+				if value != "ninguna" and not _noses.has(value):
+					push_warning("No existe la nariz «%s»." % value)
+					ok = false
+					continue
+				for nose in _noses:
+					(_noses[nose] as MeshInstance3D).visible = nose == value
+			"color_ojos":
+				_face_material.set_shader_parameter("eye_color", value)
+			"tamano_ojos":
+				_face_material.set_shader_parameter("eye_size", value)
+			"rubor":
+				_face_material.set_shader_parameter("blush", value)
+			_:
+				push_warning("Rasgo de la cara desconocido: «%s»." % key)
+				ok = false
+				continue
+		_face[key] = value
+	return ok
+
+
+## Rasgos de la cara en uso (las mismas claves que DEFAULT_FACE).
+func get_face() -> Dictionary:
+	return _face.duplicate()
+
+
+func _set_style(param: String, styles: Array, value) -> bool:
+	var index := styles.find(value)
+	if index == -1:
+		push_warning("No existe el estilo «%s» (hay: %s)." % [value, ", ".join(styles)])
+		return false
+	_face_material.set_shader_parameter(param, index)
+	return true
+
+
+## Parpadeo cada pocos segundos.
+func _update_blink(delta: float) -> void:
+	if _face_material == null:
+		return
+	if _blink_time < 0.0:
+		_blink_wait -= delta
+		if _blink_wait <= 0.0:
+			_blink_time = 0.0
+		return
+	_blink_time += delta
+	var k := _blink_time / BLINK_TIME
+	if k >= 1.0:
+		_blink_time = -1.0
+		_blink_wait = randf_range(BLINK_EVERY.x, BLINK_EVERY.y)
+		k = 0.0
+	_face_material.set_shader_parameter("blink", sin(k * PI))
+
+
+func _skinned_mesh() -> MeshInstance3D:
+	for node in _skeleton.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).skin != null:
+			return node
+	return null
+
+
+## Cambia el peinado ("" lo quita). Devuelve false si ese peinado no existe.
+func set_hair(hair_name: String) -> bool:
+	if _head == null or _hair_material == null:
+		return false
+	if _hair:
+		_hair.queue_free()
+		_hair = null
+	if hair_name == "":
+		return true
+	var path: String = HAIRS[CURRENT].get(hair_name, "")
+	var scene := load(path) as PackedScene if path != "" and ResourceLoader.exists(path) else null
+	if scene == null:
+		push_warning("No existe el peinado «%s»." % hair_name)
+		return false
+	_hair = scene.instantiate() as Node3D
+	_hair.transform = _head_offset
+	_head.add_child(_hair)
+	for node in _hair.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_override = _hair_material
+	return true
+
+
+## Color del pelo; las cejas lo siguen, un poco más oscuras.
+func set_hair_color(color: Color) -> void:
+	if _hair_material:
+		_hair_material.albedo_color = color
+	if _face_material:
+		_face_material.set_shader_parameter("brow_color", color.darkened(0.25))
 
 
 ## Añade al AnimationPlayer del modelo las animaciones de ANIMATIONS[CURRENT], cada
@@ -270,6 +492,7 @@ func animate(delta: float, speed01: float) -> void:
 	var clips := _anim != null
 	if clips:
 		_animate_clips(speed01)
+	_update_blink(delta)
 	_time += delta
 	_walk_amount = lerpf(_walk_amount, clampf(speed01, 0.0, 1.0), minf(1.0, delta * 10.0))
 	_walk_time += delta * 13.0 * _walk_amount

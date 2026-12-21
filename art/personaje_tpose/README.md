@@ -30,3 +30,10 @@ Pack» de Mixamo, el juego usa:
 Las animaciones del pack no van en el sitio: el juego le quita a la cadera el avance
 horizontal al cargarlas. Los giros y desplazamientos laterales del pack están en
 `mixamo_extra/` por si se usan más adelante.
+
+## Normales
+
+El OBJ de `personaje_mixamo.zip` tiene las normales con Z arriba (las posiciones van con Y
+arriba), y Mixamo las conservó en el FBX. Godot las corrige al importar con
+`scripts/import/normales_mixamo.gd`. Si se vuelve a subir a Mixamo un OBJ con las normales
+bien, hay que quitar ese script de `personaje_mixamo.fbx.import`.

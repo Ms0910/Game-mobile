@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpgwndsu711ba"
-path="res://.godot/imported/personaje_mixamo_0.png-1220702fe97e083f031170df6cd80d40.ctex"
+path.s3tc="res://.godot/imported/personaje_mixamo_0.png-1220702fe97e083f031170df6cd80d40.s3tc.ctex"
+path.etc2="res://.godot/imported/personaje_mixamo_0.png-1220702fe97e083f031170df6cd80d40.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4f6b35930abbb734aee953d2e03d169c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/personaje/personaje_mixamo_0.png"
-dest_files=["res://.godot/imported/personaje_mixamo_0.png-1220702fe97e083f031170df6cd80d40.ctex"]
+dest_files=["res://.godot/imported/personaje_mixamo_0.png-1220702fe97e083f031170df6cd80d40.s3tc.ctex", "res://.godot/imported/personaje_mixamo_0.png-1220702fe97e083f031170df6cd80d40.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
