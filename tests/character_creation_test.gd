@@ -74,6 +74,36 @@ func _run() -> void:
 			"el aspecto al azar se ve en la vista previa")
 		check(hero.get_skin_color().is_equal_approx(screen.draft.color("color_piel")), "el color de piel al azar se ve")
 
+	# El panel está dividido en ventanas: solo se ve una, y entre todas están todos los rasgos.
+	var pages: Dictionary = screen.editor.get("_pages")
+	var tabs: Dictionary = screen.editor.get("_tabs")
+	check(screen.editor.window_ids() == ["nombre", "cuerpo", "pelo", "ojos", "cara"], "las ventanas salen en orden")
+	check(screen.editor.current_window() == "nombre", "se empieza en la ventana del nombre")
+	for id in screen.editor.window_ids():
+		screen.editor.open_window(id)
+		var visible_pages := pages.keys().filter(func(p): return pages[p].is_visible_in_tree())
+		check(visible_pages == [id], "la ventana «%s» se abre sola" % id)
+		var lit := tabs.keys().filter(func(t): return tabs[t].button_pressed)
+		check(lit == [id], "solo queda encendido el botón de la ventana «%s» (%s)" % [id, lit])
+	(tabs["pelo"] as Button).button_pressed = true
+	(tabs["pelo"] as Button).pressed.emit()
+	check(screen.editor.current_window() == "pelo", "pulsar un botón abre su ventana")
+	var editable := []
+	for window in AppearanceEditor.WINDOWS:
+		for row in window[2]:
+			editable.append(row[0])
+	editable.sort()
+	var traits := CharacterProfile.APPEARANCE_KEYS.duplicate()
+	traits.sort()
+	check(editable == traits, "cada rasgo está en una ventana, y solo en una")
+	screen.editor.open_window("cuerpo")
+	check(screen.get("_frame") == "cuerpo", "la ventana del cuerpo enseña el cuerpo entero")
+	check(start.disabled and start.text.contains("nombre"), "fuera de la ventana del nombre, el botón avisa de que falta")
+	screen.editor.open_window("pelo")
+	check(screen.get("_frame") == "cara", "la ventana del pelo enseña la cara")
+	check(not screen.start_adventure() and screen.editor.current_window() == "nombre",
+		"si falta el nombre se vuelve a su ventana")
+
 	# En PC (apaisado, panel a la derecha) y en el móvil (vertical, panel abajo), la cámara
 	# encuadra la cara y luego el cuerpo entero en la zona que deja libre el panel.
 	for layout in [[Vector2i(1280, 720), true, "en PC"], [Vector2i(720, 1280), false, "en el móvil"]]:
@@ -81,6 +111,8 @@ func _run() -> void:
 		screen.set_frame("cara")
 		await wait(1.2)
 		check(screen.get("_wide") == layout[1], "disposición %s" % layout[2])
+		check(root.get_visible_rect().encloses((screen.get("_panel") as Control).get_global_rect()),
+			"el panel cabe en la pantalla %s" % layout[2])
 		if hero == null:
 			continue
 		check(shows_in_free_area(hero.face_center()), "la cara se ve fuera del panel %s" % layout[2])

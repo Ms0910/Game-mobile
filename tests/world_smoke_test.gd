@@ -370,6 +370,10 @@ func _run() -> void:
 	# Espejo: se abre al entrar, cambia el aspecto al momento y se cierra al salir.
 	await go(GameData.MIRROR_POS, 0.4)
 	check(world.hud.is_style_open(), "el Espejo se abre al entrar en su círculo")
+	var style_editor: AppearanceEditor = world.hud.get("_style_editor")
+	check(style_editor.window_ids() == ["cuerpo", "pelo", "ojos", "cara"], "el Espejo está dividido en ventanas")
+	style_editor.open_window("ojos")
+	check(style_editor.current_window() == "ojos", "el Espejo cambia de ventana")
 	var hero = world.player.model()
 	var hair_before: String = hero.get_hair()
 	game.cycle_appearance("pelo", 1)

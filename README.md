@@ -94,8 +94,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   melena, coleta, moño, afro, cresta o calvo), color del pelo, color de piel, cejas, ojos,
   color de ojos, nariz, boca, barba (de tres días, bigote, perilla, corta, completa, larga
   o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
-  elfo). Las filas de los dos sitios son el mismo
-  componente, `scripts/ui/appearance_editor.gd`. Los colores que se pueden elegir están en
+  elfo). Los dos sitios usan el
+  mismo editor, `scripts/ui/appearance_editor.gd`, dividido en ventanas: Cuerpo, Pelo (con la
+  barba), Ojos (con las cejas) y Cara; la creación añade antes la del Nombre. Qué rasgos van
+  en cada ventana se cambia en `WINDOWS`, en ese archivo. Los colores que se pueden elegir están en
   `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de `scripts/game_data.gd`.
 - **Partida guardada:** `user://save.json` (en Windows,
   `%APPDATA%\Godot\app_userdata\Reino Micelial\`), con su copia `save.bak.json`. El formato

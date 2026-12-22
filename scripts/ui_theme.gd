@@ -104,6 +104,17 @@ static func safe_margins(control: Control, min_top := 20.0, min_bottom := 24.0) 
 	return Vector2(top, bottom)
 
 
+## Botón que abre una ventana de un panel: apagado, y morado cuando está abierta.
+static func style_tab_button(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", FONT_SIZE_SMALL + 1)
+	button.add_theme_stylebox_override("normal", box(BUTTON_PRESSED, 12, Color.TRANSPARENT, 0, 6))
+	button.add_theme_stylebox_override("hover", box(BUTTON_HOVER, 12, Color.TRANSPARENT, 0, 6))
+	for state in ["pressed", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, box(ACCENT.darkened(0.25), 12, Color.TRANSPARENT, 0, 6))
+	button.add_theme_color_override("font_color", TEXT_DIM)
+	button.add_theme_color_override("font_hover_pressed_color", TEXT)
+
+
 ## Estilo verde para los botones de compra.
 static func style_buy_button(button: Button) -> void:
 	button.add_theme_stylebox_override("normal", box(BUY, 12))

@@ -1,6 +1,7 @@
 class_name CharacterCreation
 extends Node3D
-## Pantalla de creación de personaje: nombre y aspecto, con el personaje en 3D.
+## Pantalla de creación de personaje: nombre y aspecto, con el personaje en 3D. El panel
+## está dividido en ventanas (Nombre, Cuerpo, Pelo, Ojos y Cara; ver AppearanceEditor).
 ##
 ## Se edita un borrador (una copia de Game.character), no la partida: solo al pulsar
 ## «Comenzar» pasa a Game.create_character, que lo guarda en disco. Si se cierra el juego
@@ -11,9 +12,8 @@ extends Node3D
 ## que deja libre el panel: a la izquierda en pantallas anchas (PC) o arriba en
 ## verticales (móvil).
 
-## Ancho del panel en pantallas anchas, y qué parte de la altura ocupa en verticales.
+## Ancho del panel en pantallas anchas. El alto es siempre el de su contenido.
 const PANEL_WIDTH_WIDE := 620.0
-const PANEL_FRACTION_TALL := 0.58
 const MARGIN := 24.0
 ## Encuadres: «size» es la altura (metros) que debe llenar el personaje en la zona libre,
 ## «width» su ancho en proporción a esa altura, «height» la altura del punto al que se
@@ -24,6 +24,8 @@ const FRAMES := {
 	"cuerpo": {"size": HeroModel.HEIGHT * Player.WORLD_SCALE * 1.12, "width": 0.55,
 		"height": HeroModel.HEIGHT * Player.WORLD_SCALE * 0.5},
 }
+## Encuadre que se pone al abrir cada ventana (el del nombre no cambia el que haya).
+const WINDOW_FRAMES := {"cuerpo": "cuerpo", "pelo": "cara", "ojos": "cara", "cara": "cara"}
 ## Parte de la zona libre que llena el encuadre.
 const FRAME_FILL := 0.88
 ## Dirección de la cámara desde el personaje: delante (el modelo mira a -Z) y algo arriba.
@@ -110,6 +112,7 @@ func start_adventure() -> bool:
 	_name_touched = true
 	draft.name = CharacterProfile.sanitize_name(_name_edit.text)
 	if not CharacterProfile.is_valid_name(draft.name) or not Game.create_character(draft):
+		editor.open_window("nombre")
 		_update_name_status()
 		return false
 	_leaving = true
@@ -336,10 +339,18 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
 
-	box.add_child(_label("¿Cómo se llama?", UITheme.FONT_SIZE, UITheme.TEXT))
+	editor = AppearanceEditor.new(true)
+	editor.profile = draft
+	editor.changed.connect(func(_key): _apply_look())
+	box.add_child(editor)
+
+	# El nombre es la primera ventana, y la que se ve al entrar.
+	var name_page := VBoxContainer.new()
+	name_page.add_theme_constant_override("separation", 10)
+	name_page.add_child(_label("¿Cómo se llama?", UITheme.FONT_SIZE, UITheme.TEXT))
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 8)
-	box.add_child(name_row)
+	name_page.add_child(name_row)
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Escribe un nombre"
 	_name_edit.max_length = CharacterProfile.NAME_MAX
@@ -355,16 +366,10 @@ func _build_ui() -> void:
 	name_row.add_child(random_name)
 	_name_status = _label("", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
 	_name_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_name_status)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	editor = AppearanceEditor.new(true)
-	editor.profile = draft
-	editor.changed.connect(func(_key): _apply_look())
-	scroll.add_child(editor)
+	name_page.add_child(_name_status)
+	editor.add_window("nombre", "Nombre", name_page, 0)
+	editor.open_window("nombre")
+	editor.window_opened.connect(_on_window_opened)
 
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
@@ -391,33 +396,45 @@ func _build_ui() -> void:
 	_root.add_child(_fade)
 
 
-## Panel a la derecha en pantallas anchas o abajo en verticales; el título, en lo que queda.
+## Panel a la derecha (centrado de alto) en pantallas anchas o abajo en verticales; el
+## título, en lo que queda. El panel crece desde ahí hasta el alto de su contenido.
 func _apply_layout() -> void:
 	var view := _root.get_viewport_rect().size
 	_wide = view.x > view.y * 1.1
 	var safe := UITheme.safe_margins(_root, MARGIN, MARGIN)
 	if _wide:
 		_panel.anchor_left = 1.0
-		_panel.anchor_top = 0.0
+		_panel.anchor_top = 0.5
+		_panel.anchor_bottom = 0.5
 		_panel.offset_left = -PANEL_WIDTH_WIDE - MARGIN
-		_panel.offset_top = safe.x
+		_panel.offset_top = 0.0
+		_panel.offset_bottom = 0.0
+		_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 		_title_box.anchor_right = 1.0
 		_title_box.offset_right = -PANEL_WIDTH_WIDE - MARGIN * 2.0
 	else:
 		_panel.anchor_left = 0.0
-		_panel.anchor_top = 1.0 - PANEL_FRACTION_TALL
+		_panel.anchor_top = 1.0
+		_panel.anchor_bottom = 1.0
 		_panel.offset_left = MARGIN * 0.75
-		_panel.offset_top = 0.0
+		_panel.offset_top = -safe.y
+		_panel.offset_bottom = -safe.y
+		_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_title_box.anchor_right = 1.0
 		_title_box.offset_right = -MARGIN
 	_panel.anchor_right = 1.0
-	_panel.anchor_bottom = 1.0
 	_panel.offset_right = -MARGIN * (1.0 if _wide else 0.75)
-	_panel.offset_bottom = -safe.y
 	_title_box.anchor_left = 0.0
 	_title_box.anchor_top = 0.0
 	_title_box.offset_left = MARGIN + 8.0
 	_title_box.offset_top = safe.x
+
+
+## Encuadra lo que se edita en la ventana abierta; el botón de encuadre lo puede cambiar.
+func _on_window_opened(id: String) -> void:
+	if WINDOW_FRAMES.has(id):
+		set_frame(WINDOW_FRAMES[id])
+	_update_name_status()
 
 
 func _on_name_changed(_text: String) -> void:
@@ -445,6 +462,9 @@ func _update_name_status() -> void:
 		_name_status.text = "Escribe un nombre (o pulsa «Al azar») para empezar."
 		_name_status.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	_start_button.disabled = error != "" or _leaving
+	# En las demás ventanas no se ve el aviso del nombre: lo dice el propio botón.
+	var name_hidden := error != "" and editor.current_window() != "nombre"
+	_start_button.text = "Falta el nombre para empezar" if name_hidden else "Comenzar la aventura"
 
 
 func _is_typing() -> bool:

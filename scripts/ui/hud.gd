@@ -28,7 +28,7 @@ var _shop_panel: PanelContainer
 var _shop_list: VBoxContainer
 var _shop_rows: Array[Callable] = []
 var _shop_key := ""
-## Panel del Espejo: cambia pelo, piel, cejas, ojos, nariz, boca, barba y orejas.
+## Panel del Espejo: cambia el aspecto, dividido en ventanas (ver AppearanceEditor).
 var _style_panel: PanelContainer
 var _style_editor: AppearanceEditor
 var _menu_panel: PanelContainer
@@ -138,14 +138,15 @@ func _apply_layout() -> void:
 			else:
 				panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 				panel.reparent(_column, false)
-				panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
+				panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL if panel == _shop_panel else 0.0)
 	if wide:
 		# A la derecha, bajo la barra superior; más baja si la ventana es pequeña.
 		for panel: PanelContainer in [_shop_panel, _style_panel]:
 			panel.offset_left = -SHOP_WIDTH_WIDE - 24.0
 			panel.offset_right = -24.0
 			panel.offset_top = 120.0
-			panel.offset_bottom = 120.0 + minf(SHOP_HEIGHT_WIDE, view.y - 144.0)
+			panel.offset_bottom = 120.0
+		_shop_panel.offset_bottom += minf(SHOP_HEIGHT_WIDE, view.y - 144.0)
 
 
 func _apply_safe_area() -> void:
@@ -241,12 +242,11 @@ func _build_shop(parent: Control) -> void:
 	box.add_child(leave)
 
 
-## Panel del Espejo: una fila por rasgo con ◀ valor ▶. Cada cambio se ve al momento en
-## el personaje (Game.appearance_changed) y se guarda.
+## Panel del Espejo: las ventanas del editor de aspecto. Su alto es el del contenido.
+## Cada cambio se ve al momento en el personaje (Game.appearance_changed) y se guarda.
 func _build_style(parent: Control) -> void:
 	_style_panel = PanelContainer.new()
 	_style_panel.visible = false
-	_style_panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
 	parent.add_child(_style_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -257,15 +257,10 @@ func _build_style(parent: Control) -> void:
 	var subtitle := _label("Cambia el aspecto de tu personaje", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(subtitle)
-	# Las filas no caben todas en pantallas bajas: van en una lista que se desliza.
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
 	_style_editor = AppearanceEditor.new()
 	_style_editor.profile = Game.character
 	_style_editor.changed.connect(func(_key): Game.notify_appearance_changed())
-	scroll.add_child(_style_editor)
+	box.add_child(_style_editor)
 	Game.appearance_changed.connect(func():
 		if _style_panel.visible:
 			_style_editor.refresh())
