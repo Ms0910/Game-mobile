@@ -220,7 +220,30 @@ func test_save_roundtrip() -> void:
 	var female := new_game()
 	female.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))
 	check_eq(female.appearance["cuerpo"], "femenino", "se carga el cuerpo")
+	check_eq(female.appearance["pelo"], g.appearance["pelo"], "se carga el peinado junto al cuerpo")
 	female.free()
+	for hair_name in ["ondas", "flequillo", "coletas", "trenza", "monos"]:
+		check(hair_name in CharacterProfile.options("pelo"), "hay peinado «%s»" % hair_name)
+	var body_profile := CharacterProfile.new()
+	body_profile.cycle("cuerpo", 1)
+	check_eq(body_profile.appearance["pelo"], HeroModel.BODY_HAIRS["femenino"],
+		"con el cuerpo femenino se pone su peinado si se llevaba el de por defecto")
+	body_profile.cycle("cuerpo", 1)
+	check_eq(body_profile.appearance["pelo"], HeroModel.DEFAULT_HAIR, "y al volver, el de por defecto")
+	body_profile.set_trait("pelo", "afro")
+	body_profile.set_trait("cuerpo", "femenino")
+	check_eq(body_profile.appearance["pelo"], "afro", "un peinado elegido a mano se queda al cambiar de cuerpo")
+	var hair_rng := RandomNumberGenerator.new()
+	hair_rng.seed = 11
+	var feminine := 0
+	var females := 0
+	for i in 200:
+		body_profile.randomize_appearance(hair_rng)
+		if body_profile.appearance["cuerpo"] == "femenino":
+			females += 1
+			feminine += int(body_profile.appearance["pelo"] in HeroModel.FEMININE_HAIRS)
+	check(females > 50 and feminine > females * 0.75,
+		"al azar, el cuerpo femenino suele llevar peinado largo o recogido (%d de %d)" % [feminine, females])
 	check_eq(CharacterProfile.default_appearance()["barba"], "ninguna", "se empieza sin barba")
 	g.cycle_appearance("barba", 1)
 	check_eq(g.appearance_label("barba"), "De tres días", "la barba de tres días se enseña por su nombre")

@@ -34,10 +34,12 @@ siguen todas las animaciones:
   ([`scripts/world/body_shape.gd`](../../scripts/world/body_shape.gd)) es otra forma de mezcla
   del cuerpo, como las orejas, y se suma a ellas: misma malla, piel, huesos y animaciones, así
   que el pelo, la cara y la barba encajan igual. Como el personaje tiene proporciones chibi, la
-  diferencia es solo de silueta: cintura más estrecha, caderas un poco más anchas por fuera y
-  cuello, brazos, manos y pantorrillas más finos alrededor de sus huesos (la cabeza no se
-  toca). En la cara (`feminine` en el shader) las pestañas son más gruesas y con cola en el
-  rabillo, y los labios algo más llenos y rosados.
+  diferencia es solo de silueta: cintura más estrecha, barriga un poco más plana, caderas un
+  poco más anchas por fuera, hombros más caídos, y cuello, brazos, manos, pantorrillas y pies
+  más finos alrededor de sus huesos (la cabeza no se toca). En la cara (`feminine` en el
+  shader) las pestañas son más gruesas y con cola en el rabillo, y los labios algo más llenos y
+  rosados. Al cambiar de complexión, si se llevaba el peinado de la otra
+  (`HeroModel.BODY_HAIRS`), se pone el suyo: `ondulado` o `ondas`.
 - **Piel:** el cuerpo (con las orejas) y las narices usan
   [`assets/shaders/piel.gdshader`](../../assets/shaders/piel.gdshader), que imita cómo la
   luz entra en la piel (el renderizador Compatibility no tiene dispersión de verdad):

@@ -48,9 +48,14 @@ Salen en el Espejo en este orden:
 | `ondulado` (por defecto) | Como el de la ficha del personaje: masa con volumen, mechones gruesos que se ondulan y abren las puntas, remolinos de punta arriba y flequillo de lado | Blender | ~10 500 |
 | `rapado` | Rapado al uno: mechones diminutos y planos pegados a la cabeza | Godot | ~20 000 |
 | `largo` | Hasta media espalda, con raya al lado y mechones que enmarcan la cara | Godot | ~33 000 |
-| `melena` | Hasta la barbilla, con flequillo recto y las puntas hacia dentro | Godot | ~28 000 |
+| `ondas` | Largo con volumen, raya al lado y ondas que bajan a la vez por todo el pelo (el de por defecto con el cuerpo femenino) | Godot | ~50 000 |
+| `flequillo` | Largo y liso con flequillo recto hasta las cejas | Godot | ~35 000 |
+| `melena` | Hasta la barbilla, con flequillo recto y las puntas hacia dentro | Godot | ~28 300 |
 | `coleta` | Peinado hacia atrás hasta una goma en la nuca, con coleta | Godot | ~21 500 |
+| `coletas` | Dos coletas, a los lados por encima de las orejas, con raya en medio | Godot | ~29 000 |
+| `trenza` | Peinado hacia atrás hasta la nuca, con una trenza de tres mechones que baja por la espalda | Godot | ~23 000 |
 | `mono` (Moño) | Peinado hacia atrás hasta un moño en lo alto de la cabeza | Godot | ~19 300 |
+| `monos` (Dos moños) | Dos moños pequeños en lo alto, uno a cada lado, con raya en medio | Godot | ~25 500 |
 | `afro` | Masa redonda de rizos | Godot | ~20 000 |
 | `cresta` | Los lados rapados y una fila de pinchos de la frente a la nuca | Godot | ~21 000 |
 | `calvo` | Sin pelo (no tiene malla) | — | 0 |
@@ -68,7 +73,7 @@ Salen en el Espejo en este orden:
 
 ## Volver a generarlos
 
-### Con Godot: rapado, largo, melena, coleta, moño, afro y cresta
+### Con Godot: rapado, largo, ondas, flequillo, melena, coleta, coletas, trenza, moño, dos moños, afro y cresta
 
 Desde la raíz del repositorio:
 
@@ -129,6 +134,18 @@ semilla (`SEED` de cada peinado), sale siempre el mismo peinado.
   que la frente quede limpia. La coleta son mechones alrededor de un eje que sale hacia
   atrás y cae, y el moño, una bola con mechones enrollados. La goma es otra malla
   («Goma», rosa) con su propio material: `set_hair` no le pone el del pelo.
+- **Dos gomas (`coletas`, `monos`):** con `gomas` en vez de `goma`, cada mechón se peina
+  hacia la más cercana, así que sale sola una raya en medio, y cada goma lleva su coleta o
+  su moño.
+- **Trenza:** tres mechones que se cruzan alrededor de un eje que baja por la espalda, sin
+  tocarla. Cada uno sigue la curva de una trenza de verdad (de lado `sin(t)`, hacia fuera
+  `sin(2t) / 2`, desfasados un tercio de vuelta), así que pasan por encima y por debajo uno
+  del otro por turnos. Debajo va un alma más oscura, y al final otra goma y un mechón suelto.
+- **Ondas (`waves`, `wave_freq`):** en el pelo que cae, todos los mechones ondulan a la vez
+  (en fase con la altura), de lado y hacia fuera, nunca hacia dentro, porque ahí está el
+  cuerpo. Sin `waves`, cada mechón tiene su propia onda suave (`sway`).
+- **La cortina parece pelo liso:** lleva UV de mechón en vez de rizos, así que lo que asome
+  entre mechones no se ve como una mancha oscura.
 - **Afro:** el casquete se infla hasta una esfera alrededor de la cabeza, con bultos de
   rizos grandes y pequeños, más oscuros entre rizos.
 - **Cresta:** el rapado, más una fila de pinchos aplanados de lado por el centro.

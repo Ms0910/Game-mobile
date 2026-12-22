@@ -8,10 +8,11 @@ extends RefCounted
 ## la barbilla.
 ##
 ## El personaje tiene proporciones de muñeco chibi (cabeza grande, cuerpo pequeño), así que
-## la diferencia es de silueta y nada más: la forma estrecha la cintura, ensancha un poco las
-## caderas por fuera (los muslos por dentro no se mueven) y afina el cuello, los brazos, las
-## manos y las pantorrillas alrededor de sus huesos. El resto lo hacen la cara (pestañas y
-## labios, en el shader de la cara), el pelo y la ropa.
+## la diferencia es de silueta y nada más: la forma estrecha la cintura, aplana un poco la
+## barriga, ensancha un poco las caderas por fuera (los muslos por dentro no se mueven), deja
+## los hombros más caídos, y afina el cuello, los brazos, las manos, las pantorrillas y los
+## pies alrededor de sus huesos. El resto lo hacen la cara (pestañas y labios, en el shader de
+## la cara), el pelo y la ropa.
 ##
 ## Medidas en las coordenadas del OBJ en T-pose (metros, Y arriba, la cara mira a +Z), las
 ## mismas que la cara y el pelo. En ellas la cintura (y ≈ 0,06) mide 0,177 de medio ancho,
@@ -29,10 +30,20 @@ const WAIST_SPAN := 0.11
 const WAIST_X := 0.12
 const WAIST_Z := 0.06
 const TORSO_Z := 0.035
-## Caderas: altura, ancho de la zona y cuánto salen por fuera.
-const HIP_Y := -0.20
-const HIP_SPAN := 0.12
-const HIP_OUT := 0.015
+## Caderas: altura, ancho de la zona y cuánto salen por fuera (la curva baja hasta el muslo).
+const HIP_Y := -0.21
+const HIP_SPAN := 0.14
+const HIP_OUT := 0.016
+## Barriga: menos abultada por delante (altura, ancho de la zona y cuánto entra).
+const BELLY_Y := -0.02
+const BELLY_SPAN := 0.11
+const BELLY_IN := 0.020
+## Hombros: más caídos (|x| y altura de lo alto del hombro, y cuánto baja).
+const SHOULDER := Vector2(0.165, 0.335)
+const SHOULDER_DROP := 0.010
+## Pies: más estrechos de lado, alrededor de su eje (ni más cortos ni más bajos: la planta
+## sigue en el suelo).
+const FOOT_NARROW := 0.90
 ## Cuánto se afina cada tramo alrededor de su hueso (1 = nada): [hueso, hasta, factor]. El
 ## antebrazo sigue más allá de la muñeca, así que la mano se afina sin acortarse (sus huesos
 ## no se mueven: si se acortara, los dedos se doblarían por otro sitio).
@@ -105,6 +116,18 @@ static func deform(style: String, verts: PackedVector3Array, s: float, bones: Di
 			var w := smoothstep(0.30, 0.345, q.y) * (1.0 - smoothstep(0.37, NECK_TOP, q.y)) \
 					* (1.0 - smoothstep(0.08, 0.12, absf(q.x)))
 			p = p.lerp(c + (p - c) * NECK, w)
+		# Pies: más estrechos de lado alrededor de la línea del tobillo a los dedos.
+		if q.y < -0.78:
+			var side := "Left" if q.x > 0.0 else "Right"
+			var foot = bones.get(side + "Foot")
+			var toe = bones.get(side + "ToeBase")
+			if foot != null and toe != null:
+				var ft: Vector3 = foot
+				var tt: Vector3 = toe
+				var t := clampf((q.z - ft.z) / maxf(tt.z - ft.z, 1e-6), 0.0, 1.0)
+				var fx := lerpf(ft.x, tt.x, t)
+				var w := smoothstep(-0.78, -0.84, q.y) * (1.0 - smoothstep(0.08, 0.12, absf(q.x - fx)))
+				p.x = lerpf(p.x, fx + (p.x - fx) * FOOT_NARROW, w)
 		out[i] = p * s
 	return out
 
@@ -121,6 +144,13 @@ static func _shape_torso(q: Vector3) -> Vector3:
 	# Caderas: salen por fuera; los muslos por dentro se quedan donde están.
 	var gh := _bell((q.y - HIP_Y) / HIP_SPAN)
 	p.x += side * HIP_OUT * gh * smoothstep(0.06, 0.20, ax)
+	# Barriga: entra un poco por delante, más en el centro.
+	var gb := _bell((q.y - BELLY_Y) / BELLY_SPAN) * smoothstep(0.06, 0.15, q.z) \
+			* (1.0 - smoothstep(0.10, 0.19, ax))
+	p.z -= BELLY_IN * gb
+	# Hombros: lo de arriba baja un poco, así caen más suaves hacia el brazo.
+	var gs := _bell((ax - SHOULDER.x) / 0.055) * _bell((q.y - SHOULDER.y) / 0.035)
+	p.y -= SHOULDER_DROP * gs
 	return p
 
 

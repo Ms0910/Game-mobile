@@ -54,7 +54,11 @@ func step(key: String, direction: int) -> void:
 	if profile == null:
 		return
 	profile.cycle(key, direction)
-	_refresh_row(key)
+	# Cambiar la complexión puede cambiar también el peinado.
+	if key == "cuerpo":
+		refresh()
+	else:
+		_refresh_row(key)
 	changed.emit(key)
 
 

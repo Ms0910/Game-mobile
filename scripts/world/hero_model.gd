@@ -47,9 +47,14 @@ const HAIRS := {
 		"ondulado": "res://assets/models/pelo/pelo_ondulado.glb",
 		"rapado": "res://assets/models/pelo/pelo_rapado.glb",
 		"largo": "res://assets/models/pelo/pelo_largo.glb",
+		"ondas": "res://assets/models/pelo/pelo_ondas.glb",
+		"flequillo": "res://assets/models/pelo/pelo_flequillo.glb",
 		"melena": "res://assets/models/pelo/pelo_melena.glb",
 		"coleta": "res://assets/models/pelo/pelo_coleta.glb",
+		"coletas": "res://assets/models/pelo/pelo_coletas.glb",
+		"trenza": "res://assets/models/pelo/pelo_trenza.glb",
 		"mono": "res://assets/models/pelo/pelo_mono.glb",
+		"monos": "res://assets/models/pelo/pelo_monos.glb",
 		"afro": "res://assets/models/pelo/pelo_afro.glb",
 		"cresta": "res://assets/models/pelo/pelo_cresta.glb",
 		"calvo": "",
@@ -62,6 +67,11 @@ const HAIR_SOURCE_HEIGHT := 1.9034
 const HEAD_BONES := ["mixamorig_Head", "Head"]
 ## Peinado y color con los que empieza el protagonista ("" = sin pelo).
 const DEFAULT_HAIR := "ondulado"
+## Peinado de cada complexión (BodyShape.STYLES): al cambiarla, si se llevaba el de la otra,
+## se pone este. Y los peinados que salen más a menudo al azar con el cuerpo femenino (todos
+## valen para los dos).
+const BODY_HAIRS := {"masculino": DEFAULT_HAIR, "femenino": "ondas"}
+const FEMININE_HAIRS := ["largo", "ondas", "flequillo", "melena", "coleta", "coletas", "trenza", "mono", "monos"]
 const DEFAULT_HAIR_COLOR := Color(0.44, 0.17, 0.09)
 
 ## Cara por modelo (la genera art/cara/crear_cara.py): una lámina sobre la cara donde el

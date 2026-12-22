@@ -35,7 +35,8 @@ const OUT_PATH := "res://assets/models/pelo/pelo_%s.glb"
 ## UV de lo que no es un mechón (casquetes, cortina, afro): assets/shaders/pelo.gdshader no le
 ## dibuja hebras sino rizos.
 const CAP_UV := Vector2(0.0, -1.0)
-const ALL_STYLES := ["rapado", "largo", "melena", "coleta", "mono", "afro", "cresta"]
+const ALL_STYLES := ["rapado", "largo", "ondas", "flequillo", "melena", "coleta", "coletas", "trenza", "mono",
+	"monos", "afro", "cresta"]
 
 const HEAD_CENTER := Vector3(0.0, 0.73, -0.008)
 ## Remolino de la coronilla: de aquí sale el pelo en todas direcciones.
@@ -109,6 +110,33 @@ const STYLES := {
 		"drape": true, "drape_from": 0.85, "sway": 0.010, "curl_in": 0.012,
 		"hem": [[0.0, 0.44], [0.9, 0.42], [1.35, 0.38], [1.75, 0.33], [2.3, 0.24], [PI, 0.19]],
 	},
+	# Largo con ondas: como el largo, con más volumen, raya al lado y los mechones que ondulan
+	# al caer.
+	"ondas": {
+		"seed": 31, "locks": 74, "sides": 5, "ring_gap": 0.027, "length": [0.30, 0.42],
+		"width": [0.095, 0.120], "flat": [0.32, 0.38], "underside": 0.6, "tip_sharpness": 2.2,
+		"volume": 0.030, "volume_ramp": 0.10, "curl_side": 0.014, "curl_out": 0.006,
+		"layer_max": 0.015, "edge_spacing": 0.042, "fill_gap": 0.034, "sweep": 0.0, "part": 0.075,
+		"hairline": [[0.00, 0.800], [0.55, 0.790], [0.90, 0.735], [1.15, 0.680],
+			[1.42, 0.712], [1.95, 0.705], [2.35, 0.590], [PI, 0.530]],
+		"overhang": [[0.00, 0.045], [0.60, 0.065], [0.95, 0.040], [1.15, 0.045],
+			[1.42, 0.010], [1.95, 0.010], [2.35, 0.040], [PI, 0.040]],
+		"drape": true, "drape_from": 0.85, "sway": 0.026, "waves": true, "wave_freq": 21.0, "curl_in": 0.016,
+		"hem": [[0.0, 0.43], [0.9, 0.41], [1.35, 0.37], [1.75, 0.32], [2.3, 0.24], [PI, 0.20]],
+	},
+	# Largo y liso con flequillo recto hasta las cejas.
+	"flequillo": {
+		"seed": 27, "locks": 75, "sides": 5, "ring_gap": 0.04, "length": [0.30, 0.42],
+		"width": [0.095, 0.120], "flat": [0.30, 0.36], "underside": 0.6, "tip_sharpness": 2.4,
+		"volume": 0.024, "volume_ramp": 0.10, "curl_side": 0.004, "layer_max": 0.014,
+		"edge_spacing": 0.042, "fill_gap": 0.034, "sweep": -0.08,
+		"hairline": [[0.00, 0.800], [0.55, 0.790], [0.90, 0.735], [1.15, 0.680],
+			[1.42, 0.712], [1.95, 0.705], [2.35, 0.590], [PI, 0.530]],
+		"overhang": [[0.00, 0.110], [0.45, 0.105], [0.70, 0.080], [0.95, 0.045],
+			[1.15, 0.045], [1.42, 0.010], [1.95, 0.010], [2.35, 0.040], [PI, 0.040]],
+		"drape": true, "drape_from": 0.80, "sway": 0.008, "curl_in": 0.012,
+		"hem": [[0.0, 0.44], [0.9, 0.42], [1.35, 0.37], [1.75, 0.32], [2.3, 0.24], [PI, 0.19]],
+	},
 	# Melena corta hasta la barbilla, con flequillo recto y las puntas metidas hacia dentro.
 	"melena": {
 		"seed": 5, "locks": 75, "sides": 5, "ring_gap": 0.04, "length": [0.24, 0.34],
@@ -130,6 +158,23 @@ const STYLES := {
 		"edge_length": [0.10, 0.16], "edge_spacing": 0.038, "fill_gap": 0.028,
 		"overhang": [[0.00, 0.004], [PI, 0.004]], "tail": 0.36,
 	},
+	# Dos coletas, una a cada lado por encima y detrás de las orejas, con raya en medio.
+	"coletas": {
+		"seed": 37, "locks": 76, "sides": 5, "flow": "goma",
+		"gomas": [Vector3(0.40, 0.80, -0.22), Vector3(-0.40, 0.80, -0.22)],
+		"cap_lift_edge": 0.0015, "cap_lift_in": 0.009, "layer_min": 0.0015, "layer_max": 0.007, "crown_locks": 0,
+		"length": [0.22, 0.34], "width": [0.075, 0.095], "flat": [0.22, 0.26],
+		"edge_length": [0.10, 0.16], "edge_spacing": 0.036, "fill_gap": 0.028,
+		"overhang": [[0.00, 0.004], [PI, 0.004]], "tail": 0.30, "tail_radius": 0.072,
+	},
+	# Trenza: peinado hacia atrás hasta la nuca, de donde baja una trenza de tres mechones.
+	"trenza": {
+		"seed": 41, "locks": 70, "sides": 5, "flow": "goma", "goma": Vector3(0.0, 0.62, -0.5),
+		"cap_lift_edge": 0.0015, "cap_lift_in": 0.009, "layer_min": 0.0015, "layer_max": 0.007, "crown_locks": 0,
+		"length": [0.25, 0.40], "width": [0.080, 0.100], "flat": [0.22, 0.26],
+		"edge_length": [0.10, 0.16], "edge_spacing": 0.038, "fill_gap": 0.028,
+		"overhang": [[0.00, 0.004], [PI, 0.004]], "braid": 0.38,
+	},
 	# Moño en lo alto de la cabeza, un poco hacia atrás.
 	"mono": {
 		"seed": 13, "locks": 70, "sides": 5, "flow": "goma", "goma": Vector3(0.0, 1.02, -0.32),
@@ -137,6 +182,15 @@ const STYLES := {
 		"length": [0.25, 0.40], "width": [0.080, 0.100], "flat": [0.22, 0.26],
 		"edge_length": [0.10, 0.16], "edge_spacing": 0.038, "fill_gap": 0.028,
 		"overhang": [[0.00, 0.004], [PI, 0.004]], "bun": 0.072,
+	},
+	# Dos moños pequeños en lo alto, uno a cada lado, con raya en medio.
+	"monos": {
+		"seed": 43, "locks": 74, "sides": 5, "flow": "goma",
+		"gomas": [Vector3(0.30, 1.05, -0.12), Vector3(-0.30, 1.05, -0.12)],
+		"cap_lift_edge": 0.0015, "cap_lift_in": 0.009, "layer_min": 0.0015, "layer_max": 0.007, "crown_locks": 0,
+		"length": [0.22, 0.36], "width": [0.075, 0.095], "flat": [0.22, 0.26],
+		"edge_length": [0.10, 0.16], "edge_spacing": 0.036, "fill_gap": 0.028,
+		"overhang": [[0.00, 0.004], [PI, 0.004]], "bun": 0.068,
 	},
 	# Afro: masa redonda de rizos.
 	"afro": {
@@ -191,6 +245,9 @@ var _band := {}
 
 # Estado de cada peinado.
 var _goma := Vector3.ZERO
+## Todas las gomas del peinado (las coletas y los dos moños llevan dos): [punto, normal].
+## Cada mechón se peina hacia la más cercana; _goma y _goma_n son la que se está haciendo.
+var _gomas := []
 var _goma_n := Vector3.ZERO
 var _cap_tris := []
 var _cap_areas := PackedFloat32Array()
@@ -550,14 +607,18 @@ func _tube(centers: Array, normals: Array, widths: Array, flat: float, underside
 
 ## Rejilla de puntos (filas × columnas, las columnas cerradas en anillo si wrap) como
 ## superficie; inside: punto por dentro; double: también la cara de dentro, más oscura.
-func _sheet(points: Array, shades: Array, inside: Vector3, wrap: bool, double := false) -> void:
+## strands: con UV de mechón (hebras de arriba abajo) en vez de rizos, para la cortina del pelo
+## que cae: así, lo que asome entre los mechones parece pelo liso y no una mancha de rizos.
+func _sheet(points: Array, shades: Array, inside: Vector3, wrap: bool, double := false, strands := false) -> void:
 	for side in (2 if double else 1):
 		var ids := []
 		for r in points.size():
 			var row := []
 			for c in points[r].size():
 				var shade: float = shades[r][c] * (0.85 if side == 1 else 1.0)
-				row.append(_vert(points[r][c], shade, CAP_UV))
+				var uv := Vector2(float(c) / maxi(points[r].size() - 1, 1) * 14.0, float(r) / maxi(points.size() - 1, 1)) \
+						if strands else CAP_UV
+				row.append(_vert(points[r][c], shade, uv))
 			ids.append(row)
 		for r in points.size() - 1:
 			var cols: int = points[r].size()
@@ -621,17 +682,24 @@ func _make(style: String) -> void:
 	S.merge(STYLES[style], true)
 	rng.seed = S["seed"]
 	_reset()
+	_gomas = []
 	if S["flow"] == "goma":
-		var g := _surface(S["goma"])
-		_goma = g[0]
-		_goma_n = g[1]
+		for at in (S["gomas"] if S.has("gomas") else [S["goma"]]):
+			_gomas.append(_surface(at))
+		_goma = _gomas[0][0]
+		_goma_n = _gomas[0][1]
 	_build_cap()
 	if S["locks"] > 0:
 		_scalp_locks()
-	if S.has("tail"):
-		_ponytail()
-	if S.has("bun"):
-		_bun()
+	for g in _gomas:
+		_goma = g[0]
+		_goma_n = g[1]
+		if S.has("tail"):
+			_ponytail()
+		if S.has("bun"):
+			_bun()
+		if S.has("braid"):
+			_braid()
 	if S.has("spikes"):
 		_spikes()
 	if S["drape"]:
@@ -801,7 +869,7 @@ func _random_cap_point() -> Vector3:
 func _flow(p: Vector3, n: Vector3) -> Vector3:
 	var d: Vector3
 	if S["flow"] == "goma":
-		d = _goma - p
+		d = _nearest_goma(p) - p
 	else:
 		var r := p - WHORL
 		d = r.normalized()
@@ -822,8 +890,17 @@ func _flow(p: Vector3, n: Vector3) -> Vector3:
 	return d.normalized()
 
 
+## La goma más cercana a p.
+func _nearest_goma(p: Vector3) -> Vector3:
+	var best: Vector3 = _gomas[0][0]
+	for g in _gomas:
+		if p.distance_to(g[0]) < p.distance_to(best):
+			best = g[0]
+	return best
+
+
 func _stops(p: Vector3) -> bool:
-	if S["flow"] == "goma" and p.distance_to(_goma) < 0.03:
+	if S["flow"] == "goma" and p.distance_to(_nearest_goma(p)) < 0.03:
 		return true
 	return p.y < _hairline(p) - _interp(S["overhang"], _angle(p))
 
@@ -877,7 +954,7 @@ func _layer_for(root: Vector3) -> float:
 	var t: float
 	if S["flow"] == "goma":
 		# Hacia la goma: encima el que viene de más lejos.
-		t = 1.0 - minf(1.0, root.distance_to(_goma) / 0.45)
+		t = 1.0 - minf(1.0, root.distance_to(_nearest_goma(root)) / 0.45)
 	else:
 		t = minf(1.0, (root - WHORL).length() / 0.42)
 	return S["layer_min"] + (S["layer_max"] - S["layer_min"]) * (1.0 - t)
@@ -899,12 +976,22 @@ func _lock(root: Vector3, length: float, width: float, flatness: float, tuck: fl
 		var start: Vector3 = raw[drape_at]
 		var a0 := _angle(start)
 		var hem := _interp(S["hem"], a0) + rng.randf_range(-0.015, 0.015)
-		var phase := rng.randf() * TAU
-		var amp: float = S["sway"] * rng.randf_range(0.5, 1.0)
+		# Ondas: con «waves», todos los mechones ondulan a la vez (en fase con la altura, como
+		# un pelo ondulado de verdad) y más seguido; si no, cada uno a su aire y suave.
+		var waves: bool = S.get("waves", false)
+		var phase := rng.randf_range(-0.35, 0.35) if waves else rng.randf() * TAU
+		var amp: float = S["sway"] * (rng.randf_range(0.85, 1.0) if waves else rng.randf_range(0.5, 1.0))
+		var freq: float = S.get("wave_freq", 9.0)
 		var y := start.y - 0.012
 		while y > hem:
-			var a := a0 + amp * sin(phase + (start.y - y) * 9.0) / 0.25
+			var along := -y if waves else start.y - y
+			# Las ondas empiezan suaves donde el pelo empieza a caer.
+			var grow := _smooth((start.y - y) / 0.08) if waves else 1.0
+			var a := a0 + amp * grow * sin(phase + along * freq) / 0.25
 			var r := _drape_r(a, y)
+			if waves:
+				# Y hacia fuera y vuelta (nunca hacia dentro: ahí está el cuerpo).
+				r += amp * 0.7 * grow * (0.5 + 0.5 * cos(phase + along * freq))
 			raw.append(Vector3(HEAD_CENTER.x + sin(a) * r, y, HEAD_CENTER.z + cos(a) * r))
 			raw_n.append(Vector3(sin(a), 0.0, cos(a)))
 			y -= 0.012
@@ -1065,8 +1152,8 @@ func _curtain() -> void:
 			if r == rows:
 				rad -= S["curl_in"] * 0.6
 			points[r].append(Vector3(HEAD_CENTER.x + sin(a) * rad, y, HEAD_CENTER.z + cos(a) * rad))
-			shades[r].append(0.6)
-	_sheet(points, shades, Vector3(HEAD_CENTER.x, 0.5, HEAD_CENTER.z), false, true)
+			shades[r].append(0.78)
+	_sheet(points, shades, Vector3(HEAD_CENTER.x, 0.5, HEAD_CENTER.z), false, true, true)
 	# Mechones por encima de toda la cortina, en dos capas, para que no se vea.
 	var made := 0
 	for layer in 2:
@@ -1155,6 +1242,7 @@ func _bezier(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Ve
 ## Coleta: mechones alrededor de un eje que sale de la goma hacia atrás y cae.
 func _ponytail() -> void:
 	var length: float = S["tail"]
+	var tail_r: float = S.get("tail_radius", 0.068)
 	var base := _goma + _goma_n * 0.012
 	var out := Vector3(_goma_n.x, 0.0, _goma_n.z).normalized()
 	var p1 := base + (_goma_n + Vector3.UP * 0.35).normalized() * 0.09
@@ -1166,7 +1254,7 @@ func _ponytail() -> void:
 		axis.append(_bezier(base, p1, p2, p3, float(i) / steps))
 	var frames := _frames(axis, Vector3.RIGHT)
 	var radius := func(s: float) -> float:
-		return lerpf(0.030, 0.068, _smooth(s / 0.25)) * (1.0 - 0.72 * _smooth((s - 0.55) / 0.45))
+		return lerpf(0.030, tail_r, _smooth(s / 0.25)) * (1.0 - 0.72 * _smooth((s - 0.55) / 0.45))
 	# Alma de la coleta (para que no se vea a través) y mechones alrededor.
 	var core_c := []
 	var core_n := []
@@ -1237,6 +1325,74 @@ func _bun() -> void:
 			ws.append(0.060 * pow(sin(PI * clampf(s * 1.08, 0.0, 1.0)), 0.5) + 0.004)
 		_tube(cs, ns, ws, 0.35, 0.5, rng.randf_range(0.86, 1.0), 5, 0.75)
 	_band_ring(_goma + _goma_n * 0.012, _goma_n, radius * 0.55, 0.010)
+
+
+## Trenza: tres mechones que se cruzan alrededor de un eje que sale de la goma y baja por la
+## espalda. Cada uno sigue la curva de una trenza de verdad (de lado sin(t), hacia fuera
+## sin(2t) / 2, y los tres desfasados un tercio de vuelta), así que pasan por encima y por
+## debajo uno del otro por turnos. Acaba en otra goma y un mechón suelto que se abre.
+func _braid() -> void:
+	var length: float = S["braid"]
+	var base := _goma + _goma_n * 0.010
+	var out := Vector3(_goma_n.x, 0.0, _goma_n.z).normalized()
+	var p1 := base + _goma_n * 0.05
+	# Baja pegada a la espalda (sin tocarla), no hacia fuera como la coleta.
+	var p2 := base + out * 0.02 + Vector3.DOWN * 0.12
+	var p3 := base - out * 0.04 + Vector3.DOWN * length
+	var steps := 90
+	var axis := []
+	for i in steps + 1:
+		axis.append(_bezier(base, p1, p2, p3, float(i) / steps))
+	var frames := _frames(axis, Vector3.RIGHT)
+	# Cruces de cada mechón a lo largo de la trenza, y ancho de la trenza (se estrecha).
+	var crossings := 8.0
+	var width := func(s: float) -> float:
+		return lerpf(0.060, 0.040, s) * lerpf(0.75, 1.0, _smooth(s / 0.12))
+	# Alma más oscura, para que no se vea a través entre los mechones.
+	var core_c := []
+	var core_n := []
+	var core_w := []
+	for i in axis.size():
+		core_c.append(axis[i])
+		core_n.append(frames[i][2])
+		core_w.append(width.call(float(i) / steps) * 1.15)
+	_tube(core_c, core_n, core_w, 0.8, 0.8, 0.70, 8, 0.45, false)
+	for k in 3:
+		var phase := TAU * k / 3.0
+		var tint := rng.randf_range(0.90, 1.0)
+		var cs := []
+		var ns := []
+		var ws := []
+		for i in axis.size():
+			var s := float(i) / steps
+			var t := s * crossings * PI + phase
+			var w: float = width.call(s)
+			var side: Vector3 = frames[i][1]
+			var depth: Vector3 = frames[i][2]
+			cs.append(axis[i] + side * sin(t) * w * 0.62 + depth * sin(2.0 * t) * w * 0.30)
+			ns.append((depth * cos(2.0 * t) + side * 0.3 * sin(t)).normalized())
+			# Cada vuelta se abulta un poco en el centro, como un mechón trenzado.
+			ws.append(w * (0.80 + 0.10 * cos(2.0 * t)))
+		_tube(cs, ns, ws, 0.55, 0.75, tint, 6, 0.62, false)
+	# Gomas: arriba, contra la cabeza, y abajo.
+	_band_ring(base + _goma_n * 0.004, _goma_n, 0.030, 0.009)
+	var end: Vector3 = axis[-1]
+	var tangent: Vector3 = frames[-1][0]
+	_band_ring(end, tangent, width.call(1.0) * 0.75, 0.007)
+	# Mechón suelto del final, que se abre un poco.
+	for l in 10:
+		var ph := TAU * l / 10 + rng.randf_range(-0.2, 0.2)
+		var radial: Vector3 = frames[-1][1] * cos(ph) + frames[-1][2] * sin(ph)
+		var len := rng.randf_range(0.070, 0.100)
+		var cs := []
+		var ns := []
+		var ws := []
+		for i in 7:
+			var s := i / 6.0
+			cs.append(end - tangent * 0.008 + radial * width.call(1.0) * (0.35 + 0.55 * s) + tangent * len * s)
+			ns.append(radial)
+			ws.append(0.030 * (1.0 - 0.6 * s))
+		_tube(cs, ns, ws, 0.4, 0.6, rng.randf_range(0.88, 1.0), 5, 0.75)
 
 
 ## Cresta: pinchos por el centro de la cabeza, de la frente a la nuca, echados hacia atrás.

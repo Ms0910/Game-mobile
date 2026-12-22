@@ -130,7 +130,10 @@ static func options(key: String) -> Array:
 func set_trait(key: String, value: String) -> bool:
 	if not options(key).has(value):
 		return false
+	var before: String = appearance.get(key, "")
 	appearance[key] = value
+	if key == "cuerpo":
+		_follow_body(before)
 	return true
 
 
@@ -139,8 +142,22 @@ func cycle(key: String, step: int) -> void:
 	var values := options(key)
 	if values.is_empty():
 		return
-	var index := values.find(appearance.get(key, ""))
+	var before: String = appearance.get(key, "")
+	var index := values.find(before)
 	appearance[key] = values[wrapi(index + step, 0, values.size())]
+	if key == "cuerpo":
+		_follow_body(before)
+
+
+## Al cambiar de complexión, si se llevaba el peinado de la otra (HeroModel.BODY_HAIRS), se
+## pone el de la nueva; un peinado elegido a mano se queda.
+func _follow_body(before: String) -> void:
+	var now: String = appearance["cuerpo"]
+	if before == now or appearance.get("pelo", "") != HeroModel.BODY_HAIRS.get(before, ""):
+		return
+	var hair: String = HeroModel.BODY_HAIRS.get(now, "")
+	if options("pelo").has(hair):
+		appearance["pelo"] = hair
 
 
 ## Un aspecto al azar entre todos los valores posibles. La barba sale menos (la mitad de
@@ -151,6 +168,9 @@ func randomize_appearance(rng: RandomNumberGenerator) -> void:
 		appearance[key] = values[rng.randi() % values.size()]
 	if rng.randf() < (0.95 if appearance["cuerpo"] == "femenino" else 0.5):
 		appearance["barba"] = "ninguna"
+	# Con el cuerpo femenino, casi siempre un peinado largo o recogido.
+	if appearance["cuerpo"] == "femenino" and rng.randf() < 0.8:
+		appearance["pelo"] = HeroModel.FEMININE_HAIRS[rng.randi() % HeroModel.FEMININE_HAIRS.size()]
 
 
 ## Nombre para enseñar del valor de un rasgo («Ondulado», «Caoba»…).
