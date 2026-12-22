@@ -244,6 +244,30 @@ func test_save_roundtrip() -> void:
 			feminine += int(body_profile.appearance["pelo"] in HeroModel.FEMININE_HAIRS)
 	check(females > 50 and feminine > females * 0.75,
 		"al azar, el cuerpo femenino suele llevar peinado largo o recogido (%d de %d)" % [feminine, females])
+	# Constitución: independiente de la complexión.
+	check_eq(CharacterProfile.default_appearance()["constitucion"], "normal", "se empieza con la constitución normal")
+	check_eq(CharacterProfile.options("constitucion"), ["normal", "grande"], "hay constitución normal y grande")
+	var build_profile := CharacterProfile.new()
+	build_profile.set_trait("cuerpo", "femenino")
+	var hair_before: String = build_profile.appearance["pelo"]
+	build_profile.cycle("constitucion", 1)
+	check_eq(build_profile.label("constitucion"), "Grande", "la constitución se enseña por su nombre")
+	check(build_profile.appearance["cuerpo"] == "femenino" and build_profile.appearance["pelo"] == hair_before,
+		"cambiar la constitución no cambia la complexión ni el peinado")
+	var built := CharacterProfile.from_dict(JSON.parse_string(JSON.stringify(build_profile.to_dict())))
+	check(built.appearance["constitucion"] == "grande" and built.appearance["cuerpo"] == "femenino",
+		"se cargan la constitución y la complexión")
+	var before_build := CharacterProfile.from_dict({"name": "Brumo", "created_at": 1,
+		"appearance": {"cuerpo": "femenino", "pelo": "trenza"}})
+	check_eq(before_build.appearance["constitucion"], "normal", "una partida de antes de la constitución la tiene normal")
+	check(not build_profile.set_trait("constitucion", "gigante"), "no se pone una constitución que no existe")
+	check_eq(BodyShape.shape_name("masculino", "normal"), "", "el cuerpo masculino normal es la malla tal cual")
+	check_eq(BodyShape.shaped_bodies().size(), 3, "hay tres cuerpos con forma: femenino, grande y femenino grande")
+	var builds := {}
+	for i in 100:
+		build_profile.randomize_appearance(hair_rng)
+		builds[build_profile.appearance["constitucion"]] = true
+	check(builds.size() == 2, "al azar sale cualquier constitución")
 	check_eq(CharacterProfile.default_appearance()["barba"], "ninguna", "se empieza sin barba")
 	g.cycle_appearance("barba", 1)
 	check_eq(g.appearance_label("barba"), "De tres días", "la barba de tres días se enseña por su nombre")

@@ -15,6 +15,7 @@
 // - Sombra de los pliegues (alfa del color de vértice, calculada fuera del juego): más
 //   oscuro y algo más rojizo bajo la barbilla, entre los dedos, en las axilas… Oscurece
 //   sobre todo la luz de ambiente y un poco la directa.
+// - Músculos del cuerpo grande (`muscle`): relieve por píxel, ver muscle_relief().
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
@@ -46,8 +47,20 @@ uniform float cavity = 0.85;
 uniform float cavity_direct = 0.55;
 uniform vec3 cavity_color : source_color = vec3(0.62, 0.42, 0.40);
 
+// Definición de los músculos del cuerpo grande (BodyShape, constitución «grande»): relieve
+// por píxel calculado de la posición de cada punto en la T-pose (CUSTOM0.xyz, en el OBJ;
+// CUSTOM0.w pasa del OBJ a la malla). En el tronco hay muy pocos vértices y la forma solo
+// puede cambiar la silueta; el borde del pecho, los abdominales, la espalda, los bíceps y
+// los gemelos los hace este relieve (bump mapping sin tangentes, de Mikkelsen), así que no
+// dependen de la malla. 0 = nada (cuerpo normal, y siempre en las narices).
+uniform float muscle = 0.0;
+// Pectorales y esternón (0 con la complexión femenina, que solo tonifica).
+uniform float muscle_chest = 1.0;
+
 varying vec4 v_zones;
 varying float v_shade;
+varying vec3 v_rest;
+varying float v_rest_scale;
 
 float hash2(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -60,12 +73,69 @@ float noise2(vec2 p) {
 	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
 }
 
+// Bulto suave (campana) centrado en c con medio ancho sig en cada eje: su gradiente (xyz) y
+// su altura (w), de 0 a 1.
+vec4 lobe(vec3 p, vec3 c, vec3 sig) {
+	vec3 d = (p - c) / sig;
+	float v = exp(-dot(d, d));
+	return vec4(-2.0 * v * d / sig, v);
+}
+
+// Relieve de los músculos en el punto p de la T-pose (OBJ: metros, Y arriba, la cara a +Z,
+// +X a la izquierda del personaje): gradiente (xyz) y altura (w), en metros. Simétrico.
+// Lo que da al tronco no tiene medida en z (100): va con la máscara de delante o de detrás.
+vec4 muscle_relief(vec3 p) {
+	float side = p.x < 0.0 ? -1.0 : 1.0;
+	vec3 q = vec3(abs(p.x), p.y, p.z);
+	vec4 h = vec4(0.0);
+	float trunk = 1.0 - smoothstep(0.17, 0.22, q.x);
+	// Pectorales, con el borde de abajo corto (marca la sombra bajo el pecho), y el esternón.
+	float front = smoothstep(0.03, 0.09, q.z) * trunk;
+	float pec_low = q.y > 0.19 ? 0.065 : 0.024;
+	h += muscle_chest * front * 0.013 * lobe(q, vec3(0.078, 0.19, 0.0), vec3(0.055, pec_low, 100.0));
+	h -= muscle_chest * front * 0.004 * lobe(q, vec3(0.0, 0.18, 0.0), vec3(0.014, 0.06, 100.0));
+	// Abdominales: tres pares y la línea del centro.
+	float belly = smoothstep(0.08, 0.13, q.z) * (1.0 - smoothstep(0.10, 0.14, q.x));
+	for (int i = 0; i < 3; i++) {
+		h += belly * 0.0035 * lobe(q, vec3(0.034, 0.085 - float(i) * 0.05, 0.0), vec3(0.022, 0.019, 100.0));
+	}
+	h -= belly * 0.003 * lobe(q, vec3(0.0, 0.03, 0.0), vec3(0.009, 0.09, 100.0));
+	// Espalda: la columna hundida y los omóplatos.
+	float back = smoothstep(-0.03, -0.09, q.z) * trunk;
+	h -= back * 0.004 * lobe(q, vec3(0.0, 0.10, 0.0), vec3(0.012, 0.15, 100.0));
+	h += back * 0.005 * lobe(q, vec3(0.075, 0.22, 0.0), vec3(0.040, 0.035, 100.0));
+	// Bíceps (delante del brazo) y tríceps (detrás), a lo largo de x en la T-pose.
+	h += 0.006 * lobe(q, vec3(0.26, 0.275, 0.015), vec3(0.045, 0.030, 0.030));
+	h += 0.005 * lobe(q, vec3(0.255, 0.29, -0.065), vec3(0.050, 0.030, 0.030));
+	// Gemelos.
+	h += 0.006 * lobe(q, vec3(0.115, -0.62, -0.09), vec3(0.040, 0.060, 0.035));
+	h.x *= side;
+	return h;
+}
+
 void vertex() {
 	v_zones = zones_from_color ? COLOR : zones;
 	v_shade = shade_from_color ? COLOR.r : 1.0;
+	v_rest = CUSTOM0.xyz;
+	// Del OBJ a la vista: del OBJ a la malla (CUSTOM0.w) y de la malla a la vista.
+	v_rest_scale = CUSTOM0.w * length((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
 }
 
 void fragment() {
+	if (muscle > 0.0) {
+		// Relieve de los músculos (bump mapping con derivadas de pantalla, sin tangentes): la
+		// normal se inclina según lo que sube la altura de un píxel al siguiente.
+		vec4 relief = muscle_relief(v_rest) * muscle;
+		vec3 dpx = dFdx(VERTEX);
+		vec3 dpy = dFdy(VERTEX);
+		float dhx = dot(relief.xyz, dFdx(v_rest)) * v_rest_scale;
+		float dhy = dot(relief.xyz, dFdy(v_rest)) * v_rest_scale;
+		vec3 n = normalize(NORMAL);
+		vec3 r1 = cross(dpy, n);
+		vec3 r2 = cross(n, dpx);
+		float det = dot(dpx, r1);
+		NORMAL = normalize(abs(det) * n - sign(det) * (dhx * r1 + dhy * r2));
+	}
 	vec3 base = texture(albedo_tex, UV).rgb * skin_tint;
 	float f = v_zones.r;
 	// Rosado: baja un poco el verde y el azul (vale para cualquier tono de piel).

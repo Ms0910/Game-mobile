@@ -18,7 +18,7 @@ const NAME_PATTERN := "^[\\p{L}\\p{N}]([\\p{L}\\p{N} '\\-]*[\\p{L}\\p{N}])?$"
 
 ## Rasgos del aspecto, en el orden en que salen en el editor. Los colores van en
 ## hexadecimal (Color.to_html sin alfa), el resto es la clave del estilo.
-const APPEARANCE_KEYS := ["cuerpo", "pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
+const APPEARANCE_KEYS := ["cuerpo", "constitucion", "pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
 	"boca", "barba", "orejas"]
 const COLOR_KEYS := ["color_pelo", "color_piel", "color_ojos"]
 
@@ -89,6 +89,7 @@ static func random_name(rng: RandomNumberGenerator) -> String:
 static func default_appearance() -> Dictionary:
 	return {
 		"cuerpo": BodyShape.STYLES[0],
+		"constitucion": BodyShape.BUILDS[0],
 		"pelo": HeroModel.DEFAULT_HAIR,
 		"color_pelo": _color_key(GameData.HAIR_COLORS[0]["color"]),
 		"color_piel": _color_key(GameData.SKIN_COLORS[0]["color"]),
@@ -107,6 +108,8 @@ static func options(key: String) -> Array:
 	match key:
 		"cuerpo":
 			return BodyShape.STYLES
+		"constitucion":
+			return BodyShape.BUILDS
 		"pelo":
 			return HeroModel.hair_names()
 		"cejas":

@@ -4,7 +4,8 @@ extends SkeletonModifier3D
 ## del esqueleto, así que se aplica cada fotograma después del AnimationPlayer:
 ## - Brazos: el reposo de Mixamo los deja pegados al cuerpo y las manos se meten en los
 ##   muslos; se separan un poco (ARM_OUT) y se doblan algo los codos (ELBOW_BEND). Al
-##   andar se separan menos (MOVING_ARMS), lo justo para no rozar la barriga.
+##   andar se separan menos (MOVING_ARMS), lo justo para no rozar la barriga. Con el cuerpo
+##   grande, algo más (STRONG_ARM_OUT).
 ## - Respiración (solo quieto): el pecho se ensancha y se echa un poco atrás, los
 ##   hombros suben y el cuello lo compensa para que la cabeza no cabecee.
 ## - Manos (solo quieto): palma hacia el muslo, muñeca algo doblada y dedos un poco curvados que se mueven con la
@@ -22,6 +23,9 @@ const ARM_OUT := 11.0
 ## se metían en el muslo: ese brazo se abre un poco más.
 const RIGHT_ARM_EXTRA := 4.0
 const ARM_BACK := 5.0
+## Con el cuerpo grande (strong), el tronco, los dorsales y los brazos son más anchos: los
+## brazos se separan esto más, en grados.
+const STRONG_ARM_OUT := 10.0
 const ELBOW_BEND := 6.0
 ## Parte de la separación de los brazos que se queda al andar o correr.
 const MOVING_ARMS := 0.5
@@ -46,6 +50,8 @@ const FINGER_BREATH := 2.5
 var idle := 1.0
 ## Giro del antebrazo en uso (FOREARM_TWIST salvo que se cambie para probar).
 var forearm_twist := FOREARM_TWIST
+## 1 con el cuerpo grande, 0 con el normal (lo pone HeroModel.set_build).
+var strong := 0.0
 
 var _time := 0.0
 var _bones := {}
@@ -98,7 +104,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		# Hombros: suben al respirar (giro alrededor de delante, hacia arriba).
 		_turn(skeleton, name + "Shoulder", Vector3.BACK, deg_to_rad(BREATH_SHOULDERS) * breath * s[1])
 		# Brazo: se aparta del cuerpo hacia su lado.
-		var spread := ARM_OUT + (RIGHT_ARM_EXTRA if name == "Right" else 0.0)
+		var spread := ARM_OUT + (RIGHT_ARM_EXTRA if name == "Right" else 0.0) + STRONG_ARM_OUT * strong
 		_swing(skeleton, name + "Arm", name + "ForeArm", out, deg_to_rad(spread) * arms)
 		_swing(skeleton, name + "Arm", name + "ForeArm", Vector3.FORWARD, deg_to_rad(ARM_BACK) * idle)
 		# Antebrazo: la palma hacia el muslo.

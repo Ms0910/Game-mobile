@@ -12,7 +12,8 @@ signal window_opened(id: String)
 
 ## Ventanas y sus filas: [id, título, [[rasgo, nombre de la fila], …]].
 const WINDOWS := [
-	["cuerpo", "Cuerpo", [["cuerpo", "Complexión"], ["color_piel", "Color de piel"]]],
+	["cuerpo", "Cuerpo", [["cuerpo", "Complexión"], ["constitucion", "Constitución"],
+		["color_piel", "Color de piel"]]],
 	["pelo", "Pelo", [["pelo", "Peinado"], ["color_pelo", "Color"], ["barba", "Barba"]]],
 	["ojos", "Ojos", [["ojos", "Forma"], ["color_ojos", "Color"], ["cejas", "Cejas"]]],
 	["cara", "Cara", [["nariz", "Nariz"], ["boca", "Boca"], ["orejas", "Orejas"]]],

@@ -111,6 +111,9 @@ const SKIN_AO := {"mixamo": "res://assets/models/personaje/personaje_mixamo_ao.r
 const ARMPIT := [Vector3(0.135, 0.235, -0.030), 0.070, 0.55]
 ## Caja de las orejas humanas (|x|, y, z) en el OBJ: rosadas y finas.
 const EAR_BOX := [Vector2(0.215, 0.290), Vector2(0.520, 0.680), Vector2(-0.085, 0.060)]
+## Relieve de los músculos del cuerpo grande en el shader de la piel, por complexión:
+## [cuánto en todo el cuerpo, cuánto en el pecho]. La femenina, más suave y sin pectorales.
+const MUSCLE := {"masculino": [1.0, 1.0], "femenino": [0.65, 0.0]}
 ## Mallas del cuerpo ya con las zonas en el color de vértice (se hacen una vez).
 static var _zoned_meshes := {}
 ## Estilos de cada rasgo (ojos y boca, en el orden en que los numera el shader).
@@ -235,8 +238,9 @@ var _face_material: ShaderMaterial
 ## que usan también las narices.
 var _skin_material: Material
 var _skin_color := SKIN_TEXTURE_TONE
-## Complexión (BodyShape.STYLES).
+## Complexión (BodyShape.STYLES) y constitución (BodyShape.BUILDS).
 var _body_style: String = BodyShape.STYLES[0]
+var _body_build: String = BodyShape.BUILDS[0]
 var _nose_material: Material
 var _beard: Node3D
 var _beard_material: ShaderMaterial
@@ -476,10 +480,21 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 		ao *= 1.0 - float(ARMPIT[2]) * exp(-da * da)
 		colors[i] = Color(z.x, z.y, z.z, ao)
 	arrays[Mesh.ARRAY_COLOR] = colors
-	var flags := 0
+	# Posición en la T-pose (en el OBJ) y el paso del OBJ a la malla, para el relieve de los
+	# músculos del cuerpo grande en el shader de la piel.
+	var rest := PackedFloat32Array()
+	rest.resize(verts.size() * 4)
+	for i in verts.size():
+		var q := verts[i] / s
+		rest[i * 4] = q.x
+		rest[i * 4 + 1] = q.y
+		rest[i * 4 + 2] = q.z
+		rest[i * 4 + 3] = s
+	arrays[Mesh.ARRAY_CUSTOM0] = rest
+	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var bone_count := (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).size() if arrays[Mesh.ARRAY_BONES] != null else 0
 	if bone_count == verts.size() * 8:
-		flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 	# Orejas: una forma de mezcla por estilo (Ears), con sus normales.
 	var mesh := ArrayMesh.new()
 	# Con posiciones (y normales) enteras en cada forma, no diferencias con la malla.
@@ -490,11 +505,9 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 	var shaped_by_name := {}
 	for style in Ears.STYLES:
 		shaped_by_name[Ears.shape_name(style)] = Ears.deform(style, verts, s)
-	# Complexión: también una forma de mezcla (BodyShape), que se suma a la de las orejas
-	# (no tocan los mismos vértices).
-	for style in BodyShape.STYLES:
-		if BodyShape.shape_name(style) != "":
-			shaped_by_name[BodyShape.shape_name(style)] = BodyShape.deform(style, verts, s, bones)
+	# Complexión y constitución: también formas de mezcla (BodyShape), una por cuerpo, que
+	# se suman a la de las orejas (no tocan los mismos vértices).
+	shaped_by_name.merge(BodyShape.deform_all(verts, s, bones, indices))
 	for shape_name in shaped_by_name:
 		mesh.add_blend_shape(shape_name)
 		var shaped: PackedVector3Array = shaped_by_name[shape_name]
@@ -650,27 +663,18 @@ func _set_ears(style: String) -> bool:
 	return found
 
 
-## Pone la complexión: la primera de BodyShape.STYLES es el cuerpo tal cual; las demás, su
-## forma de mezcla. La cara también cambia un poco (pestañas y labios).
+## Pone la complexión (BodyShape.STYLES; la primera es el cuerpo tal cual), con la
+## constitución que ya tenga. La cara también cambia un poco (pestañas y labios).
 func set_body(style: String) -> bool:
 	if not BodyShape.STYLES.has(style):
 		push_warning("No existe la complexión «%s» (hay: %s)." % [style, ", ".join(BodyShape.STYLES)])
 		return false
-	var body := _skinned_mesh() if _skeleton else null
-	if body == null or body.mesh == null:
-		return style == BodyShape.STYLES[0]
-	var found := style == BodyShape.STYLES[0]
-	for other in BodyShape.STYLES:
-		var index := body.find_blend_shape_by_name(BodyShape.shape_name(other)) \
-				if BodyShape.shape_name(other) != "" else -1
-		if index != -1:
-			body.set_blend_shape_value(index, 1.0 if other == style else 0.0)
-			found = found or other == style
-	if not found:
+	if not _apply_body_shape(style, _body_build):
 		return false
 	_body_style = style
 	if _face_material:
 		_face_material.set_shader_parameter("feminine", 1.0 if style == "femenino" else 0.0)
+	_update_muscle()
 	return true
 
 
@@ -679,12 +683,62 @@ func get_body() -> String:
 	return _body_style
 
 
-## Peso de la forma de la complexión dada en el cuerpo (0 si no está puesta).
-func body_shape_weight(style: String) -> float:
+## Pone la constitución (BodyShape.BUILDS; la primera es el cuerpo tal cual, «grande» es más
+## musculoso), con la complexión que ya tenga. Con el cuerpo grande los brazos se separan un
+## poco más (HeroPose.strong), para no meterse en el tronco, que es más ancho.
+func set_build(build: String) -> bool:
+	if not BodyShape.BUILDS.has(build):
+		push_warning("No existe la constitución «%s» (hay: %s)." % [build, ", ".join(BodyShape.BUILDS)])
+		return false
+	if not _apply_body_shape(_body_style, build):
+		return false
+	_body_build = build
+	if _pose:
+		_pose.strong = 1.0 if build == "grande" else 0.0
+	_update_muscle()
+	return true
+
+
+## Constitución puesta.
+func get_build() -> String:
+	return _body_build
+
+
+## Relieve de los músculos en la piel (MUSCLE): solo con el cuerpo grande.
+func _update_muscle() -> void:
+	if not _skin_material is ShaderMaterial:
+		return
+	var relief: Array = MUSCLE.get(_body_style, MUSCLE[BodyShape.STYLES[0]]) \
+			if _body_build == "grande" else [0.0, 0.0]
+	_skin_material.set_shader_parameter("muscle", relief[0])
+	_skin_material.set_shader_parameter("muscle_chest", relief[1])
+
+
+## Pone a 1 la forma del cuerpo de esa complexión y constitución y a 0 las demás. false si
+## ese cuerpo no está en la malla (sin malla, solo vale el de la malla tal cual).
+func _apply_body_shape(style: String, build: String) -> bool:
+	var wanted := BodyShape.shape_name(style, build)
 	var body := _skinned_mesh() if _skeleton else null
-	if body == null or BodyShape.shape_name(style) == "":
+	if body == null or body.mesh == null:
+		return wanted == ""
+	if wanted != "" and body.find_blend_shape_by_name(wanted) == -1:
+		return false
+	for body_def in BodyShape.shaped_bodies():
+		var shape := BodyShape.shape_name(body_def[0], body_def[1])
+		var index := body.find_blend_shape_by_name(shape)
+		if index != -1:
+			body.set_blend_shape_value(index, 1.0 if shape == wanted else 0.0)
+	return true
+
+
+## Peso de la forma del cuerpo de esa complexión y constitución (0 si no está puesta, o si es
+## el de la malla tal cual, que no tiene forma).
+func body_shape_weight(style: String, build: String = BodyShape.BUILDS[0]) -> float:
+	var body := _skinned_mesh() if _skeleton else null
+	var shape := BodyShape.shape_name(style, build)
+	if body == null or shape == "":
 		return 0.0
-	var index := body.find_blend_shape_by_name(BodyShape.shape_name(style))
+	var index := body.find_blend_shape_by_name(shape)
 	return body.get_blend_shape_value(index) if index != -1 else 0.0
 
 
@@ -892,6 +946,7 @@ func apply_profile(profile: CharacterProfile) -> void:
 	if hair != get_hair():
 		set_hair(hair)
 	set_body(look.get("cuerpo", BodyShape.STYLES[0]))
+	set_build(look.get("constitucion", BodyShape.BUILDS[0]))
 	set_hair_color(profile.color("color_pelo"))
 	set_skin_color(profile.color("color_piel"))
 	var face := {"color_ojos": profile.color("color_ojos")}

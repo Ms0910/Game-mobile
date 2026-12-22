@@ -90,7 +90,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/character_profile.gd`.
 - **Pelo y cara del protagonista:** se generan con los scripts de `art/pelo/` y `art/cara/`
   (ver sus README). Se eligen al crear el personaje y luego se cambian en el **Espejo**,
-  el círculo azul a la derecha de la salida: peinado (corto, ondulado, rapado, largo,
+  el círculo azul a la derecha de la salida: complexión (masculina o femenina), constitución
+  (normal o grande, más musculosa; las dos se combinan), peinado (corto, ondulado, rapado, largo,
   melena, coleta, moño, afro, cresta o calvo), color del pelo, color de piel, cejas, ojos,
   color de ojos, nariz, boca, barba (de tres días, bigote, perilla, corta, completa, larga
   o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de

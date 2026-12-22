@@ -40,6 +40,23 @@ siguen todas las animaciones:
   shader) las pestañas son más gruesas y con cola en el rabillo, y los labios algo más llenos y
   rosados. Al cambiar de complexión, si se llevaba el peinado de la otra
   (`HeroModel.BODY_HAIRS`), se pone el suyo: `ondulado` o `ondas`.
+- **Constitución:** normal (la malla tal cual) o grande, más musculosa, independiente de la
+  complexión: salen cuatro cuerpos, y cada uno que no es la malla tal cual es su propia
+  forma de mezcla (`cuerpo_femenino`, `cuerpo_grande`, `cuerpo_femenino_grande`; la
+  femenina grande es la grande aplicada encima de la femenina). La grande, también en
+  `body_shape.gd` (`STRONG`, más suave con la complexión femenina), cambia los volúmenes:
+  hombros y trapecio, pecho, espalda ancha, barriga plana, cuello, y brazos, muslos y
+  pantorrillas más gruesos alrededor de sus huesos (los brazos por la cara que da al tronco y
+  los muslos por dentro, menos, para no meterse en el cuerpo al andar; y `HeroPose` separa
+  algo más los brazos). El tronco de la malla tiene muy pocos vértices, así que la
+  definición (borde del pecho, abdominales, columna, omóplatos, bíceps, tríceps y gemelos)
+  no es geometría: la dibuja `piel.gdshader` con un relieve por píxel (`muscle_relief`,
+  bump mapping con derivadas de pantalla) a partir de la posición de cada punto en la
+  T-pose, que va en `CUSTOM0` de la malla. Con la complexión femenina el relieve es más
+  suave y sin pectorales (`HeroModel.MUSCLE`). La forma se suaviza sobre la propia malla y
+  se deshacen los triángulos que se dan la vuelta: la malla tiene muchos triángulos muy
+  finos que, con cualquier cambio, se doblan y se ven como grietas. Se calcula una vez al
+  cargar (unos 0,3 s en PC).
 - **Piel:** el cuerpo (con las orejas) y las narices usan
   [`assets/shaders/piel.gdshader`](../../assets/shaders/piel.gdshader), que imita cómo la
   luz entra en la piel (el renderizador Compatibility no tiene dispersión de verdad):

@@ -473,8 +473,31 @@ func _run() -> void:
 		"el cuerpo femenino y las orejas de elfo van juntos")
 	game.cycle_appearance("orejas", -2)
 	var body_mesh: MeshInstance3D = hero._skinned_mesh()
-	check(body_mesh.skin != null and body_mesh.mesh.get_blend_shape_count() == Ears.STYLES.size() + 1,
-		"el cuerpo femenino usa la misma piel y malla")
+	check(body_mesh.skin != null and body_mesh.mesh.get_blend_shape_count()
+		== Ears.STYLES.size() + BodyShape.shaped_bodies().size(), "el cuerpo femenino usa la misma piel y malla")
+	# Constitución grande, independiente: con el cuerpo femenino es su propia forma.
+	var skin_mat: ShaderMaterial = hero.get("_skin_material")
+	var pose_mod: HeroPose = hero.get("_pose")
+	game.appearance["constitucion"] = "normal"
+	game.cycle_appearance("constitucion", 1)
+	check(hero.get_build() == "grande" and hero.get_body() == "femenino"
+		and hero.body_shape_weight("femenino", "grande") == 1.0 and hero.body_shape_weight("femenino") == 0.0,
+		"el Espejo pone la constitución grande sobre el cuerpo femenino")
+	check(skin_mat.get_shader_parameter("muscle") > 0.0 and skin_mat.get_shader_parameter("muscle_chest") == 0.0,
+		"el cuerpo femenino grande marca los músculos sin pectorales")
+	check(pose_mod.strong == 1.0, "con el cuerpo grande los brazos se separan más")
+	game.cycle_appearance("cuerpo", 1)
+	check(hero.get_body() == "masculino" and hero.get_build() == "grande"
+		and hero.body_shape_weight("masculino", "grande") == 1.0 and hero.body_shape_weight("femenino", "grande") == 0.0
+		and skin_mat.get_shader_parameter("muscle_chest") == 1.0, "cambiar la complexión deja la constitución")
+	var rest: PackedFloat32Array = body_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+	check(rest.size() == (body_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4,
+		"la piel tiene la posición en T-pose para el relieve de los músculos")
+	game.cycle_appearance("constitucion", 1)
+	check(hero.get_build() == "normal" and hero.body_shape_weight("masculino", "grande") == 0.0
+		and skin_mat.get_shader_parameter("muscle") == 0.0 and pose_mod.strong == 0.0,
+		"el Espejo vuelve a la constitución normal")
+	game.cycle_appearance("cuerpo", 1)
 	game.cycle_appearance("cuerpo", 1)
 	check(hero.get_body() == "masculino" and hero.body_shape_weight("femenino") == 0.0
 		and face_mat.get_shader_parameter("feminine") == 0.0, "el Espejo vuelve al cuerpo masculino")
