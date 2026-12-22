@@ -43,6 +43,25 @@ Al cargar los clips, `HeroModel` (`scripts/world/hero_model.gd`) les hace tres a
   el tramo en el aire más lento, y termina al recuperarse (`JUMP_END`) sin esperar al
   final del clip: despega ~0,17 s después de pulsar y dura 0,8 s en total.
 
+Encima de los clips, cada fotograma, `HeroPose` (`scripts/world/hero_pose.gd`, un
+`SkeletonModifier3D` hijo del esqueleto) retoca la pose:
+
+- **Brazos:** el reposo del pack los deja pegados al cuerpo y las manos se metían en los
+  muslos. Se separan 11° (`ARM_OUT`), van 5° hacia atrás (`ARM_BACK`) y los codos se
+  doblan 6° (`ELBOW_BEND`). Al andar y correr se quedan con la mitad de la separación
+  (`MOVING_ARMS`), lo justo para no rozar la barriga.
+- **Respiración (quieto):** unas 16 respiraciones por minuto (`BREATH_RATE`). El pecho se
+  ensancha (`BREATH_SWELL`) y se echa algo atrás, los hombros suben y el cuello lo
+  compensa para que la cabeza no cabecee.
+- **Manos (quieto):** el antebrazo gira para que la palma mire al muslo y el pulgar quede
+  delante (`FOREARM_TWIST`); la muñeca y los dedos se curvan un poco y se mueven con la
+  respiración. Con poco giro, por lo de la manopla.
+
+Todo entra y sale suave (`HeroPose.idle`, que pone `HeroModel.animate`): al echar a
+andar, saltar o con otro clip se deja como en el clip.
+
+`godot_reposo.png`: el personaje quieto antes (arriba) y después (abajo) de estos retoques.
+
 Los giros y desplazamientos laterales del pack están en `mixamo_extra/` por si se usan
 más adelante.
 

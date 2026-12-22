@@ -202,6 +202,8 @@ var _model: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
 var _anim_one_shot := ""
+## Retoques encima de los clips: brazos separados, respiración y manos relajadas.
+var _pose: HeroPose
 var _time := 0.0
 var _walk_time := 0.0
 var _walk_amount := 0.0
@@ -293,6 +295,10 @@ func _build(glb: Node3D) -> void:
 	var skeletons := _model.find_children("*", "Skeleton3D", true, false)
 	_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 	_setup_head()
+	if _skeleton:
+		_pose = HeroPose.new()
+		_pose.name = "Pose"
+		_skeleton.add_child(_pose)
 
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_load_animations()
@@ -1024,6 +1030,9 @@ func animate(delta: float, speed01: float) -> void:
 	if clips:
 		_update_jump_clip()
 		_animate_clips(speed01)
+	if _pose:
+		var still := speed01 <= 0.1 and _anim_one_shot == "" and not is_jumping()
+		_pose.idle = move_toward(_pose.idle, 1.0 if still else 0.0, delta * 3.0)
 	_update_blink(delta)
 	_time += delta
 	_walk_amount = lerpf(_walk_amount, clampf(speed01, 0.0, 1.0), minf(1.0, delta * 10.0))

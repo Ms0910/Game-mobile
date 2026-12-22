@@ -431,6 +431,9 @@ func _run() -> void:
 	game.cycle_appearance("orejas", -1)
 	check(hero.ear_shape_weight("puntiagudas") == 0.0 and hero.ear_shape_weight("elfo") == 0.0,
 		"las orejas humanas quitan las demás")
+	var pose: HeroPose = hero.get("_pose")
+	check(pose != null and pose.get_parent() == hero.get("_skeleton") and pose.idle > 0.9,
+		"quieto en el Espejo respira y relaja los brazos (%s)" % (pose.idle if pose else -1.0))
 	game.cycle_appearance("color_piel", 4)
 	var skin: ShaderMaterial = hero.get("_skin_material")
 	check(hero.get_skin_color().is_equal_approx(game.appearance_color("color_piel")) and skin != null
