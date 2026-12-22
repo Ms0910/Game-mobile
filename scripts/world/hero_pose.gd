@@ -7,7 +7,7 @@ extends SkeletonModifier3D
 ##   andar se separan menos (MOVING_ARMS), lo justo para no rozar la barriga.
 ## - Respiración (solo quieto): el pecho se ensancha y se echa un poco atrás, los
 ##   hombros suben y el cuello lo compensa para que la cabeza no cabecee.
-## - Manos (solo quieto): muñeca algo doblada y dedos un poco curvados que se mueven con la
+## - Manos (solo quieto): palma hacia el muslo, muñeca algo doblada y dedos un poco curvados que se mueven con la
 ##   respiración, para que no parezcan tiesas. Con poco giro: el rig tiene una sola cadena
 ##   de dedo y si se dobla mucho la mano entera se cierra como una manopla.
 ##
@@ -18,6 +18,9 @@ extends SkeletonModifier3D
 ## algo por delante y las manos quedan delante de la ingle) y cuánto se doblan los codos,
 ## en grados.
 const ARM_OUT := 11.0
+## El clip deja la mano derecha 1,3 cm más pegada al cuerpo que la izquierda y los dedos
+## se metían en el muslo: ese brazo se abre un poco más.
+const RIGHT_ARM_EXTRA := 4.0
 const ARM_BACK := 5.0
 const ELBOW_BEND := 6.0
 ## Parte de la separación de los brazos que se queda al andar o correr.
@@ -30,16 +33,19 @@ const BREATH_NECK := 0.9
 ## Cuánto se ensancha el pecho al llenarse (fracción). El cuello y los hombros lo
 ## deshacen, así que la cabeza y los brazos no cambian de tamaño, solo se apartan un poco.
 const BREATH_SWELL := 0.018
-## Giro del antebrazo para que la palma mire al muslo y el pulgar hacia delante (el reposo
-## de Mixamo deja la palma hacia delante), en grados.
-const FOREARM_TWIST := 50.0
-## Manos: muñeca hacia dentro, curva de cada falange y cuánto se mueve al respirar.
-const WRIST_BEND := 10.0
-const FINGER_BEND := 9.0
+## Giro del antebrazo para que la palma mire al muslo y el pulgar hacia delante, en grados.
+## Poco: con más de ~30° la palma se ve de frente y la mano parece girada hacia fuera.
+const FOREARM_TWIST := 15.0
+## Manos: muñeca hacia delante (no hacia el muslo, que los dedos se meterían en él), curva
+## de cada falange y cuánto se mueve al respirar.
+const WRIST_BEND := 7.0
+const FINGER_BEND := 8.0
 const FINGER_BREATH := 2.5
 
 ## 1 quieto, 0 andando, saltando o con otro clip (lo pone HeroModel.animate, suavizado).
 var idle := 1.0
+## Giro del antebrazo en uso (FOREARM_TWIST salvo que se cambie para probar).
+var forearm_twist := FOREARM_TWIST
 
 var _time := 0.0
 var _bones := {}
@@ -92,20 +98,21 @@ func _process_modification_with_delta(delta: float) -> void:
 		# Hombros: suben al respirar (giro alrededor de delante, hacia arriba).
 		_turn(skeleton, name + "Shoulder", Vector3.BACK, deg_to_rad(BREATH_SHOULDERS) * breath * s[1])
 		# Brazo: se aparta del cuerpo hacia su lado.
-		_swing(skeleton, name + "Arm", name + "ForeArm", out, deg_to_rad(ARM_OUT) * arms)
+		var spread := ARM_OUT + (RIGHT_ARM_EXTRA if name == "Right" else 0.0)
+		_swing(skeleton, name + "Arm", name + "ForeArm", out, deg_to_rad(spread) * arms)
 		_swing(skeleton, name + "Arm", name + "ForeArm", Vector3.FORWARD, deg_to_rad(ARM_BACK) * idle)
 		# Antebrazo: la palma hacia el muslo.
-		_twist(skeleton, name + "ForeArm", name + "Hand", -deg_to_rad(FOREARM_TWIST) * s[1] * idle)
+		_twist(skeleton, name + "ForeArm", name + "Hand", -deg_to_rad(forearm_twist) * s[1] * idle)
 		# Codo: el antebrazo hacia delante.
 		_swing(skeleton, name + "ForeArm", name + "Hand", Vector3.BACK, deg_to_rad(ELBOW_BEND) * idle)
-		# Muñeca y dedos: hacia dentro y un poco curvados.
+		# Muñeca hacia delante y algo hacia fuera; dedos un poco curvados hacia delante.
 		var relax := idle
-		_swing(skeleton, name + "Hand", name + "HandIndex1", -out + Vector3.BACK * 0.3,
+		_swing(skeleton, name + "Hand", name + "HandIndex1", Vector3.BACK + out * 0.25,
 				deg_to_rad(WRIST_BEND + FINGER_BREATH * inhale) * relax)
 		for i in [1, 2, 3]:
 			var bone := "%sHandIndex%d" % [name, i]
 			var child := "%sHandIndex%d" % [name, i + 1]
-			_swing(skeleton, bone, child, -out + Vector3.BACK * 0.6,
+			_swing(skeleton, bone, child, Vector3.BACK - out * 0.3,
 					deg_to_rad(FINGER_BEND + FINGER_BREATH * inhale) * relax)
 
 

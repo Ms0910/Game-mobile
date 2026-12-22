@@ -47,15 +47,17 @@ Encima de los clips, cada fotograma, `HeroPose` (`scripts/world/hero_pose.gd`, u
 `SkeletonModifier3D` hijo del esqueleto) retoca la pose:
 
 - **Brazos:** el reposo del pack los deja pegados al cuerpo y las manos se metían en los
-  muslos. Se separan 11° (`ARM_OUT`), van 5° hacia atrás (`ARM_BACK`) y los codos se
+  muslos. Se separan 11° (`ARM_OUT`; el derecho 4° más, `RIGHT_ARM_EXTRA`, porque el
+  clip lo deja más pegado y sus dedos se metían en la pierna), van 5° hacia atrás (`ARM_BACK`) y los codos se
   doblan 6° (`ELBOW_BEND`). Al andar y correr se quedan con la mitad de la separación
   (`MOVING_ARMS`), lo justo para no rozar la barriga.
 - **Respiración (quieto):** unas 16 respiraciones por minuto (`BREATH_RATE`). El pecho se
   ensancha (`BREATH_SWELL`) y se echa algo atrás, los hombros suben y el cuello lo
   compensa para que la cabeza no cabecee.
-- **Manos (quieto):** el antebrazo gira para que la palma mire al muslo y el pulgar quede
-  delante (`FOREARM_TWIST`); la muñeca y los dedos se curvan un poco y se mueven con la
-  respiración. Con poco giro, por lo de la manopla.
+- **Manos (quieto):** el antebrazo gira 15° para que la palma mire al muslo
+  (`FOREARM_TWIST`; con más de ~30° la palma se ve de frente y la mano parece girada hacia
+  fuera); la muñeca se dobla un poco hacia delante y los dedos se curvan algo y se mueven con
+  la respiración. Con poco giro, por lo de la manopla.
 
 Todo entra y sale suave (`HeroPose.idle`, que pone `HeroModel.animate`): al echar a
 andar, saltar o con otro clip se deja como en el clip.
