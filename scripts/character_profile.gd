@@ -16,8 +16,8 @@ const NAME_MAX := 16
 ## empieza y acaba por letra o número.
 const NAME_PATTERN := "^[\\p{L}\\p{N}]([\\p{L}\\p{N} '\\-]*[\\p{L}\\p{N}])?$"
 
-## Rasgos del aspecto, en el orden en que salen en el editor. Los colores van en
-## hexadecimal (Color.to_html sin alfa), el resto es la clave del estilo.
+## Rasgos del aspecto. La complexión va la primera: el peinado y la barba dependen de ella.
+## Los colores van en hexadecimal (Color.to_html sin alfa), el resto es la clave del estilo.
 const APPEARANCE_KEYS := ["cuerpo", "constitucion", "pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
 	"boca", "barba", "orejas"]
 const COLOR_KEYS := ["color_pelo", "color_piel", "color_ojos"]
@@ -35,6 +35,9 @@ var name := ""
 ## creación.
 var created_at := 0
 var appearance: Dictionary = {}
+## Peinado y barba que llevaba con cada complexión, para recuperarlos al volver a ella. No se
+## guarda en la partida.
+var _worn := {}
 
 
 func _init() -> void:
@@ -103,7 +106,8 @@ static func default_appearance() -> Dictionary:
 	}
 
 
-## Valores que puede tomar cada rasgo, en el orden en que se recorren con ◀ ▶.
+## Todos los valores que existen de cada rasgo, en el orden en que se recorren con ◀ ▶. Los
+## que puede llevar un personaje según su complexión son los de choices.
 static func options(key: String) -> Array:
 	match key:
 		"cuerpo":
@@ -129,9 +133,22 @@ static func options(key: String) -> Array:
 	return []
 
 
-## Pone un rasgo. Devuelve false si la clave o el valor no existen.
+## Valores que puede tomar un rasgo con la complexión que lleva: los peinados son los de su
+## complexión (HeroModel.HAIRS_BY_BODY) y sin barba si no le toca (HeroModel.BEARDED_BODIES).
+func choices(key: String) -> Array:
+	var body: String = appearance.get("cuerpo", BodyShape.STYLES[0])
+	if key == "pelo":
+		var hairs: Array = HeroModel.HAIRS_BY_BODY.get(body, [])
+		return options(key).filter(func(hair): return hairs.has(hair))
+	if key == "barba" and not HeroModel.BEARDED_BODIES.has(body):
+		return [HeroModel.DEFAULT_FACE["barba"]]
+	return options(key)
+
+
+## Pone un rasgo. Devuelve false si la clave o el valor no existen, o si no son de su
+## complexión.
 func set_trait(key: String, value: String) -> bool:
-	if not options(key).has(value):
+	if not choices(key).has(value):
 		return false
 	var before: String = appearance.get(key, "")
 	appearance[key] = value
@@ -142,7 +159,7 @@ func set_trait(key: String, value: String) -> bool:
 
 ## Pasa al valor siguiente (step = 1) o anterior (step = -1) de un rasgo.
 func cycle(key: String, step: int) -> void:
-	var values := options(key)
+	var values := choices(key)
 	if values.is_empty():
 		return
 	var before: String = appearance.get(key, "")
@@ -152,28 +169,29 @@ func cycle(key: String, step: int) -> void:
 		_follow_body(before)
 
 
-## Al cambiar de complexión, si se llevaba el peinado de la otra (HeroModel.BODY_HAIRS), se
-## pone el de la nueva; un peinado elegido a mano se queda.
+## Al cambiar de complexión, el peinado y la barba pasan a ser de la nueva: los que llevaba la
+## última vez que la tuvo (así ir y volver con ◀ ▶ no los pierde) o, si no, los de por defecto.
 func _follow_body(before: String) -> void:
 	var now: String = appearance["cuerpo"]
-	if before == now or appearance.get("pelo", "") != HeroModel.BODY_HAIRS.get(before, ""):
+	if before == now:
 		return
-	var hair: String = HeroModel.BODY_HAIRS.get(now, "")
-	if options("pelo").has(hair):
-		appearance["pelo"] = hair
+	_worn[before] = {"pelo": appearance.get("pelo", ""), "barba": appearance.get("barba", "")}
+	var worn: Dictionary = _worn.get(now, {"pelo": HeroModel.BODY_HAIRS.get(now, ""),
+		"barba": HeroModel.DEFAULT_FACE["barba"]})
+	for key in worn:
+		var values := choices(key)
+		appearance[key] = worn[key] if values.has(worn[key]) else values[0]
 
 
-## Un aspecto al azar entre todos los valores posibles. La barba sale menos (la mitad de
-## las veces, ninguna; con el cuerpo femenino, casi nunca), para que no la lleven casi todos.
+## Un aspecto al azar entre los valores de su complexión. La barba sale menos (la mitad de las
+## veces, ninguna), para que no la lleven casi todos.
 func randomize_appearance(rng: RandomNumberGenerator) -> void:
+	# La complexión es el primer rasgo: los demás dependen de ella.
 	for key in APPEARANCE_KEYS:
-		var values := options(key)
+		var values := choices(key)
 		appearance[key] = values[rng.randi() % values.size()]
-	if rng.randf() < (0.95 if appearance["cuerpo"] == "femenino" else 0.5):
-		appearance["barba"] = "ninguna"
-	# Con el cuerpo femenino, casi siempre un peinado largo o recogido.
-	if appearance["cuerpo"] == "femenino" and rng.randf() < 0.8:
-		appearance["pelo"] = HeroModel.FEMININE_HAIRS[rng.randi() % HeroModel.FEMININE_HAIRS.size()]
+	if rng.randf() < 0.5:
+		appearance["barba"] = HeroModel.DEFAULT_FACE["barba"]
 
 
 ## Nombre para enseñar del valor de un rasgo («Ondulado», «Caoba»…).
@@ -209,7 +227,9 @@ static func from_dict(data: Variant) -> CharacterProfile:
 	return profile
 
 
-## Copia los rasgos válidos de un diccionario guardado; los demás se quedan como estaban.
+## Copia los rasgos válidos de un diccionario guardado; los demás se quedan como estaban. Un
+## peinado o una barba que no son de su complexión (de partidas de antes de que dependieran de
+## ella) tampoco valen: se queda con los de por defecto de la suya.
 func load_appearance(saved: Variant) -> void:
 	if typeof(saved) != TYPE_DICTIONARY:
 		return

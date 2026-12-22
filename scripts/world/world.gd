@@ -41,7 +41,7 @@ const CHARACTER_FILL := 0.9
 const CHARACTER_CAMERA_RISE := 0.2
 ## Encuadres del personaje (ancho y alto, en metros): entero y solo la cabeza. El de la
 ## cabeza se centra algo por encima de la cara, para que entre el pelo.
-const BODY_FRAME := Vector2(0.55, 1.0) * HeroModel.HEIGHT * Player.WORLD_SCALE * 1.12
+const BODY_FRAME := Vector2(0.55, 1.0) * HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 1.12
 const FACE_FRAME := Vector2(0.85, 0.95)
 const FACE_FRAME_ABOVE := 0.07
 ## Rapidez con la que la cámara va y vuelve de la pantalla del personaje.
@@ -223,7 +223,7 @@ func _update_character_camera(delta: float, view: Vector2) -> void:
 
 
 func _body_center() -> Vector3:
-	return player.global_position + Vector3(0, HeroModel.HEIGHT * Player.WORLD_SCALE * 0.5, 0)
+	return player.global_position + Vector3(0, HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 0.5, 0)
 
 
 ## Distancia a la que un encuadre de `size` metros (ancho y alto) cabe en la parte `free`

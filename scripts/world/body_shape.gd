@@ -19,12 +19,14 @@ extends RefCounted
 ##   por fuera (los muslos por dentro no se mueven), deja los hombros más caídos, y afina el
 ##   cuello, los brazos, las manos, las pantorrillas y los pies alrededor de sus huesos. El
 ##   resto lo hacen la cara (pestañas y labios, en el shader de la cara), el pelo y la ropa.
-## - Grande: hombros redondos (deltoides) y trapecio que sube del cuello al hombro, pecho que
-##   sale algo por delante, espalda más ancha (dorsales) y algo más abultada, barriga plana,
-##   cintura algo más estrecha (la V con la espalda), cuello más grueso, y brazos, antebrazos,
-##   muslos y pantorrillas más gruesos alrededor de sus huesos, con más volumen donde va el
-##   músculo (deltoides y bíceps, parte alta del antebrazo y del gemelo). Con la complexión
-##   femenina es más suave (STRONG) y la cintura no se toca más.
+## - Grande: trapecio que sube un poco del cuello al hombro, pecho que sale algo por delante,
+##   espalda más ancha (dorsales) y algo más abultada, barriga plana, cintura más estrecha (la V
+##   con la espalda), cuello más grueso, muslos y pantorrillas más gruesos alrededor de sus
+##   huesos, y brazos con forma: más gruesos donde va el músculo (deltoides, parte alta del
+##   antebrazo) y más finos en el codo y la muñeca; si engordan por igual se ven gordos. Con la
+##   complexión femenina es más suave (STRONG) y la cintura no se toca más. La altura, los
+##   hombros más anchos y las piernas más largas no son de la malla: los pone HeroPose en los
+##   huesos.
 ##   El tronco de la malla tiene muy pocos vértices (unos pocos cada 3 cm), así que la forma
 ##   solo cambia volúmenes anchos: la definición (el borde del pecho, los abdominales, la
 ##   columna, los omóplatos, bíceps, tríceps y gemelos) la dibuja el shader de la piel con un
@@ -89,13 +91,13 @@ const NECK_TOP := 0.395
 ## - waist: cuánto se estrecha la cintura de lado (fracción).
 ## - neck: cuánto engorda el cuello (1 = nada).
 ## - arm, forearm, thigh, calf: cuánto engorda cada tramo donde más (1 = nada; el resto del
-##   tramo, menos, según su perfil en STRONG_LIMBS); hand, las manos.
+##   tramo, menos, o más fino que antes, según su perfil en STRONG_LIMBS); hand, las manos.
 const STRONG := {
-	"masculino": {"pec": 0.016, "abs": 0.040, "lats": 0.022, "back": 0.016, "traps": 0.020,
-		"waist": 0.05, "neck": 1.16, "arm": 1.36, "forearm": 1.24, "hand": 1.08, "thigh": 1.17,
+	"masculino": {"pec": 0.016, "abs": 0.040, "lats": 0.022, "back": 0.016, "traps": 0.012,
+		"waist": 0.09, "neck": 1.16, "arm": 1.14, "forearm": 1.14, "hand": 1.03, "thigh": 1.17,
 		"calf": 1.18},
-	"femenino": {"pec": 0.008, "abs": 0.022, "lats": 0.014, "back": 0.010, "traps": 0.012,
-		"waist": 0.0, "neck": 1.08, "arm": 1.26, "forearm": 1.17, "hand": 1.04, "thigh": 1.13,
+	"femenino": {"pec": 0.008, "abs": 0.022, "lats": 0.014, "back": 0.010, "traps": 0.006,
+		"waist": 0.0, "neck": 1.08, "arm": 1.07, "forearm": 1.08, "hand": 1.0, "thigh": 1.13,
 		"calf": 1.14},
 }
 ## Pecho: centro de cada pectoral (|x|, y), lo que mide la zona de lado y por arriba, y lo que
@@ -116,12 +118,13 @@ const BACK_Y := 0.22
 const BACK_SPAN := 0.09
 ## Tramos que engordan, con su perfil a lo largo del hueso: [hueso, hasta, rasgo, perfil].
 ## El perfil dice cuánto del máximo hay en cada punto (0 = el hueso de salida, 1 = el de
-## llegada): [t donde es máximo, ancho de la campana, lo que queda en cada punta].
+## llegada): [t donde es máximo, ancho de la campana, lo que queda lejos de ahí;
+## negativo, el hueso se afina].
 const STRONG_LIMBS := [
-	## Deltoides (cerca del hombro) y bíceps; menos en el codo.
-	["Arm", "ForeArm", "arm", [0.40, 0.45, 0.55]],
-	## Lo gordo del antebrazo, cerca del codo; poco en la muñeca.
-	["ForeArm", "Hand", "forearm", [0.25, 0.40, 0.30]],
+	## Deltoides (cerca del hombro); el codo, más fino.
+	["Arm", "ForeArm", "arm", [0.28, 0.36, -0.7]],
+	## Lo gordo del antebrazo, cerca del codo; la muñeca, más fina.
+	["ForeArm", "Hand", "forearm", [0.32, 0.32, -0.6]],
 	## Muslo, más arriba que abajo.
 	["UpLeg", "Leg", "thigh", [0.35, 0.50, 0.40]],
 	## Gemelo, en la parte alta de la pantorrilla; nada en el tobillo.

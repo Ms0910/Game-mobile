@@ -290,7 +290,7 @@ func test_mirror_camera(editor: AppearanceEditor) -> void:
 		await wait(1.5)
 		var free: Rect2 = world.hud.style_free_rect()
 		var feet: Vector3 = world.player.global_position + Vector3(0, 0.05, 0)
-		var head := feet + Vector3(0, HeroModel.HEIGHT * body_scale * 0.95, 0)
+		var head := feet + Vector3(0, HeroModel.MAX_HEIGHT * body_scale * 0.95, 0)
 		for point in [feet, head]:
 			check(not cam.is_position_behind(point) and free.has_point(cam.unproject_position(point)),
 				"el Espejo enseña el cuerpo entero %s" % layout[1])
@@ -327,7 +327,7 @@ func test_character_panel() -> void:
 		await wait(1.6)
 		var cam: Camera3D = world.camera
 		var free: Rect2 = hud.character_free_rect()
-		var body_height: float = HeroModel.HEIGHT * world.player.get_script().get_script_constant_map()["WORLD_SCALE"]
+		var body_height: float = HeroModel.MAX_HEIGHT * world.player.get_script().get_script_constant_map()["WORLD_SCALE"]
 		var feet: Vector3 = world.player.global_position + Vector3(0, 0.05, 0)
 		var head: Vector3 = feet + Vector3(0, body_height * 0.95, 0)
 		var inside := not cam.is_position_behind(feet) and free.grow(4.0).has_point(cam.unproject_position(feet)) \
@@ -423,6 +423,8 @@ func _run() -> void:
 	check(long_hair != null and long_hair.get_aabb().position.y < 0.3, "el pelo largo cae por la espalda")
 	hero.set_hair(game.appearance["pelo"])
 	# Barba: se pone desde el Espejo, se mueve con la piel (misma Skin que el cuerpo) y se quita.
+	# Solo con la complexión masculina.
+	game.character.set_trait("cuerpo", "masculino")
 	game.appearance["barba"] = "ninguna"
 	game.cycle_appearance("barba", 5)
 	var beard: Node3D = hero.get("_beard")
@@ -478,6 +480,8 @@ func _run() -> void:
 	# Constitución grande, independiente: con el cuerpo femenino es su propia forma.
 	var skin_mat: ShaderMaterial = hero.get("_skin_material")
 	var pose_mod: HeroPose = hero.get("_pose")
+	var beard_row: Control = style_editor.get("_rows")["barba"][2]
+	check(not beard_row.visible and hero.get("_beard") == null, "con el cuerpo femenino no hay barba ni su fila")
 	game.appearance["constitucion"] = "normal"
 	game.cycle_appearance("constitucion", 1)
 	check(hero.get_build() == "grande" and hero.get_body() == "femenino"
@@ -493,10 +497,18 @@ func _run() -> void:
 	var rest: PackedFloat32Array = body_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
 	check(rest.size() == (body_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4,
 		"la piel tiene la posición en T-pose para el relieve de los músculos")
+	# Es más alto de verdad: se mide la cara, que cuelga de la cabeza ya con la pose.
+	await wait(0.5)
+	var strong_face: float = hero.face_center().y - hero.global_position.y
+	var strong_stack: float = world.player.carry_stack.position.y
 	game.cycle_appearance("constitucion", 1)
 	check(hero.get_build() == "normal" and hero.body_shape_weight("masculino", "grande") == 0.0
 		and skin_mat.get_shader_parameter("muscle") == 0.0 and pose_mod.strong == 0.0,
 		"el Espejo vuelve a la constitución normal")
+	await wait(0.5)
+	var taller: float = strong_face / (hero.face_center().y - hero.global_position.y)
+	check(taller > 1.05 and taller < 1.13, "el cuerpo grande es más alto (la cara, ×%.3f)" % taller)
+	check(strong_stack > world.player.carry_stack.position.y, "y la pila de esporas va más arriba")
 	game.cycle_appearance("cuerpo", 1)
 	game.cycle_appearance("cuerpo", 1)
 	check(hero.get_body() == "masculino" and hero.body_shape_weight("femenino") == 0.0

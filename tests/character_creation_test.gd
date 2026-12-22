@@ -121,7 +121,7 @@ func _run() -> void:
 		var feet: Vector3 = hero.global_position + Vector3(0, 0.05, 0)
 		# Altura del personaje en pantalla: la del modelo por la escala del jugador.
 		var scale: float = (hero.get_parent() as Node3D).scale.y
-		var head: Vector3 = hero.global_position + Vector3(0, HeroModel.HEIGHT * scale * 0.98, 0)
+		var head: Vector3 = hero.global_position + Vector3(0, HeroModel.MAX_HEIGHT * scale * 0.98, 0)
 		check(shows_in_free_area(feet) and shows_in_free_area(head), "el cuerpo entero cabe fuera del panel %s" % layout[2])
 	screen.set_frame("cara")
 

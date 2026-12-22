@@ -67,11 +67,16 @@ const HAIR_SOURCE_HEIGHT := 1.9034
 const HEAD_BONES := ["mixamorig_Head", "Head"]
 ## Peinado y color con los que empieza el protagonista ("" = sin pelo).
 const DEFAULT_HAIR := "ondulado"
-## Peinado de cada complexión (BodyShape.STYLES): al cambiarla, si se llevaba el de la otra,
-## se pone este. Y los peinados que salen más a menudo al azar con el cuerpo femenino (todos
-## valen para los dos).
+## Peinado con el que empieza cada complexión (BodyShape.STYLES) y los que puede llevar cada
+## una. Todo peinado de HAIRS tiene que estar en alguna lista (si está en las dos, vale para
+## las dos).
 const BODY_HAIRS := {"masculino": DEFAULT_HAIR, "femenino": "ondas"}
-const FEMININE_HAIRS := ["largo", "ondas", "flequillo", "melena", "coleta", "coletas", "trenza", "mono", "monos"]
+const HAIRS_BY_BODY := {
+	"masculino": ["corto", "ondulado", "rapado", "afro", "cresta", "calvo"],
+	"femenino": ["largo", "ondas", "flequillo", "melena", "coleta", "coletas", "trenza", "mono", "monos"],
+}
+## Complexiones que pueden llevar barba.
+const BEARDED_BODIES := ["masculino"]
 const DEFAULT_HAIR_COLOR := Color(0.44, 0.17, 0.09)
 
 ## Cara por modelo (la genera art/cara/crear_cara.py): una lámina sobre la cara donde el
@@ -170,6 +175,16 @@ const RUN_FROM := 0.6
 const HEIGHT := 1.2
 ## Altura donde empieza la pila de esporas (encima de la cabeza).
 const STACK_HEIGHT := HEIGHT * 1.08
+## El cuerpo grande es más alto: cuánto crece el modelo entero por constitución (además, las
+## piernas se alargan y la cabeza crece menos, HeroPose.LEGS y HEAD) y la altura que sale de
+## todo eso, en proporción a HEIGHT.
+const BUILD_SCALE := {"normal": 1.0, "grande": 1.07}
+const BUILD_HEIGHT := {"normal": 1.0, "grande": 1.075}
+## Altura del cuerpo más alto: con ella se encuadra el cuerpo entero. El encuadre es el mismo
+## para todos, así que al cambiar de constitución se ve quién es más alto.
+const MAX_HEIGHT := HEIGHT * 1.075
+## Cuánto se ensanchan los hombros del cuerpo grande por complexión (HeroPose.shoulders).
+const STRONG_SHOULDERS := {"masculino": 1.0, "femenino": 0.5}
 
 # --- Salto ----------------------------------------------------------------------
 # El salto de Mixamo es de pie y lento (2,2 s): se agacha 0,8 s antes de despegar y
@@ -672,6 +687,8 @@ func set_body(style: String) -> bool:
 	if not _apply_body_shape(style, _body_build):
 		return false
 	_body_style = style
+	if _pose:
+		_pose.shoulders = STRONG_SHOULDERS[style]
 	if _face_material:
 		_face_material.set_shader_parameter("feminine", 1.0 if style == "femenino" else 0.0)
 	_update_muscle()
@@ -684,8 +701,8 @@ func get_body() -> String:
 
 
 ## Pone la constitución (BodyShape.BUILDS; la primera es el cuerpo tal cual, «grande» es más
-## musculoso), con la complexión que ya tenga. Con el cuerpo grande los brazos se separan un
-## poco más (HeroPose.strong), para no meterse en el tronco, que es más ancho.
+## musculoso y más alto), con la complexión que ya tenga. El cuerpo grande también cambia de
+## proporciones y separa más los brazos (HeroPose.strong).
 func set_build(build: String) -> bool:
 	if not BodyShape.BUILDS.has(build):
 		push_warning("No existe la constitución «%s» (hay: %s)." % [build, ", ".join(BodyShape.BUILDS)])
@@ -695,8 +712,14 @@ func set_build(build: String) -> bool:
 	_body_build = build
 	if _pose:
 		_pose.strong = 1.0 if build == "grande" else 0.0
+	scale = Vector3.ONE * float(BUILD_SCALE[build])
 	_update_muscle()
 	return true
+
+
+## Altura de la pila de esporas (encima de la cabeza), según su constitución.
+func stack_height() -> float:
+	return STACK_HEIGHT * float(BUILD_HEIGHT[_body_build])
 
 
 ## Constitución puesta.
@@ -1132,7 +1155,7 @@ func is_jumping() -> bool:
 ## Altura a la que va el cuerpo sobre los pies (salto y rebote al andar), antes de
 ## la escala del jugador. La usa el jugador para que la pila de esporas lo siga.
 func body_lift() -> float:
-	return _body.position.y
+	return _body.position.y * scale.y
 
 
 ## Llamar cada fotograma. speed01: 0 parado, 1 a velocidad máxima.

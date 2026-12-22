@@ -38,17 +38,25 @@ siguen todas las animaciones:
   poco más anchas por fuera, hombros más caídos, y cuello, brazos, manos, pantorrillas y pies
   más finos alrededor de sus huesos (la cabeza no se toca). En la cara (`feminine` en el
   shader) las pestañas son más gruesas y con cola en el rabillo, y los labios algo más llenos y
-  rosados. Al cambiar de complexión, si se llevaba el peinado de la otra
-  (`HeroModel.BODY_HAIRS`), se pone el suyo: `ondulado` o `ondas`.
-- **Constitución:** normal (la malla tal cual) o grande, más musculosa, independiente de la
+  rosados. Cada complexión tiene sus peinados (`HeroModel.HAIRS_BY_BODY`) y solo la masculina
+  lleva barba (`HeroModel.BEARDED_BODIES`): lo aplica `CharacterProfile.choices`, también al
+  cargar una partida. Al cambiar de complexión se pone el peinado por defecto de la nueva
+  (`HeroModel.BODY_HAIRS`: `ondulado` u `ondas`) o, si ya se había llevado antes, el peinado y
+  la barba que tenía.
+- **Constitución:** normal (la malla tal cual) o grande, más alta y musculosa, independiente de la
   complexión: salen cuatro cuerpos, y cada uno que no es la malla tal cual es su propia
   forma de mezcla (`cuerpo_femenino`, `cuerpo_grande`, `cuerpo_femenino_grande`; la
   femenina grande es la grande aplicada encima de la femenina). La grande, también en
   `body_shape.gd` (`STRONG`, más suave con la complexión femenina), cambia los volúmenes:
-  hombros y trapecio, pecho, espalda ancha, barriga plana, cuello, y brazos, muslos y
-  pantorrillas más gruesos alrededor de sus huesos (los brazos por la cara que da al tronco y
-  los muslos por dentro, menos, para no meterse en el cuerpo al andar; y `HeroPose` separa
-  algo más los brazos). El tronco de la malla tiene muy pocos vértices, así que la
+  trapecio, pecho, espalda ancha, cintura en V, barriga plana, cuello, muslos y pantorrillas más
+  gruesos, y brazos con forma: más gruesos en el deltoides y en lo alto del antebrazo, y más
+  finos en el codo y la muñeca (si engordan por igual, en un cuerpo tan corto se ven gordos).
+  Las proporciones se cambian en los huesos (`HeroPose`), así que valen para todos los clips:
+  hombros más anchos corriendo el brazo entero hacia fuera (`SHOULDER_OUT`), piernas más
+  largas (`LEGS`, con la cadera más alta para que el pie siga en el suelo) y la cabeza algo
+  menor respecto al cuerpo (`HEAD`, desde el cuello: si solo se encoge la cabeza, la piel de
+  la barbilla tapa la boca). Con `HeroModel.BUILD_SCALE`, mide un 7,5 % más
+  (`BUILD_HEIGHT`; si se cambia algo de esto, hay que volver a medirlo). El tronco de la malla tiene muy pocos vértices, así que la
   definición (borde del pecho, abdominales, columna, omóplatos, bíceps, tríceps y gemelos)
   no es geometría: la dibuja `piel.gdshader` con un relieve por píxel (`muscle_relief`,
   bump mapping con derivadas de pantalla) a partir de la posición de cada punto en la

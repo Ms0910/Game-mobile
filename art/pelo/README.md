@@ -40,7 +40,8 @@ brillo de pelo, que sigue la dirección de sus pelos, y cada pelo con su propio 
 
 ## Peinados
 
-Salen en el Espejo en este orden:
+Cada complexión tiene los suyos (`HeroModel.HAIRS_BY_BODY`): `corto`, `ondulado`, `rapado`,
+`afro`, `cresta` y `calvo` son de hombre; los demás, de mujer. Salen en el Espejo en este orden:
 
 | Nombre | Cómo es | Generador | Triángulos |
 |---|---|---|---|
@@ -158,8 +159,8 @@ grande, acaba a la altura de los hombros y no atraviesa la espalda al andar ni a
 **En Godot:** añade una entrada a `STYLES` en `crear_pelo.gd` con los valores que cambien
 de `BASE`. Allí está explicado cada uno: línea del pelo, largo y ancho de los mechones,
 volumen, `flow`; `drape` y `hem` para el pelo que cae; `goma` y `tail` o `bun` para el
-recogido… Después añádela a `ALL_STYLES`, genérala y ponla en `HAIRS`, en
-`scripts/world/hero_model.gd`. Si el nombre lleva tilde, pon cómo se enseña en
+recogido… Después añádela a `ALL_STYLES`, genérala y ponla en `HAIRS` y en la
+lista de su complexión (o en las dos) de `HAIRS_BY_BODY`, en `scripts/world/hero_model.gd`. Si el nombre lleva tilde, pon cómo se enseña en
 `GameData.STYLE_NAMES`.
 
 **En Blender:** añade una entrada a `STYLES` en `crear_pelo.py` con los valores que cambien:
@@ -173,7 +174,7 @@ recogido… Después añádela a `ALL_STYLES`, genérala y ponla en `HAIRS`, en
 - `TUFTS`, `TUFT_RISE`: mechones de punta arriba.
 - `flow()` y `WHORL`: hacia dónde se peina y dónde está el remolino.
 
-Luego genera el `.glb` con `--estilo=<nombre>` y añádelo a `HAIRS`.
+Luego genera el `.glb` con `--estilo=<nombre>` y añádelo a `HAIRS` y a `HAIRS_BY_BODY`.
 
 ## Barbas
 
@@ -241,4 +242,5 @@ importación del FBX), hay que volver a generar las barbas.
 - `set_hair("largo")`, `set_hair("coleta")`…: cambia el peinado. `set_hair("calvo")` y
   `set_hair("")` lo quitan.
 - `set_hair_color(Color(...))`: cambia el color (las cejas lo siguen).
-- En el Espejo se elige entre todos los de `HAIRS`, en su orden.
+- En el Espejo se elige entre los de `HAIRS` que son de su complexión (`HAIRS_BY_BODY`), en su
+  orden. La barba solo sale con la masculina (`BEARDED_BODIES`).

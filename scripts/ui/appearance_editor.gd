@@ -29,7 +29,7 @@ var profile: CharacterProfile:
 		profile = value
 		refresh()
 
-## Por rasgo: [etiqueta del valor, muestra de color o null].
+## Por rasgo: [etiqueta del valor, muestra de color o null, fila entera].
 var _rows := {}
 var _focusable := false
 ## Botones de las ventanas y contenido de cada una, por id.
@@ -123,7 +123,7 @@ func step(key: String, direction: int) -> void:
 	if profile == null:
 		return
 	profile.cycle(key, direction)
-	# Cambiar la complexión puede cambiar también el peinado.
+	# Cambiar la complexión cambia también el peinado y la barba.
 	if key == "cuerpo":
 		refresh()
 	else:
@@ -152,12 +152,14 @@ func _add_row(page: Control, key: String, title: String) -> void:
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(value)
 	row.add_child(_arrow("▶", func(): step(key, 1)))
-	_rows[key] = [value, swatch]
+	_rows[key] = [value, swatch, row]
 
 
 func _refresh_row(key: String) -> void:
 	var parts: Array = _rows[key]
 	(parts[0] as Label).text = profile.label(key)
+	# Un rasgo sin nada que elegir (la barba con la complexión femenina) no se enseña.
+	(parts[2] as Control).visible = profile.choices(key).size() > 1
 	if parts[1] != null:
 		(parts[1] as ColorRect).color = profile.color(key)
 

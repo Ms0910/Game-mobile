@@ -54,7 +54,8 @@ func _ready() -> void:
 		_pivot.add_child(_spirit)
 
 	carry_stack = CarryStack.new()
-	_stack_height = (HeroModel.STACK_HEIGHT if _hero else SpiritModel.STACK_HEIGHT) * WORLD_SCALE
+	if _spirit:
+		_stack_height = SpiritModel.STACK_HEIGHT * WORLD_SCALE
 	carry_stack.position = Vector3(0, _stack_height, 0)
 	add_child(carry_stack)
 
@@ -121,6 +122,7 @@ func react_celebrate() -> void:
 ## Pone el aspecto del personaje (el de la creación, o el que se cambie en el Espejo).
 func _apply_appearance() -> void:
 	_hero.apply_profile(Game.character)
+	_stack_height = _hero.stack_height() * WORLD_SCALE
 
 
 ## Centro de la cara en el mundo (para que la cámara del Espejo la encuadre).

@@ -230,20 +230,52 @@ func test_save_roundtrip() -> void:
 		"con el cuerpo femenino se pone su peinado si se llevaba el de por defecto")
 	body_profile.cycle("cuerpo", 1)
 	check_eq(body_profile.appearance["pelo"], HeroModel.DEFAULT_HAIR, "y al volver, el de por defecto")
-	body_profile.set_trait("pelo", "afro")
+	# Los peinados y la barba dependen de la complexión.
+	var in_lists := {}
+	for body_name in BodyShape.STYLES:
+		for hair_name in HeroModel.HAIRS_BY_BODY[body_name]:
+			in_lists[hair_name] = true
+		check(HeroModel.BODY_HAIRS[body_name] in HeroModel.HAIRS_BY_BODY[body_name],
+			"el peinado por defecto del cuerpo %s es de los suyos" % body_name)
+	var listed := in_lists.keys()
+	var existing := CharacterProfile.options("pelo").duplicate()
+	listed.sort()
+	existing.sort()
+	check_eq(listed, existing, "todos los peinados son de alguna complexión, y todos existen")
+	check(body_profile.set_trait("pelo", "afro") and body_profile.set_trait("barba", "corta"),
+		"el cuerpo masculino lleva peinados de hombre y barba")
+	check(not body_profile.set_trait("pelo", "trenza"), "el cuerpo masculino no lleva peinados de mujer")
 	body_profile.set_trait("cuerpo", "femenino")
-	check_eq(body_profile.appearance["pelo"], "afro", "un peinado elegido a mano se queda al cambiar de cuerpo")
+	check(body_profile.appearance["pelo"] in HeroModel.HAIRS_BY_BODY["femenino"],
+		"al pasar a femenino se pone un peinado de mujer")
+	check_eq(body_profile.appearance["barba"], "ninguna", "al pasar a femenino se quita la barba")
+	check(not body_profile.set_trait("barba", "corta"), "el cuerpo femenino no lleva barba")
+	body_profile.cycle("barba", 1)
+	check_eq(body_profile.appearance["barba"], "ninguna", "ni se le pone con las flechas")
+	check(not body_profile.set_trait("pelo", "cresta"), "el cuerpo femenino no lleva peinados de hombre")
+	var all_feminine := true
+	for i in HeroModel.HAIRS_BY_BODY["femenino"].size():
+		body_profile.cycle("pelo", 1)
+		all_feminine = all_feminine and body_profile.appearance["pelo"] in HeroModel.HAIRS_BY_BODY["femenino"]
+	check(all_feminine, "las flechas solo recorren los peinados de mujer")
+	body_profile.set_trait("cuerpo", "masculino")
+	check(body_profile.appearance["pelo"] == "afro" and body_profile.appearance["barba"] == "corta",
+		"al volver a masculino se recuperan su peinado y su barba")
+	var bearded := CharacterProfile.from_dict({"name": "Brisa", "created_at": 1,
+		"appearance": {"cuerpo": "femenino", "pelo": "cresta", "barba": "larga"}})
+	check(bearded.appearance["barba"] == "ninguna" and bearded.appearance["pelo"] == HeroModel.BODY_HAIRS["femenino"],
+		"una partida de antes con barba o peinado de la otra complexión se corrige al cargar")
 	var hair_rng := RandomNumberGenerator.new()
 	hair_rng.seed = 11
-	var feminine := 0
-	var females := 0
+	var matching := true
+	var beards := 0
 	for i in 200:
 		body_profile.randomize_appearance(hair_rng)
-		if body_profile.appearance["cuerpo"] == "femenino":
-			females += 1
-			feminine += int(body_profile.appearance["pelo"] in HeroModel.FEMININE_HAIRS)
-	check(females > 50 and feminine > females * 0.75,
-		"al azar, el cuerpo femenino suele llevar peinado largo o recogido (%d de %d)" % [feminine, females])
+		var look: Dictionary = body_profile.appearance
+		matching = matching and look["pelo"] in HeroModel.HAIRS_BY_BODY[look["cuerpo"]] \
+			and (look["cuerpo"] == "masculino" or look["barba"] == "ninguna")
+		beards += int(look["barba"] != "ninguna")
+	check(matching and beards > 10, "al azar, el peinado y la barba son de su complexión (%d barbas)" % beards)
 	# Constitución: independiente de la complexión.
 	check_eq(CharacterProfile.default_appearance()["constitucion"], "normal", "se empieza con la constitución normal")
 	check_eq(CharacterProfile.options("constitucion"), ["normal", "grande"], "hay constitución normal y grande")
@@ -269,6 +301,7 @@ func test_save_roundtrip() -> void:
 		builds[build_profile.appearance["constitucion"]] = true
 	check(builds.size() == 2, "al azar sale cualquier constitución")
 	check_eq(CharacterProfile.default_appearance()["barba"], "ninguna", "se empieza sin barba")
+	g.character.set_trait("cuerpo", "masculino")
 	g.cycle_appearance("barba", 1)
 	check_eq(g.appearance_label("barba"), "De tres días", "la barba de tres días se enseña por su nombre")
 	check("mago" in CharacterProfile.options("barba"), "hay barba de mago")
@@ -310,7 +343,7 @@ func test_character_profile() -> void:
 	for i in 50:
 		p.randomize_appearance(rng)
 		for key in CharacterProfile.APPEARANCE_KEYS:
-			all_valid = all_valid and CharacterProfile.options(key).has(p.appearance[key])
+			all_valid = all_valid and p.choices(key).has(p.appearance[key])
 	check(all_valid, "el aspecto al azar siempre es válido")
 	var names_valid := true
 	for i in 50:
@@ -321,6 +354,7 @@ func test_character_profile() -> void:
 	p.created_at = 1766300000
 	var copy := p.duplicate_profile()
 	copy.appearance["pelo"] = "afro"
+	p.set_trait("cuerpo", "masculino")
 	p.appearance["pelo"] = "corto"
 	check_eq(copy.appearance["pelo"], "afro", "cambiar el original no cambia la copia")
 	var loaded := CharacterProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
