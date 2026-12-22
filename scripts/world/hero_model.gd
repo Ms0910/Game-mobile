@@ -74,7 +74,7 @@ const FACE_SHADER := "res://assets/shaders/cara.gdshader"
 ## Shader del pelo y de la barba (pelos finos y brillo de pelo) y de la sombra de la barba.
 const HAIR_SHADER := "res://assets/shaders/pelo.gdshader"
 const STUBBLE_SHADER := "res://assets/shaders/barba_sombra.gdshader"
-## Piel (cuerpo, narices y orejas de elfo): borde de la sombra cálido, zonas más rosadas,
+## Piel (cuerpo, con las orejas, y narices): borde de la sombra cálido, zonas más rosadas,
 ## orejas translúcidas, brillo suave y pelusilla. Las zonas del cuerpo van en el color de
 ## vértice (r = rosado, g = brillo, b = fino), calculadas con SKIN_ZONES al cargar.
 const SKIN_SHADER := "res://assets/shaders/piel.gdshader"
@@ -105,10 +105,11 @@ const EAR_BOX := [Vector2(0.215, 0.290), Vector2(0.520, 0.680), Vector2(-0.085, 
 static var _zoned_meshes := {}
 ## Estilos de cada rasgo (ojos y boca, en el orden en que los numera el shader).
 const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
-const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "ninguna"]
+const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "elfo", "ninguna"]
 const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
 const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
-## Orejas: las humanas son las del cuerpo; las demás, piezas de Ears (scripts/world/ears.gd).
+## Orejas: las humanas son las del cuerpo; las demás, formas de mezcla de su malla (Ears,
+## scripts/world/ears.gd).
 const EAR_STYLES := ["humanas", "puntiagudas", "elfo"]
 ## Barbas (las genera art/pelo/crear_pelo.gd, en las mismas coordenadas que el pelo). Cada
 ## .glb trae «Barba» (mechones, opaca) y «Sombra» (piel sin afeitar, semitransparente).
@@ -219,21 +220,15 @@ var _hair_name := ""
 var _hair_material: ShaderMaterial
 var _face_material: ShaderMaterial
 ## Material de la piel: copia del del cuerpo (para teñirla sin tocar el archivo importado),
-## que usan también las narices y las orejas de elfo.
+## que usan también las narices.
 var _skin_material: Material
 var _skin_color := SKIN_TEXTURE_TONE
-## Orejas de elfo: malla de cada estilo ya hecho y nodo donde se ven.
-var _ear_meshes := {}
-var _ear_node: MeshInstance3D
-## Piel de las orejas de elfo: la del cuerpo con la sombra del hueco (color de vértices).
-var _ear_material: Material
 var _nose_material: Material
 var _beard: Node3D
 var _beard_material: ShaderMaterial
 var _stubble_material: ShaderMaterial
 ## Mallas de barba ya enganchadas a la piel, por estilo (se hacen la primera vez).
 var _beard_meshes := {}
-var _skin_uv := Vector2.ZERO
 ## Cejas 3D: constructor, malla de cada estilo ya hecho y nodo donde se ven.
 var _brows: Brows
 var _brow_meshes := {}
@@ -355,45 +350,31 @@ func _setup_face(body: MeshInstance3D) -> void:
 	_head.add_child(face)
 	_face_material = ShaderMaterial.new()
 	_face_material.shader = load(FACE_SHADER)
-	# Las narices y las orejas de elfo usan la textura del cuerpo (sus UV apuntan a su piel)
-	# con el shader de piel; el cuerpo, además, con sus zonas en el color de vértice.
+	# Las narices usan la textura del cuerpo (sus UV apuntan a su piel) con el shader de
+	# piel; el cuerpo, además, con sus zonas en el color de vértice y las formas de las orejas.
 	var skin := body.get_active_material(0)
 	if skin is StandardMaterial3D and ResourceLoader.exists(SKIN_SHADER):
 		var texture := (skin as StandardMaterial3D).albedo_texture
 		body.mesh = _zoned_body_mesh(body)
 		_skin_material = _make_skin_material(texture, true, Vector4.ZERO, false)
 		_nose_material = _make_skin_material(texture, false, Vector4(0.5, 0.8, 0.3, 1.0), false)
-		_ear_material = _make_skin_material(texture, false, Vector4(0.75, 0.15, 1.0, 1.0), true)
 		body.set_surface_override_material(0, _skin_material)
 		skin = _nose_material
 	elif skin is StandardMaterial3D:
 		_skin_material = (skin as StandardMaterial3D).duplicate()
 		body.set_surface_override_material(0, _skin_material)
-		_ear_material = _skin_material.duplicate()
-		(_ear_material as StandardMaterial3D).vertex_color_use_as_albedo = true
 		skin = _skin_material
 	for node in face.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if String(mi.name).begins_with("Nariz_"):
 			_noses[String(mi.name).trim_prefix("Nariz_")] = mi
 			mi.material_override = skin
-			var uvs = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] if mi.mesh else null
-			if uvs is PackedVector2Array and not (uvs as PackedVector2Array).is_empty():
-				_skin_uv = uvs[0]
 		else:
 			mi.material_override = _face_material
 			# Está pegada a la piel: si proyectara sombra, oscurecería la cara entera.
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if _brows == null and mi.mesh != null:
 				_setup_brows(mi)
-	_ear_node = MeshInstance3D.new()
-	_ear_node.name = "Orejas"
-	if _ear_material:
-		_ear_node.material_override = _ear_material
-	else:
-		_ear_node.material_override = skin
-	_ear_node.visible = false
-	face.add_child(_ear_node)
 	# La barba sigue al color del pelo (set_hair_color), un poco más oscura.
 	_beard_material = ShaderMaterial.new()
 	_beard_material.shader = load(HAIR_SHADER)
@@ -481,8 +462,23 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 	var bone_count := (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).size() if arrays[Mesh.ARRAY_BONES] != null else 0
 	if bone_count == verts.size() * 8:
 		flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	# Orejas: una forma de mezcla por estilo (Ears), con sus normales.
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	# Con posiciones (y normales) enteras en cada forma, no diferencias con la malla.
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	var shapes := []
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null \
+			else PackedInt32Array(range(verts.size()))
+	for style in Ears.STYLES:
+		mesh.add_blend_shape(Ears.shape_name(style))
+		var shaped := Ears.deform(style, verts, s)
+		var shape := []
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX] = shaped
+		shape[Mesh.ARRAY_NORMAL] = Ears.deform_normals(verts, shaped, arrays[Mesh.ARRAY_NORMAL], indices, s)
+		shape[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+		shapes.append(shape)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes, {}, flags)
 	mesh.surface_set_material(0, source.surface_get_material(0))
 	_zoned_meshes[source] = mesh
 	return mesh
@@ -610,22 +606,31 @@ func _skin_beard_mesh(source: Mesh, body: MeshInstance3D) -> ArrayMesh:
 	return mesh
 
 
-## Pone las orejas del estilo dado ("humanas" deja solo las del cuerpo).
+## Pone las orejas del estilo dado: las humanas son las del cuerpo tal cual; las demás, sus
+## formas de mezcla (Ears).
 func _set_ears(style: String) -> bool:
-	if style == "humanas":
-		if _ear_node:
-			_ear_node.visible = false
-		return true
-	if not Ears.STYLES.has(style):
+	if style != "humanas" and not Ears.STYLES.has(style):
 		push_warning("No existen las orejas «%s» (hay: %s)." % [style, ", ".join(EAR_STYLES)])
 		return false
-	if _ear_node == null:
-		return false
-	if not _ear_meshes.has(style):
-		_ear_meshes[style] = Ears.build(style, _skin_uv)
-	_ear_node.mesh = _ear_meshes[style]
-	_ear_node.visible = true
-	return true
+	var body := _skinned_mesh() if _skeleton else null
+	if body == null or body.mesh == null:
+		return style == "humanas"
+	var found := style == "humanas"
+	for other in Ears.STYLES:
+		var index := body.find_blend_shape_by_name(Ears.shape_name(other))
+		if index != -1:
+			body.set_blend_shape_value(index, 1.0 if other == style else 0.0)
+			found = found or other == style
+	return found
+
+
+## Peso de la forma de las orejas del estilo dado en el cuerpo (0 si no está puesta).
+func ear_shape_weight(style: String) -> float:
+	var body := _skinned_mesh() if _skeleton else null
+	if body == null:
+		return 0.0
+	var index := body.find_blend_shape_by_name(Ears.shape_name(style))
+	return body.get_blend_shape_value(index) if index != -1 else 0.0
 
 
 ## Color de la piel (el tono medio que tendrá). Tiñe el cuerpo, la nariz y las orejas, y
@@ -634,7 +639,7 @@ func set_skin_color(color: Color) -> void:
 	_skin_color = color
 	var tint := Color(minf(1.0, color.r / SKIN_TEXTURE_TONE.r), minf(1.0, color.g / SKIN_TEXTURE_TONE.g),
 			minf(1.0, color.b / SKIN_TEXTURE_TONE.b))
-	for material in [_skin_material, _nose_material, _ear_material]:
+	for material in [_skin_material, _nose_material]:
 		if material is ShaderMaterial:
 			(material as ShaderMaterial).set_shader_parameter("skin_tint", tint)
 		elif material is StandardMaterial3D:

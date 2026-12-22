@@ -30,6 +30,10 @@ const STYLES := {
 		"outer": Vector2(0.105, 0.067), "half": 0.0078, "height": 0.0055, "tail": 0.40},
 	"finas": {"inner": Vector2(0.046, 0.065), "control": Vector2(0.072, 0.085),
 		"outer": Vector2(0.102, 0.068), "half": 0.0030, "height": 0.0024, "tail": 0.30},
+	## De elfo: largas y finas, con un arco suave que sube hacia la sien y la cola larga y
+	## en punta.
+	"elfo": {"inner": Vector2(0.045, 0.068), "control": Vector2(0.088, 0.090),
+		"outer": Vector2(0.130, 0.080), "half": 0.0040, "height": 0.0032, "tail": 0.22},
 }
 ## Divisiones a lo largo y a lo ancho de cada ceja.
 const ALONG := 32

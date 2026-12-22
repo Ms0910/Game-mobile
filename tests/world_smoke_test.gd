@@ -259,6 +259,81 @@ func test_model() -> void:
 					"«%s» va en el sitio (cadera de %s a %s)" % [role, first, last])
 
 
+## Pasa un punto de la interfaz (pantalla base) a píxeles de la ventana.
+func to_window(point: Vector2) -> Vector2:
+	return point * Vector2(root.size) / root.get_visible_rect().size
+
+
+## Clic (o toque emulado) en el centro de un control.
+func click(control: Control) -> void:
+	var at := to_window(control.get_global_rect().get_center())
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		Input.parse_input_event(event)
+		await process_frame
+
+
+## Pantalla del personaje: se abre con el botón «Equipo», cierra la tienda y el Espejo,
+## para al jugador, encuadra al personaje entre los huecos (en PC y en el móvil) y
+## permite ponerse y quitarse objetos.
+func test_character_panel() -> void:
+	var hud = world.hud
+	var panel = hud.character_panel()
+	await go(GameData.MIRROR_POS, 0.4)
+	check(hud.is_style_open(), "se empieza dentro del Espejo")
+	await click(hud.get("_character_button"))
+	await wait(0.1)
+	check(hud.is_character_open(), "el botón «Equipo» abre la pantalla del personaje")
+	check(not hud.is_style_open(), "la pantalla del personaje cierra el Espejo")
+	check(hud.is_blocking_input(), "con la pantalla abierta el jugador no se mueve")
+	await wait(0.4)
+	check(not hud.is_style_open(), "el Espejo sigue cerrado aunque se esté en su círculo")
+	await go(GameData.PLAYER_SPAWN, 0.1)
+
+	for layout in [[Vector2i(1280, 720), "en PC"], [Vector2i(720, 1280), "en el móvil"]]:
+		root.size = layout[0]
+		await wait(1.6)
+		var cam: Camera3D = world.camera
+		var free: Rect2 = hud.character_free_rect()
+		var body_height: float = HeroModel.HEIGHT * world.player.get_script().get_script_constant_map()["WORLD_SCALE"]
+		var feet: Vector3 = world.player.global_position + Vector3(0, 0.05, 0)
+		var head: Vector3 = feet + Vector3(0, body_height * 0.95, 0)
+		var inside := not cam.is_position_behind(feet) and free.grow(4.0).has_point(cam.unproject_position(feet)) \
+			and free.grow(4.0).has_point(cam.unproject_position(head))
+		check(inside, "el personaje se ve entero entre los huecos %s (pies %s, cabeza %s, hueco %s)" % [
+			layout[1], cam.unproject_position(feet), cam.unproject_position(head), free])
+		var span := cam.unproject_position(feet).y - cam.unproject_position(head).y
+		check(span > free.size.y * 0.6, "el personaje llena el hueco %s (%d de %d px)" % [layout[1], span, free.size.y])
+
+	# Elegir el hueco de la cabeza enseña lo que se puede poner ahí, y ponérselo suma.
+	var defense: float = game.stat_value("defensa")
+	panel.select_slot("cabeza")
+	var hats: Array = game.equipment.bag("cabeza")
+	check(hats.size() == 1, "la mochila enseña el gorro para la cabeza")
+	panel.select_item(hats[0]["uid"])
+	await wait(0.1)
+	await click(panel.get("_detail_button"))
+	check(game.equipment.equipped_uid("cabeza") == hats[0]["uid"], "el botón «Ponerse» pone el gorro")
+	check(game.stat_value("defensa") > defense, "ponerse el gorro sube la defensa")
+	var slot_label: Label = panel.get("_slot_buttons")["cabeza"].find_child("Item", true, false)
+	check(slot_label.text == GameData.GEAR["gorro_hongo"]["name"], "el hueco enseña el gorro puesto")
+	await wait(0.1)
+	await click(panel.get("_detail_button"))
+	check(game.equipment.equipped_uid("cabeza") == 0, "el botón «Quitarse» deja la cabeza vacía")
+
+	root.size = Vector2i(1280, 720)
+	hud.close_character()
+	await wait(1.0)
+	check(not hud.is_character_open() and not hud.is_blocking_input(), "la pantalla se cierra")
+	var back := Vector3(sin(world.camera_yaw), 0, cos(world.camera_yaw))
+	check((world.camera.global_position - world.player.global_position).dot(back) > 2.0,
+		"al cerrarla la cámara vuelve detrás del personaje")
+
+
 func _run() -> void:
 	await wait(0.2)
 	test_model()
@@ -348,11 +423,14 @@ func _run() -> void:
 	check(hero.get_face()["nariz"] == game.appearance["nariz"], "el Espejo cambia la nariz")
 	game.appearance["orejas"] = "humanas"
 	game.cycle_appearance("orejas", 2)
-	var ears: MeshInstance3D = hero.get("_ear_node")
-	check(hero.get_face()["orejas"] == "elfo" and ears != null and ears.visible and ears.mesh != null,
-		"el Espejo pone orejas de elfo")
-	game.cycle_appearance("orejas", 1)
-	check(not ears.visible, "las orejas humanas quitan las de elfo")
+	check(hero.get_face()["orejas"] == "elfo" and hero.ear_shape_weight("elfo") == 1.0
+		and hero.ear_shape_weight("puntiagudas") == 0.0, "el Espejo pone orejas de elfo")
+	game.cycle_appearance("orejas", -1)
+	check(hero.ear_shape_weight("puntiagudas") == 1.0 and hero.ear_shape_weight("elfo") == 0.0,
+		"las puntiagudas quitan las de elfo")
+	game.cycle_appearance("orejas", -1)
+	check(hero.ear_shape_weight("puntiagudas") == 0.0 and hero.ear_shape_weight("elfo") == 0.0,
+		"las orejas humanas quitan las demás")
 	game.cycle_appearance("color_piel", 4)
 	var skin: ShaderMaterial = hero.get("_skin_material")
 	check(hero.get_skin_color().is_equal_approx(game.appearance_color("color_piel")) and skin != null
@@ -373,6 +451,8 @@ func _run() -> void:
 	game.cycle_appearance("cejas", -1)
 	await go(GameData.PLAYER_SPAWN, 0.3)
 	check(not world.hud.is_style_open(), "el Espejo se cierra al salir")
+
+	await test_character_panel()
 
 	game.esencia += 40.0
 	await go(GameData.PADS["invocacion"]["pos"], 2.0)

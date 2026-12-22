@@ -93,7 +93,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   el círculo azul a la derecha de la salida: peinado (corto, ondulado, rapado, largo,
   melena, coleta, moño, afro, cresta o calvo), color del pelo, color de piel, cejas, ojos,
   color de ojos, nariz, boca, barba (de tres días, bigote, perilla, corta, completa, larga
-  o de mago) y orejas (humanas o de elfo). Las filas de los dos sitios son el mismo
+  o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
+  elfo). Las filas de los dos sitios son el mismo
   componente, `scripts/ui/appearance_editor.gd`. Los colores que se pueden elegir están en
   `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de `scripts/game_data.gd`.
 - **Partida guardada:** `user://save.json` (en Windows,

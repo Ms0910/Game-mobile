@@ -22,12 +22,15 @@ siguen todas las animaciones:
   pelo, un poco más oscuro.
 - **Nariz:** pequeña y en 3D, medio hundida en la piel. Usa el mismo material que el
   cuerpo, así que sale del mismo color de piel.
-- **Orejas:** las humanas son las del cuerpo. Las de elfo
-  ([`scripts/world/ears.gd`](../../scripts/world/ears.gd)) son una pieza que tapa la parte de
-  arriba de la oreja humana y la alarga hacia arriba, hacia atrás y un poco hacia fuera hasta
-  acabar en punta, con el hueco de la cara de fuera en sombra. También se construyen en el
-  juego, con la piel del cuerpo.
-- **Piel:** el cuerpo, las narices y las orejas de elfo usan
+- **Orejas:** las humanas son las del cuerpo. Las puntiagudas y las de elfo
+  ([`scripts/world/ears.gd`](../../scripts/world/ears.gd)) son formas de mezcla (blend
+  shapes) de la propia malla del cuerpo, calculadas en el juego al cargarla: estiran la parte
+  de arriba de la oreja humana hacia arriba, hacia atrás y hacia fuera y la estrechan hasta
+  acabar en punta. Las puntiagudas solo un poco (unos 4 cm); las de elfo mucho más (unos
+  15 cm) y abiertas hacia fuera, para que asomen por encima del pelo también de frente. Como
+  es la misma piel, no hay costura y conservan el color, la sombra de los pliegues y la
+  translucidez de la oreja.
+- **Piel:** el cuerpo (con las orejas) y las narices usan
   [`assets/shaders/piel.gdshader`](../../assets/shaders/piel.gdshader), que imita cómo la
   luz entra en la piel (el renderizador Compatibility no tiene dispersión de verdad):
   - **Borde de la sombra cálido:** la luz envuelve más en rojo que en verde y azul, así
@@ -67,7 +70,8 @@ siguen todas las animaciones:
 | `godot_cara.png` | La cara por defecto (ojos normales, cejas naturales, sonrisa) |
 | `godot_cara_*.png`, `godot_cejas_finas.png` | Otras combinaciones de ojos, cejas y boca |
 | `godot_cejas_perfil.png` | De perfil: las cejas (aquí las finas) salen de la frente |
-| `godot_orejas_elfo*.png` | Orejas de elfo de frente y de tres cuartos |
+| `godot_orejas_elfo*.png` | Orejas y cejas de elfo de frente, de tres cuartos y de lado |
+| `godot_orejas.png` | Humanas, puntiagudas y de elfo (con cejas de elfo), de frente, de tres cuartos, de lado y de espaldas |
 | `godot_piel.png` | Antes y después del shader de piel: de frente, y de espaldas a contraluz (la oreja de elfo se ilumina) |
 | `godot_pieles.png` | Varios colores de piel (trigueña, morena, oscura, muy oscura, verde élfico, lavanda) |
 | `godot_parpadeo.png`, `godot_juego.png` | A medio parpadeo y a la distancia de la cámara del juego |
@@ -80,10 +84,10 @@ siguen todas las animaciones:
 | `ojos` | `normales` (por defecto), `almendrados`, `grandes`, `caidos` |
 | `color_ojos` | cualquier `Color` |
 | `tamano_ojos` | 1.0 = normal (0,8–1,2 queda bien) |
-| `cejas` | `naturales` (por defecto), `rectas`, `arqueadas`, `gruesas`, `finas`, `ninguna` |
+| `cejas` | `naturales` (por defecto), `rectas`, `arqueadas`, `gruesas`, `finas`, `elfo` (largas, con arco suave y la cola en punta hacia la sien), `ninguna` |
 | `boca` | `sonrisa` (por defecto), `abierta` (con dientes), `neutra`, `sorpresa`, `picara` (media sonrisa) |
 | `nariz` | `boton` (por defecto), `respingona`, `ancha`, `ninguna` |
-| `orejas` | `humanas` (por defecto), `puntiagudas` (de elfo cortas), `elfo` (largas) |
+| `orejas` | `humanas` (por defecto), `puntiagudas` (un poco largas, punta suave), `elfo` (largas y afiladas, asoman por encima del pelo) |
 | `barba` | `ninguna` (por defecto), `sombra`, `bigote`, `perilla`, `corta`, `completa`, `larga`, `mago` (las genera [`art/pelo/crear_pelo.gd`](../pelo/README.md#barbas)) |
 | `rubor` | 0 a 1 |
 | `pecas` | 0 a 1 (0,6 por defecto) |
@@ -119,8 +123,9 @@ blender -b --factory-startup -P art/cara/crear_cara.py -- <carpeta>/personaje_mi
   de la curva y cola, grosor, cuánto sale de la piel y cuánto adelgaza la cola), y el
   nombre en `BROW_STYLES` de `hero_model.gd` para que salga en el Espejo. No hace falta
   Blender.
-- **Orejas nuevas:** una entrada más en `STYLES` de `ears.gd` (bordes de delante y de detrás,
-  punta, grosor y cuánto se curva el borde) y el nombre en `EAR_STYLES` de `hero_model.gd`.
+- **Orejas nuevas:** una entrada más en `STYLES` de `ears.gd` (cuánto y hacia dónde se
+  alarga la punta, desde qué altura se estira, cuánto se estrecha y dónde queda la punta) y
+  el nombre en `EAR_STYLES` de `hero_model.gd`. La forma se añade sola a la malla del cuerpo.
 - **Narices nuevas:** una entrada más en `NOSES` de `crear_cara.py` (radios, giro de la
   punta y cuánto se hunde). Vuelve a generar y añade el nombre a `NOSE_STYLES`.
 - **Posición de los rasgos:** `eye_spacing`, `eye_height` y `mouth_height` en el shader. Las
