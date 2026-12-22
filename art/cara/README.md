@@ -54,7 +54,7 @@ siguen todas las animaciones:
   Las proporciones se cambian en los huesos (`HeroPose`), así que valen para todos los clips:
   hombros más anchos corriendo el brazo entero hacia fuera (`SHOULDER_OUT`), piernas más
   largas (`LEGS`, con la cadera más alta para que el pie siga en el suelo) y la cabeza algo
-  menor respecto al cuerpo (`HEAD`, desde el cuello: si solo se encoge la cabeza, la piel de
+  menor respecto al cuerpo (`STRONG_HEAD`, desde el cuello: si solo se encoge la cabeza, la piel de
   la barbilla tapa la boca). Con `HeroModel.BUILD_SCALE`, mide un 7,5 % más
   (`BUILD_HEIGHT`; si se cambia algo de esto, hay que volver a medirlo). El tronco de la malla tiene muy pocos vértices, así que la
   definición (borde del pecho, abdominales, columna, omóplatos, bíceps, tríceps y gemelos)
@@ -77,8 +77,23 @@ siguen todas las animaciones:
     los huesos, y las guarda en el color de vértice de una copia de su malla (mismos
     vértices y en el mismo orden). En las narices y las orejas de elfo van fijas.
   - **Orejas translúcidas:** a contraluz se iluminan de rojo (también las de elfo).
-  - **Brillo bajo y suave**, mate en el cuerpo; **pelusilla**, un borde claro muy suave del
-    lado de la luz; y un **grano** fino que solo se ve de cerca.
+  - **Poros y surcos:** un relieve fino (`piel_relieve.png`) que inclina la luz y oscurece un
+    poco los huecos. La luz roja casi no lo ve, porque dentro de la piel se difumina: por eso
+    parece blanda. De lejos se funde solo.
+  - **Color que no es plano:** manchas suaves con más sangre y con más melanina
+    (`piel_manchas.png`). Además la piel clara refleja menos que la textura (`albedo_level`):
+    con las luces del juego se quemaba a blanco.
+  - **Pecas:** un rasgo del personaje (`pecas`: `ninguna`, `pocas`, `bastantes` o `muchas`, en
+    `HeroModel.FRECKLES`). Salen en las mejillas y la nariz; con muchas, también en la frente,
+    los hombros y los brazos. Cada peca de la textura tiene su altura: al subir la cantidad
+    baja el corte, salen más y las que ya estaban crecen (`freckle_amount`).
+  - **Brillo de dos capas**, una ancha y suave en todo el cuerpo y otra más nítida en la frente,
+    la nariz y la barbilla, que se rompe en los poros; y **pelusilla**, un borde claro muy
+    suave del lado de la luz.
+
+  Las dos texturas las genera [`crear_piel.gd`](crear_piel.gd) y se repiten sin costura. El
+  shader las proyecta por los tres ejes desde la posición de cada punto en la T-pose
+  (`CUSTOM0` y `CUSTOM1` de la malla), así que no dependen de las UV ni se mueven al animarse.
   - **Sombra de los pliegues:** más oscuro, y algo rojizo, bajo la barbilla, en el cuello,
     detrás y dentro de las orejas, entre los dedos, entre las piernas y en las axilas.
     [`crear_sombras_piel.gd`](crear_sombras_piel.gd) la calcula una vez fuera del juego:
@@ -90,17 +105,25 @@ siguen todas las animaciones:
     (`godot --headless --path . -s res://art/cara/crear_sombras_piel.gd`); si no coincide
     el número de vértices, el juego no la usa.
 
-  Los poros y arrugas se dejaron fuera a propósito: con estas proporciones chocan con el
-  estilo y no se verían a la distancia de la cámara.
+- **Narices:** [`scripts/world/noses.gd`](../../scripts/world/noses.gd) las construye en el
+  juego como un trozo de la piel de la cara levantado con la forma de la nariz (puente, punta,
+  aletas y orificios), igual que las cejas. En el borde vuelve a quedar a ras, así que no se ve
+  dónde empieza y los poros y las pecas siguen de la mejilla a la nariz. Las bolas
+  (`Nariz_*`) de `cara.glb` ya no se ven: solo se usa de ellas el color de la piel (su UV).
+- **Tamaño de los rasgos:** la cabeza es grande, así que los ojos, la boca y las cejas se dibujan
+  más grandes que sus medidas (`EYE_SCALE` y `MOUTH_SCALE` en `cara.gdshader`, `PLACE` en
+  `brows.gd`) y la cabeza de todos los cuerpos se encoge un 9 % (`HeroPose.HEAD`; la altura
+  total no cambia, la compensa `HeroModel.BUILD_SCALE`).
 - **Color de piel:** `set_skin_color` tiñe la textura del cuerpo (el `skin_tint` del shader
   de piel) para que su tono medio sea el pedido, y con ella la nariz y las orejas de elfo.
-  La lámina de la cara tiñe igual los labios, las sombras, el rubor y las pecas, para que
+  La lámina de la cara tiñe igual los labios, las sombras y el rubor, para que
   no queden pintados encima. La textura solo se puede oscurecer: el tono más claro es el
   suyo (`SKIN_TEXTURE_TONE`).
 
 | Archivo | Qué es |
 |---|---|
-| `crear_cara.py` | Genera la lámina y las narices (Blender 5.3) |
+| `crear_cara.py` | Genera la lámina (Blender 5.3) |
+| `crear_piel.gd` | Genera las texturas de poros y de manchas de la piel (Godot) |
 | `crear_sombras_piel.gd` | Calcula la sombra de los pliegues del cuerpo (Godot) |
 | `godot_cara.png` | La cara por defecto (ojos normales, cejas naturales, sonrisa) |
 | `godot_cara_*.png`, `godot_cejas_finas.png` | Otras combinaciones de ojos, cejas y boca |
@@ -109,8 +132,9 @@ siguen todas las animaciones:
 | `godot_orejas.png` | Humanas, puntiagudas y de elfo (con cejas de elfo), de frente, de tres cuartos, de lado y de espaldas |
 | `godot_piel.png` | Antes y después del shader de piel: de frente, y de espaldas a contraluz (la oreja de elfo se ilumina) |
 | `godot_pieles.png` | Varios colores de piel (trigueña, morena, oscura, muy oscura, verde élfico, lavanda) |
+| `../../assets/textures/piel/` | Las texturas de la piel (`piel_relieve.png`, `piel_manchas.png`) |
 | `godot_parpadeo.png`, `godot_juego.png` | A medio parpadeo y a la distancia de la cámara del juego |
-| `../../assets/models/cara/cara.glb` | Lámina («Cara», ~950 triángulos) y narices («Nariz_boton», «Nariz_respingona», «Nariz_ancha», 168 cada una) |
+| `../../assets/models/cara/cara.glb` | Lámina («Cara», ~950 triángulos) y narices («Nariz_*», que ya no se ven) |
 
 ## Estilos
 
@@ -125,7 +149,7 @@ siguen todas las animaciones:
 | `orejas` | `humanas` (por defecto), `puntiagudas` (un poco largas, punta suave), `elfo` (largas y afiladas, asoman por encima del pelo) |
 | `barba` | `ninguna` (por defecto), `sombra`, `bigote`, `perilla`, `corta`, `completa`, `larga`, `mago` (las genera [`art/pelo/crear_pelo.gd`](../pelo/README.md#barbas)) |
 | `rubor` | 0 a 1 |
-| `pecas` | 0 a 1 (0,6 por defecto) |
+| `pecas` | `ninguna` (por defecto), `pocas`, `bastantes`, `muchas` (también en los hombros) |
 
 ```gdscript
 hero.set_face({"ojos": "almendrados", "color_ojos": Color(0.2, 0.5, 0.3), "boca": "abierta"})
@@ -138,7 +162,7 @@ naturales, de clara a muy oscura, y tres de fantasía (verde élfico, azul y lav
 
 El personaje parpadea solo cada 2–5 s (`BLINK_TIME`, `BLINK_EVERY` en `hero_model.gd`).
 
-## Volver a generar la lámina y las narices
+## Volver a generar la lámina
 
 Descomprime `art/personaje_tpose/personaje_mixamo.zip` en cualquier carpeta y, desde la raíz
 del repositorio:
@@ -161,10 +185,11 @@ blender -b --factory-startup -P art/cara/crear_cara.py -- <carpeta>/personaje_mi
 - **Orejas nuevas:** una entrada más en `STYLES` de `ears.gd` (cuánto y hacia dónde se
   alarga la punta, desde qué altura se estira, cuánto se estrecha y dónde queda la punta) y
   el nombre en `EAR_STYLES` de `hero_model.gd`. La forma se añade sola a la malla del cuerpo.
-- **Narices nuevas:** una entrada más en `NOSES` de `crear_cara.py` (radios, giro de la
-  punta y cuánto se hunde). Vuelve a generar y añade el nombre a `NOSE_STYLES`.
-- **Posición de los rasgos:** `eye_spacing`, `eye_height` y `mouth_height` en el shader. Las
-  cejas tienen su posición en `STYLES`: si se mueven los ojos, hay que moverlas también.
+- **Narices nuevas:** una entrada más en `STYLES` de `noses.gd` (punta, aletas, puente y
+  orificios) y el nombre en `NOSE_STYLES` de `hero_model.gd`. No hace falta Blender.
+- **Posición de los rasgos:** `eye_spacing`, `eye_height` y `mouth_height` en el shader. Si
+  se mueven o agrandan los ojos, hay que cambiar también `PLACE` en `brows.gd`, que lleva las
+  cejas a su sitio.
 
 ## Arreglo de la luz del cuerpo
 

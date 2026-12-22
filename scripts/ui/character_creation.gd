@@ -20,12 +20,13 @@ const MARGIN := 24.0
 ## mira (sobre los pies; en la cara, sobre el centro de la lámina de la cara, para que
 ## entre el pelo).
 const FRAMES := {
-	"cara": {"size": 0.95, "width": 0.9, "height": 0.07},
+	"cara": {"size": HeroModel.FACE_VIEW.y, "width": HeroModel.FACE_VIEW.x / HeroModel.FACE_VIEW.y,
+		"height": HeroModel.FACE_VIEW_ABOVE},
 	"cuerpo": {"size": HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 1.12, "width": 0.55,
 		"height": HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 0.5},
 }
 ## Encuadre que se pone al abrir cada ventana (el del nombre no cambia el que haya).
-const WINDOW_FRAMES := {"cuerpo": "cuerpo", "pelo": "cara", "ojos": "cara", "cara": "cara"}
+const WINDOW_FRAMES := {"cuerpo": "cuerpo", "piel": "cara", "pelo": "cara", "ojos": "cara", "cara": "cara", "marcas": "cuerpo"}
 ## Parte de la zona libre que llena el encuadre.
 const FRAME_FILL := 0.88
 ## Dirección de la cámara desde el personaje: delante (el modelo mira a -Z) y algo arriba.

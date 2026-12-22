@@ -6,8 +6,8 @@ extends SkeletonModifier3D
 ##   muslos; se separan un poco (ARM_OUT) y se doblan algo los codos (ELBOW_BEND). Al
 ##   andar se separan menos (MOVING_ARMS), lo justo para no rozar la barriga. Con el cuerpo
 ##   grande, algo más (STRONG_ARM_OUT).
-## - Proporciones del cuerpo grande (strong, _proportions): hombros más anchos, piernas más
-##   largas y la cabeza algo menor respecto al cuerpo.
+## - Proporciones (_proportions): la cabeza algo menor que la de la malla; y con el cuerpo grande
+##   (strong), menor aún, hombros más anchos y piernas más largas.
 ## - Respiración (solo quieto): el pecho se ensancha y se echa un poco atrás, los
 ##   hombros suben y el cuello lo compensa para que la cabeza no cabecee.
 ## - Manos (solo quieto): palma hacia el muslo, muñeca algo doblada y dedos un poco curvados que se mueven con la
@@ -32,11 +32,15 @@ const STRONG_ARM_OUT := 2.0
 ## - SHOULDER_OUT: cuánto se corren los brazos hacia fuera, en partes del largo del brazo
 ##   (de hombro a codo). Son hombros más anchos sin engordar el brazo.
 ## - LEGS: cuánto se alargan las piernas; la cadera sube lo mismo y los pies siguen en el suelo.
-## - HEAD: tamaño de la cabeza respecto al resto (el modelo entero ya crece, HeroModel.BUILD_SCALE).
-## Si se cambian LEGS o HEAD, hay que volver a medir HeroModel.BUILD_HEIGHT.
+## - STRONG_HEAD: tamaño de la cabeza respecto a la del cuerpo normal (el modelo entero ya crece,
+##   HeroModel.BUILD_SCALE).
+## Si se cambian LEGS, HEAD o STRONG_HEAD, hay que volver a medir HeroModel.BUILD_SCALE y
+## BUILD_HEIGHT.
 const SHOULDER_OUT := 0.20
 const LEGS := 1.06
-const HEAD := 0.94
+const STRONG_HEAD := 0.95
+## Tamaño de la cabeza respecto a la de la malla, en todos los cuerpos.
+const HEAD := 0.91
 const ELBOW_BEND := 6.0
 ## Parte de la separación de los brazos que se queda al andar o correr.
 const MOVING_ARMS := 0.5
@@ -63,11 +67,18 @@ var idle := 1.0
 var forearm_twist := FOREARM_TWIST
 ## 1 con el cuerpo grande, 0 con el normal (lo pone HeroModel.set_build).
 var strong := 0.0
+## Tamaño de la cabeza (el adulto lleva la suya tal cual: 1).
+var head_size := HEAD
+## Lo que se separan los brazos, en grados, y lo que se abre de más el derecho (con el adulto, menos).
+var arm_out := ARM_OUT
+var right_extra := RIGHT_ARM_EXTRA
 ## Parte de SHOULDER_OUT que se usa (la complexión femenina, menos; lo pone HeroModel).
 var shoulders := 1.0
 
 var _time := 0.0
 var _bones := {}
+## Cadenas de dedos que hay: el rig de Mixamo solo tiene una; el adulto, las cuatro.
+var _fingers: Array[String] = []
 ## Altura del suelo en el esqueleto (la de la punta de los pies en reposo).
 var _floor_y := 0.0
 
@@ -80,10 +91,14 @@ func _ready() -> void:
 			"LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "Hips", "LeftUpLeg", "RightUpLeg",
 			"LeftFoot", "RightFoot", "LeftToe_End", "RightToe_End"]:
 		_bones[key] = _find(skeleton, key)
-	for side in ["Left", "Right"]:
-		for i in [1, 2, 3]:
-			var key := "%sHandIndex%d" % [side, i]
-			_bones[key] = _find(skeleton, key)
+	for finger: String in ["Index", "Middle", "Ring", "Pinky"]:
+		if _find(skeleton, "LeftHand%s1" % finger) == -1:
+			continue
+		_fingers.append(finger)
+		for side in ["Left", "Right"]:
+			for i in [1, 2, 3]:
+				var key := "%sHand%s%d" % [side, finger, i]
+				_bones[key] = _find(skeleton, key)
 	for key in ["LeftToe_End", "LeftFoot"]:
 		if _bones[key] != -1:
 			_floor_y = skeleton.get_bone_global_rest(_bones[key]).origin.y
@@ -100,8 +115,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if skeleton == null or _bones.is_empty():
 		return
 	_time += delta
-	if strong > 0.0:
-		_proportions(skeleton)
+	_proportions(skeleton)
 	var wave := sin(_time * TAU * BREATH_RATE)
 	var breath := wave * idle
 	# 0 al acabar de espirar, 1 con el pecho lleno.
@@ -126,7 +140,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		# Hombros: suben al respirar (giro alrededor de delante, hacia arriba).
 		_turn(skeleton, name + "Shoulder", Vector3.BACK, deg_to_rad(BREATH_SHOULDERS) * breath * s[1])
 		# Brazo: se aparta del cuerpo hacia su lado.
-		var spread := ARM_OUT + (RIGHT_ARM_EXTRA if name == "Right" else 0.0) + STRONG_ARM_OUT * strong
+		var spread := arm_out + (right_extra if name == "Right" else 0.0) + STRONG_ARM_OUT * strong
 		_swing(skeleton, name + "Arm", name + "ForeArm", out, deg_to_rad(spread) * arms)
 		_swing(skeleton, name + "Arm", name + "ForeArm", Vector3.FORWARD, deg_to_rad(ARM_BACK) * idle)
 		# Antebrazo: la palma hacia el muslo.
@@ -137,16 +151,24 @@ func _process_modification_with_delta(delta: float) -> void:
 		var relax := idle
 		_swing(skeleton, name + "Hand", name + "HandIndex1", Vector3.BACK + out * 0.25,
 				deg_to_rad(WRIST_BEND + FINGER_BREATH * inhale) * relax)
-		for i in [1, 2, 3]:
-			var bone := "%sHandIndex%d" % [name, i]
-			var child := "%sHandIndex%d" % [name, i + 1]
-			_swing(skeleton, bone, child, Vector3.BACK - out * 0.3,
-					deg_to_rad(FINGER_BEND + FINGER_BREATH * inhale) * relax)
+		for finger in _fingers:
+			for i in [1, 2, 3]:
+				var bone := "%sHand%s%d" % [name, finger, i]
+				var child := "%sHand%s%d" % [name, finger, i + 1]
+				_swing(skeleton, bone, child, Vector3.BACK - out * 0.3,
+						deg_to_rad(FINGER_BEND + FINGER_BREATH * inhale) * relax)
 
 
-## Proporciones del cuerpo grande: hombros más anchos, piernas más largas y la cabeza algo
-## menor. Va antes que los giros.
+## Proporciones: la cabeza algo menor y, con el cuerpo grande, hombros más anchos y piernas más
+## largas. Va antes que los giros.
 func _proportions(skeleton: Skeleton3D) -> void:
+	# Cabeza: se encoge desde el cuello. La barbilla y la mandíbula siguen en parte al cuello, y
+	# si solo se encogiera la cabeza la piel taparía la boca, que va en la lámina de la cara.
+	var neck: int = _bones["Neck"]
+	if neck != -1:
+		skeleton.set_bone_pose_scale(neck, skeleton.get_bone_pose_scale(neck) * head_size * lerpf(1.0, STRONG_HEAD, strong))
+	if strong <= 0.0:
+		return
 	# Piernas: crecen desde la cadera, que sube lo que crece su parte por encima del suelo
 	# (así el pie que pisa sigue pisando, con la pierna recta o doblada).
 	var legs := lerpf(1.0, LEGS, strong)
@@ -159,11 +181,6 @@ func _proportions(skeleton: Skeleton3D) -> void:
 		_move(skeleton, hips, Vector3.UP * lift)
 		for leg in [left, right]:
 			skeleton.set_bone_pose_scale(leg, skeleton.get_bone_pose_scale(leg) * legs)
-	# Cabeza: se encoge desde el cuello. La barbilla y la mandíbula siguen en parte al cuello, y
-	# si solo se encogiera la cabeza la piel taparía la boca, que va en la lámina de la cara.
-	var neck: int = _bones["Neck"]
-	if neck != -1:
-		skeleton.set_bone_pose_scale(neck, skeleton.get_bone_pose_scale(neck) * lerpf(1.0, HEAD, strong))
 	# Hombros: el brazo entero se corre hacia fuera, en la dirección de un hombro al otro.
 	var arm_left: int = _bones["LeftArm"]
 	var arm_right: int = _bones["RightArm"]

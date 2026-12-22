@@ -399,13 +399,168 @@ func _run() -> void:
 	await go(GameData.MIRROR_POS, 0.4)
 	check(world.hud.is_style_open(), "el Espejo se abre al entrar en su círculo")
 	var style_editor: AppearanceEditor = world.hud.get("_style_editor")
-	check(style_editor.window_ids() == ["cuerpo", "pelo", "ojos", "cara"], "el Espejo está dividido en ventanas")
+	check(style_editor.window_ids() == ["cuerpo", "piel", "pelo", "ojos", "cara"] + (["marcas"] if HeroModel.ADULT else []),
+		"el Espejo está dividido en ventanas")
 	await test_mirror_camera(style_editor)
 	var hero = world.player.model()
 	var hair_before: String = hero.get_hair()
 	game.cycle_appearance("pelo", 1)
 	check(hero.get_hair() != hair_before and hero.get_hair() == game.appearance["pelo"],
 		"el Espejo cambia el peinado del personaje (%s)" % hero.get_hair())
+	if HeroModel.ADULT:
+		await test_adult_look(hero, style_editor)
+	else:
+		await test_old_look(hero, style_editor)
+	await go(GameData.PLAYER_SPAWN, 0.3)
+	check(not world.hud.is_style_open(), "el Espejo se cierra al salir")
+
+	await test_character_panel()
+
+	game.esencia += 40.0
+	await go(GameData.PADS["invocacion"]["pos"], 2.0)
+	check(game.golem_count() == 1, "se invoca un gólem")
+	check(world.golems.size() == 1, "el gólem aparece en el mundo")
+
+	var pile_before: float = game.altar_pile + game.esencia
+	await go(GameData.PLAYER_SPAWN + Vector3(-3, 0, 4), 25.0)
+	check(game.altar_pile + game.esencia > pile_before, "el gólem cosecha y entrega solo")
+
+	game.esencia += 150.0
+	await go(GameData.PADS["purificar"]["pos"], 2.0)
+	check(game.pads_done["purificar"] == 1, "se purifica el bosquecillo")
+	await wait(1.5)
+	check(world.get("_fog_root") == null and world.get("_fog_wall") == null, "desaparecen la niebla y el muro")
+	game.carried.clear()
+	await go(GameData.PATCHES["bosquecillo"]["center"], 2.0)
+	check(game.carried.has(1), "se cosechan hongos de rocío en el bosquecillo")
+
+	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+## Aspecto del protagonista adulto (AdultModel), cambiado desde el Espejo.
+func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
+	game.character.set_trait("cuerpo", "masculino")
+	hero.apply_profile(game.character)
+	# Cada complexión tiene sus peinados; el calvo no lleva malla.
+	var hair_ok := true
+	for body in HeroModel.HAIRS_BY_BODY:
+		hero.set_body(body)
+		for hair_name in HeroModel.HAIRS_BY_BODY[body]:
+			hair_ok = hero.set_hair(hair_name) and hair_ok
+			hair_ok = hair_ok and hero.get_hair() == hair_name and (hero.get("_hair") != null) == (hair_name != "calvo")
+	check(hair_ok, "se pueden poner todos los peinados (%d)" % HeroModel.hair_names().size())
+	hero.set_hair("coleta")
+	var tail := (hero.get("_hair") as Node3D).get_child(0) as MeshInstance3D
+	var bands := range(tail.mesh.get_surface_count()).filter(
+		func(i): return (tail.mesh as ArrayMesh).surface_get_name(i).begins_with("Goma"))
+	check(bands.size() == 1 and tail.get_surface_override_material(bands[0]) == null
+		and tail.mesh.surface_get_material(bands[0]) != null, "la goma de la coleta conserva su color")
+	hero.apply_profile(game.character)
+	check(hero.get_body() == "masculino" and hero.get_hair() == game.appearance["pelo"], "el perfil devuelve su aspecto")
+	# Barba: se mueve con la piel (los mismos huesos) y sigue a la boca.
+	game.appearance["barba"] = "ninguna"
+	game.cycle_appearance("barba", 5)
+	var beard: MeshInstance3D = hero.get("_beard_mesh")
+	check(hero.get_face()["barba"] == "completa" and beard != null and beard.skin != null and beard.mesh != null,
+		"el Espejo pone una barba que sigue a la piel")
+	hero.set_face({"boca": "abierta"})
+	var open_mouth := beard.find_blend_shape_by_name("boca_abierta")
+	check(open_mouth != -1 and beard.get_blend_shape_value(open_mouth) == 1.0, "la barba se abre con la boca")
+	hero.set_face({"boca": game.appearance["boca"]})
+	var all_beards := true
+	for beard_name in HeroModel.BEARD_STYLES:
+		all_beards = hero.set_face({"barba": beard_name}) and all_beards
+	check(all_beards, "se pueden poner todas las barbas")
+	game.appearance["barba"] = "mago"
+	game.cycle_appearance("barba", 1)
+	check(hero.get_face()["barba"] == "ninguna" and hero.get("_beard_mesh") == null, "sin barba no queda ninguna")
+	# Ojos, nariz, boca y orejas: una forma de la malla por estilo (menos la cara tal cual).
+	for spec in [["ojos", HeroModel.EYE_STYLES, "normales"], ["nariz", HeroModel.NOSE_STYLES, "recta"],
+			["boca", HeroModel.MOUTH_STYLES, "neutra"], ["orejas", HeroModel.EAR_STYLES, "humanas"]]:
+		var shapes_ok := true
+		for style in spec[1]:
+			shapes_ok = hero.set_face({spec[0]: style}) and shapes_ok
+			for other in spec[1]:
+				var wanted := 1.0 if other == style and other != spec[2] else 0.0
+				shapes_ok = shapes_ok and hero.face_shape_weight(spec[0], other) == wanted
+		check(shapes_ok, "se pueden poner todos los estilos de %s, de uno en uno" % spec[0])
+		game.cycle_appearance(spec[0], 1)
+		check(hero.get_face()[spec[0]] == game.appearance[spec[0]], "el Espejo cambia %s" % spec[0])
+		game.cycle_appearance(spec[0], -1)
+	# El material se vuelve a pedir cada vez: cambia al cambiar de cuerpo.
+	var skin := func(param: String) -> Variant: return (hero.get("_skin_material") as ShaderMaterial).get_shader_parameter(param)
+	var brows_ok := true
+	for style in HeroModel.BROW_STYLES:
+		brows_ok = hero.set_face({"cejas": style}) and brows_ok
+		brows_ok = brows_ok and (skin.call("brow_thick") > 0.0) == (style != "ninguna")
+	check(brows_ok, "se pueden poner todas las cejas")
+	hero.set_face({"cejas": game.appearance["cejas"]})
+	game.appearance["pecas"] = "ninguna"
+	game.cycle_appearance("pecas", 1)
+	check(skin.call("freckles") == HeroModel.FRECKLES["pocas"], "el Espejo pone pecas")
+	game.cycle_appearance("pecas", -1)
+	check(skin.call("freckles") == 0.0, "y las quita")
+	# Marca del micelio y cicatriz.
+	game.appearance["marca"] = "leve"
+	game.cycle_appearance("marca", 1)
+	check(skin.call("mark_amount") == 1.0, "el Espejo extiende la marca del micelio")
+	game.cycle_appearance("color_marca", 1)
+	check((skin.call("mark_color") as Color).is_equal_approx(game.appearance_color("color_marca")), "y le cambia el color")
+	game.cycle_appearance("color_marca", -1)
+	game.cycle_appearance("marca", 1)
+	check(skin.call("mark_amount") == 0.0, "y la quita")
+	game.cycle_appearance("cicatriz", 1)
+	check(skin.call("scar") == 1.0, "el Espejo pone la cicatriz")
+	game.cycle_appearance("cicatriz", -1)
+	var before: Color = skin.call("skin_color")
+	game.cycle_appearance("color_piel", 4)
+	check(hero.get_skin_color().is_equal_approx(game.appearance_color("color_piel"))
+		and (skin.call("skin_color") as Color).r < before.r,
+		"el Espejo cambia el color de la piel (%s)" % game.appearance_label("color_piel"))
+	# Cuerpos: cada uno es una escena, y conserva lo que llevaba puesto.
+	game.appearance["orejas"] = "humanas"
+	game.cycle_appearance("orejas", 2)
+	game.cycle_appearance("cuerpo", 1)
+	check(hero.get_body() == "femenino" and hero.get_hair() == game.appearance["pelo"] and hero.get("_hair") != null,
+		"el Espejo pone el cuerpo femenino con un peinado suyo")
+	check(hero.ear_shape_weight("elfo") == 1.0 and hero.get_skin_color().is_equal_approx(game.appearance_color("color_piel")),
+		"y conserva las orejas y el color de piel")
+	game.cycle_appearance("orejas", -2)
+	game.cycle_appearance("color_piel", -4)
+	var beard_row: Control = style_editor.get("_rows")["barba"][2]
+	check(not beard_row.visible and hero.get("_beard_mesh") == null, "con el cuerpo femenino no hay barba ni su fila")
+	await wait(0.5)
+	check((hero.get("_body") as Node3D).get_child_count() == 1, "al cambiar de cuerpo no queda el anterior")
+	# El hueso del pie está en el tobillo; el de los dedos, casi en la suela.
+	var feet := feet_height(hero.get("_skeleton"))
+	check(feet > -0.02 and feet < 0.08, "el cuerpo femenino pisa el suelo (%.3f m)" % feet)
+	game.appearance["constitucion"] = "normal"
+	game.cycle_appearance("cuerpo", 1)
+	await wait(0.5)
+	var face_height: float = hero.face_center().y - hero.global_position.y
+	var stack: float = world.player.carry_stack.position.y
+	game.cycle_appearance("constitucion", 1)
+	await wait(0.5)
+	var taller: float = (hero.face_center().y - hero.global_position.y) / face_height
+	check(hero.get_build() == "grande" and hero.get_body() == "masculino", "el Espejo pone la constitución grande")
+	check(taller > 1.05 and taller < 1.13, "el cuerpo grande es más alto (la cara, ×%.3f)" % taller)
+	check(world.player.carry_stack.position.y > stack, "y la pila de esporas va más arriba")
+	game.cycle_appearance("constitucion", 1)
+	check(hero.get_build() == "normal", "el Espejo vuelve a la constitución normal")
+	await wait(0.5)
+	var pose: HeroPose = hero.get("_pose")
+	check(pose != null and pose.get_parent() == hero.get("_skeleton") and pose.idle > 0.9,
+		"quieto en el Espejo respira y relaja los brazos (%s)" % (pose.idle if pose else -1.0))
+	# Siempre vestido.
+	for part in ["Tunica", "Pantalon", "Botas", "Cinturon"]:
+		check((hero.get("_skeleton") as Skeleton3D).get_node(part).visible, "lleva puesto: %s" % part)
+	var saved: Dictionary = game.to_save_dict()
+	check(saved["character"]["appearance"]["marca"] == game.appearance["marca"], "el aspecto se guarda en la partida")
+
+
+## Aspecto del modelo anterior (HeroModel.CURRENT = "mixamo"), cambiado desde el Espejo.
+func test_old_look(hero: HeroModel, style_editor: AppearanceEditor) -> void:
 	# Todos los peinados se pueden poner; el calvo no lleva malla de pelo.
 	var hair_ok := true
 	for hair_name in HeroModel.hair_names():
@@ -454,6 +609,26 @@ func _run() -> void:
 	game.cycle_appearance("boca", -1)
 	game.cycle_appearance("nariz", 1)
 	check(hero.get_face()["nariz"] == game.appearance["nariz"], "el Espejo cambia la nariz")
+	# Las narices salen de la piel de la cara, sin agujeros: ningún punto se queda en el centro
+	# de la cabeza.
+	var nose: MeshInstance3D = hero.get("_nose_node")
+	var noses_ok := true
+	for nose_name in HeroModel.NOSE_STYLES:
+		noses_ok = hero.set_face({"nariz": nose_name}) and noses_ok
+		noses_ok = noses_ok and nose.visible == (nose_name != "ninguna")
+		if nose.visible:
+			var nose_box := nose.mesh.get_aabb()
+			noses_ok = noses_ok and nose_box.position.z > 0.12 and nose_box.size.z < 0.09
+	check(noses_ok, "se pueden poner todas las narices")
+	hero.set_face({"nariz": game.appearance["nariz"]})
+	# Pecas: en la piel del cuerpo y en la de la nariz a la vez.
+	game.appearance["pecas"] = "ninguna"
+	game.cycle_appearance("pecas", 1)
+	var freckled := [hero.get("_skin_material"), hero.get("_nose_material")]
+	check(freckled.all(func(m): return m.get_shader_parameter("freckles") == HeroModel.FRECKLES["pocas"]),
+		"el Espejo pone pecas")
+	game.cycle_appearance("pecas", -1)
+	check(freckled.all(func(m): return m.get_shader_parameter("freckles") == 0.0), "y las quita")
 	game.appearance["orejas"] = "humanas"
 	game.cycle_appearance("orejas", 2)
 	check(hero.get_face()["orejas"] == "elfo" and hero.ear_shape_weight("elfo") == 1.0
@@ -534,28 +709,3 @@ func _run() -> void:
 	game.cycle_appearance("color_piel", -4)
 	game.cycle_appearance("nariz", -1)
 	game.cycle_appearance("cejas", -1)
-	await go(GameData.PLAYER_SPAWN, 0.3)
-	check(not world.hud.is_style_open(), "el Espejo se cierra al salir")
-
-	await test_character_panel()
-
-	game.esencia += 40.0
-	await go(GameData.PADS["invocacion"]["pos"], 2.0)
-	check(game.golem_count() == 1, "se invoca un gólem")
-	check(world.golems.size() == 1, "el gólem aparece en el mundo")
-
-	var pile_before: float = game.altar_pile + game.esencia
-	await go(GameData.PLAYER_SPAWN + Vector3(-3, 0, 4), 25.0)
-	check(game.altar_pile + game.esencia > pile_before, "el gólem cosecha y entrega solo")
-
-	game.esencia += 150.0
-	await go(GameData.PADS["purificar"]["pos"], 2.0)
-	check(game.pads_done["purificar"] == 1, "se purifica el bosquecillo")
-	await wait(1.5)
-	check(world.get("_fog_root") == null and world.get("_fog_wall") == null, "desaparecen la niebla y el muro")
-	game.carried.clear()
-	await go(GameData.PATCHES["bosquecillo"]["center"], 2.0)
-	check(game.carried.has(1), "se cosechan hongos de rocío en el bosquecillo")
-
-	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
-	quit(1 if _failures > 0 else 0)

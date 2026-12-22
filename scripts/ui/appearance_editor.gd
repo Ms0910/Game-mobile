@@ -1,7 +1,7 @@
 class_name AppearanceEditor
 extends VBoxContainer
-## Editor del aspecto de un CharacterProfile, dividido en ventanas (Cuerpo, Pelo, Ojos,
-## Cara): arriba los botones para cambiar de ventana y debajo solo las filas «◀ valor ▶» de
+## Editor del aspecto de un CharacterProfile, dividido en ventanas (Cuerpo, Piel, Pelo,
+## Ojos, Cara, Marcas): arriba los botones para cambiar de ventana y debajo solo las filas «◀ valor ▶» de
 ## la que está abierta. Lo usan la pantalla de creación (sobre un borrador) y el Espejo (sobre
 ## Game.character). Solo edita el perfil y avisa con `changed`; quien lo usa decide qué
 ## hacer (redibujar el modelo, guardar…).
@@ -12,11 +12,12 @@ signal window_opened(id: String)
 
 ## Ventanas y sus filas: [id, título, [[rasgo, nombre de la fila], …]].
 const WINDOWS := [
-	["cuerpo", "Cuerpo", [["cuerpo", "Complexión"], ["constitucion", "Constitución"],
-		["color_piel", "Color de piel"]]],
+	["cuerpo", "Cuerpo", [["cuerpo", "Complexión"], ["constitucion", "Constitución"]]],
+	["piel", "Piel", [["color_piel", "Color"], ["pecas", "Pecas"]]],
 	["pelo", "Pelo", [["pelo", "Peinado"], ["color_pelo", "Color"], ["barba", "Barba"]]],
 	["ojos", "Ojos", [["ojos", "Forma"], ["color_ojos", "Color"], ["cejas", "Cejas"]]],
 	["cara", "Cara", [["nariz", "Nariz"], ["boca", "Boca"], ["orejas", "Orejas"]]],
+	["marcas", "Marcas", [["marca", "Micelio"], ["color_marca", "Color"], ["cicatriz", "Cicatriz"]]],
 ]
 const ROW_GAP := 8
 const TAB_HEIGHT := 60.0
@@ -54,6 +55,9 @@ func _init(focusable := false) -> void:
 	add_child(_page_area)
 	var most_rows := 0
 	for window in WINDOWS:
+		# Una ventana sin nada que elegir (las marcas, con el modelo anterior) no se enseña.
+		if window[2].all(func(row_def): return CharacterProfile.options(row_def[0]).size() < 2):
+			continue
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", ROW_GAP)
 		for row_def in window[2]:
@@ -74,8 +78,9 @@ func add_window(id: String, title: String, page: Control, index := -1) -> void:
 	tab.button_group = _tab_group
 	tab.focus_mode = Control.FOCUS_ALL if _focusable else Control.FOCUS_NONE
 	tab.custom_minimum_size = Vector2(0, TAB_HEIGHT)
-	# Todos igual de anchos, sea cual sea su texto.
+	# Se reparten el ancho según su texto, para que quepan todos los nombres.
 	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab.size_flags_stretch_ratio = title.length() + 2.0
 	tab.clip_text = true
 	UITheme.style_tab_button(tab)
 	tab.pressed.connect(func(): open_window(id))

@@ -300,6 +300,28 @@ func test_save_roundtrip() -> void:
 		build_profile.randomize_appearance(hair_rng)
 		builds[build_profile.appearance["constitucion"]] = true
 	check(builds.size() == 2, "al azar sale cualquier constitución")
+	check_eq(CharacterProfile.default_appearance()["pecas"], "ninguna", "se empieza sin pecas")
+	check_eq(CharacterProfile.options("pecas"), ["ninguna", "pocas", "bastantes", "muchas"], "se elige cuántas pecas")
+	var freckled := CharacterProfile.new()
+	freckled.cycle("pecas", -1)
+	check_eq(freckled.label("pecas"), "Muchas", "las pecas se enseñan por su nombre")
+	check_eq(CharacterProfile.from_dict(JSON.parse_string(JSON.stringify(freckled.to_dict()))).appearance["pecas"], "muchas",
+		"se cargan las pecas")
+	# Una partida de antes de los adultos: lo que ya no existe o no estaba queda en lo de por defecto.
+	var from_before := CharacterProfile.from_dict({"name": "Brumo", "created_at": 1, "appearance": {
+		"cuerpo": "femenino", "pelo": "trenza", "nariz": "inventada", "boca": "sonrisa"}})
+	check(from_before.is_created() and from_before.appearance["pelo"] == "trenza" and from_before.appearance["boca"] == "sonrisa",
+		"una partida anterior conserva su aspecto")
+	check_eq(from_before.appearance["nariz"], HeroModel.DEFAULT_FACE["nariz"], "una nariz que no existe pasa a la de por defecto")
+	check_eq(from_before.appearance["marca"], HeroModel.DEFAULT_FACE["marca"], "y estrena la marca de por defecto")
+	if HeroModel.ADULT:
+		check(not "ninguna" in CharacterProfile.options("nariz"), "los adultos siempre tienen nariz")
+		var marked := CharacterProfile.new()
+		check(marked.set_trait("marca", "extendida") and marked.set_trait("cicatriz", "ceja"), "se eligen marca y cicatriz")
+		marked.cycle("color_marca", 1)
+		check_eq(marked.label("color_marca"), "Ámbar", "el color de la marca se enseña por su nombre")
+		check_eq(CharacterProfile.from_dict(JSON.parse_string(JSON.stringify(marked.to_dict()))).appearance, marked.appearance,
+			"se cargan la marca, su color y la cicatriz")
 	check_eq(CharacterProfile.default_appearance()["barba"], "ninguna", "se empieza sin barba")
 	g.character.set_trait("cuerpo", "masculino")
 	g.cycle_appearance("barba", 1)

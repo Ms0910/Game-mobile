@@ -1,6 +1,6 @@
-// Ojos, boca, pecas y rubor del protagonista, dibujados sobre la lámina de la cara
+// Ojos, boca y rubor del protagonista, dibujados sobre la lámina de la cara
 // (assets/models/cara/cara.glb, generada por art/cara/crear_cara.py). Las cejas son
-// mallas 3D aparte (scripts/world/brows.gd).
+// mallas 3D aparte (scripts/world/brows.gd) y las pecas van en la piel (piel.gdshader).
 //
 // No usa texturas: cada rasgo es una forma con bordes suavizados, así que se ve nítido a
 // cualquier tamaño y personalizarlo es cambiar parámetros (HeroModel.set_face).
@@ -25,37 +25,33 @@ const vec3 LIP_LINE = vec3(0.42, 0.18, 0.16);
 const vec3 MOUTH_IN = vec3(0.26, 0.08, 0.08);
 const vec3 TEETH = vec3(0.92, 0.89, 0.85);
 const vec3 TONGUE = vec3(0.72, 0.32, 0.32);
-const vec3 FRECKLE = vec3(0.70, 0.38, 0.24);
 // Nariz (punto de la cara donde está, en las mismas medidas).
 const vec2 NOSE = vec2(0.0, -0.018);
-// Pecas de un lado (el otro es su reflejo): posición y radio.
-const vec3 FRECKLES[9] = {
-	vec3(0.060, -0.016, 0.0019), vec3(0.072, -0.008, 0.0016), vec3(0.083, -0.019, 0.0021),
-	vec3(0.095, -0.010, 0.0015), vec3(0.068, -0.027, 0.0015), vec3(0.090, -0.030, 0.0017),
-	vec3(0.106, -0.021, 0.0014), vec3(0.016, -0.004, 0.0013), vec3(0.026, -0.012, 0.0015)
-};
+// Tamaño de los ojos y de la boca respecto a las medidas de eye_shape() y mouth(). Si cambia el
+// de los ojos o su posición, hay que cambiar también Brows.PLACE.
+const float EYE_SCALE = 1.28;
+const float MOUTH_SCALE = 1.55;
 
 // 0 normales, 1 almendrados, 2 grandes, 3 caidos.
 uniform int eye_style = 0;
 uniform vec3 eye_color : source_color = vec3(0.40, 0.22, 0.10);
 uniform float eye_size = 1.0;
 // Distancia del centro de cada ojo al centro de la cara, y altura de los ojos.
-uniform float eye_spacing = 0.072;
-uniform float eye_height = 0.028;
+uniform float eye_spacing = 0.077;
+uniform float eye_height = 0.030;
 // 0 abiertos, 1 cerrados (parpadeo).
 uniform float blink : hint_range(0.0, 1.0) = 0.0;
 // 0 sonrisa, 1 abierta, 2 neutra, 3 sorpresa, 4 picara.
 uniform int mouth_style = 0;
-uniform float mouth_height = -0.070;
+uniform float mouth_height = -0.072;
 uniform float mouth_size = 1.0;
 uniform float blush : hint_range(0.0, 1.0) = 0.5;
 uniform vec3 blush_color : source_color = vec3(1.0, 0.50, 0.46);
-uniform float freckles : hint_range(0.0, 1.0) = 0.6;
 // Cara femenina (HeroModel.set_body): pestañas más marcadas y con cola, y labios algo más
 // llenos y rosados.
 uniform float feminine : hint_range(0.0, 1.0) = 0.0;
-// Tinte del color de piel (HeroModel.set_skin_color): los labios, las sombras, el rubor y
-// las pecas lo siguen para que no queden pintados encima de una piel más oscura.
+// Tinte del color de piel (HeroModel.set_skin_color): los labios, las sombras y el rubor
+// lo siguen para que no queden pintados encima de una piel más oscura.
 uniform vec3 skin_tint : source_color = vec3(1.0);
 
 // --- Utilidades -------------------------------------------------------------------------
@@ -129,8 +125,8 @@ float lid_low(float t, float hl, float tilt) {
 
 // side: -1 ojo de la izquierda (mirando de frente), +1 el de la derecha.
 vec4 eye(vec4 dst, vec2 q, float side, float aa, inout float glow) {
-	q /= eye_size;
-	aa /= eye_size;
+	q /= eye_size * EYE_SCALE;
+	aa /= eye_size * EYE_SCALE;
 	float rx, hu, hl, tilt;
 	eye_shape(rx, hu, hl, tilt);
 	// x hacia fuera de la cara.
@@ -283,8 +279,8 @@ vec4 lips(vec4 dst, vec2 q, float aa, float w, float lift_l, float lift_r, float
 }
 
 vec4 mouth(vec4 dst, vec2 q, float aa) {
-	q /= mouth_size;
-	aa /= mouth_size;
+	q /= mouth_size * MOUTH_SCALE;
+	aa /= mouth_size * MOUTH_SCALE;
 	if (mouth_style == 0) {
 		return lips(dst, q, aa, 0.021, 0.0030, 0.0030, 0.0, 0.0042, 0.0058, false);
 	} else if (mouth_style == 1) {
@@ -297,6 +293,15 @@ vec4 mouth(vec4 dst, vec2 q, float aa) {
 	return lips(dst, q, aa, 0.018, 0.0005, 0.0040, 0.0, 0.0040, 0.0055, false);
 }
 
+void vertex() {
+	// La lámina trae algún triángulo muy fino con la normal torcida, que se veía como una raya oscura
+	// en el ojo: esas se cambian por la de una cabeza redonda.
+	vec3 round_normal = normalize(VERTEX - vec3(0.0, 0.60, -0.10));
+	if (dot(NORMAL, round_normal) < 0.80) {
+		NORMAL = round_normal;
+	}
+}
+
 void fragment() {
 	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * UV_SIZE;
 	float aa = max(length(fwidth(p)), 1e-6);
@@ -304,7 +309,7 @@ void fragment() {
 	float glow = 0.0;
 
 	// Sombra suave bajo la nariz.
-	float ns = sd_ellipse(p - NOSE - vec2(0.0, -0.016), vec2(0.013, 0.0045));
+	float ns = sd_ellipse(p - NOSE - vec2(0.0, -0.020), vec2(0.016, 0.0045));
 	col = over(col, (SKIN_SHADOW * skin_tint), (1.0 - smoothstep(-0.004, 0.004, ns)) * 0.20);
 
 	for (int i = 0; i < 2; i++) {
@@ -312,11 +317,6 @@ void fragment() {
 		vec2 c = vec2(side * eye_spacing, eye_height);
 		float db = sd_ellipse(p - vec2(side * (eye_spacing + 0.016), eye_height - 0.046), vec2(0.026, 0.014));
 		col = over(col, (blush_color * skin_tint), (1.0 - smoothstep(-0.010, 0.005, db)) * 0.35 * blush);
-		for (int f = 0; f < 9; f++) {
-			vec3 fr = FRECKLES[f];
-			float df = length(p - vec2(side * fr.x, fr.y)) - fr.z;
-			col = over(col, (FRECKLE * skin_tint), cover(df, aa) * 0.55 * freckles);
-		}
 		col = eye(col, p - c, side, aa, glow);
 	}
 	col = mouth(col, p - vec2(0.0, mouth_height), aa);

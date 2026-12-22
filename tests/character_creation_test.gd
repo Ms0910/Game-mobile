@@ -77,7 +77,7 @@ func _run() -> void:
 	# El panel está dividido en ventanas: solo se ve una, y entre todas están todos los rasgos.
 	var pages: Dictionary = screen.editor.get("_pages")
 	var tabs: Dictionary = screen.editor.get("_tabs")
-	check(screen.editor.window_ids() == ["nombre", "cuerpo", "pelo", "ojos", "cara"], "las ventanas salen en orden")
+	check(screen.editor.window_ids() == ["nombre", "cuerpo", "piel", "pelo", "ojos", "cara"] + (["marcas"] if HeroModel.ADULT else []), "las ventanas salen en orden")
 	check(screen.editor.current_window() == "nombre", "se empieza en la ventana del nombre")
 	for id in screen.editor.window_ids():
 		screen.editor.open_window(id)

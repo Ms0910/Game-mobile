@@ -35,6 +35,10 @@ const STYLES := {
 	"elfo": {"inner": Vector2(0.045, 0.068), "control": Vector2(0.088, 0.090),
 		"outer": Vector2(0.130, 0.080), "half": 0.0040, "height": 0.0032, "tail": 0.22},
 }
+## Las medidas de STYLES son para un ojo sin agrandar en el punto x; aquí se llevan al ojo que
+## dibuja el shader de la cara: centro del ojo en STYLES, centro en la cara (eye_spacing y
+## eye_height) y cuánto se agranda la ceja con él (algo menos que EYE_SCALE).
+const PLACE := [Vector2(0.072, 0.028), Vector2(0.077, 0.030), 1.20]
 ## Divisiones a lo largo y a lo ancho de cada ceja.
 const ALONG := 32
 const ACROSS := 8
@@ -82,7 +86,7 @@ static func make_material() -> ShaderMaterial:
 ## Malla con las dos cejas del estilo dado, en las coordenadas de la lámina.
 func build(style: String) -> ArrayMesh:
 	var cfg: Dictionary = STYLES[style]
-	var half: float = cfg["half"]
+	var half: float = cfg["half"] * PLACE[2]
 	var verts := PackedVector3Array()
 	var outward := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -106,10 +110,10 @@ func build(style: String) -> ArrayMesh:
 				var s := lerpf(-1.0, 1.0, float(j) / ACROSS)
 				var p := c + up * s * h
 				p.x *= side
-				var hit := _skin(p)
+				var hit := skin_at(p)
 				var normal: Vector3 = hit[1]
 				# Pegada a la piel en el borde y abultada en el centro.
-				var bulge: float = cfg["height"] * pow(h / half, 0.7) * sqrt(maxf(0.0, 1.0 - s * s))
+				var bulge: float = cfg["height"] * 0.70 * pow(h / half, 0.7) * sqrt(maxf(0.0, 1.0 - s * s))
 				verts.append((hit[0] as Vector3) + normal * (0.0003 + bulge))
 				outward.append(normal)
 				uvs.append(Vector2(t, (s + 1.0) * 0.5))
@@ -159,7 +163,8 @@ static func _curve(cfg: Dictionary, t: float) -> Vector2:
 	var a: Vector2 = cfg["inner"]
 	var k: Vector2 = cfg["control"]
 	var b: Vector2 = cfg["outer"]
-	return a.lerp(k, t).lerp(k.lerp(b, t), t)
+	var eye: Vector2 = PLACE[0]
+	return PLACE[1] + (a.lerp(k, t).lerp(k.lerp(b, t), t) - eye) * float(PLACE[2])
 
 
 ## Grosor en t (fracción del máximo): inicio redondeado, cola fina que acaba en punta.
@@ -172,7 +177,7 @@ static func _thickness(t: float, tail: float) -> float:
 
 ## Punto de la piel delante de la cara en p (metros desde el centro de la cara) y su
 ## normal, sacados de la lámina.
-func _skin(p: Vector2) -> Array:
+func skin_at(p: Vector2) -> Array:
 	var x := p.x + FACE_CENTER.x
 	var y := p.y + FACE_CENTER.y
 	var key := Vector2i(floori(x / CELL), floori(y / CELL))

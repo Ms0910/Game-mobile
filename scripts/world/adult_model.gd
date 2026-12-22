@@ -1,0 +1,465 @@
+class_name AdultModel
+extends HeroModel
+## Protagonista adulto (HeroModel.CURRENT = "adulto"): mismo manejo que HeroModel, con otros
+## modelos. Los construye art/adulto/crear_adulto.gd a partir de MakeHuman (CC0), ya vestidos.
+##
+## - Un cuerpo por complexión y constitución (BODIES), cada uno con su esqueleto. Cambiar de cuerpo
+##   es cambiar de escena y volver a poner lo que llevaba: peinado, barba, cara y colores.
+## - Los rasgos de la cara (ojos, nariz, boca, orejas y parpadeo) son formas de mezcla de la malla;
+##   las cejas, las pecas, la sombra de la barba, la cicatriz y la marca del micelio las pinta
+##   piel_adulta.gdshader.
+## - Los clips de Mixamo se pasan a este esqueleto (_adapt_clip), que tiene todos los dedos.
+
+const BODIES := {
+	"masculino": {"normal": "hombre", "grande": "hombre_grande"},
+	"femenino": {"normal": "mujer", "grande": "mujer_grande"},
+}
+const BODY_PATH := "res://assets/models/adulto/%s.scn"
+const HAIR_PATH := "res://assets/models/adulto/pelo/%s_%s.res"
+const ADULT_BEARD_PATH := "res://assets/models/adulto/barba/hombre_%s.res"
+## Altura de cada complexión respecto a HEIGHT (la constitución grande crece BUILD_HEIGHT).
+const BODY_HEIGHT := {"masculino": 1.0, "femenino": 0.95}
+## Altura de la cadera en los clips de Mixamo, de pie.
+const CLIP_HIPS := 0.00812
+## Parte del giro de los dedos de los clips que se conserva.
+const CURL := 0.5
+## Cuánto se separan los brazos del cuerpo (HeroPose.arm_out), en grados.
+const ARMS_OUT := 2.0
+## Cejas: [grosor, arco, altura, caída de la punta] sobre las del cuerpo (uniforms de la piel).
+const BROWS := {
+	"naturales": [1.0, 1.0, 0.0, 0.0085],
+	"rectas": [1.05, 0.1, -0.0010, 0.0035],
+	"arqueadas": [0.85, 2.1, 0.0005, 0.0125],
+	"gruesas": [1.55, 1.0, -0.0005, 0.0080],
+	"finas": [0.52, 1.3, 0.0010, 0.0090],
+	"elfo": [0.75, 0.3, -0.0015, -0.0060],
+	"ninguna": [0.0, 1.0, 0.0, 0.0085],
+}
+## Sombra de barba en la piel por estilo (debajo de los mechones, para que no se vea el corte).
+const STUBBLE := {"ninguna": 0.0, "sombra": 1.0, "bigote": 0.35, "perilla": 0.45, "corta": 0.9,
+	"completa": 0.9, "larga": 0.9, "mago": 0.9}
+## Cuánto crece la marca del micelio desde la mano, y la cicatriz.
+const MARKS := {"ninguna": 0.0, "leve": 0.42, "extendida": 1.0}
+const SCARS := {"ninguna": 0.0, "ceja": 1.0}
+## Cuero cabelludo pintado bajo el pelo.
+const SCALP := 0.9
+
+static var _libraries := {}
+
+var _beard_mesh: MeshInstance3D
+var _eye_material: ShaderMaterial
+## Medidas del cuerpo puesto (ojo, boca, cabeza, alto) y lo que se corre la cabeza respecto a la del
+## cuerpo normal, para el que están hechos el pelo y la barba.
+var _sizes := {}
+var _head_move := Vector3.ZERO
+var _face_point := Vector3.ZERO
+var _hair_tint := DEFAULT_HAIR_COLOR
+var _scale := 1.0
+
+
+func _build(scene: Node3D) -> void:
+	scene.free()
+	add_child(Props.disc(0.4, Color(0, 0, 0, 0.35), 0.015, 0.0, true))
+	_body = Node3D.new()
+	add_child(_body)
+	_hair_name = DEFAULT_HAIR
+	_face = DEFAULT_FACE.duplicate()
+	_use_body(_body_style, _body_build)
+
+
+# --- Cuerpo ---------------------------------------------------------------------
+
+## Pone la escena de ese cuerpo y le vuelve a poner todo lo que llevaba.
+func _use_body(style: String, build: String) -> bool:
+	var id: String = BODIES[style][build]
+	var scene := _load_core(BODY_PATH % id)
+	if scene == null:
+		push_warning("Falta el cuerpo «%s»." % id)
+		return false
+	var clip := ""
+	var at := 0.0
+	if _anim and _anim.current_animation != "":
+		clip = _anim.current_animation
+		at = _anim.current_animation_position
+	if _model:
+		# Fuera ya: si se quedara hasta el final del fotograma, se verían los dos.
+		_body.remove_child(_model)
+		_model.queue_free()
+	_body_style = style
+	_body_build = build
+	_hair = null
+	_beard_mesh = null
+	_model = scene.instantiate() as Node3D
+	_body.add_child(_model)
+	_skeleton = _model.get_node("Skeleton3D") as Skeleton3D
+	_sizes = _model.get_meta("medidas")
+	_scale = body_height() / (float(_sizes["alto"]) + _skeleton.position.y)
+	_model.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * _scale), Vector3.ZERO)
+	_setup_materials()
+	_setup_head()
+	_pose = HeroPose.new()
+	_pose.name = "Pose"
+	_pose.head_size = 1.0
+	_pose.arm_out = ARMS_OUT
+	_pose.right_extra = 0.0
+	_skeleton.add_child(_pose)
+	_anim = AnimationPlayer.new()
+	_model.add_child(_anim)
+	_anim.add_animation_library("", _library(id))
+	_anim.animation_finished.connect(func(_name): _anim_one_shot = "")
+	if clip != "":
+		_anim.play(clip)
+		_anim.seek(at, true)
+	var face := _face
+	_face = {}
+	set_face(face)
+	set_hair(_hair_name)
+	set_skin_color(_skin_color)
+	set_hair_color(_hair_tint)
+	return true
+
+
+## Copias de los materiales de la piel y los ojos (los de la malla los comparten todos).
+func _setup_materials() -> void:
+	var skin := _part("Cuerpo")
+	_skin_material = skin.mesh.surface_get_material(0).duplicate()
+	skin.set_surface_override_material(0, _skin_material)
+	var eyes := _part("Ojos")
+	_eye_material = eyes.mesh.surface_get_material(0).duplicate()
+	eyes.set_surface_override_material(0, _eye_material)
+
+
+func _part(part_name: String) -> MeshInstance3D:
+	return _skeleton.get_node(part_name) as MeshInstance3D
+
+
+func _skinned_mesh() -> MeshInstance3D:
+	return _part("Cuerpo")
+
+
+func _setup_head() -> void:
+	var bone := _skeleton.find_bone(HEAD_BONES[0])
+	_head = BoneAttachment3D.new()
+	_head.name = "Cabeza"
+	_head.bone_name = HEAD_BONES[0]
+	_skeleton.add_child(_head)
+	var rest := _skeleton.get_bone_global_rest(bone)
+	# El pelo y la barba están hechos sobre el cuerpo normal de su complexión.
+	_head_move = Vector3.ZERO
+	if _body_build != "normal":
+		var own := _load_core(BODY_PATH % BODIES[_body_style]["normal"]).instantiate()
+		_head_move = _sizes["cabeza"] - own.get_meta("medidas")["cabeza"]
+		own.free()
+	_head_offset = rest.affine_inverse() * Transform3D(Basis.IDENTITY, _head_move)
+	var eye: Vector3 = _sizes["ojo"]
+	var mouth: Vector3 = _sizes["boca"]
+	_face_point = rest.affine_inverse() * Vector3(0, (eye.y * 2.0 + mouth.y) / 3.0, eye.z)
+	if _hair_material == null:
+		_hair_material = _strands(0.035, 0.55)
+		_beard_material = _strands(0.03, 0.60)
+
+
+## Material de mechones, más mate que el del modelo anterior.
+func _strands(shine: float, contrast: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load(HAIR_SHADER)
+	material.set_shader_parameter("shine", shine)
+	material.set_shader_parameter("rim", 0.08)
+	material.set_shader_parameter("strand_contrast", contrast)
+	return material
+
+
+func set_body(style: String) -> bool:
+	if not BODIES.has(style):
+		push_warning("No existe la complexión «%s» (hay: %s)." % [style, ", ".join(BODIES.keys())])
+		return false
+	return style == _body_style or _use_body(style, _body_build)
+
+
+func set_build(build: String) -> bool:
+	if not BUILD_HEIGHT.has(build):
+		push_warning("No existe la constitución «%s» (hay: %s)." % [build, ", ".join(BUILD_HEIGHT.keys())])
+		return false
+	return build == _body_build or _use_body(_body_style, build)
+
+
+func body_shape_weight(style: String, build: String = BodyShape.BUILDS[0]) -> float:
+	return 1.0 if style == _body_style and build == _body_build else 0.0
+
+
+## Altura del cuerpo puesto, de los pies a la coronilla.
+func body_height() -> float:
+	return HEIGHT * float(BODY_HEIGHT[_body_style]) * float(BUILD_HEIGHT[_body_build])
+
+
+func stack_height() -> float:
+	return body_height() * STACK_HEIGHT / HEIGHT
+
+
+func face_center() -> Vector3:
+	return _head.global_transform * _face_point if _head else global_position + Vector3(0, HEIGHT * 0.9, 0)
+
+
+# --- Pelo y colores ---------------------------------------------------------------
+
+func set_hair(hair_name: String) -> bool:
+	if _hair:
+		_hair.queue_free()
+		_hair = null
+	_hair_name = ""
+	_skin_material.set_shader_parameter("scalp", 0.0)
+	if hair_name == "":
+		return true
+	if not HAIRS[CURRENT].has(hair_name):
+		push_warning("No existe el peinado «%s»." % hair_name)
+		return false
+	_hair_name = hair_name
+	if hair_name == "calvo":
+		return true
+	# Si el peinado no es de esta complexión (nada más cambiarla), se espera al que toque.
+	var path := HAIR_PATH % [BODIES[_body_style]["normal"], hair_name]
+	if not ResourceLoader.exists(path):
+		return true
+	var mesh := load(path) as Mesh
+	_hair = Node3D.new()
+	_hair.name = "Pelo"
+	_hair.transform = _head_offset
+	_head.add_child(_hair)
+	var strands := MeshInstance3D.new()
+	strands.name = "Pelo_" + hair_name
+	strands.mesh = mesh
+	for i in mesh.get_surface_count():
+		# La goma de la coleta y el moño trae su propio color.
+		if not mesh.surface_get_name(i).begins_with("Goma"):
+			strands.set_surface_override_material(i, _hair_material)
+	_hair.add_child(strands)
+	_skin_material.set_shader_parameter("scalp", SCALP)
+	return true
+
+
+## Los colores del juego son vivos; aquí se apagan un poco para que vayan con la ropa y la luz.
+func set_hair_color(color: Color) -> void:
+	_hair_tint = color
+	var tint := _mute(color, 0.30, lerpf(1.0, 0.55, smoothstep(0.05, 0.22, color.get_luminance())))
+	_hair_material.set_shader_parameter("hair_color", tint)
+	_beard_material.set_shader_parameter("hair_color", tint.darkened(0.08))
+	_skin_material.set_shader_parameter("hair_color", tint)
+	_skin_material.set_shader_parameter("brow_color", tint.darkened(0.25))
+
+
+func set_skin_color(color: Color) -> void:
+	_skin_color = color
+	# Las pieles claras bajan más que las oscuras.
+	_skin_material.set_shader_parameter("skin_color", _mute(color, 0.14, lerpf(0.90, 0.72, smoothstep(0.2, 0.75, color.get_luminance()))))
+
+
+static func _mute(color: Color, gray: float, level: float) -> Color:
+	var g := color.get_luminance()
+	var out := color.lerp(Color(g, g, g), gray) * level
+	out.a = 1.0
+	return out
+
+
+# --- Cara -------------------------------------------------------------------------
+
+func set_face(options: Dictionary) -> bool:
+	var ok := true
+	for key in options:
+		var value = options[key]
+		var valid := true
+		match key:
+			"ojos":
+				valid = _set_shape("ojos", EYE_STYLES, value)
+			"nariz":
+				valid = _set_shape("nariz", NOSE_STYLES, value)
+			"boca":
+				valid = _set_shape("boca", MOUTH_STYLES, value)
+			"orejas":
+				valid = _set_shape("orejas", EAR_STYLES, value)
+			"cejas":
+				valid = _set_brows(value)
+			"barba":
+				valid = _set_beard(value)
+			"color_ojos":
+				_eye_material.set_shader_parameter("iris_color", _mute(value, 0.1, 0.9))
+			"tamano_ojos":
+				pass
+			"rubor":
+				_skin_material.set_shader_parameter("flush", 0.52 * float(value))
+			"pecas":
+				valid = _set_amount("freckles", FRECKLES, value)
+			"marca":
+				valid = _set_amount("mark_amount", MARKS, value)
+			"color_marca":
+				_skin_material.set_shader_parameter("mark_color", value)
+			"cicatriz":
+				valid = _set_amount("scar", SCARS, value)
+			_:
+				push_warning("Rasgo de la cara desconocido: «%s»." % key)
+				valid = false
+		if valid:
+			_face[key] = value
+		ok = ok and valid
+	return ok
+
+
+## Pone a 1 la forma «rasgo_estilo» y a 0 las demás del rasgo, en todas las piezas de la cara. El
+## primer estilo que no tiene forma es la cara tal cual.
+func _set_shape(trait_name: String, styles: Array, value) -> bool:
+	if not styles.has(value):
+		push_warning("No existe «%s» en %s (hay: %s)." % [value, trait_name, ", ".join(styles)])
+		return false
+	for style in styles:
+		_weigh("%s_%s" % [trait_name, style], 1.0 if style == value else 0.0)
+	return true
+
+
+func _weigh(shape: String, amount: float) -> void:
+	for mi: MeshInstance3D in [_part("Cuerpo"), _part("Ojos"), _part("Pestanas"), _part("Boca"), _beard_mesh]:
+		var index := mi.find_blend_shape_by_name(shape) if mi else -1
+		if index != -1:
+			mi.set_blend_shape_value(index, amount)
+
+
+func _set_amount(param: String, amounts: Dictionary, value) -> bool:
+	if not amounts.has(value):
+		push_warning("No existe «%s» (hay: %s)." % [value, ", ".join(amounts.keys())])
+		return false
+	_skin_material.set_shader_parameter(param, amounts[value])
+	return true
+
+
+func _set_brows(style: String) -> bool:
+	if not BROWS.has(style):
+		push_warning("No existen las cejas «%s» (hay: %s)." % [style, ", ".join(BROW_STYLES)])
+		return false
+	# Las de cada complexión, en el material de su malla.
+	var own := _part("Cuerpo").mesh.surface_get_material(0) as ShaderMaterial
+	var b: Array = BROWS[style]
+	_skin_material.set_shader_parameter("brow_thick", float(own.get_shader_parameter("brow_thick")) * b[0])
+	_skin_material.set_shader_parameter("brow_arch", float(own.get_shader_parameter("brow_arch")) * b[1])
+	_skin_material.set_shader_parameter("brow_height", float(own.get_shader_parameter("brow_height")) + b[2])
+	_skin_material.set_shader_parameter("brow_drop", b[3])
+	return true
+
+
+## La barba va en el esqueleto, con la piel del cuerpo, y sigue a la boca con sus mismas formas.
+func _set_beard(style: String) -> bool:
+	if not BEARD_STYLES.has(style):
+		push_warning("No existe la barba «%s» (hay: %s)." % [style, ", ".join(BEARD_STYLES)])
+		return false
+	if _beard_mesh:
+		_beard_mesh.queue_free()
+		_beard_mesh = null
+	var grows := BEARDED_BODIES.has(_body_style)
+	_skin_material.set_shader_parameter("stubble", STUBBLE[style] if grows else 0.0)
+	var path := ADULT_BEARD_PATH % style
+	if not grows or not ResourceLoader.exists(path):
+		return true
+	_beard_mesh = MeshInstance3D.new()
+	_beard_mesh.name = "Barba"
+	_beard_mesh.mesh = load(path)
+	_beard_mesh.material_override = _beard_material
+	var skin := _part("Cuerpo").skin
+	if _head_move != Vector3.ZERO:
+		skin = skin.duplicate()
+		for i in skin.get_bind_count():
+			skin.set_bind_pose(i, skin.get_bind_pose(i) * Transform3D(Basis.IDENTITY, _head_move))
+	_beard_mesh.skin = skin
+	_skeleton.add_child(_beard_mesh)
+	_beard_mesh.skeleton = NodePath("..")
+	if _face.has("boca"):
+		_set_shape("boca", MOUTH_STYLES, _face["boca"])
+	return true
+
+
+func ear_shape_weight(style: String) -> float:
+	return face_shape_weight("orejas", style)
+
+
+## Peso de la forma de ese rasgo y estilo (0 si no está puesta o es la cara tal cual).
+func face_shape_weight(trait_name: String, style: String) -> float:
+	var body := _part("Cuerpo")
+	var index := body.find_blend_shape_by_name("%s_%s" % [trait_name, style])
+	return body.get_blend_shape_value(index) if index != -1 else 0.0
+
+
+func _has_eyes() -> bool:
+	return _skeleton != null
+
+
+func _set_blink(amount: float) -> void:
+	_weigh("parpadeo", amount)
+
+
+func apply_profile(profile: CharacterProfile) -> void:
+	var look := profile.appearance
+	var style: String = look.get("cuerpo", _body_style)
+	var build: String = look.get("constitucion", _body_build)
+	var hair: String = look.get("pelo", DEFAULT_HAIR)
+	if style != _body_style or build != _body_build:
+		_hair_name = hair
+		_use_body(style, build)
+	elif hair != _hair_name:
+		set_hair(hair)
+	set_hair_color(profile.color("color_pelo"))
+	set_skin_color(profile.color("color_piel"))
+	var face := {}
+	for key in DEFAULT_FACE:
+		if key in CharacterProfile.COLOR_KEYS:
+			face[key] = profile.color(key)
+		elif look.has(key) and _face.get(key) != look[key]:
+			face[key] = look[key]
+	set_face(face)
+
+
+# --- Animación --------------------------------------------------------------------
+
+## Clips de ANIMATIONS pasados al esqueleto de ese cuerpo (se hacen una vez por cuerpo).
+func _library(id: String) -> AnimationLibrary:
+	if _libraries.has(id):
+		return _libraries[id]
+	var library := AnimationLibrary.new()
+	var files: Dictionary = ANIMATIONS[CURRENT]
+	for role in files:
+		var scene := _load_core(files[role])
+		if scene == null:
+			push_warning("No se pudo cargar la animación %s" % files[role])
+			continue
+		var source := scene.instantiate()
+		var player := source.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		var old := source.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var clip := player.get_animation(player.get_animation_list()[0]).duplicate(true) as Animation
+		clip.loop_mode = Animation.LOOP_LINEAR if role in LOOPING else Animation.LOOP_NONE
+		_adapt_clip(clip, old)
+		library.add_animation(role, clip)
+		source.free()
+	_libraries[id] = library
+	return library
+
+
+## Pasa un clip de Mixamo a este esqueleto: la cadera a su altura (sin avance horizontal), y el
+## único dedo que trae, a los cuatro.
+func _adapt_clip(clip: Animation, old: Skeleton3D) -> void:
+	for t in range(clip.get_track_count() - 1, -1, -1):
+		var path := String(clip.track_get_path(t))
+		var bone := path.get_slice(":", 1)
+		var index := _skeleton.find_bone(bone)
+		var type := clip.track_get_type(t)
+		if index == -1 or not (type == Animation.TYPE_ROTATION_3D or (type == Animation.TYPE_POSITION_3D and bone in HIP_BONES)):
+			clip.remove_track(t)
+			continue
+		clip.track_set_path(t, NodePath("Skeleton3D:" + bone))
+		if type == Animation.TYPE_POSITION_3D:
+			var hips := _skeleton.get_bone_rest(index).origin.y
+			for k in clip.track_get_key_count(t):
+				var v: Vector3 = clip.track_get_key_value(t, k)
+				clip.track_set_key_value(t, k, Vector3(0, hips * v.y / CLIP_HIPS, 0))
+		elif bone.contains("HandIndex"):
+			var rest := old.get_bone_rest(old.find_bone(bone)).basis.get_rotation_quaternion().inverse()
+			for k in clip.track_get_key_count(t):
+				var q: Quaternion = clip.track_get_key_value(t, k)
+				clip.track_set_key_value(t, k, Quaternion.IDENTITY.slerp(rest * q, CURL))
+			for finger in ["Middle", "Ring", "Pinky"]:
+				clip.copy_track(t, clip)
+				clip.track_set_path(clip.get_track_count() - 1, NodePath("Skeleton3D:" + bone.replace("Index", finger)))

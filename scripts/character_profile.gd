@@ -19,8 +19,8 @@ const NAME_PATTERN := "^[\\p{L}\\p{N}]([\\p{L}\\p{N} '\\-]*[\\p{L}\\p{N}])?$"
 ## Rasgos del aspecto. La complexión va la primera: el peinado y la barba dependen de ella.
 ## Los colores van en hexadecimal (Color.to_html sin alfa), el resto es la clave del estilo.
 const APPEARANCE_KEYS := ["cuerpo", "constitucion", "pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
-	"boca", "barba", "orejas"]
-const COLOR_KEYS := ["color_pelo", "color_piel", "color_ojos"]
+	"boca", "barba", "orejas", "pecas", "marca", "color_marca", "cicatriz"]
+const COLOR_KEYS := ["color_pelo", "color_piel", "color_ojos", "color_marca"]
 
 ## Sílabas para el nombre al azar (suenan a bosque y a hongo).
 const NAME_START := ["Bru", "Mi", "Lu", "Fen", "Ama", "Sil", "Ro", "Tor", "Ve", "Nim", "Ca", "Mus",
@@ -103,6 +103,10 @@ static func default_appearance() -> Dictionary:
 		"boca": HeroModel.DEFAULT_FACE["boca"],
 		"barba": HeroModel.DEFAULT_FACE["barba"],
 		"orejas": HeroModel.DEFAULT_FACE["orejas"],
+		"pecas": HeroModel.DEFAULT_FACE["pecas"],
+		"marca": HeroModel.DEFAULT_FACE["marca"],
+		"color_marca": _color_key(GameData.MARK_COLORS[0]["color"]),
+		"cicatriz": HeroModel.DEFAULT_FACE["cicatriz"],
 	}
 
 
@@ -128,7 +132,13 @@ static func options(key: String) -> Array:
 			return HeroModel.EAR_STYLES
 		"barba":
 			return HeroModel.BEARD_STYLES
-		"color_pelo", "color_piel", "color_ojos":
+		"pecas":
+			return HeroModel.FRECKLES.keys()
+		"marca":
+			return HeroModel.MARK_STYLES
+		"cicatriz":
+			return HeroModel.SCAR_STYLES
+		"color_pelo", "color_piel", "color_ojos", "color_marca":
 			return _color_presets(key).map(func(c): return _color_key(c["color"]))
 	return []
 
@@ -246,6 +256,9 @@ static func _color_presets(key: String) -> Array:
 			return GameData.SKIN_COLORS
 		"color_ojos":
 			return GameData.EYE_COLORS
+		"color_marca":
+			# Sin marca que poner (el modelo anterior), tampoco hay color que elegir.
+			return GameData.MARK_COLORS if HeroModel.MARK_STYLES.size() > 1 else GameData.MARK_COLORS.slice(0, 1)
 	return []
 
 

@@ -74,7 +74,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Protagonista:** modelos de Meshy AI optimizados para móvil (~30k triángulos,
   texturas de 1024 px), en `scripts/world/hero_model.gd`. Cuál se usa lo elige
   `CURRENT` en ese archivo:
-  - `"mixamo"` (el actual): personaje en T-pose riggeado en Mixamo, con animaciones
+  - `"adulto"` (el actual): hombre y mujer adultos, vestidos y con animaciones, hechos con los datos
+    CC0 de MakeHuman. Lo maneja `scripts/world/adult_model.gd` y se construye con `art/adulto/` (ver su
+    README). Los demás se conservan y vuelven cambiando `CURRENT` en `scripts/world/hero_model.gd`.
+  - `"mixamo"` (el anterior): personaje en T-pose riggeado en Mixamo, con animaciones
     de reposo, caminar, correr y saltar (al celebrar), en `assets/models/personaje/`.
     Las animaciones de cada modelo se declaran en `ANIMATIONS`; el resto del pack de
     Mixamo (giros y desplazamientos laterales) está en `art/personaje_tpose/mixamo_extra/`.
@@ -93,11 +96,11 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   el círculo azul a la derecha de la salida: complexión (masculina o femenina), constitución
   (normal o grande, más alta y musculosa; las dos se combinan), peinado (los de hombre son corto,
   ondulado, rapado, afro, cresta y calvo; los de mujer, largo, ondas, flequillo, melena, coleta,
-  coletas, trenza, moño y dos moños), color del pelo, color de piel, cejas, ojos,
+  coletas, trenza, moño y dos moños), color del pelo, color de piel, pecas, cejas, ojos,
   color de ojos, nariz, boca, barba (solo con la complexión masculina: de tres días, bigote,
   perilla, corta, completa, larga o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
   elfo). Los dos sitios usan el
-  mismo editor, `scripts/ui/appearance_editor.gd`, dividido en ventanas: Cuerpo, Pelo (con la
+  mismo editor, `scripts/ui/appearance_editor.gd`, dividido en ventanas: Cuerpo, Piel (color y pecas), Marcas (la del micelio, su color y la cicatriz; solo con el adulto), Pelo (con la
   barba), Ojos (con las cejas) y Cara; la creación añade antes la del Nombre. La cámara
   enseña el cuerpo entero en la ventana Cuerpo y la cara en las demás. Qué rasgos van
   en cada ventana se cambia en `WINDOWS`, en ese archivo. Los colores que se pueden elegir están en

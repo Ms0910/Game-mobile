@@ -123,7 +123,7 @@ const HAIR_COLORS := [
 const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo",
 	"mono": "Moño", "monos": "Dos moños",
 	"sombra": "De tres días",
-	"mago": "De mago"}
+	"mago": "De mago", "aguilena": "Aguileña", "ceja": "En la ceja"}
 ## Colores de piel: el tono medio que tendrá (HeroModel.set_skin_color). El primero es el
 ## de la textura tal cual; la textura solo se puede oscurecer, no aclarar.
 const SKIN_COLORS := [
@@ -145,6 +145,14 @@ const EYE_COLORS := [
 	{"name": "Azul", "color": Color(0.20, 0.45, 0.80)},
 	{"name": "Gris", "color": Color(0.45, 0.50, 0.55)},
 	{"name": "Violeta", "color": Color(0.50, 0.30, 0.70)},
+]
+## Luz de la marca del micelio.
+const MARK_COLORS := [
+	{"name": "Turquesa", "color": Color(0.44, 0.84, 0.75)},
+	{"name": "Ámbar", "color": Color(0.95, 0.62, 0.25)},
+	{"name": "Violeta", "color": Color(0.66, 0.46, 0.92)},
+	{"name": "Carmesí", "color": Color(0.90, 0.24, 0.26)},
+	{"name": "Hueso", "color": Color(0.86, 0.84, 0.74)},
 ]
 
 ## Zona cubierta por la Marchitez hasta completar FOG_PAD (rectángulo en x/z).

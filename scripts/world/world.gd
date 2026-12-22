@@ -42,8 +42,8 @@ const CHARACTER_CAMERA_RISE := 0.2
 ## Encuadres del personaje (ancho y alto, en metros): entero y solo la cabeza. El de la
 ## cabeza se centra algo por encima de la cara, para que entre el pelo.
 const BODY_FRAME := Vector2(0.55, 1.0) * HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 1.12
-const FACE_FRAME := Vector2(0.85, 0.95)
-const FACE_FRAME_ABOVE := 0.07
+const FACE_FRAME := HeroModel.FACE_VIEW
+const FACE_FRAME_ABOVE := HeroModel.FACE_VIEW_ABOVE
 ## Rapidez con la que la cámara va y vuelve de la pantalla del personaje.
 const CHARACTER_CAMERA_SMOOTH := 7.0
 const CHARACTER_RETURN_TIME := 0.6

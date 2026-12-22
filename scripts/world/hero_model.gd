@@ -18,6 +18,8 @@ extends Node3D
 
 ## Modelos disponibles para el protagonista.
 const MODELS := {
+	## Protagonista adulto, hombre y mujer (AdultModel; los construye art/adulto/).
+	"adulto": "res://assets/models/adulto/hombre.scn",
 	## Personaje en T-pose riggeado en Mixamo (art/personaje_tpose/), con animaciones.
 	"mixamo": "res://assets/models/personaje/personaje_mixamo.fbx",
 	## Muñeco base (Meshy «Character Turnaround Study»), sin esqueleto.
@@ -25,12 +27,22 @@ const MODELS := {
 	## Amanita, el Espíritu del Hongo, sin esqueleto.
 	"amanita": "res://assets/models/amanita_meshy.glb",
 }
-## Modelo en uso. Para volver a los anteriores: "base" o "amanita".
-const CURRENT := "mixamo"
+## Modelo en uso. Para volver a los anteriores: "mixamo" (el de antes de los adultos), "base" o
+## "amanita".
+const CURRENT := "adulto"
+## Si es el adulto: cambian los rasgos que hay y cómo empieza la cara.
+const ADULT := CURRENT == "adulto"
 const MODEL_PATH: String = MODELS[CURRENT]
 ## Animaciones en archivos aparte (Mixamo, «Without Skin»), por modelo y papel.
 ## Mixamo llama «mixamo_com» a todos los clips: aquí se renombran por su papel.
 const ANIMATIONS := {
+	# Los mismos clips: AdultModel los pasa a su esqueleto.
+	"adulto": {
+		"idle": "res://assets/models/personaje/idle.fbx",
+		"walk": "res://assets/models/personaje/walking.fbx",
+		"run": "res://assets/models/personaje/run.fbx",
+		"jump": "res://assets/models/personaje/jump.fbx",
+	},
 	"mixamo": {
 		"idle": "res://assets/models/personaje/idle.fbx",
 		"walk": "res://assets/models/personaje/walking.fbx",
@@ -42,6 +54,24 @@ const ANIMATIONS := {
 ## coordenadas que el OBJ en T-pose que se subió a Mixamo (metros, Y arriba), y se cuelga
 ## del hueso de la cabeza para que la siga al animarse.
 const HAIRS := {
+	# Los mismos, llevados a la cabeza de los adultos (art/adulto/pelo.gd).
+	"adulto": {
+		"corto": "res://assets/models/adulto/pelo/hombre_corto.res",
+		"ondulado": "res://assets/models/adulto/pelo/hombre_ondulado.res",
+		"rapado": "res://assets/models/adulto/pelo/hombre_rapado.res",
+		"largo": "res://assets/models/adulto/pelo/mujer_largo.res",
+		"ondas": "res://assets/models/adulto/pelo/mujer_ondas.res",
+		"flequillo": "res://assets/models/adulto/pelo/mujer_flequillo.res",
+		"melena": "res://assets/models/adulto/pelo/mujer_melena.res",
+		"coleta": "res://assets/models/adulto/pelo/mujer_coleta.res",
+		"coletas": "res://assets/models/adulto/pelo/mujer_coletas.res",
+		"trenza": "res://assets/models/adulto/pelo/mujer_trenza.res",
+		"mono": "res://assets/models/adulto/pelo/mujer_mono.res",
+		"monos": "res://assets/models/adulto/pelo/mujer_monos.res",
+		"afro": "res://assets/models/adulto/pelo/hombre_afro.res",
+		"cresta": "res://assets/models/adulto/pelo/hombre_cresta.res",
+		"calvo": "",
+	},
 	"mixamo": {
 		"corto": "res://assets/models/pelo/pelo_corto.glb",
 		"ondulado": "res://assets/models/pelo/pelo_ondulado.glb",
@@ -80,8 +110,8 @@ const BEARDED_BODIES := ["masculino"]
 const DEFAULT_HAIR_COLOR := Color(0.44, 0.17, 0.09)
 
 ## Cara por modelo (la genera art/cara/crear_cara.py): una lámina sobre la cara donde el
-## shader FACE_SHADER dibuja ojos, boca, pecas y rubor, y las narices en 3D. Las cejas son
-## 3D y se construyen sobre esa lámina (Brows, en scripts/world/brows.gd).
+## shader FACE_SHADER dibuja ojos, boca y rubor, Las cejas y las
+## narices son 3D y se construyen sobre esa lámina (Brows y Noses, en scripts/world/).
 const FACES := {
 	"mixamo": "res://assets/models/cara/cara.glb",
 }
@@ -93,6 +123,9 @@ const STUBBLE_SHADER := "res://assets/shaders/barba_sombra.gdshader"
 ## orejas translúcidas, brillo suave y pelusilla. Las zonas del cuerpo van en el color de
 ## vértice (r = rosado, g = brillo, b = fino), calculadas con SKIN_ZONES al cargar.
 const SKIN_SHADER := "res://assets/shaders/piel.gdshader"
+## Relieve fino (poros y surcos) y manchas de color de la piel (art/cara/crear_piel.gd).
+const SKIN_DETAIL := "res://assets/textures/piel/piel_relieve.png"
+const SKIN_STAINS := "res://assets/textures/piel/piel_manchas.png"
 ## Zonas de la piel: [rosado, brillo, fino] y dónde, en el OBJ en T-pose. Cada una es un
 ## punto o un tramo entre dos huesos (sus dos lados, si es de un lado), con su radio; o la
 ## caja de las orejas.
@@ -125,10 +158,16 @@ static var _zoned_meshes := {}
 const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
 const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "elfo", "ninguna"]
 const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
-const NOSE_STYLES := ["boton", "respingona", "ancha", "ninguna"]
+const NOSE_STYLES := ["recta", "boton", "respingona", "ancha", "aguilena"] if ADULT \
+		else ["boton", "respingona", "ancha", "ninguna"]
+## Pecas: cuántas hay (`freckles` en el shader de la piel). Con muchas, también en los hombros.
+const FRECKLES := {"ninguna": 0.0, "pocas": 0.55, "bastantes": 0.75, "muchas": 1.0}
 ## Orejas: las humanas son las del cuerpo; las demás, formas de mezcla de su malla (Ears,
 ## scripts/world/ears.gd).
 const EAR_STYLES := ["humanas", "puntiagudas", "elfo"]
+## Marca del micelio (raíces encendidas que suben desde la mano) y cicatriz: solo los adultos.
+const MARK_STYLES := ["ninguna", "leve", "extendida"] if ADULT else ["ninguna"]
+const SCAR_STYLES := ["ninguna", "ceja"] if ADULT else ["ninguna"]
 ## Barbas (las genera art/pelo/crear_pelo.gd, en las mismas coordenadas que el pelo). Cada
 ## .glb trae «Barba» (mechones, opaca) y «Sombra» (piel sin afeitar, semitransparente).
 const BEARD_STYLES := ["ninguna", "sombra", "bigote", "perilla", "corta", "completa", "larga", "mago"]
@@ -148,12 +187,15 @@ const DEFAULT_FACE := {
 	"color_ojos": Color(0.40, 0.22, 0.10),
 	"tamano_ojos": 1.0,
 	"cejas": "naturales",
-	"boca": "sonrisa",
-	"nariz": "boton",
+	"boca": "neutra" if ADULT else "sonrisa",
+	"nariz": "recta" if ADULT else "boton",
 	"orejas": "humanas",
 	"barba": "ninguna",
 	"rubor": 0.5,
-	"pecas": 0.6,
+	"pecas": "ninguna",
+	"marca": "leve" if ADULT else "ninguna",
+	"color_marca": Color(0.44, 0.84, 0.75),
+	"cicatriz": "ninguna",
 }
 ## Duración de un parpadeo y espera entre parpadeos (mínima, máxima), en segundos.
 const BLINK_TIME := 0.14
@@ -178,11 +220,15 @@ const STACK_HEIGHT := HEIGHT * 1.08
 ## El cuerpo grande es más alto: cuánto crece el modelo entero por constitución (además, las
 ## piernas se alargan y la cabeza crece menos, HeroPose.LEGS y HEAD) y la altura que sale de
 ## todo eso, en proporción a HEIGHT.
-const BUILD_SCALE := {"normal": 1.0, "grande": 1.07}
+const BUILD_SCALE := {"normal": 1.029, "grande": 1.0975}
 const BUILD_HEIGHT := {"normal": 1.0, "grande": 1.075}
 ## Altura del cuerpo más alto: con ella se encuadra el cuerpo entero. El encuadre es el mismo
 ## para todos, así que al cambiar de constitución se ve quién es más alto.
 const MAX_HEIGHT := HEIGHT * 1.075
+## Encuadre de la cara (en el mundo, ya con la escala del jugador): ancho y alto de lo que se ve,
+## y cuánto por encima de face_center se mira. La cabeza del adulto es la mitad de grande.
+const FACE_VIEW := Vector2(0.44, 0.48) if ADULT else Vector2(0.85, 0.95)
+const FACE_VIEW_ABOVE := 0.025 if ADULT else 0.07
 ## Cuánto se ensanchan los hombros del cuerpo grande por complexión (HeroPose.shoulders).
 const STRONG_SHOULDERS := {"masculino": 1.0, "femenino": 0.5}
 
@@ -257,6 +303,11 @@ var _skin_color := SKIN_TEXTURE_TONE
 var _body_style: String = BodyShape.STYLES[0]
 var _body_build: String = BodyShape.BUILDS[0]
 var _nose_material: Material
+## Narices: malla de cada estilo ya hecho, nodo donde se ven y punto de la textura del cuerpo
+## con el color de la piel.
+var _nose_meshes := {}
+var _nose_node: MeshInstance3D
+var _nose_uv := Vector2.ZERO
 var _beard: Node3D
 var _beard_material: ShaderMaterial
 var _stubble_material: ShaderMaterial
@@ -267,8 +318,6 @@ var _brows: Brows
 var _brow_meshes := {}
 var _brow_node: MeshInstance3D
 var _brow_material: ShaderMaterial
-## Narices por estilo.
-var _noses := {}
 var _face := {}
 ## Lámina de la cara (la encuentra face_center la primera vez).
 var _face_sheet: MeshInstance3D
@@ -304,7 +353,7 @@ static func create() -> HeroModel:
 	if scene == null:
 		push_warning("No se pudo cargar %s; se usa el modelo provisional." % MODEL_PATH)
 		return null
-	var model := HeroModel.new()
+	var model: HeroModel = AdultModel.new() if ADULT else HeroModel.new()
 	model._build(scene.instantiate() as Node3D)
 	return model
 
@@ -387,14 +436,14 @@ func _setup_face(body: MeshInstance3D) -> void:
 	_head.add_child(face)
 	_face_material = ShaderMaterial.new()
 	_face_material.shader = load(FACE_SHADER)
-	# Las narices usan la textura del cuerpo (sus UV apuntan a su piel) con el shader de
-	# piel; el cuerpo, además, con sus zonas en el color de vértice y las formas de las orejas.
+	# La nariz usa la textura del cuerpo con el mismo shader de piel; el cuerpo, además, lleva
+	# las formas de las orejas y las de cada cuerpo.
 	var skin := body.get_active_material(0)
 	if skin is StandardMaterial3D and ResourceLoader.exists(SKIN_SHADER):
 		var texture := (skin as StandardMaterial3D).albedo_texture
 		body.mesh = _zoned_body_mesh(body)
-		_skin_material = _make_skin_material(texture, true, Vector4.ZERO, false)
-		_nose_material = _make_skin_material(texture, false, Vector4(0.5, 0.8, 0.3, 1.0), false)
+		_skin_material = _make_skin_material(texture, true)
+		_nose_material = _make_skin_material(texture, false)
 		body.set_surface_override_material(0, _skin_material)
 		skin = _nose_material
 	elif skin is StandardMaterial3D:
@@ -404,14 +453,21 @@ func _setup_face(body: MeshInstance3D) -> void:
 	for node in face.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if String(mi.name).begins_with("Nariz_"):
-			_noses[String(mi.name).trim_prefix("Nariz_")] = mi
-			mi.material_override = skin
+			# Las del archivo eran una bola; solo se usa su punto de la textura (Noses).
+			_nose_uv = (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[0]
+			mi.queue_free()
 		else:
 			mi.material_override = _face_material
 			# Está pegada a la piel: si proyectara sombra, oscurecería la cara entera.
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if _brows == null and mi.mesh != null:
 				_setup_brows(mi)
+	if _brow_node != null:
+		_nose_node = MeshInstance3D.new()
+		_nose_node.name = "Nariz"
+		_nose_node.transform = _brow_node.transform
+		_nose_node.material_override = skin
+		_brow_node.get_parent().add_child(_nose_node)
 	# La barba sigue al color del pelo (set_hair_color), un poco más oscura.
 	_beard_material = ShaderMaterial.new()
 	_beard_material.shader = load(HAIR_SHADER)
@@ -425,13 +481,14 @@ func _setup_face(body: MeshInstance3D) -> void:
 	set_face(DEFAULT_FACE)
 
 
-func _make_skin_material(texture: Texture2D, from_color: bool, zones: Vector4, shade: bool) -> ShaderMaterial:
+## skinned: si la malla se mueve con los huesos (y trae su T-pose aparte, _zoned_body_mesh).
+func _make_skin_material(texture: Texture2D, skinned: bool) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load(SKIN_SHADER)
 	material.set_shader_parameter("albedo_tex", texture)
-	material.set_shader_parameter("zones_from_color", from_color)
-	material.set_shader_parameter("zones", zones)
-	material.set_shader_parameter("shade_from_color", shade)
+	material.set_shader_parameter("detail_tex", load(SKIN_DETAIL))
+	material.set_shader_parameter("stain_tex", load(SKIN_STAINS))
+	material.set_shader_parameter("skinned", skinned)
 	return material
 
 
@@ -495,18 +552,26 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 		ao *= 1.0 - float(ARMPIT[2]) * exp(-da * da)
 		colors[i] = Color(z.x, z.y, z.z, ao)
 	arrays[Mesh.ARRAY_COLOR] = colors
-	# Posición en la T-pose (en el OBJ) y el paso del OBJ a la malla, para el relieve de los
-	# músculos del cuerpo grande en el shader de la piel.
+	# Posición en la T-pose (en el OBJ) y el paso del OBJ a la malla, y normal en la T-pose: con
+	# ellas el shader de la piel proyecta los poros y las manchas y calcula el relieve de los
+	# músculos del cuerpo grande.
 	var rest := PackedFloat32Array()
 	rest.resize(verts.size() * 4)
+	var rest_normals := PackedFloat32Array()
+	rest_normals.resize(verts.size() * 3)
+	var source_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for i in verts.size():
 		var q := verts[i] / s
 		rest[i * 4] = q.x
 		rest[i * 4 + 1] = q.y
 		rest[i * 4 + 2] = q.z
 		rest[i * 4 + 3] = s
+		for axis in 3:
+			rest_normals[i * 3 + axis] = source_normals[i][axis]
 	arrays[Mesh.ARRAY_CUSTOM0] = rest
-	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	arrays[Mesh.ARRAY_CUSTOM1] = rest_normals
+	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
+			| (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 	var bone_count := (arrays[Mesh.ARRAY_BONES] as PackedInt32Array).size() if arrays[Mesh.ARRAY_BONES] != null else 0
 	if bone_count == verts.size() * 8:
 		flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
@@ -822,6 +887,36 @@ func _set_brows(style: String) -> bool:
 	return true
 
 
+## Pone la nariz del estilo dado ("ninguna" la quita).
+func _set_nose(style: String) -> bool:
+	if _nose_node == null:
+		return false
+	if style == "ninguna":
+		_nose_node.visible = false
+		return true
+	if not Noses.STYLES.has(style):
+		push_warning("No existe la nariz «%s» (hay: %s)." % [style, ", ".join(NOSE_STYLES)])
+		return false
+	if not _nose_meshes.has(style):
+		_nose_meshes[style] = Noses.build(style, _brows, _nose_uv, _face_zones)
+	_nose_node.mesh = _nose_meshes[style]
+	_nose_node.visible = true
+	return true
+
+
+## Zonas de la piel ([rosado, brillo, fino]) en un punto de la cara (en el OBJ), con las mismas
+## cuentas que el cuerpo (_zoned_body_mesh), para que la nariz no se distinga de la mejilla.
+static func _face_zones(q: Vector3) -> Vector3:
+	var z := Vector3.ZERO
+	for zone in SKIN_ZONES:
+		if zone.has("at"):
+			var at: Vector3 = zone["at"]
+			var d := Vector3(absf(q.x), q.y, q.z).distance_to(at) / float(zone["r"])
+			var zz: Array = zone["z"]
+			z = z.max(Vector3(zz[0], zz[1], zz[2]) * exp(-d * d))
+	return z
+
+
 ## Cambia rasgos de la cara. Acepta cualquiera de las claves de DEFAULT_FACE; las que no
 ## vengan se quedan como estaban. Devuelve false si algún valor no existe.
 func set_face(options: Dictionary) -> bool:
@@ -840,12 +935,9 @@ func set_face(options: Dictionary) -> bool:
 			"boca":
 				ok = _set_style("mouth_style", MOUTH_STYLES, value) and ok
 			"nariz":
-				if value != "ninguna" and not _noses.has(value):
-					push_warning("No existe la nariz «%s»." % value)
+				if not _set_nose(value):
 					ok = false
 					continue
-				for nose in _noses:
-					(_noses[nose] as MeshInstance3D).visible = nose == value
 			"orejas":
 				if not _set_ears(value):
 					ok = false
@@ -861,7 +953,16 @@ func set_face(options: Dictionary) -> bool:
 			"rubor":
 				_face_material.set_shader_parameter("blush", value)
 			"pecas":
-				_face_material.set_shader_parameter("freckles", value)
+				if not FRECKLES.has(value):
+					push_warning("No existen las pecas «%s» (hay: %s)." % [value, ", ".join(FRECKLES.keys())])
+					ok = false
+					continue
+				for material in [_skin_material, _nose_material]:
+					if material is ShaderMaterial:
+						(material as ShaderMaterial).set_shader_parameter("freckles", FRECKLES[value])
+			"marca", "color_marca", "cicatriz":
+				# Solo los lleva el adulto (AdultModel).
+				pass
 			_:
 				push_warning("Rasgo de la cara desconocido: «%s»." % key)
 				ok = false
@@ -886,7 +987,7 @@ func _set_style(param: String, styles: Array, value) -> bool:
 
 ## Parpadeo cada pocos segundos.
 func _update_blink(delta: float) -> void:
-	if _face_material == null:
+	if not _has_eyes():
 		return
 	if _blink_time < 0.0:
 		_blink_wait -= delta
@@ -899,7 +1000,16 @@ func _update_blink(delta: float) -> void:
 		_blink_time = -1.0
 		_blink_wait = randf_range(BLINK_EVERY.x, BLINK_EVERY.y)
 		k = 0.0
-	_face_material.set_shader_parameter("blink", sin(k * PI))
+	_set_blink(sin(k * PI))
+
+
+func _has_eyes() -> bool:
+	return _face_material != null
+
+
+## Cierra los ojos: 0 abiertos, 1 cerrados.
+func _set_blink(amount: float) -> void:
+	_face_material.set_shader_parameter("blink", amount)
 
 
 func _skinned_mesh() -> MeshInstance3D:
@@ -973,7 +1083,7 @@ func apply_profile(profile: CharacterProfile) -> void:
 	set_hair_color(profile.color("color_pelo"))
 	set_skin_color(profile.color("color_piel"))
 	var face := {"color_ojos": profile.color("color_ojos")}
-	for key in ["cejas", "ojos", "boca", "nariz", "orejas", "barba"]:
+	for key in ["cejas", "ojos", "boca", "nariz", "orejas", "barba", "pecas"]:
 		face[key] = look.get(key, DEFAULT_FACE[key])
 	set_face(face)
 
