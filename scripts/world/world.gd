@@ -34,6 +34,14 @@ const CAMERA_TURN_SPEED := 2.6
 const CAMERA_FOV := 62.0
 ## Ángulo de visión vertical en pantallas horizontales (PC).
 const CAMERA_FOV_WIDE := 55.0
+## Con la pantalla del personaje abierta: ángulo de visión vertical, parte del hueco libre
+## que llena el personaje, y cuánto mira la cámara desde arriba (y por x/z, hacia atrás).
+const CHARACTER_FOV := 50.0
+const CHARACTER_FILL := 0.9
+const CHARACTER_CAMERA_RISE := 0.2
+## Rapidez con la que la cámara va y vuelve de la pantalla del personaje.
+const CHARACTER_CAMERA_SMOOTH := 7.0
+const CHARACTER_RETURN_TIME := 0.6
 const FLY_TIME := 0.28
 ## Color de la niebla lejana y del horizonte (azul de noche).
 const FOG_COLOR := Color("40506f")
@@ -49,6 +57,15 @@ var camera: Camera3D
 var camera_yaw := CAMERA_START_YAW
 var camera_pitch := CAMERA_PITCH
 var camera_distance := CAMERA_DISTANCE
+## Ángulo de visión vertical actual: va poco a poco al que toque (normal o pantalla del
+## personaje), así el cambio no da un salto.
+var camera_fov := -1.0
+## Dirección (horizontal) del personaje a la cámara con su pantalla abierta: se elige al
+## abrirla, del lado en que ya estaba la cámara.
+var _character_camera_dir := Vector3.ZERO
+## Segundos que le quedan a la cámara para volver girando poco a poco tras cerrar la
+## pantalla del personaje.
+var _camera_return := 0.0
 
 var _fog_root: Node3D
 var _fog_wall: StaticBody3D
@@ -123,8 +140,12 @@ func _process(delta: float) -> void:
 	_handle_harvest(delta)
 	_handle_altar(delta)
 	_handle_pads(delta)
-	_handle_shop()
-	_handle_mirror()
+	if hud.is_character_open():
+		# La tienda y el Espejo se quedan cerrados; el personaje mira a la cámara.
+		player.face_target = camera.global_position
+	else:
+		_handle_shop()
+		_handle_mirror()
 	_update_hint()
 	# Si el juego volvió de segundo plano con progreso offline, avisamos.
 	var report: Dictionary = Game.take_offline_report()
@@ -133,13 +154,24 @@ func _process(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
+	# Siempre en vertical: en pantallas verticales, el que da CAMERA_FOV de ancho.
 	var view := get_viewport().get_visible_rect().size
-	if view.x > view.y:
-		camera.keep_aspect = Camera3D.KEEP_HEIGHT
-		camera.fov = CAMERA_FOV_WIDE
-	else:
-		camera.keep_aspect = Camera3D.KEEP_WIDTH
-		camera.fov = CAMERA_FOV
+	var aspect := view.x / maxf(view.y, 1.0)
+	var want_fov := CAMERA_FOV_WIDE
+	if hud.is_character_open():
+		want_fov = CHARACTER_FOV
+	elif view.x <= view.y:
+		want_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(CAMERA_FOV) * 0.5) / aspect))
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera_fov = want_fov if camera_fov < 0.0 else lerpf(camera_fov, want_fov, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH))
+	camera.fov = camera_fov
+	# Los letreros no tienen profundidad: con la pantalla del personaje se le pintarían encima.
+	camera.set_cull_mask_value(Props.LABEL_LAYER, not hud.is_character_open())
+	if hud.is_character_open():
+		_update_character_camera(delta, view)
+		_camera_return = CHARACTER_RETURN_TIME
+		return
+	_character_camera_dir = Vector3.ZERO
 
 	# Giro: arrastre (dedo o clic derecho), teclas Q/E y stick derecho del mando.
 	if not hud.is_blocking_input():
@@ -165,7 +197,60 @@ func _update_camera(delta: float) -> void:
 		height = sqrt(maxf(camera_distance * camera_distance - horizontal * horizontal, 0.0))
 	var target := pivot + back * horizontal + Vector3(0, height, 0)
 	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 12.0))
-	camera.look_at(pivot + Vector3(0, CAMERA_LOOK_ABOVE, 0), Vector3.UP)
+	var look := Basis.looking_at(pivot + Vector3(0, CAMERA_LOOK_ABOVE, 0) - camera.global_position, Vector3.UP)
+	if _camera_return > 0.0:
+		# Al volver de la pantalla del personaje la cámara gira poco a poco, no de golpe.
+		_camera_return -= delta
+		look = camera.global_basis.slerp(look, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH * 1.5)).orthonormalized()
+	camera.global_basis = look
+
+
+## Pantalla del personaje: la cámara se pone delante de él (del lado en que ya estaba) y
+## lo encuadra entero en el hueco que dejan libre los huecos de equipo y la hoja.
+func _update_character_camera(delta: float, view: Vector2) -> void:
+	if view.x <= 0.0 or view.y <= 0.0:
+		return
+	var body_height := HeroModel.HEIGHT * Player.WORLD_SCALE
+	var focus := player.global_position + Vector3(0, body_height * 0.5, 0)
+	var half_tan := tan(deg_to_rad(camera.fov) * 0.5)
+	var aspect := view.x / view.y
+	var free := hud.character_free_rect()
+	var size := body_height * 1.12
+	# Distancia para que quepa de alto y de ancho (el personaje es más alto que ancho).
+	var distance := size / (2.0 * half_tan * CHARACTER_FILL * free.size.y / view.y)
+	distance = maxf(distance, size * 0.55 / (2.0 * half_tan * aspect * CHARACTER_FILL * free.size.x / view.x))
+	if _character_camera_dir == Vector3.ZERO:
+		_character_camera_dir = _pick_character_camera_dir(focus, distance)
+	var to_camera := (_character_camera_dir + Vector3(0, CHARACTER_CAMERA_RISE, 0)).normalized()
+	var forward := -to_camera
+	var right := forward.cross(Vector3.UP).normalized()
+	var up := right.cross(forward)
+	var visible_height := 2.0 * distance * half_tan
+	# Se corre de lado o en vertical para que el personaje quede en el centro del hueco
+	# libre, no en el de la pantalla.
+	var center := free.get_center() / view
+	var target := focus - forward * distance \
+		+ right * (0.5 - center.x) * visible_height * aspect \
+		- up * (0.5 - center.y) * visible_height
+	var k := minf(1.0, delta * CHARACTER_CAMERA_SMOOTH)
+	camera.global_position = camera.global_position.lerp(target, k)
+	camera.global_basis = camera.global_basis.slerp(Basis.looking_at(forward, Vector3.UP), k).orthonormalized()
+
+
+## Del lado en que está la cámara si ahí cabe; si no (pegado a los árboles o a la niebla),
+## hacia el centro del mapa.
+func _pick_character_camera_dir(focus: Vector3, distance: float) -> Vector3:
+	var back := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
+	var needed := distance * cos(atan(CHARACTER_CAMERA_RISE))
+	var room := _camera_room(focus, back)
+	if room >= needed:
+		return back
+	var to_center := Vector3(GameData.BOUNDS.get_center().x, 0, GameData.BOUNDS.get_center().y) - focus
+	to_center.y = 0.0
+	if to_center.length() < 0.01:
+		return back
+	to_center = to_center.normalized()
+	return to_center if _camera_room(focus, to_center) > room else back
 
 
 ## Distancia en planta que cabe desde `from` en la dirección `dir` sin salir del

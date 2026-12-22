@@ -85,8 +85,14 @@ static func ring(radius: float, thickness: float, color: Color, y := 0.05, emiss
 	return node
 
 
+## Capa de render de los letreros (bit 2): la cámara la oculta cuando no deben verse,
+## como en la pantalla del personaje, donde se pintarían encima de él.
+const LABEL_LAYER := 2
+
+
 static func label(text: String, pos: Vector3, font_size := 64, color := Color.WHITE) -> Label3D:
 	var l := Label3D.new()
+	l.layers = LABEL_LAYER
 	l.text = text
 	l.position = pos
 	l.font_size = font_size

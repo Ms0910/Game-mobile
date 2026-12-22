@@ -1,0 +1,214 @@
+class_name Equipment
+extends RefCounted
+## El equipo del personaje: los objetos que tiene (la mochila) y cuál lleva puesto en cada
+## hueco. Solo datos, nada visual, para poder probarlo sin pantalla. Lo guarda Game
+## (scripts/game_state.gd) dentro de la partida; los objetos y huecos se definen en
+## GameData.GEAR y GameData.GEAR_SLOTS.
+##
+## Cada objeto que se tiene es un diccionario {"uid": 7, "id": "rama_nudosa"}. El uid
+## distingue dos objetos iguales y deja sitio para que en el futuro cada uno tenga lo
+## suyo (nivel, mejoras…). Lo puesto no sale de la lista: «equipped» solo dice qué uid
+## lleva cada hueco.
+##
+## En disco va como un diccionario JSON (to_dict / from_dict):
+##   {"next_uid": 8, "items": [{"uid": 1, "id": "rama_nudosa"}, …], "equipped": {"arma": 1}}
+## from_dict acepta datos viejos o editados a mano: lo que no valga se descarta.
+
+## Máximo de objetos (puestos incluidos). Al llegar, no se recogen más.
+const MAX_ITEMS := 60
+
+## Objetos que se tienen, en el orden en que se consiguieron.
+var items: Array[Dictionary] = []
+## Hueco → uid del objeto puesto. Un hueco vacío no está en el diccionario.
+var equipped: Dictionary = {}
+
+var _next_uid := 1
+
+
+## Equipo de una partida nueva (GameData.STARTER_GEAR).
+static func starter() -> Equipment:
+	var gear := Equipment.new()
+	for id in GameData.STARTER_GEAR["equipped"]:
+		gear.equip(gear.add(id))
+	for id in GameData.STARTER_GEAR["bag"]:
+		gear.add(id)
+	return gear
+
+
+static func definition(id: String) -> Dictionary:
+	return GameData.GEAR.get(id, {})
+
+
+# --- Objetos ----------------------------------------------------------------------
+
+## Añade un objeto. Devuelve su uid, o 0 si no existe o no caben más.
+func add(id: String) -> int:
+	if not GameData.GEAR.has(id) or is_full():
+		return 0
+	var uid := _next_uid
+	_next_uid += 1
+	items.append({"uid": uid, "id": id})
+	return uid
+
+
+## Quita un objeto (si estaba puesto, deja su hueco vacío). Devuelve false si no lo tenía.
+func remove(uid: int) -> bool:
+	for i in items.size():
+		if items[i]["uid"] == uid:
+			if is_equipped(uid):
+				unequip(slot_of(uid))
+			items.remove_at(i)
+			return true
+	return false
+
+
+func is_full() -> bool:
+	return items.size() >= MAX_ITEMS
+
+
+func has_item(uid: int) -> bool:
+	return not find(uid).is_empty()
+
+
+## El objeto con ese uid ({} si no lo tiene).
+func find(uid: int) -> Dictionary:
+	for item in items:
+		if item["uid"] == uid:
+			return item
+	return {}
+
+
+## Id del objeto ("" si no lo tiene).
+func id_of(uid: int) -> String:
+	return find(uid).get("id", "")
+
+
+## Definición del objeto en GameData.GEAR ({} si no lo tiene).
+func def_of(uid: int) -> Dictionary:
+	return definition(id_of(uid))
+
+
+## Hueco en el que se pone el objeto ("" si no lo tiene).
+func slot_of(uid: int) -> String:
+	return def_of(uid).get("slot", "")
+
+
+## Objetos que no están puestos, ordenados por hueco y, dentro de cada hueco, del más
+## raro al más común. Con `slot` solo los de ese hueco.
+func bag(slot := "") -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for item in items:
+		if is_equipped(item["uid"]):
+			continue
+		if slot != "" and definition(item["id"])["slot"] != slot:
+			continue
+		result.append(item)
+	var slots := GameData.GEAR_SLOTS.keys()
+	var rarities := GameData.RARITIES.keys()
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var da := definition(a["id"])
+		var db := definition(b["id"])
+		var sa := slots.find(da["slot"])
+		var sb := slots.find(db["slot"])
+		if sa != sb:
+			return sa < sb
+		var ra := rarities.find(da["rarity"])
+		var rb := rarities.find(db["rarity"])
+		if ra != rb:
+			return ra > rb
+		return a["uid"] < b["uid"])
+	return result
+
+
+# --- Equipar ----------------------------------------------------------------------
+
+## Se pone un objeto en su hueco; lo que hubiera ahí vuelve a la mochila. Devuelve false
+## si no lo tiene.
+func equip(uid: int) -> bool:
+	var slot := slot_of(uid)
+	if slot == "":
+		return false
+	equipped[slot] = uid
+	return true
+
+
+## Deja vacío un hueco (el objeto vuelve a la mochila). Devuelve false si ya estaba vacío.
+func unequip(slot: String) -> bool:
+	return equipped.erase(slot)
+
+
+func is_equipped(uid: int) -> bool:
+	var slot := slot_of(uid)
+	return slot != "" and equipped.get(slot, 0) == uid
+
+
+## Uid del objeto puesto en un hueco (0 si está vacío).
+func equipped_uid(slot: String) -> int:
+	return equipped.get(slot, 0)
+
+
+## Definición del objeto puesto en un hueco ({} si está vacío).
+func equipped_def(slot: String) -> Dictionary:
+	return def_of(equipped_uid(slot))
+
+
+# --- Estadísticas -----------------------------------------------------------------
+
+## Lo que suma a una estadística todo lo que se lleva puesto.
+func bonus(stat: String) -> float:
+	var total := 0.0
+	for slot in equipped:
+		total += float(equipped_def(slot)["stats"].get(stat, 0))
+	return total
+
+
+## Cuánto cambiaría cada estadística al ponerse este objeto en vez de lo que hay en su
+## hueco (solo las que cambian). Si ya está puesto, compara con llevar el hueco vacío.
+func compare(uid: int) -> Dictionary:
+	var def := def_of(uid)
+	if def.is_empty():
+		return {}
+	var worn := is_equipped(uid)
+	# Puesto: se compara quitárselo (nada en vez de él). Si no: él en vez de lo que hay.
+	var after: Dictionary = {} if worn else def["stats"]
+	var before: Dictionary = def["stats"] if worn else equipped_def(def["slot"]).get("stats", {})
+	var result := {}
+	for stat in GameData.STATS:
+		var delta := float(after.get(stat, 0)) - float(before.get(stat, 0))
+		if delta != 0.0:
+			result[stat] = delta
+	return result
+
+
+# --- Guardado ---------------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	return {"next_uid": _next_uid, "items": items.duplicate(true), "equipped": equipped.duplicate()}
+
+
+## Lee un diccionario guardado. Nunca falla: descarta objetos que ya no existen, uids
+## repetidos y huecos que apuntan a un objeto que no tiene o que no va en ese hueco.
+static func from_dict(data: Variant) -> Equipment:
+	var gear := Equipment.new()
+	if typeof(data) != TYPE_DICTIONARY:
+		return gear
+	var max_uid := 0
+	var source: Variant = data.get("items", [])
+	if typeof(source) == TYPE_ARRAY:
+		for value in source:
+			if typeof(value) != TYPE_DICTIONARY or gear.is_full():
+				continue
+			var uid := int(value.get("uid", 0))
+			var id := str(value.get("id", ""))
+			if uid <= 0 or not GameData.GEAR.has(id) or gear.has_item(uid):
+				continue
+			gear.items.append({"uid": uid, "id": id})
+			max_uid = maxi(max_uid, uid)
+	gear._next_uid = maxi(int(data.get("next_uid", 1)), max_uid + 1)
+	var slots: Variant = data.get("equipped", {})
+	if typeof(slots) == TYPE_DICTIONARY:
+		for slot in GameData.GEAR_SLOTS:
+			var uid := int(slots.get(slot, 0))
+			if gear.slot_of(uid) == slot:
+				gear.equipped[slot] = uid
+	return gear

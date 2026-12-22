@@ -39,6 +39,9 @@ var _popup_overlay: ColorRect
 var _popup_title: Label
 var _popup_body: Label
 var _menu_button: Button
+## Pantalla del personaje (equipo y estadísticas) y el botón que la abre.
+var _character: CharacterPanel
+var _character_button: Button
 var _last_esencia := -1.0
 var _refresh_timer := 0.0
 var _column: VBoxContainer
@@ -97,10 +100,14 @@ func _ready() -> void:
 
 	_build_shop(column)
 	_build_style(column)
+	_character = CharacterPanel.new()
+	_root.add_child(_character)
+	_character.closed.connect(func(): _margin.visible = true)
 	_build_menu()
 	_build_popup()
 
-	joystick.blockers = [_shop_panel, _style_panel, _menu_panel, _menu_button, _popup_overlay]
+	joystick.blockers = [_shop_panel, _style_panel, _menu_panel, _menu_button, _character_button,
+		_character, _popup_overlay]
 	camera_drag.blockers = joystick.blockers
 	_apply_layout()
 	_root.get_viewport().size_changed.connect(_on_resized)
@@ -190,6 +197,14 @@ func _build_top_bar(parent: Control) -> void:
 	_esencia_label = _label("0", UITheme.FONT_SIZE_BIG + 6, Color("f3d9ff"))
 	esencia_box.add_child(_esencia_label)
 	bar.add_child(_bar_spacer())
+
+	_character_button = Button.new()
+	_character_button.text = "Equipo"
+	_character_button.focus_mode = Control.FOCUS_NONE
+	_character_button.custom_minimum_size = Vector2(104, 76)
+	_character_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL)
+	_character_button.pressed.connect(open_character)
+	bar.add_child(_character_button)
 
 	_menu_button = Button.new()
 	_menu_button.text = "≡"
@@ -440,7 +455,35 @@ func show_popup(title: String, body: String) -> void:
 
 
 func is_blocking_input() -> bool:
-	return _popup_overlay.visible or _menu_panel.visible
+	return _popup_overlay.visible or _menu_panel.visible or _character.visible
+
+
+## Abre la pantalla del personaje. Tapa la barra de arriba y cierra la tienda y el Espejo
+## (el mundo los deja cerrados mientras esté abierta).
+func open_character() -> void:
+	if _character.visible:
+		return
+	set_shop_open(false)
+	set_style_open(false)
+	_margin.visible = false
+	_character.open()
+
+
+func close_character() -> void:
+	_character.close()
+
+
+func is_character_open() -> bool:
+	return _character.visible
+
+
+## Dónde debe verse el personaje con su pantalla abierta (ver CharacterPanel.free_rect).
+func character_free_rect() -> Rect2:
+	return _character.free_rect()
+
+
+func character_panel() -> CharacterPanel:
+	return _character
 
 
 # --- Actualización -----------------------------------------------------------
@@ -498,6 +541,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventKey and event.is_action_pressed("ui_cancel")) or start:
 		if _popup_overlay.visible:
 			_popup_overlay.visible = false
+		elif _character.visible and not _menu_panel.visible:
+			_character.close()
 		else:
 			_toggle_menu()
 		get_viewport().set_input_as_handled()

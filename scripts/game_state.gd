@@ -6,13 +6,16 @@ extends Node
 signal pad_completed(pad_id: String)
 ## El aspecto del personaje cambió (Espejo): el modelo del mundo se vuelve a dibujar.
 signal appearance_changed
+## Se puso, se quitó o se consiguió un objeto de equipo.
+signal equipment_changed
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
 ## antes de reemplazarla. user:// en Windows es %APPDATA%/Godot/app_userdata/<proyecto>.
 const SAVE_PATH := "user://save.json"
-## 3: el personaje (nombre y aspecto) va en "character". 2: solo había "appearance".
-const SAVE_VERSION := 3
+## 4: el equipo va en "equipment". 3: el personaje (nombre y aspecto) va en "character".
+## 2: solo había "appearance".
+const SAVE_VERSION := 4
 const AUTOSAVE_INTERVAL := 10.0
 const MAX_OFFLINE_SECONDS := 8.0 * 3600.0
 const MIN_OFFLINE_SECONDS := 10.0
@@ -36,6 +39,8 @@ var total_harvested := 0
 ## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
 ## creación y su aspecto se cambia después en el Espejo.
 var character := CharacterProfile.new()
+## Equipo: mochila y objetos puestos (ver Equipment).
+var equipment := Equipment.starter()
 ## Atajo al aspecto del personaje (el mismo diccionario, no una copia).
 var appearance: Dictionary:
 	get:
@@ -92,16 +97,17 @@ func reset_state() -> void:
 	total_harvested = 0
 	pending_offline_report = {}
 	character = CharacterProfile.new()
+	equipment = Equipment.starter()
 
 
-# --- Estadísticas derivadas de las mejoras ------------------------------------
+# --- Estadísticas derivadas de las mejoras y del equipo ------------------------
 
 func carry_capacity() -> int:
-	return GameData.PLAYER_CAPACITY + 2 * upgrade_levels["capacidad"]
+	return GameData.PLAYER_CAPACITY + 2 * upgrade_levels["capacidad"] + int(equipment.bonus("carga"))
 
 
 func player_speed() -> float:
-	return GameData.PLAYER_SPEED * (1.0 + 0.10 * upgrade_levels["velocidad"])
+	return GameData.PLAYER_SPEED * (1.0 + 0.10 * upgrade_levels["velocidad"] + equipment.bonus("velocidad") / 100.0)
 
 
 func regrow_time(patch_id: String) -> float:
@@ -109,7 +115,7 @@ func regrow_time(patch_id: String) -> float:
 
 
 func value_mult() -> float:
-	return 1.0 + 0.25 * upgrade_levels["valor"]
+	return 1.0 + 0.25 * upgrade_levels["valor"] + equipment.bonus("esencia") / 100.0
 
 
 func golem_count() -> int:
@@ -369,6 +375,47 @@ func appearance_color(key: String) -> Color:
 	return character.color(key)
 
 
+# --- Equipo y estadísticas del personaje ------------------------------------------
+
+## Valor final de una estadística (GameData.STATS): la base más el equipo y, en las del
+## bosque, las mejoras de la Herbolaria. Velocidad y esencia son el % de más sobre lo
+## normal.
+func stat_value(stat: String) -> float:
+	match stat:
+		"carga":
+			return carry_capacity()
+		"velocidad":
+			return roundf((player_speed() / GameData.PLAYER_SPEED - 1.0) * 1000.0) / 10.0
+		"esencia":
+			return roundf((value_mult() - 1.0) * 1000.0) / 10.0
+	return float(GameData.STATS[stat]["base"]) + equipment.bonus(stat)
+
+
+## Se pone un objeto de la mochila. No guarda al momento: lo hace la pantalla del
+## personaje al cerrarse (o el autoguardado).
+func equip_item(uid: int) -> bool:
+	if not equipment.equip(uid):
+		return false
+	equipment_changed.emit()
+	return true
+
+
+func unequip_slot(slot: String) -> bool:
+	if not equipment.unequip(slot):
+		return false
+	equipment_changed.emit()
+	return true
+
+
+## Da un objeto al jugador (tienda, recompensa…). Devuelve su uid, o 0 si no existe o la
+## mochila está llena.
+func add_gear(id: String) -> int:
+	var uid := equipment.add(id)
+	if uid > 0:
+		equipment_changed.emit()
+	return uid
+
+
 # --- Guardado ---------------------------------------------------------------
 
 func to_save_dict() -> Dictionary:
@@ -385,6 +432,7 @@ func to_save_dict() -> Dictionary:
 		"total_esencia": total_esencia,
 		"total_harvested": total_harvested,
 		"character": character.to_dict(),
+		"equipment": equipment.to_dict(),
 	}
 
 
@@ -399,15 +447,19 @@ func from_save_dict(data: Dictionary) -> void:
 	altar_pile = maxf(float(data.get("altar_pile", 0.0)), 0.0)
 	total_esencia = float(data.get("total_esencia", 0.0))
 	total_harvested = int(data.get("total_harvested", 0))
-	_load_items(carried, data.get("carried", []))
-	_load_items(altar_queue, data.get("altar_queue", []))
-	while carried.size() > carry_capacity():
-		carried.pop_back()
 	_merge(pads_paid, data.get("pads_paid", {}), false)
 	_merge(pads_done, data.get("pads_done", {}), true)
 	_merge(upgrade_levels, data.get("upgrade_levels", {}), true)
 	for id in upgrade_levels:
 		upgrade_levels[id] = clampi(upgrade_levels[id], 0, GameData.UPGRADES[id]["max"])
+	# Antes que la carga, porque el equipo cambia cuántas esporas caben. Las partidas de
+	# antes del equipo (v2 y v3) se quedan con el equipo inicial.
+	if version >= 4:
+		equipment = Equipment.from_dict(data.get("equipment", {}))
+	_load_items(carried, data.get("carried", []))
+	_load_items(altar_queue, data.get("altar_queue", []))
+	while carried.size() > carry_capacity():
+		carried.pop_back()
 	for id in pads_done:
 		var def: Dictionary = GameData.PADS[id]
 		pads_done[id] = clampi(pads_done[id], 0, def.get("max", 1) if def.get("repeatable", false) else 1)

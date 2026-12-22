@@ -125,6 +125,39 @@ Al llegar al Corazón del Bosque, la red puede **fructificar**: el bosque se rei
 pero se ganan **Esporas ancestrales** para un árbol de talentos permanente
 (gólems más rápidos, Marchitez más débil, más horas de progreso offline…).
 
+## 11 bis. Equipo y estadísticas del personaje
+
+Se abre con el botón **Equipo** de la barra de arriba. La cámara se pone delante del
+personaje y lo encuadra entero entre los huecos de equipo. Debajo (móvil) o a la derecha
+(PC) está la hoja con el detalle del objeto elegido, las **Estadísticas** y la **Mochila**.
+Mientras está abierta el personaje no se mueve, y la tienda y el Espejo no se abren.
+Se guarda al cerrarla.
+
+**Huecos (7):** Cabeza, Collar, Capa / alas, Armadura (pecho y piernas, una pieza), Arma,
+Anillo y Abalorio. Al tocar un hueco, la mochila enseña solo lo que va en él.
+
+**Rarezas:** Común, Poco común, Rara, Épica y Legendaria (color del borde y del nombre).
+
+**Estadísticas:**
+
+| Grupo | Estadística | Base | Qué hace ahora |
+|---|---|---|---|
+| Combate | Vida, Ataque, Defensa, Crítico (%) | 100, 5, 0, 5 % | Se ven; listas para cuando haya combate |
+| Bosque | Carga | 8 | Esporas que llevas (se suma a la Cesta de mimbre) |
+| Bosque | Velocidad (%) | +0 % | Se suma a las Botas de musgo |
+| Bosque | Esencia por espora (%) | +0 % | Se suma a las Runas del altar |
+
+**Objetos (15, dos o tres por hueco):** del gorro de hongo y la rama nudosa (comunes) a la
+hoz de cristal (legendaria). Se empieza con la rama y la túnica de musgo puestas y cinco
+comunes en la mochila. Todavía no hay forma de conseguir más en el juego: la API ya está
+(`Game.add_gear`) para la tienda, recompensas o botín.
+
+**Modelos 3D:** cada objeto tiene un campo `model` (vacío por ahora). Cuando exista el .glb,
+se enganchará al personaje: cabeza y arma a un hueso, armadura con pesos de Mixamo.
+
+Todo el contenido (huecos, rarezas, estadísticas, objetos y equipo inicial) está en
+`scripts/game_data.gd`; la lógica, en `scripts/equipment.gd`.
+
 ## 12. Sistemas transversales
 
 - **Creación de personaje** al empezar una partida: nombre (2 a 16 letras; vale cualquier
@@ -135,7 +168,7 @@ pero se ganan **Esporas ancestrales** para un árbol de talentos permanente
   salir del Espejo y al salir o minimizar la app. Se escribe en un archivo temporal que
   luego sustituye a la partida, y la partida anterior queda como copia: si un guardado
   se corta (batería, cierre forzado) se carga la copia.
-- **Versiones del guardado:** cada partida lleva `version`. Al cambiar el formato se migra
+- **Versiones del guardado:** cada partida lleva `version` (ahora la 4, con el equipo). Al cambiar el formato se migra
   en vez de borrar: las partidas v2 (sin nombre) conservan el progreso y el aspecto, y la
   pantalla de creación solo pide el nombre.
 - **Progreso offline** (máx. 8 h): los gólems siguen trabajando. Se calcula con su
@@ -219,6 +252,7 @@ scripts/
   game_data.gd             Contenido, números y posiciones del mapa
   game_state.gd            Autoload «Game»: economía, personaje, guardado y offline (sin nada visual)
   character_profile.gd     El personaje: nombre y aspecto, validación y formato de guardado
+  equipment.gd             Equipo: mochila, objetos puestos, bonos de estadísticas y guardado
   number_format.gd         Formato de números grandes
   ui_theme.gd              Tema visual de la interfaz
   world/
@@ -236,6 +270,7 @@ scripts/
     hud.gd                 Interfaz: esencia, carga, tienda, Espejo, menú, avisos
     character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
     appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
+    character_panel.gd     Pantalla del personaje: huecos de equipo, estadísticas y mochila
     joystick.gd            Joystick táctil flotante
 docs/arte/                 Ficha del protagonista y especificaciones de arte
 art/amanita/               Fuente del protagonista: script de Blender, .blend, .glb y renders

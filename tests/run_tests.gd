@@ -21,6 +21,10 @@ func _init() -> void:
 	test_create_character()
 	test_save_migration_v2()
 	test_save_files()
+	test_gear_data()
+	test_equipment()
+	test_equipment_stats()
+	test_equipment_save()
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -292,7 +296,7 @@ func test_create_character() -> void:
 	check(g.take_welcome(), "hay un saludo pendiente")
 	check(not g.take_welcome(), "el saludo solo se da una vez")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
-	check_eq(int(saved["version"]), 3, "se guarda en la versión 3")
+	check_eq(int(saved["version"]), GameState.SAVE_VERSION, "se guarda en la versión actual")
 	check_eq(saved["character"]["name"], "Musgo Viejo", "el nombre va dentro de character")
 	var loaded := new_game()
 	loaded.from_save_dict(saved)
@@ -345,3 +349,140 @@ func test_save_files() -> void:
 		"borrar la partida borra también la copia")
 	g.free()
 	loaded.free()
+
+
+## Los datos del equipo están bien escritos: cada objeto va en un hueco que existe, con
+## una rareza que existe y estadísticas que existen.
+func test_gear_data() -> void:
+	check_eq(GameData.GEAR_SLOTS.size(), 7, "hay 7 huecos de equipo")
+	for slot in ["cabeza", "collar", "espalda", "armadura", "anillo", "abalorio", "arma"]:
+		check(GameData.GEAR_SLOTS.has(slot), "hay hueco «%s»" % slot)
+	var all_valid := true
+	for id in GameData.GEAR:
+		var def: Dictionary = GameData.GEAR[id]
+		var valid: bool = GameData.GEAR_SLOTS.has(def["slot"]) and GameData.RARITIES.has(def["rarity"]) \
+			and def["name"] != "" and def.has("model") and not def["stats"].is_empty()
+		for stat in def["stats"]:
+			valid = valid and GameData.STATS.has(stat)
+		if not valid:
+			printerr("Objeto mal definido: " + id)
+		all_valid = all_valid and valid
+	check(all_valid, "todos los objetos están bien definidos")
+	for slot in GameData.GEAR_SLOTS:
+		var has_one := false
+		for id in GameData.GEAR:
+			has_one = has_one or GameData.GEAR[id]["slot"] == slot
+		check(has_one, "hay algún objeto para «%s»" % slot)
+	for id in GameData.STARTER_GEAR["equipped"] + GameData.STARTER_GEAR["bag"]:
+		check(GameData.GEAR.has(id), "el objeto inicial «%s» existe" % id)
+
+
+func test_equipment() -> void:
+	var gear := Equipment.starter()
+	check_eq(gear.items.size(), GameData.STARTER_GEAR["equipped"].size() + GameData.STARTER_GEAR["bag"].size(),
+		"se empieza con el equipo inicial")
+	check_eq(gear.id_of(gear.equipped_uid("arma")), "rama_nudosa", "se empieza con la rama puesta")
+	check_eq(gear.equipped_uid("cabeza"), 0, "la cabeza empieza vacía")
+	check_eq(gear.bag().size(), GameData.STARTER_GEAR["bag"].size(), "lo no puesto está en la mochila")
+
+	var staff := gear.add("baston_micelio")
+	check(staff > 0, "se consigue un bastón")
+	check_eq(gear.add("objeto_que_no_existe"), 0, "no se añade un objeto que no existe")
+	var branch := gear.equipped_uid("arma")
+	check(gear.equip(staff), "se pone el bastón")
+	check_eq(gear.equipped_uid("arma"), staff, "el bastón ocupa el hueco del arma")
+	check(not gear.is_equipped(branch), "la rama vuelve a la mochila")
+	check(gear.has_item(branch), "la rama no se pierde al cambiarla")
+	check(not gear.equip(9999), "no se pone un objeto que no se tiene")
+
+	var second := gear.add("baston_micelio")
+	check(second != staff, "dos objetos iguales tienen uid distinto")
+	check(gear.bag("arma").size() == 2, "la mochila filtra por hueco (rama y segundo bastón)")
+	check_eq(gear.def_of(gear.bag("arma")[0]["uid"])["rarity"], "rara", "en la mochila va primero lo más raro")
+
+	check(gear.unequip("arma"), "se quita el arma")
+	check(not gear.unequip("arma"), "no se quita un hueco vacío")
+	check(gear.equip(staff) and gear.remove(staff), "se quita de la partida un objeto puesto")
+	check_eq(gear.equipped_uid("arma"), 0, "su hueco queda vacío")
+
+	var full := Equipment.new()
+	for i in Equipment.MAX_ITEMS:
+		full.add("anillo_raiz")
+	check(full.is_full(), "la mochila tiene un máximo")
+	check_eq(full.add("anillo_raiz"), 0, "con la mochila llena no se recogen más")
+
+
+func test_equipment_stats() -> void:
+	var g := new_game()
+	var gear: Equipment = g.equipment
+	check_near(g.stat_value("ataque"), GameData.STATS["ataque"]["base"] + 4, "la rama suma 4 de ataque")
+	check_near(g.stat_value("vida"), GameData.STATS["vida"]["base"] + 20, "la túnica suma 20 de vida")
+	check_near(g.stat_value("defensa"), 4.0, "la túnica suma 4 de defensa")
+
+	var events := [0]
+	g.equipment_changed.connect(func(): events[0] += 1)
+	var sack: int = gear.bag("abalorio")[0]["uid"]
+	check(g.equip_item(sack), "se pone el saquito de esporas")
+	check_eq(events[0], 1, "ponerse algo avisa")
+	check_eq(g.carry_capacity(), GameData.PLAYER_CAPACITY + 1, "el saquito suma 1 de carga")
+	check_eq(int(g.stat_value("carga")), g.carry_capacity(), "la carga de la pantalla es la del juego")
+
+	g.upgrade_levels["velocidad"] = 2
+	g.equip_item(g.add_gear("alas_polilla"))
+	check_near(g.player_speed(), GameData.PLAYER_SPEED * (1.0 + 0.20 + 0.15), "mejoras y alas suman velocidad")
+	check_near(g.stat_value("velocidad"), 35.0, "la velocidad se enseña como % de más")
+
+	g.equip_item(g.add_gear("amuleto_lunar"))
+	g.deposit_at_altar(0)
+	g.process_altar(1.0)
+	check_near(g.altar_pile, 1.12, "el amuleto da un 12 % más de esencia")
+	check_near(g.stat_value("esencia"), 12.0, "la esencia se enseña como % de más")
+
+	var staff: int = g.add_gear("baston_micelio")
+	var diff: Dictionary = gear.compare(staff)
+	check_near(diff.get("ataque", 0.0), 5.0, "el bastón tiene 5 de ataque más que la rama")
+	check_near(diff.get("critico", 0.0), 2.0, "el bastón añade crítico")
+	check(not diff.has("vida"), "la comparación solo trae lo que cambia")
+	var worn: Dictionary = gear.compare(gear.equipped_uid("arma"))
+	check_near(worn.get("ataque", 0.0), -4.0, "quitarse la rama resta su ataque")
+
+	check(g.unequip_slot("abalorio"), "se quita el saquito")
+	check_eq(g.carry_capacity(), GameData.PLAYER_CAPACITY, "sin el saquito se vuelve a la carga normal")
+	g.free()
+
+
+func test_equipment_save() -> void:
+	var g := new_game()
+	var staff: int = g.add_gear("baston_micelio")
+	g.equip_item(staff)
+	g.equip_item(g.add_gear("saquito_esporas"))
+	g.carried.assign([0, 0, 0, 0, 0, 0, 0, 0, 0])
+	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+	var loaded := new_game()
+	loaded.from_save_dict(data)
+	check_eq(loaded.equipment.items.size(), g.equipment.items.size(), "se cargan los objetos")
+	check_eq(loaded.equipment.equipped_uid("arma"), staff, "se carga lo puesto")
+	check_eq(loaded.carried.size(), 9, "la carga extra del equipo cuenta al cargar la partida")
+	var next: int = loaded.equipment.add("anillo_raiz")
+	check(not g.equipment.has_item(next), "los objetos nuevos no repiten uid tras cargar")
+
+	# Datos dañados o editados a mano.
+	var hacked := Equipment.from_dict({"next_uid": 1, "items": [
+		{"uid": 3, "id": "rama_nudosa"}, {"uid": 3, "id": "hoz_cristal"}, {"uid": 4, "id": "objeto_borrado"},
+		{"uid": -2, "id": "gorro_hongo"}, "basura", {"uid": 5, "id": "gorro_hongo"}],
+		"equipped": {"arma": 3, "cabeza": 3, "anillo": 99, "hueco_inventado": 5}})
+	check_eq(hacked.items.size(), 2, "se descartan objetos repetidos, borrados o con uid raro")
+	check_eq(hacked.equipped_uid("arma"), 3, "lo puesto válido se conserva")
+	check_eq(hacked.equipped_uid("cabeza"), 0, "un objeto no se pone en un hueco que no es el suyo")
+	check_eq(hacked.equipped_uid("anillo"), 0, "no se pone un objeto que no se tiene")
+	check(hacked.add("gorro_hongo") > 5, "el siguiente uid no choca con los cargados")
+	check(Equipment.from_dict("basura").items.is_empty(), "datos que no son un diccionario dan un equipo vacío")
+
+	# Partida de antes del equipo: se queda con el equipo inicial.
+	var old := new_game()
+	old.from_save_dict({"version": 3, "esencia": 5.0, "character": {"name": "Brumo", "created_at": 1}})
+	check_eq(old.equipment.items.size(), Equipment.starter().items.size(), "una partida v3 recibe el equipo inicial")
+	check(old.has_character(), "una partida v3 conserva el personaje")
+	g.free()
+	loaded.free()
+	old.free()

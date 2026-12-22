@@ -199,6 +199,88 @@ const UPGRADES := {
 }
 
 
+# --- Equipo del personaje -----------------------------------------------------------
+## Lo que se pone el personaje (no confundir con ITEM_TYPES, las esporas que se cargan).
+## La lógica (mochila, equipar, guardado) está en scripts/equipment.gd.
+
+## Huecos de equipo, en el orden en que salen en la pantalla del personaje. «side» dice en
+## qué columna van, a la izquierda o a la derecha del personaje.
+const GEAR_SLOTS := {
+	"cabeza": {"name": "Cabeza", "side": "left"},
+	"collar": {"name": "Collar", "side": "left"},
+	"espalda": {"name": "Capa / alas", "side": "left"},
+	"armadura": {"name": "Armadura", "side": "left"},
+	"arma": {"name": "Arma", "side": "right"},
+	"anillo": {"name": "Anillo", "side": "right"},
+	"abalorio": {"name": "Abalorio", "side": "right"},
+}
+
+## Rarezas, de menos a más rara.
+const RARITIES := {
+	"comun": {"name": "Común", "color": Color("c9c3d6")},
+	"poco_comun": {"name": "Poco común", "color": Color("7be07a")},
+	"rara": {"name": "Rara", "color": Color("5aa9ff")},
+	"epica": {"name": "Épica", "color": Color("c77dff")},
+	"legendaria": {"name": "Legendaria", "color": Color("ffb347")},
+}
+
+## Estadísticas del personaje. «base»: valor sin equipo ni mejoras. «percent»: se enseña
+## con %. Las de «Bosque» ya cambian el juego (Game.carry_capacity, player_speed y
+## value_mult); las de «Combate» se ven en la pantalla del personaje, listas para cuando
+## haya combate.
+const STATS := {
+	"vida": {"name": "Vida", "group": "Combate", "base": 100},
+	"ataque": {"name": "Ataque", "group": "Combate", "base": 5},
+	"defensa": {"name": "Defensa", "group": "Combate", "base": 0},
+	"critico": {"name": "Crítico", "group": "Combate", "base": 5, "percent": true},
+	"carga": {"name": "Carga", "group": "Bosque", "base": PLAYER_CAPACITY},
+	"velocidad": {"name": "Velocidad", "group": "Bosque", "base": 0, "percent": true},
+	"esencia": {"name": "Esencia por espora", "group": "Bosque", "base": 0, "percent": true},
+}
+
+## Objetos de equipo. «stats»: lo que suma cada uno (en % las que tienen «percent»).
+## «model»: .glb que se le pondrá al personaje cuando exista ("" = solo se ve en la
+## pantalla del personaje).
+const GEAR := {
+	"gorro_hongo": {"name": "Gorro de hongo", "slot": "cabeza", "rarity": "comun",
+		"stats": {"defensa": 2, "vida": 10}, "desc": "Blandito, pero aguanta algún golpe.", "model": ""},
+	"yelmo_corteza": {"name": "Yelmo de corteza", "slot": "cabeza", "rarity": "rara",
+		"stats": {"defensa": 6, "vida": 30}, "desc": "Tallado en la corteza de un roble milenario.", "model": ""},
+	"colgante_bellota": {"name": "Colgante de bellota", "slot": "collar", "rarity": "comun",
+		"stats": {"esencia": 5}, "desc": "Huele a otoño y a buena suerte.", "model": ""},
+	"amuleto_lunar": {"name": "Amuleto lunar", "slot": "collar", "rarity": "rara",
+		"stats": {"esencia": 12, "vida": 10}, "desc": "Brilla más cuanto más llena está la luna.", "model": ""},
+	"capa_hojas": {"name": "Capa de hojas", "slot": "espalda", "rarity": "comun",
+		"stats": {"velocidad": 4, "defensa": 1}, "desc": "Hojas cosidas con hilo de araña.", "model": ""},
+	"alas_polilla": {"name": "Alas de polilla", "slot": "espalda", "rarity": "epica",
+		"stats": {"velocidad": 15, "critico": 2}, "desc": "No vuelan, pero casi.", "model": ""},
+	"tunica_musgo": {"name": "Túnica de musgo", "slot": "armadura", "rarity": "comun",
+		"stats": {"defensa": 4, "vida": 20}, "desc": "Abriga y se arregla sola con la lluvia.", "model": ""},
+	"coraza_quitina": {"name": "Coraza de quitina", "slot": "armadura", "rarity": "rara",
+		"stats": {"defensa": 10, "vida": 50}, "desc": "Hecha con caparazones de escarabajo.", "model": ""},
+	"anillo_raiz": {"name": "Anillo de raíz", "slot": "anillo", "rarity": "comun",
+		"stats": {"critico": 3}, "desc": "Una raíz fina que se enrosca en el dedo.", "model": ""},
+	"anillo_ambar": {"name": "Anillo de ámbar", "slot": "anillo", "rarity": "epica",
+		"stats": {"critico": 6, "ataque": 3}, "desc": "Guarda dentro una espora de otra era.", "model": ""},
+	"saquito_esporas": {"name": "Saquito de esporas", "slot": "abalorio", "rarity": "comun",
+		"stats": {"carga": 1}, "desc": "Cabe una espora más. Solo una.", "model": ""},
+	"farolillo_luciernaga": {"name": "Farolillo de luciérnaga", "slot": "abalorio", "rarity": "rara",
+		"stats": {"carga": 2, "esencia": 5}, "desc": "Su luz hace que las esporas rindan más.", "model": ""},
+	"rama_nudosa": {"name": "Rama nudosa", "slot": "arma", "rarity": "comun",
+		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": ""},
+	"baston_micelio": {"name": "Bastón de micelio", "slot": "arma", "rarity": "rara",
+		"stats": {"ataque": 9, "critico": 2}, "desc": "Hilos de hongo trenzados y endurecidos.", "model": ""},
+	"hoz_cristal": {"name": "Hoz de cristal", "slot": "arma", "rarity": "legendaria",
+		"stats": {"ataque": 16, "critico": 5, "velocidad": 5}, "desc": "Forjada en la Gruta de Cristal.", "model": ""},
+}
+
+## Con lo que empieza una partida nueva: «equipped» ya puesto, «bag» en la mochila.
+const STARTER_GEAR := {
+	"equipped": ["rama_nudosa", "tunica_musgo"],
+	"bag": ["gorro_hongo", "colgante_bellota", "capa_hojas", "anillo_raiz", "saquito_esporas"],
+}
+
+
 static func item_value(item_type: int) -> float:
 	return ITEM_TYPES[item_type]["value"]
 
