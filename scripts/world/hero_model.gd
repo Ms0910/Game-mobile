@@ -54,7 +54,7 @@ const ANIMATIONS := {
 ## coordenadas que el OBJ en T-pose que se subió a Mixamo (metros, Y arriba), y se cuelga
 ## del hueso de la cabeza para que la siga al animarse.
 const HAIRS := {
-	# Los mismos, llevados a la cabeza de los adultos (art/adulto/pelo.gd).
+	# De mechones planos, hechos para los adultos (art/adulto/mechones.gd).
 	"adulto": {
 		"corto": "res://assets/models/adulto/pelo/hombre_corto.res",
 		"ondulado": "res://assets/models/adulto/pelo/hombre_ondulado.res",

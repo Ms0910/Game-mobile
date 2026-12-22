@@ -1,37 +1,37 @@
 extends SceneTree
 ## Construye los protagonistas adultos (hombre y mujer), ya vestidos, con el esqueleto de Mixamo.
 ##   godot --headless --path . -s res://art/adulto/crear_adulto.gd -- datos=<carpeta data de MakeHuman>
-## Deja assets/models/adulto/{hombre,mujer}[_grande].scn. Además: «pelo» adapta los peinados, «barba» las
-## barbas, «marca» pinta la
+## Deja assets/models/adulto/{hombre,mujer}[_grande].scn. Además: «pelo» hace los
+## peinados, «barba» las barbas, «hebras» la textura de los dos, «marca» pinta la
 ## marca del micelio (después hay que importar y construir otra vez) y «solo=mujer» hace solo uno.
 
 const Datos := preload("res://art/adulto/mh_datos.gd")
 const Ropa := preload("res://art/adulto/ropa.gd")
-const Pelo := preload("res://art/adulto/pelo.gd")
+const Mechones := preload("res://art/adulto/mechones.gd")
 const Marca := preload("res://art/adulto/marca.gd")
-const Barba := preload("res://art/adulto/barba.gd")
 const Rasgos := preload("res://art/adulto/rasgos.gd")
 const MARK_OUT := "res://assets/textures/piel/marca_%s.png"
 const HAIR_OUT := "res://assets/models/adulto/pelo/%s_%s.res"
 const BEARD_OUT := "res://assets/models/adulto/barba/%s_%s.res"
-const BEARDS := ["bigote", "perilla", "corta", "completa", "larga", "mago"]
 ## Peinados de cada uno (los de HeroModel.HAIRS_BY_BODY).
 const HAIRS := {
 	"hombre": ["corto", "ondulado", "rapado", "afro", "cresta"],
 	"mujer": ["largo", "ondas", "flequillo", "melena", "coleta", "coletas", "trenza", "mono", "monos"],
 }
+const STRANDS_OUT := "res://assets/textures/pelo/hebras.png"
 const OUT := "res://assets/models/adulto/%s.scn"
 const RIG := "res://assets/models/personaje/personaje_mixamo.fbx"
 
 const M := "macrodetails/"
-## Mezcla de formas de cada uno: siempre «young» (25 años en MakeHuman).
+## Mezcla de formas de cada uno: siempre «young» (25 años en MakeHuman). En el hombre, «idealproportions»
+## ensancha sobre todo los hombros: con más de la mitad parece que lleva hombreras.
 const MODELS := {
 	"hombre": {
 		M + "universal-male-young-averagemuscle-averageweight": 0.6,
 		M + "universal-male-young-maxmuscle-averageweight": 0.4,
 		M + "caucasian-male-young": 0.6, M + "african-male-young": 0.2, M + "asian-male-young": 0.2,
-		M + "proportions/male-young-averagemuscle-averageweight-idealproportions": 0.35,
-		M + "proportions/male-young-maxmuscle-averageweight-idealproportions": 0.35,
+		M + "proportions/male-young-averagemuscle-averageweight-idealproportions": 0.06,
+		M + "proportions/male-young-maxmuscle-averageweight-idealproportions": 0.06,
 	},
 	"mujer": {
 		M + "universal-female-young-averagemuscle-averageweight": 0.7,
@@ -45,8 +45,8 @@ const MODELS := {
 		M + "universal-male-young-maxmuscle-averageweight": 0.85,
 		M + "universal-male-young-maxmuscle-maxweight": 0.15,
 		M + "caucasian-male-young": 0.6, M + "african-male-young": 0.2, M + "asian-male-young": 0.2,
-		M + "proportions/male-young-averagemuscle-averageweight-idealproportions": 0.35,
-		M + "proportions/male-young-maxmuscle-averageweight-idealproportions": 0.65,
+		M + "proportions/male-young-averagemuscle-averageweight-idealproportions": 0.10,
+		M + "proportions/male-young-maxmuscle-averageweight-idealproportions": 0.12,
 	},
 	"mujer_grande": {
 		M + "universal-female-young-maxmuscle-averageweight": 0.80,
@@ -128,23 +128,28 @@ func _build(key: String, q: PackedVector3Array) -> Node3D:
 		skeleton.add_child(mi)
 		mi.owner = root
 		mi.skeleton = NodePath("..")
-	if own and OS.get_cmdline_user_args().has("pelo"):
-		var whole := ropa.body_whole()
-		var fitter := Pelo.new(whole["p"], whole["t"], ropa.measures()["ojo"])
-		DirAccess.make_dir_recursive_absolute(HAIR_OUT.get_base_dir())
-		for style in HAIRS[key]:
-			ResourceSaver.save(fitter.fit("res://assets/models/pelo/pelo_%s.glb" % style), HAIR_OUT % [key, style], ResourceSaver.FLAG_COMPRESS)
-	if key == "hombre" and OS.get_cmdline_user_args().has("barba"):
-		DirAccess.make_dir_recursive_absolute(BEARD_OUT.get_base_dir())
-		var fitter := Barba.new(ropa.body_whole(), ropa.measures())
-		var mouth := {}
-		for name: String in shapes:
-			if name.begins_with("boca"):
-				mouth[name] = shapes[name]
-		for style in BEARDS:
-			var geo := fitter.fit("res://assets/models/barba/barba_%s.glb" % style)
-			print(style, ": ", geo["t"].size() / 3, " triángulos")
-			ResourceSaver.save(_finish(geo, skeleton, mouth), BEARD_OUT % [key, style], ResourceSaver.FLAG_COMPRESS)
+	var args := OS.get_cmdline_user_args()
+	if args.has("pelo") or args.has("barba"):
+		var maker := Mechones.new(ropa, parts)
+		if args.has("pelo"):
+			DirAccess.make_dir_recursive_absolute(HAIR_OUT.get_base_dir())
+			for style in HAIRS[sex]:
+				# Los que caen sobre los hombros, uno por constitución; los demás valen para las dos.
+				if own or Mechones.STYLES[style].has("shoulders"):
+					ResourceSaver.save(maker.build(style, skeleton), HAIR_OUT % [key, style], ResourceSaver.FLAG_COMPRESS)
+		if args.has("barba") and key == "hombre":
+			DirAccess.make_dir_recursive_absolute(BEARD_OUT.get_base_dir())
+			var mouth := {}
+			for name: String in shapes:
+				if name.begins_with("boca"):
+					mouth[name] = shapes[name]
+			for style in Mechones.BEARDS:
+				var geo := maker.beard(style)
+				print(style, ": ", geo["t"].size() / 3, " triángulos")
+				ResourceSaver.save(_finish(geo, skeleton, mouth), BEARD_OUT % [key, style], ResourceSaver.FLAG_COMPRESS)
+	if key == "hombre" and args.has("hebras"):
+		DirAccess.make_dir_recursive_absolute(STRANDS_OUT.get_base_dir())
+		Mechones.atlas().save_png(STRANDS_OUT)
 	if own and OS.get_cmdline_user_args().has("marca"):
 		var whole := ropa.body_whole()
 		Marca.new(whole, ropa.j, ropa.measures()["ojo"]).paint(whole).save_png(MARK_OUT % key)
@@ -296,6 +301,8 @@ func _finish(geo: Dictionary, skeleton: Skeleton3D, shapes := {}) -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = p
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	if geo.has("g"):
+		arrays[Mesh.ARRAY_TANGENT] = geo["g"]
 	arrays[Mesh.ARRAY_TEX_UV] = geo["uv"]
 	arrays[Mesh.ARRAY_COLOR] = geo["c"]
 	arrays[Mesh.ARRAY_CUSTOM0] = rest
@@ -321,6 +328,8 @@ func _finish(geo: Dictionary, skeleton: Skeleton3D, shapes := {}) -> ArrayMesh:
 		blend.resize(Mesh.ARRAY_MAX)
 		blend[Mesh.ARRAY_VERTEX] = shaped
 		blend[Mesh.ARRAY_NORMAL] = normals if geo.has("n") else Ropa.normals(shaped, tris, geo.get("seams", false))
+		if geo.has("g"):
+			blend[Mesh.ARRAY_TANGENT] = geo["g"]
 		blends.append(blend)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, blends, {},
 			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)

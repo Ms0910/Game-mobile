@@ -26,6 +26,8 @@ uniform float scar = 0.0;
 // Cuero cabelludo: el color del pelo que se ve entre los mechones, y cuánto.
 uniform vec3 hair_color : source_color = vec3(0.12, 0.08, 0.06);
 uniform float scalp = 0.0;
+// Centro de la cabeza: desde él, la línea del pelo baja por la sien hasta la patilla.
+uniform float scalp_z = 0.0;
 // Marca del micelio.
 uniform sampler2D mark_tex : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 uniform vec3 mark_color : source_color = vec3(0.435, 0.84, 0.75);
@@ -220,14 +222,17 @@ void fragment() {
 		float cut = 1.0 - freckle_amount(v_rest);
 		base *= mix(vec3(1.0), freckle_color, smoothstep(cut, cut + 0.22, stain.r) * 0.85);
 	}
+	float covered = 0.0;
 	if (scalp > 0.0) {
 		// Nace en la frente, baja por las sienes hasta delante de la oreja y por detrás a la nuca.
-		float ahead = v_rest.z / max(length(v_rest.xz), 0.0001);
+		vec2 around = v_rest.xz - vec2(0.0, scalp_z);
+		float ahead = around.y / max(length(around), 0.0001);
 		float line = eye_center.y + mix(-0.055, 0.066, smoothstep(0.30, 0.88, ahead));
 		float cap = smoothstep(line - 0.008, line + 0.012, v_rest.y + (stain.b - 0.5) * 0.012);
 		// Las orejas, no.
 		cap *= 1.0 - smoothstep(0.2, 0.7, v_zones.b);
-		base = mix(base, mix(base * 0.7, hair_color, 0.7), cap * scalp);
+		base = mix(base, mix(base * 0.7, hair_color * 0.55, 0.95), cap * scalp);
+		covered = cap;
 	}
 	base = paint_face(base, v_rest, stain);
 
@@ -242,7 +247,7 @@ void fragment() {
 			* smoothstep(0.012, 0.009, abs(in_mouth.y)) * smoothstep(0.027, 0.023, abs(in_mouth.x));
 	base *= 1.0 - 0.92 * inside;
 	ALBEDO = base;
-	v_gloss = (1.0 - smoothstep(0.05, 0.60, hollow) * 0.75) * (1.0 - inside);
+	v_gloss = (1.0 - smoothstep(0.05, 0.60, hollow) * 0.75) * (1.0 - inside) * (1.0 - covered);
 	ROUGHNESS = mix(0.75, 0.50, v_zones.g);
 	// Pliegues: la luz de ambiente (AO) y, en light(), algo de la directa; con tinte cálido.
 	// (0,95 ya es al aire; por debajo de 0,35, del todo metido.)

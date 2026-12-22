@@ -456,6 +456,30 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 		func(i): return (tail.mesh as ArrayMesh).surface_get_name(i).begins_with("Goma"))
 	check(bands.size() == 1 and tail.get_surface_override_material(bands[0]) == null
 		and tail.mesh.surface_get_material(bands[0]) != null, "la goma de la coleta conserva su color")
+	# Mechones planos: ligeros y con el esqueleto; los que caen sobre los hombros, uno por constitución.
+	var cards_ok := true
+	for body in HeroModel.HAIRS_BY_BODY:
+		hero.set_body(body)
+		for hair_name in HeroModel.HAIRS_BY_BODY[body]:
+			if hair_name == "calvo":
+				continue
+			var meshes := []
+			for build in BodyShape.BUILDS:
+				hero.set_build(build)
+				hero.set_hair(hair_name)
+				var strands := (hero.get("_hair") as Node3D).get_child(0) as MeshInstance3D
+				meshes.append(strands.mesh)
+				cards_ok = cards_ok and strands.skin != null and strands.get_node_or_null(strands.skeleton) is Skeleton3D \
+					and strands.mesh.surface_get_array_index_len(0) / 3 < 7000
+			cards_ok = cards_ok and (meshes[0] != meshes[1]) == (hair_name in ["largo", "ondas", "flequillo", "coleta", "coletas", "trenza"])
+	check(cards_ok, "los peinados son ligeros y siguen al cuerpo")
+	hero.set_build(BodyShape.BUILDS[0])
+	for i in 30:
+		hero.position.x += 0.08
+		hero.animate(1.0 / 60.0, 1.0)
+	var swing: Vector3 = hero.get("_sway")
+	check(swing.length() > 0.0005 and swing.length() <= AdultModel.SWAY_MAX + 0.0001, "las puntas se mueven un poco al correr")
+	hero.position.x -= 30 * 0.08
 	hero.apply_profile(game.character)
 	check(hero.get_body() == "masculino" and hero.get_hair() == game.appearance["pelo"], "el perfil devuelve su aspecto")
 	# Barba: se mueve con la piel (los mismos huesos) y sigue a la boca.

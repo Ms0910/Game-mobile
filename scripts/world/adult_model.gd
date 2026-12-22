@@ -16,6 +16,17 @@ const BODIES := {
 }
 const BODY_PATH := "res://assets/models/adulto/%s.scn"
 const HAIR_PATH := "res://assets/models/adulto/pelo/%s_%s.res"
+## Mechones planos del pelo y la barba (art/adulto/mechones.gd): su superficie, su material y su textura.
+const CARDS := "Mechones"
+const CARD_SHADER := "res://assets/shaders/mechones.gdshader"
+const STRANDS := "res://assets/textures/pelo/hebras.png"
+## Movimiento de las puntas: un muelle que sigue a la cabeza. Vueltas por segundo, freno (1 = sin
+## rebote), cuánto notan los cambios de velocidad, roce con el aire y lo más que se apartan, en metros.
+const SWAY_RATE := 1.8
+const SWAY_DAMPING := 0.45
+const SWAY_GAIN := 0.05
+const SWAY_DRAG := 0.002
+const SWAY_MAX := 0.022
 const ADULT_BEARD_PATH := "res://assets/models/adulto/barba/hombre_%s.res"
 ## Altura de cada complexión respecto a HEIGHT (la constitución grande crece BUILD_HEIGHT).
 const BODY_HEIGHT := {"masculino": 1.0, "femenino": 0.95}
@@ -26,9 +37,9 @@ const CURL := 0.5
 ## Cuánto se separan los brazos del cuerpo (HeroPose.arm_out), en grados.
 const ARMS_OUT := 2.0
 ## Hombros: los clips giran la clavícula del rig de Mixamo, que es más corta; en el adulto los hombros
-## caían y se iban hacia delante. Se dejan en la postura de la malla, algo más altos y atrás (en
-## grados), con esta parte del movimiento de cada clip.
-const SHOULDER_UP := 4.0
+## caían y se iban hacia delante. Se dejan en la postura de la malla, algo más atrás y, los de la mujer,
+## más altos (en grados; al hombre le quedarían cuadrados), con esta parte del movimiento de cada clip.
+const SHOULDER_UP := {"masculino": 1.0, "femenino": 4.0}
 const SHOULDER_BACK := 5.0
 const SHOULDER_KEEP := 0.5
 ## Espalda erguida (HeroPose.posture): el pecho y el cuello atrás; la cabeza lo compensa.
@@ -55,6 +66,13 @@ const SCALP := 0.9
 static var _libraries := {}
 
 var _beard_mesh: MeshInstance3D
+## Punta imaginaria del pelo: lo que se aparta de su sitio, su velocidad, y dónde
+## estaba la cabeza y a qué velocidad iba.
+var _sway := Vector3.ZERO
+var _sway_speed := Vector3.ZERO
+var _sway_from := Vector3.INF
+var _hair_tip := Vector3.ZERO
+var _head_speed := Vector3.ZERO
 var _eye_material: ShaderMaterial
 ## Medidas del cuerpo puesto (ojo, boca, cabeza, alto) y lo que se corre la cabeza respecto a la del
 ## cuerpo normal, para el que están hechos el pelo y la barba.
@@ -159,22 +177,20 @@ func _setup_head() -> void:
 		var own := _load_core(BODY_PATH % BODIES[_body_style]["normal"]).instantiate()
 		_head_move = _sizes["cabeza"] - own.get_meta("medidas")["cabeza"]
 		own.free()
-	_head_offset = rest.affine_inverse() * Transform3D(Basis.IDENTITY, _head_move)
 	var eye: Vector3 = _sizes["ojo"]
 	var mouth: Vector3 = _sizes["boca"]
 	_face_point = rest.affine_inverse() * Vector3(0, (eye.y * 2.0 + mouth.y) / 3.0, eye.z)
+	# Donde caerían las puntas si el pelo fuera rígido: detrás y debajo de la cabeza.
+	_hair_tip = rest.affine_inverse() * Vector3(0.0, eye.y - 0.22, -0.06)
 	if _hair_material == null:
-		_hair_material = _strands(0.035, 0.55)
-		_beard_material = _strands(0.03, 0.60)
+		_hair_material = _strands()
+		_beard_material = _strands()
 
 
-## Material de mechones, más mate que el del modelo anterior.
-func _strands(shine: float, contrast: float) -> ShaderMaterial:
+func _strands() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	material.shader = load(HAIR_SHADER)
-	material.set_shader_parameter("shine", shine)
-	material.set_shader_parameter("rim", 0.08)
-	material.set_shader_parameter("strand_contrast", contrast)
+	material.shader = load(CARD_SHADER)
+	material.set_shader_parameter("strands_tex", load(STRANDS))
 	return material
 
 
@@ -226,24 +242,75 @@ func set_hair(hair_name: String) -> bool:
 	if hair_name == "calvo":
 		return true
 	# Si el peinado no es de esta complexión (nada más cambiarla), se espera al que toque.
-	var path := HAIR_PATH % [BODIES[_body_style]["normal"], hair_name]
+	# Los que caen sobre los hombros son de cada constitución; los demás, los del cuerpo normal.
+	var path := HAIR_PATH % [BODIES[_body_style][_body_build], hair_name]
+	var own := ResourceLoader.exists(path)
+	if not own:
+		path = HAIR_PATH % [BODIES[_body_style]["normal"], hair_name]
 	if not ResourceLoader.exists(path):
 		return true
-	var mesh := load(path) as Mesh
+	var mesh := load(path) as ArrayMesh
 	_hair = Node3D.new()
 	_hair.name = "Pelo"
-	_hair.transform = _head_offset
-	_head.add_child(_hair)
+	_skeleton.add_child(_hair)
 	var strands := MeshInstance3D.new()
 	strands.name = "Pelo_" + hair_name
 	strands.mesh = mesh
 	for i in mesh.get_surface_count():
 		# La goma de la coleta y el moño trae su propio color.
-		if not mesh.surface_get_name(i).begins_with("Goma"):
+		if mesh.surface_get_name(i) == CARDS:
 			strands.set_surface_override_material(i, _hair_material)
 	_hair.add_child(strands)
+	strands.skin = _part("Cuerpo").skin if own else _head_skin()
+	strands.skeleton = NodePath("../..")
 	_skin_material.set_shader_parameter("scalp", SCALP)
+	_skin_material.set_shader_parameter("scalp_z", float(mesh.get_meta("centro_z")) + (0.0 if own else _head_move.z))
 	return true
+
+
+## La piel del cuerpo para lo que está hecho sobre la cabeza del cuerpo normal, que en el grande está
+## en otro sitio.
+func _head_skin() -> Skin:
+	var skin := _part("Cuerpo").skin
+	if _head_move != Vector3.ZERO:
+		skin = skin.duplicate()
+		for i in skin.get_bind_count():
+			skin.set_bind_pose(i, skin.get_bind_pose(i) * Transform3D(Basis.IDENTITY, _head_move))
+	return skin
+
+
+func animate(delta: float, speed01: float) -> void:
+	super(delta, speed01)
+	_swing_hair(delta)
+
+
+## Las puntas se quedan un poco atrás cuando la cabeza acelera, gira o para.
+func _swing_hair(delta: float) -> void:
+	if _hair == null or delta <= 0.0 or not is_inside_tree():
+		_sway_from = Vector3.INF
+		return
+	var at := _head.global_transform * _hair_tip
+	var moved := at - _sway_from
+	_sway_from = at
+	if not moved.is_finite() or moved.length() > 0.5:
+		# Acaba de aparecer o lo han cambiado de sitio.
+		_sway = Vector3.ZERO
+		_sway_speed = Vector3.ZERO
+		_head_speed = Vector3.ZERO
+		return
+	var speed := _head_speed.lerp(moved / delta, 1.0 - exp(-delta * 20.0))
+	_sway_speed -= (speed - _head_speed) * SWAY_GAIN
+	_head_speed = speed
+	var rest := -speed * SWAY_DRAG
+	var rate := TAU * SWAY_RATE
+	# En pasos cortos, que a pocos fotogramas por segundo el muelle no se dispare.
+	var steps := ceili(delta / 0.017)
+	var step := delta / steps
+	for i in steps:
+		_sway_speed += ((rest - _sway) * rate * rate - _sway_speed * 2.0 * SWAY_DAMPING * rate) * step
+		_sway = (_sway + _sway_speed * step).limit_length(SWAY_MAX)
+	for material: ShaderMaterial in [_hair_material, _beard_material]:
+		material.set_shader_parameter("sway", _skeleton.global_basis.inverse() * _sway)
 
 
 ## Los colores del juego son vivos; aquí se apagan un poco para que vayan con la ropa y la luz.
@@ -369,12 +436,7 @@ func _set_beard(style: String) -> bool:
 	_beard_mesh.name = "Barba"
 	_beard_mesh.mesh = load(path)
 	_beard_mesh.material_override = _beard_material
-	var skin := _part("Cuerpo").skin
-	if _head_move != Vector3.ZERO:
-		skin = skin.duplicate()
-		for i in skin.get_bind_count():
-			skin.set_bind_pose(i, skin.get_bind_pose(i) * Transform3D(Basis.IDENTITY, _head_move))
-	_beard_mesh.skin = skin
+	_beard_mesh.skin = _head_skin()
 	_skeleton.add_child(_beard_mesh)
 	_beard_mesh.skeleton = NodePath("..")
 	if _face.has("boca"):
@@ -490,7 +552,7 @@ func _lift_shoulders(clip: Animation, slouch: Dictionary) -> void:
 		var bone := _skeleton.find_bone("mixamorig_%sShoulder" % side)
 		var chest := _skeleton.get_bone_global_rest(_skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
 		var out := 1.0 if side == "Left" else -1.0
-		var lift := Quaternion(Vector3.BACK, deg_to_rad(SHOULDER_UP) * out) * Quaternion(Vector3.UP, deg_to_rad(SHOULDER_BACK) * out)
+		var lift := Quaternion(Vector3.BACK, deg_to_rad(SHOULDER_UP[_body_style]) * out) * Quaternion(Vector3.UP, deg_to_rad(SHOULDER_BACK) * out)
 		var good: Quaternion = chest.inverse() * lift * chest * _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 		var start: Quaternion = (slouch[side] as Quaternion).inverse()
 		var place := func(q: Quaternion) -> Quaternion:
