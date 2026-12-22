@@ -106,7 +106,6 @@ const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
 const MIRROR_POS := Vector3(4.8, 0, 1.2)
 const MIRROR_RADIUS := 1.0
 const MIRROR_CAMERA_DIR := Vector3(-1.0, 0.0, 0.35)
-const MIRROR_CAMERA_DISTANCE := 1.4
 ## Colores que se pueden elegir en el espejo.
 const HAIR_COLORS := [
 	{"name": "Caoba", "color": Color(0.44, 0.17, 0.09)},

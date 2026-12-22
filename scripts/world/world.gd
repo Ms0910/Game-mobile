@@ -39,6 +39,11 @@ const CAMERA_FOV_WIDE := 55.0
 const CHARACTER_FOV := 50.0
 const CHARACTER_FILL := 0.9
 const CHARACTER_CAMERA_RISE := 0.2
+## Encuadres del personaje (ancho y alto, en metros): entero y solo la cabeza. El de la
+## cabeza se centra algo por encima de la cara, para que entre el pelo.
+const BODY_FRAME := Vector2(0.55, 1.0) * HeroModel.HEIGHT * Player.WORLD_SCALE * 1.12
+const FACE_FRAME := Vector2(0.85, 0.95)
+const FACE_FRAME_ABOVE := 0.07
 ## Rapidez con la que la cámara va y vuelve de la pantalla del personaje.
 const CHARACTER_CAMERA_SMOOTH := 7.0
 const CHARACTER_RETURN_TIME := 0.6
@@ -158,7 +163,7 @@ func _update_camera(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var aspect := view.x / maxf(view.y, 1.0)
 	var want_fov := CAMERA_FOV_WIDE
-	if hud.is_character_open():
+	if hud.is_character_open() or hud.is_style_open():
 		want_fov = CHARACTER_FOV
 	elif view.x <= view.y:
 		want_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(CAMERA_FOV) * 0.5) / aspect))
@@ -189,7 +194,8 @@ func _update_camera(delta: float) -> void:
 	var height := camera_distance * sin(camera_pitch)
 	var room := _camera_room(pivot, back)
 	if hud.is_style_open():
-		_update_mirror_camera(delta)
+		_update_mirror_camera(delta, view)
+		_camera_return = CHARACTER_RETURN_TIME
 		return
 	if horizontal > room:
 		# Sin sitio detrás: se sube manteniendo la distancia, en vez de acercarse.
@@ -199,7 +205,7 @@ func _update_camera(delta: float) -> void:
 	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 12.0))
 	var look := Basis.looking_at(pivot + Vector3(0, CAMERA_LOOK_ABOVE, 0) - camera.global_position, Vector3.UP)
 	if _camera_return > 0.0:
-		# Al volver de la pantalla del personaje la cámara gira poco a poco, no de golpe.
+		# Al volver de la pantalla del personaje o del Espejo la cámara gira poco a poco, no de golpe.
 		_camera_return -= delta
 		look = camera.global_basis.slerp(look, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH * 1.5)).orthonormalized()
 	camera.global_basis = look
@@ -210,18 +216,31 @@ func _update_camera(delta: float) -> void:
 func _update_character_camera(delta: float, view: Vector2) -> void:
 	if view.x <= 0.0 or view.y <= 0.0:
 		return
-	var body_height := HeroModel.HEIGHT * Player.WORLD_SCALE
-	var focus := player.global_position + Vector3(0, body_height * 0.5, 0)
+	var free := hud.character_free_rect()
+	if _character_camera_dir == Vector3.ZERO:
+		_character_camera_dir = _pick_character_camera_dir(_body_center(), _frame_distance(view, free, BODY_FRAME))
+	_frame_player(delta, view, free, _character_camera_dir, _body_center(), BODY_FRAME)
+
+
+func _body_center() -> Vector3:
+	return player.global_position + Vector3(0, HeroModel.HEIGHT * Player.WORLD_SCALE * 0.5, 0)
+
+
+## Distancia a la que un encuadre de `size` metros (ancho y alto) cabe en la parte `free`
+## de la pantalla.
+func _frame_distance(view: Vector2, free: Rect2, size: Vector2) -> float:
+	var half_tan := tan(deg_to_rad(camera.fov) * 0.5)
+	var room := free.size / view.y * CHARACTER_FILL
+	return maxf(size.x / room.x, size.y / room.y) / (2.0 * half_tan)
+
+
+## Lleva la cámara hacia el lado `dir` de `focus`, con un encuadre de `size` metros a su
+## alrededor en el centro de la parte `free` de la pantalla.
+func _frame_player(delta: float, view: Vector2, free: Rect2, dir: Vector3, focus: Vector3, size: Vector2) -> void:
 	var half_tan := tan(deg_to_rad(camera.fov) * 0.5)
 	var aspect := view.x / view.y
-	var free := hud.character_free_rect()
-	var size := body_height * 1.12
-	# Distancia para que quepa de alto y de ancho (el personaje es más alto que ancho).
-	var distance := size / (2.0 * half_tan * CHARACTER_FILL * free.size.y / view.y)
-	distance = maxf(distance, size * 0.55 / (2.0 * half_tan * aspect * CHARACTER_FILL * free.size.x / view.x))
-	if _character_camera_dir == Vector3.ZERO:
-		_character_camera_dir = _pick_character_camera_dir(focus, distance)
-	var to_camera := (_character_camera_dir + Vector3(0, CHARACTER_CAMERA_RISE, 0)).normalized()
+	var distance := _frame_distance(view, free, size)
+	var to_camera := (dir + Vector3(0, CHARACTER_CAMERA_RISE, 0)).normalized()
 	var forward := -to_camera
 	var right := forward.cross(Vector3.UP).normalized()
 	var up := right.cross(forward)
@@ -350,19 +369,20 @@ func _handle_mirror() -> void:
 	player.face_target = camera.global_position if inside else null
 
 
-func _update_mirror_camera(delta: float) -> void:
+## Cámara del Espejo: de cerca, a la cara, o de lejos, con el cuerpo entero, en la ventana
+## Cuerpo.
+func _update_mirror_camera(delta: float, view: Vector2) -> void:
 	var dir := GameData.MIRROR_CAMERA_DIR.normalized()
-	var face := player.face_position()
-	var target := face + dir * GameData.MIRROR_CAMERA_DISTANCE + Vector3(0, 0.15, 0)
-	# La cara queda a un lado del panel: a la izquierda si el panel está a la derecha
-	# (pantalla ancha) o arriba si está abajo (vertical).
-	var right := (-dir).cross(Vector3.UP).normalized()
-	var look := face + (right * 0.42 if hud.is_wide() else Vector3(0, -0.45, 0))
-	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 6.0))
-	camera.look_at(look, Vector3.UP)
 	# Así el joystick va según lo que se ve: hacia abajo es acercarse a la cámara.
 	camera_yaw = atan2(dir.x, dir.z)
 	player.camera_yaw = camera_yaw
+	if view.x <= 0.0 or view.y <= 0.0:
+		return
+	var free := hud.style_free_rect()
+	if hud.style_shows_body():
+		_frame_player(delta, view, free, dir, _body_center(), BODY_FRAME)
+	else:
+		_frame_player(delta, view, free, dir, player.face_position() + Vector3(0, FACE_FRAME_ABOVE, 0), FACE_FRAME)
 
 
 func _update_hint() -> void:

@@ -422,9 +422,19 @@ func is_style_open() -> bool:
 	return _style_panel.visible
 
 
-## true si en la disposición actual los paneles salen a la derecha (pantalla ancha).
-func is_wide() -> bool:
-	return _wide
+## true si la ventana abierta del Espejo se ve mejor con el cuerpo entero que con la cara.
+func style_shows_body() -> bool:
+	return _style_editor.current_window() == "cuerpo"
+
+
+## Parte de la pantalla que dejan libre la barra de arriba y el panel del Espejo.
+func style_free_rect() -> Rect2:
+	var view := _root.get_viewport_rect().size
+	var panel := _style_panel.get_global_rect()
+	var top := _menu_button.get_global_rect().end.y + 12.0
+	var right := panel.position.x - 12.0 if _wide else view.x
+	var bottom := view.y - 24.0 if _wide else panel.position.y - 12.0
+	return Rect2(0.0, top, maxf(right, 100.0), maxf(bottom - top, 100.0))
 
 
 func set_hint(text: String) -> void:

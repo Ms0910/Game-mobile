@@ -277,6 +277,34 @@ func click(control: Control) -> void:
 		await process_frame
 
 
+## Espejo: en la ventana Cuerpo se ve el personaje entero fuera del panel, y en las demás
+## la cámara se acerca a la cara. En PC (panel a la derecha) y en el móvil (abajo).
+func test_mirror_camera(editor: AppearanceEditor) -> void:
+	var size_before := root.size
+	var cam: Camera3D = world.camera
+	# Sin nombrar la clase Player: este script se compila antes de que exista Game.
+	var body_scale: float = world.player.get_script().get_script_constant_map()["WORLD_SCALE"]
+	for layout in [[Vector2i(1280, 720), "en PC"], [Vector2i(720, 1280), "en el móvil"]]:
+		root.size = layout[0]
+		editor.open_window("cuerpo")
+		await wait(1.5)
+		var free: Rect2 = world.hud.style_free_rect()
+		var feet: Vector3 = world.player.global_position + Vector3(0, 0.05, 0)
+		var head := feet + Vector3(0, HeroModel.HEIGHT * body_scale * 0.95, 0)
+		for point in [feet, head]:
+			check(not cam.is_position_behind(point) and free.has_point(cam.unproject_position(point)),
+				"el Espejo enseña el cuerpo entero %s" % layout[1])
+		var body_distance := cam.global_position.distance_to(world.player.face_position())
+		editor.open_window("ojos")
+		await wait(1.5)
+		var face: Vector3 = world.player.face_position()
+		check(free.has_point(cam.unproject_position(face)), "en la ventana Ojos se ve la cara %s" % layout[1])
+		check(cam.global_position.distance_to(face) < body_distance * 0.7,
+			"en la ventana Ojos la cámara se acerca %s" % layout[1])
+	root.size = size_before
+	await wait(0.2)
+
+
 ## Pantalla del personaje: se abre con el botón «Equipo», cierra la tienda y el Espejo,
 ## para al jugador, encuadra al personaje entre los huecos (en PC y en el móvil) y
 ## permite ponerse y quitarse objetos.
@@ -372,8 +400,7 @@ func _run() -> void:
 	check(world.hud.is_style_open(), "el Espejo se abre al entrar en su círculo")
 	var style_editor: AppearanceEditor = world.hud.get("_style_editor")
 	check(style_editor.window_ids() == ["cuerpo", "pelo", "ojos", "cara"], "el Espejo está dividido en ventanas")
-	style_editor.open_window("ojos")
-	check(style_editor.current_window() == "ojos", "el Espejo cambia de ventana")
+	await test_mirror_camera(style_editor)
 	var hero = world.player.model()
 	var hair_before: String = hero.get_hair()
 	game.cycle_appearance("pelo", 1)

@@ -96,7 +96,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
   elfo). Los dos sitios usan el
   mismo editor, `scripts/ui/appearance_editor.gd`, dividido en ventanas: Cuerpo, Pelo (con la
-  barba), Ojos (con las cejas) y Cara; la creación añade antes la del Nombre. Qué rasgos van
+  barba), Ojos (con las cejas) y Cara; la creación añade antes la del Nombre. La cámara
+  enseña el cuerpo entero en la ventana Cuerpo y la cara en las demás. Qué rasgos van
   en cada ventana se cambia en `WINDOWS`, en ese archivo. Los colores que se pueden elegir están en
   `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de `scripts/game_data.gd`.
 - **Partida guardada:** `user://save.json` (en Windows,
