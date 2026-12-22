@@ -14,8 +14,6 @@ const SHAPES := {
 	"nariz_ancha": {"nose/nose-width3-incr": 0.6, "nose/nose-width2-incr": 0.5, "nose/nose-flaring-incr": 0.5},
 	"nariz_aguilena": {"nose/nose-hump-incr": 0.80, "nose/nose-point-down": 0.22},
 	"boca_sonrisa": {EXPR + "mouth-corner-puller": 0.40},
-	"boca_abierta": {EXPR + "mouth-open": 0.11},
-	"boca_sorpresa": {EXPR + "mouth-open": 0.24, EXPR + "eyebrows-left-up": 0.5, EXPR + "eyebrows-right-up": 0.5},
 	"boca_picara": {EXPR + "mouth-corner-puller": 0.60},
 	"orejas_puntiagudas": {"ears/{lado}-ear-shape-pointed": 1.0},
 	"orejas_elfo": {"ears/{lado}-ear-shape-pointed": 1.0},

@@ -77,6 +77,9 @@ var shoulders := 1.0
 
 var _time := 0.0
 var _bones := {}
+## Postura: giro fijo de cada hueso del tronco, en grados (negativo, hacia atrás). El adulto la usa
+## para ir erguido (AdultModel.POSTURE).
+var posture := {}
 ## Cadenas de dedos que hay: el rig de Mixamo solo tiene una; el adulto, las cuatro.
 var _fingers: Array[String] = []
 ## Altura del suelo en el esqueleto (la de la punta de los pies en reposo).
@@ -89,7 +92,7 @@ func _ready() -> void:
 		return
 	for key in ["Spine1", "Spine2", "Neck", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm",
 			"LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "Hips", "LeftUpLeg", "RightUpLeg",
-			"LeftFoot", "RightFoot", "LeftToe_End", "RightToe_End"]:
+			"LeftFoot", "RightFoot", "LeftToe_End", "RightToe_End", "Head"]:
 		_bones[key] = _find(skeleton, key)
 	for finger: String in ["Index", "Middle", "Ring", "Pinky"]:
 		if _find(skeleton, "LeftHand%s1" % finger) == -1:
@@ -121,6 +124,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	# 0 al acabar de espirar, 1 con el pecho lleno.
 	var inhale := (wave + 1.0) * 0.5
 	var side := Vector3.RIGHT
+	for key in posture:
+		_turn(skeleton, key, side, deg_to_rad(posture[key]))
 	# Pecho hacia atrás y arriba; el cuello lo devuelve casi todo.
 	_turn(skeleton, "Spine1", side, -deg_to_rad(BREATH_CHEST * 0.4) * breath)
 	_turn(skeleton, "Spine2", side, -deg_to_rad(BREATH_CHEST * 0.6) * breath)

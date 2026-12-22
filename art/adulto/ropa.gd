@@ -17,6 +17,9 @@ const SKIRT_OUT := 0.016
 const BELT_OUT := 0.010
 const BELT_HALF := 0.024
 const HEM := 0.007
+## Escote: cuánto cae hacia delante y a qué altura va respecto a la base del cuello.
+const NECK_SLOPE := 0.30
+const NECK_UP := -0.012
 
 var data: RefCounted
 var q: PackedVector3Array
@@ -24,6 +27,7 @@ var j: Dictionary
 var waist_y := 0.0
 var skirt_y := 0.0
 var boot_y := 0.0
+var _ears := {}
 
 
 func _init(source: RefCounted, points: PackedVector3Array) -> void:
@@ -110,8 +114,9 @@ func _sleeve(_p: Vector3, w: Dictionary) -> float:
 
 ## Escote redondo: un plano que baja hacia delante.
 func _neck(p: Vector3, _w: Dictionary) -> float:
-	var n := Vector3(0.0, 1.0, 0.62).normalized()
-	return n.dot(j["Neck"] + Vector3(0, 0.0, 0.045) - p)
+	# Poca caída: con más, por detrás sube recto hasta la nuca y parece una joroba.
+	var n := Vector3(0.0, 1.0, NECK_SLOPE).normalized()
+	return n.dot(j["Neck"] + Vector3(0, NECK_UP, 0.045) - p)
 
 
 # --- Piezas ------------------------------------------------------------------------
@@ -133,7 +138,8 @@ func _body() -> Dictionary:
 	return geo
 
 
-## Zonas de la piel en el color de vértice: r = rosado, g = brillo, b = fino (deja pasar la luz).
+## Zonas de la piel en el color de vértice: r = rosado, g = brillo, b = oreja, que no
+## se tiñe con el pelo.
 func _zones(geo: Dictionary) -> void:
 	var m := measures()
 	var eye: Vector3 = m["ojo"]
@@ -150,17 +156,38 @@ func _zones(geo: Dictionary) -> void:
 		var oil := 0.85 * exp(-pow(v.distance_to(tip) / 0.022, 2.0))
 		oil = maxf(oil, 0.6 * exp(-pow(v.distance_to(Vector3(0, eye.y + 0.050, eye.z)) / 0.040, 2.0)))
 		oil = maxf(oil, 0.55 * exp(-pow(v.distance_to(mouth) / 0.020, 2.0)))
-		var thin := 0.0
-		if v.y > mouth.y and v.y < eye.y + 0.05 and v.z < eye.z - 0.05 and a.x > 0.070:
-			thin = smoothstep(0.070, 0.082, a.x)
-			pink = maxf(pink, thin * 0.7)
+		var ear := _ear(geo["src"][i])
 		var w: Dictionary = geo["w"][i]
 		var fingers := 0.0
 		for bone: String in w:
 			if bone.contains("Hand") and not bone.ends_with("Hand"):
 				fingers += w[bone]
 		pink = maxf(pink, fingers * 0.45)
-		geo["c"][i] = Color(pink, oil, maxf(thin, fingers * 0.3), 1.0)
+		geo["c"][i] = Color(pink, oil, ear, 1.0)
+
+
+## Cuánto es oreja ese vértice: lo que sobresale de los lados de la cabeza alrededor de su punto más
+## ancho.
+func _ear(vertex: int) -> float:
+	if _ears.is_empty():
+		_ears[-1] = 0.0
+		var m := measures()
+		var tip := Vector3.ZERO
+		for i in 13380:
+			if q[i].y > m["boca"].y and q[i].y < m["ojo"].y + 0.03 and q[i].x > tip.x and q[i].z < m["ojo"].z - 0.05:
+				tip = q[i]
+		for i in 13380:
+			var v := Vector3(absf(q[i].x), q[i].y, q[i].z)
+			if v.y < tip.y - 0.055 or v.y > tip.y + 0.028 or absf(v.z - tip.z) > 0.030 or v.x < 0.03:
+				continue
+			# Ancho de la cabeza por delante y por detrás de la oreja, a esa altura.
+			var side := 0.0
+			for k in 13380:
+				var far := absf(q[k].z - tip.z)
+				if absf(q[k].y - v.y) < 0.010 and far > 0.030 and far < 0.042:
+					side = maxf(side, absf(q[k].x))
+			_ears[i] = smoothstep(side + 0.004, side + 0.007, v.x)
+	return _ears.get(vertex, 0.0)
 
 
 ## Sombra de los pliegues (oclusión): cuánto cielo ve cada punto entre todas las piezas, en el

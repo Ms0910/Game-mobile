@@ -25,6 +25,14 @@ const CLIP_HIPS := 0.00812
 const CURL := 0.5
 ## Cuánto se separan los brazos del cuerpo (HeroPose.arm_out), en grados.
 const ARMS_OUT := 2.0
+## Hombros: los clips giran la clavícula del rig de Mixamo, que es más corta; en el adulto los hombros
+## caían y se iban hacia delante. Se dejan en la postura de la malla, algo más altos y atrás (en
+## grados), con esta parte del movimiento de cada clip.
+const SHOULDER_UP := 4.0
+const SHOULDER_BACK := 5.0
+const SHOULDER_KEEP := 0.5
+## Espalda erguida (HeroPose.posture): el pecho y el cuello atrás; la cabeza lo compensa.
+const POSTURE := {"Spine1": -2.0, "Spine2": -4.0, "Neck": -4.0, "Head": 8.0}
 ## Cejas: [grosor, arco, altura, caída de la punta] sobre las del cuerpo (uniforms de la piel).
 const BROWS := {
 	"naturales": [1.0, 1.0, 0.0, 0.0085],
@@ -102,6 +110,7 @@ func _use_body(style: String, build: String) -> bool:
 	_pose.head_size = 1.0
 	_pose.arm_out = ARMS_OUT
 	_pose.right_extra = 0.0
+	_pose.posture = POSTURE
 	_skeleton.add_child(_pose)
 	_anim = AnimationPlayer.new()
 	_model.add_child(_anim)
@@ -421,6 +430,8 @@ func _library(id: String) -> AnimationLibrary:
 		return _libraries[id]
 	var library := AnimationLibrary.new()
 	var files: Dictionary = ANIMATIONS[CURRENT]
+	# Cómo lleva los hombros en reposo (el primer clip): eso es lo que se corrige.
+	var slouch := {}
 	for role in files:
 		var scene := _load_core(files[role])
 		if scene == null:
@@ -431,6 +442,7 @@ func _library(id: String) -> AnimationLibrary:
 		var old := source.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 		var clip := player.get_animation(player.get_animation_list()[0]).duplicate(true) as Animation
 		clip.loop_mode = Animation.LOOP_LINEAR if role in LOOPING else Animation.LOOP_NONE
+		_lift_shoulders(clip, slouch)
 		_adapt_clip(clip, old)
 		library.add_animation(role, clip)
 		source.free()
@@ -463,3 +475,37 @@ func _adapt_clip(clip: Animation, old: Skeleton3D) -> void:
 			for finger in ["Middle", "Ring", "Pinky"]:
 				clip.copy_track(t, clip)
 				clip.track_set_path(clip.get_track_count() - 1, NodePath("Skeleton3D:" + bone.replace("Index", finger)))
+
+
+## Pone los hombros en su sitio (SHOULDER_*) sin cambiar hacia dónde apuntan los brazos. slouch guarda
+## el giro de partida de cada clavícula, el del primer clip.
+func _lift_shoulders(clip: Animation, slouch: Dictionary) -> void:
+	for side in ["Left", "Right"]:
+		var shoulder := _rotation_track(clip, "mixamorig_%sShoulder" % side)
+		var arm := _rotation_track(clip, "mixamorig_%sArm" % side)
+		if shoulder == -1 or arm == -1:
+			continue
+		if not slouch.has(side):
+			slouch[side] = clip.rotation_track_interpolate(shoulder, 0.0)
+		var bone := _skeleton.find_bone("mixamorig_%sShoulder" % side)
+		var chest := _skeleton.get_bone_global_rest(_skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
+		var out := 1.0 if side == "Left" else -1.0
+		var lift := Quaternion(Vector3.BACK, deg_to_rad(SHOULDER_UP) * out) * Quaternion(Vector3.UP, deg_to_rad(SHOULDER_BACK) * out)
+		var good: Quaternion = chest.inverse() * lift * chest * _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var start: Quaternion = (slouch[side] as Quaternion).inverse()
+		var place := func(q: Quaternion) -> Quaternion:
+			return good * Quaternion.IDENTITY.slerp(start * q, SHOULDER_KEEP)
+		# Primero el brazo, que necesita el giro del hombro tal como venía.
+		for k in clip.track_get_key_count(arm):
+			var was := clip.rotation_track_interpolate(shoulder, clip.track_get_key_time(arm, k))
+			var moved: Quaternion = place.call(was)
+			clip.track_set_key_value(arm, k, (moved.inverse() * was * (clip.track_get_key_value(arm, k) as Quaternion)).normalized())
+		for k in clip.track_get_key_count(shoulder):
+			clip.track_set_key_value(shoulder, k, place.call(clip.track_get_key_value(shoulder, k)))
+
+
+static func _rotation_track(clip: Animation, bone: String) -> int:
+	for t in clip.get_track_count():
+		if clip.track_get_type(t) == Animation.TYPE_ROTATION_3D and String(clip.track_get_path(t)).get_slice(":", 1) == bone:
+			return t
+	return -1

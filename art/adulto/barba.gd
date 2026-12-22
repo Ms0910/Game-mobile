@@ -12,10 +12,17 @@ const OLD_MARKS := [0.700, 0.545, 0.492, 0.415]
 ## Cuánto abulta respecto a la anterior.
 const VOLUME := 0.40
 const HANG := 0.46
+## Lo más que se separa de la piel de la barbilla para arriba, en metros.
+const FRONT_MAX := 0.006
+## Lo que sobresale el labio de arriba respecto al hueco de la boca, en metros.
+const LIP := 0.008
+## Cuánto se corre hacia atrás lo de los lados, en radianes.
+const BACK := 0.42
 
 var _old: TriangleMesh
 var _new: TriangleMesh
 var _center: Vector3
+var _front_z := 0.0
 var _marks: Array
 var _old_angles := []
 var _new_angles := []
@@ -44,6 +51,8 @@ func _init(body: Dictionary, m: Dictionary) -> void:
 		soup.append(body["p"][i])
 	_new = _head_only(soup, mouth.y - 0.075)
 	_center = Vector3(0, mouth.y + 0.008, eye.z - 0.060)
+	# El labio de arriba sobresale 10,6 mm de la comisura; la nariz, bastante más.
+	_front_z = mouth.z + 0.0105
 	_marks = [eye.y - 0.004, mouth.y + 0.019, mouth.y, mouth.y - 0.045]
 	for y in OLD_MARKS:
 		_old_angles.append(_front(_old, OLD_CENTER, y))
@@ -122,13 +131,27 @@ func _map(v: Vector3) -> Vector3:
 	# Delante mandan las alturas de la cara; hacia los lados, el ángulo tal cual.
 	var ahead := smoothstep(1.3, 0.5, absf(around))
 	var tilt := lerpf(up, _remap(up), ahead)
+	# La mandíbula del adulto es más larga hacia atrás: las patillas llegan hasta la oreja.
+	around += signf(around) * BACK * smoothstep(0.6, 1.4, absf(around))
 	var to := Vector3(sin(around) * cos(tilt), sin(tilt), cos(around) * cos(tilt))
 	var a := _radius(_old, OLD_CENTER, dir)
 	var b := _radius(_new, _center, to)
+	if to.z > 0.05:
+		# Sin contar la nariz, que está delante de la boca.
+		var limit := (_front_z - _center.z) / to.z
+		b = minf(b, limit)
+		if tilt > -0.5:
+			# El rayo puede colarse entre los labios: ahí, a ras de la boca.
+			b = limit - LIP if b < 0.0 else b
+			a = r if a < 0.0 else a
 	if a < 0.0 or b < 0.0:
 		# Por debajo de la mandíbula no hay piel: cuelga, a la misma escala.
 		return _center + to * r * HANG
-	return _center + to * (b + maxf((r - a) * VOLUME, 0.0008))
+	var out := maxf((r - a) * VOLUME, 0.0008)
+	# Alrededor de la boca, ningún mechón de punta.
+	if tilt > -0.5:
+		out = minf(out, FRONT_MAX)
+	return _center + to * (b + out)
 
 
 func _remap(up: float) -> float:

@@ -36,9 +36,6 @@ uniform float mark_glow = 1.2;
 uniform float flush = 0.26;
 // Luz que envuelve en cada canal (rojo, verde, azul): el rojo, más.
 uniform vec3 scatter = vec3(0.15, 0.07, 0.05);
-// Luz que atraviesa las partes finas.
-uniform vec3 translucent_color : source_color = vec3(1.0, 0.32, 0.20);
-uniform float translucency = 0.85;
 // Relieve fino y manchas (art/cara/crear_piel.gd), y lo que mide cada repetición en el OBJ
 // (metros).
 uniform sampler2D detail_tex : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
@@ -228,6 +225,8 @@ void fragment() {
 		float ahead = v_rest.z / max(length(v_rest.xz), 0.0001);
 		float line = eye_center.y + mix(-0.055, 0.066, smoothstep(0.30, 0.88, ahead));
 		float cap = smoothstep(line - 0.008, line + 0.012, v_rest.y + (stain.b - 0.5) * 0.012);
+		// Las orejas, no.
+		cap *= 1.0 - smoothstep(0.2, 0.7, v_zones.b);
 		base = mix(base, mix(base * 0.7, hair_color, 0.7), cap * scalp);
 	}
 	base = paint_face(base, v_rest, stain);
@@ -239,7 +238,7 @@ void fragment() {
 	EMISSION = mark_color * mark_glow * smoothstep(0.32, 0.75, mark.r) * grown * (0.25 + 0.75 * smoothstep(0.3, 0.7, stain.g));
 	// Dentro de la boca no llega la luz (de atrás se colaría por la rendija de los labios).
 	vec3 in_mouth = v_rest - mouth_center;
-	float inside = smoothstep(-0.0012, -0.0036, in_mouth.z + in_mouth.x * in_mouth.x * 26.0)
+	float inside = smoothstep(-0.0012, -0.0036, in_mouth.z + in_mouth.x * in_mouth.x * 26.0) * step(-0.045, in_mouth.z)
 			* smoothstep(0.012, 0.009, abs(in_mouth.y)) * smoothstep(0.027, 0.023, abs(in_mouth.x));
 	base *= 1.0 - 0.92 * inside;
 	ALBEDO = base;
@@ -267,13 +266,6 @@ void light() {
 	}
 	vec3 shadow = pow(vec3(att), vec3(0.55, 1.0, 1.1));
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * wrap * shadow;
-
-	// Partes finas a contraluz.
-	float thin = v_zones.b;
-	float back = pow(clamp(dot(-VIEW, LIGHT), 0.0, 1.0), 2.0) * clamp(0.25 - ndl, 0.0, 1.0)
-			+ clamp(-ndl, 0.0, 1.0) * 0.25;
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * translucent_color * back * thin * translucency
-			* mix(1.0, ATTENUATION, 0.4);
 
 	// Brillo: una capa ancha y suave y otra más nítida donde hay grasa. Crece de refilón.
 	vec3 h = normalize(LIGHT + VIEW);

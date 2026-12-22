@@ -464,9 +464,9 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 	var beard: MeshInstance3D = hero.get("_beard_mesh")
 	check(hero.get_face()["barba"] == "completa" and beard != null and beard.skin != null and beard.mesh != null,
 		"el Espejo pone una barba que sigue a la piel")
-	hero.set_face({"boca": "abierta"})
-	var open_mouth := beard.find_blend_shape_by_name("boca_abierta")
-	check(open_mouth != -1 and beard.get_blend_shape_value(open_mouth) == 1.0, "la barba se abre con la boca")
+	hero.set_face({"boca": "sonrisa"})
+	var smile := beard.find_blend_shape_by_name("boca_sonrisa")
+	check(smile != -1 and beard.get_blend_shape_value(smile) == 1.0, "la barba sigue a la boca")
 	hero.set_face({"boca": game.appearance["boca"]})
 	var all_beards := true
 	for beard_name in HeroModel.BEARD_STYLES:

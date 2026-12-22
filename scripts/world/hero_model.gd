@@ -157,7 +157,8 @@ static var _zoned_meshes := {}
 ## Estilos de cada rasgo (ojos y boca, en el orden en que los numera el shader).
 const EYE_STYLES := ["normales", "almendrados", "grandes", "caidos"]
 const BROW_STYLES := ["naturales", "rectas", "arqueadas", "gruesas", "finas", "elfo", "ninguna"]
-const MOUTH_STYLES := ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
+const MOUTH_STYLES := ["neutra", "sonrisa", "picara"] if ADULT \
+		else ["sonrisa", "abierta", "neutra", "sorpresa", "picara"]
 const NOSE_STYLES := ["recta", "boton", "respingona", "ancha", "aguilena"] if ADULT \
 		else ["boton", "respingona", "ancha", "ninguna"]
 ## Pecas: cuántas hay (`freckles` en el shader de la piel). Con muchas, también en los hombros.
