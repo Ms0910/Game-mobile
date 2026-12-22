@@ -9,10 +9,10 @@ signal changed(key: String)
 
 ## Secciones y filas: [título, [[rasgo, nombre de la fila], …]].
 const SECTIONS := [
+	["Cuerpo", [["cuerpo", "Complexión"], ["color_piel", "Color de piel"]]],
 	["Pelo", [["pelo", "Peinado"], ["color_pelo", "Color"], ["cejas", "Cejas"], ["barba", "Barba"]]],
 	["Cara", [["ojos", "Ojos"], ["color_ojos", "Color de ojos"], ["nariz", "Nariz"], ["boca", "Boca"],
 		["orejas", "Orejas"]]],
-	["Piel", [["color_piel", "Color de piel"]]],
 ]
 const VALUE_WIDTH := 170.0
 const ARROW_SIZE := Vector2(72, 64)

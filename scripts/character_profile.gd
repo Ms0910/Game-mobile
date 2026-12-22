@@ -18,7 +18,7 @@ const NAME_PATTERN := "^[\\p{L}\\p{N}]([\\p{L}\\p{N} '\\-]*[\\p{L}\\p{N}])?$"
 
 ## Rasgos del aspecto, en el orden en que salen en el editor. Los colores van en
 ## hexadecimal (Color.to_html sin alfa), el resto es la clave del estilo.
-const APPEARANCE_KEYS := ["pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
+const APPEARANCE_KEYS := ["cuerpo", "pelo", "color_pelo", "color_piel", "cejas", "ojos", "color_ojos", "nariz",
 	"boca", "barba", "orejas"]
 const COLOR_KEYS := ["color_pelo", "color_piel", "color_ojos"]
 
@@ -88,6 +88,7 @@ static func random_name(rng: RandomNumberGenerator) -> String:
 
 static func default_appearance() -> Dictionary:
 	return {
+		"cuerpo": BodyShape.STYLES[0],
 		"pelo": HeroModel.DEFAULT_HAIR,
 		"color_pelo": _color_key(GameData.HAIR_COLORS[0]["color"]),
 		"color_piel": _color_key(GameData.SKIN_COLORS[0]["color"]),
@@ -104,6 +105,8 @@ static func default_appearance() -> Dictionary:
 ## Valores que puede tomar cada rasgo, en el orden en que se recorren con ◀ ▶.
 static func options(key: String) -> Array:
 	match key:
+		"cuerpo":
+			return BodyShape.STYLES
 		"pelo":
 			return HeroModel.hair_names()
 		"cejas":
@@ -141,12 +144,12 @@ func cycle(key: String, step: int) -> void:
 
 
 ## Un aspecto al azar entre todos los valores posibles. La barba sale menos (la mitad de
-## las veces, ninguna), para que no la lleven casi todos.
+## las veces, ninguna; con el cuerpo femenino, casi nunca), para que no la lleven casi todos.
 func randomize_appearance(rng: RandomNumberGenerator) -> void:
 	for key in APPEARANCE_KEYS:
 		var values := options(key)
 		appearance[key] = values[rng.randi() % values.size()]
-	if rng.randf() < 0.5:
+	if rng.randf() < (0.95 if appearance["cuerpo"] == "femenino" else 0.5):
 		appearance["barba"] = "ninguna"
 
 

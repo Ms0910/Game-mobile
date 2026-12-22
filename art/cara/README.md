@@ -30,6 +30,14 @@ siguen todas las animaciones:
   15 cm) y abiertas hacia fuera, para que asomen por encima del pelo también de frente. Como
   es la misma piel, no hay costura y conservan el color, la sombra de los pliegues y la
   translucidez de la oreja.
+- **Complexión:** masculina (la malla tal cual) o femenina. La femenina
+  ([`scripts/world/body_shape.gd`](../../scripts/world/body_shape.gd)) es otra forma de mezcla
+  del cuerpo, como las orejas, y se suma a ellas: misma malla, piel, huesos y animaciones, así
+  que el pelo, la cara y la barba encajan igual. Como el personaje tiene proporciones chibi, la
+  diferencia es solo de silueta: cintura más estrecha, caderas un poco más anchas por fuera y
+  cuello, brazos, manos y pantorrillas más finos alrededor de sus huesos (la cabeza no se
+  toca). En la cara (`feminine` en el shader) las pestañas son más gruesas y con cola en el
+  rabillo, y los labios algo más llenos y rosados.
 - **Piel:** el cuerpo (con las orejas) y las narices usan
   [`assets/shaders/piel.gdshader`](../../assets/shaders/piel.gdshader), que imita cómo la
   luz entra en la piel (el renderizador Compatibility no tiene dispersión de verdad):

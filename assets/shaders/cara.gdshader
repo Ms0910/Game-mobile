@@ -51,6 +51,9 @@ uniform float mouth_size = 1.0;
 uniform float blush : hint_range(0.0, 1.0) = 0.5;
 uniform vec3 blush_color : source_color = vec3(1.0, 0.50, 0.46);
 uniform float freckles : hint_range(0.0, 1.0) = 0.6;
+// Cara femenina (HeroModel.set_body): pestañas más marcadas y con cola, y labios algo más
+// llenos y rosados.
+uniform float feminine : hint_range(0.0, 1.0) = 0.0;
 // Tinte del color de piel (HeroModel.set_skin_color): los labios, las sombras, el rubor y
 // las pecas lo siguen para que no queden pintados encima de una piel más oscura.
 uniform vec3 skin_tint : source_color = vec3(1.0);
@@ -196,11 +199,15 @@ vec4 eye(vec4 dst, vec2 q, float side, float aa, inout float glow) {
 
 	// Línea de pestañas de arriba: fina en el lagrimal, más gruesa hacia fuera, y se
 	// alarga un poco más allá del rabillo.
-	float tl = clamp(t, -1.0, 1.15);
-	float yl = tl <= 1.0 ? mix(lid_up(tl, hu, tilt), lo + 0.0003, blink) : lid_up(1.0, hu, tilt) + (tl - 1.0) * rx * 0.30;
-	float th = mix(0.0006, 0.0016, smoothstep(-0.8, 0.8, tl)) * (1.0 - smoothstep(1.0, 1.15, t)) * smoothstep(-1.05, -0.85, t);
+	// Con la cara femenina, más gruesa y con una cola más larga que sube en el rabillo.
+	float tail = mix(1.15, 1.32, feminine);
+	float tl = clamp(t, -1.0, tail);
+	float yl = tl <= 1.0 ? mix(lid_up(tl, hu, tilt), lo + 0.0003, blink)
+			: lid_up(1.0, hu, tilt) + (tl - 1.0) * rx * mix(0.30, 0.62, feminine) * (1.0 - blink * 0.6);
+	float th = mix(0.0006, 0.0016, smoothstep(-0.8, 0.8, tl)) * mix(1.0, 1.65, feminine)
+			* (1.0 - smoothstep(1.0, tail, t)) * smoothstep(-1.05, -0.85, t);
 	float dl = abs(q.y - (yl + th * 0.35)) - th * 0.65;
-	dst = over(dst, LASH, cover(dl, aa * 1.3) * 0.92 * step(-1.05, t) * step(t, 1.15));
+	dst = over(dst, LASH, cover(dl, aa * 1.3) * 0.92 * step(-1.05, t) * step(t, tail));
 	// Línea de abajo: apenas un borde, más marcado hacia fuera.
 	if (blink < 0.8) {
 		float low_line = band(q.y - lo, 0.0006 + aa * 0.5) * smoothstep(-0.6, 0.7, t) * inside_x;
@@ -214,6 +221,11 @@ vec4 eye(vec4 dst, vec2 q, float side, float aa, inout float glow) {
 // Labios de semiancho w. lift_l y lift_r: cuánto suben las comisuras; open: cuánto se
 // abre en el centro; hu y hl: grosor del labio de arriba y del de abajo.
 vec4 lips(vec4 dst, vec2 q, float aa, float w, float lift_l, float lift_r, float open, float hu, float hl, bool teeth) {
+	hu *= mix(1.0, 1.18, feminine);
+	hl *= mix(1.0, 1.15, feminine);
+	vec3 lip_color = LIP * skin_tint;
+	lip_color = mix(lip_color, lip_color * vec3(1.08, 0.88, 0.95), feminine);
+	float lip_alpha = mix(1.0, 1.35, feminine);
 	float t = q.x / w;
 	float tc = clamp(t, -1.0, 1.0);
 	float k = clamp(1.0 - tc * tc, 0.0, 1.0);
@@ -237,9 +249,9 @@ vec4 lips(vec4 dst, vec2 q, float aa, float w, float lift_l, float lift_r, float
 	// Labio de abajo (más claro, con un brillo) y de arriba (un poco más oscuro).
 	float low_lip = cover(bottom - q.y, soft) * cover(q.y - (ym - g_lo), soft) * in_x;
 	float shine = band(q.y - (bottom * 0.45 + (ym - g_lo) * 0.55), hl * 0.25) * band(tc, 0.45);
-	dst = over(dst, mix((LIP * skin_tint), (LIP * skin_tint) * 1.15 + vec3(0.06), shine * 0.6), low_lip * 0.42);
+	dst = over(dst, mix(lip_color, lip_color * 1.15 + vec3(0.06), shine * 0.6), low_lip * 0.42 * lip_alpha);
 	float up_lip = cover(q.y - top, soft) * cover((ym + g_up) - q.y, soft) * in_x;
-	dst = over(dst, (LIP * skin_tint) * 0.92, up_lip * 0.50);
+	dst = over(dst, lip_color * 0.92, up_lip * 0.50 * lip_alpha);
 
 	if (open > 0.0) {
 		// Boca abierta: interior oscuro, dientes de arriba y la lengua al fondo.

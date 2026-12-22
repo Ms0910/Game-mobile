@@ -431,6 +431,22 @@ func _run() -> void:
 	game.cycle_appearance("orejas", -1)
 	check(hero.ear_shape_weight("puntiagudas") == 0.0 and hero.ear_shape_weight("elfo") == 0.0,
 		"las orejas humanas quitan las demás")
+	# Complexión: el cuerpo femenino es una forma de la misma malla, que se suma a las orejas.
+	var face_mat: ShaderMaterial = hero.get("_face_material")
+	game.appearance["cuerpo"] = "masculino"
+	game.cycle_appearance("cuerpo", 1)
+	check(hero.get_body() == "femenino" and hero.body_shape_weight("femenino") == 1.0
+		and face_mat.get_shader_parameter("feminine") == 1.0, "el Espejo pone el cuerpo femenino")
+	game.cycle_appearance("orejas", 2)
+	check(hero.body_shape_weight("femenino") == 1.0 and hero.ear_shape_weight("elfo") == 1.0,
+		"el cuerpo femenino y las orejas de elfo van juntos")
+	game.cycle_appearance("orejas", -2)
+	var body_mesh: MeshInstance3D = hero._skinned_mesh()
+	check(body_mesh.skin != null and body_mesh.mesh.get_blend_shape_count() == Ears.STYLES.size() + 1,
+		"el cuerpo femenino usa la misma piel y malla")
+	game.cycle_appearance("cuerpo", 1)
+	check(hero.get_body() == "masculino" and hero.body_shape_weight("femenino") == 0.0
+		and face_mat.get_shader_parameter("feminine") == 0.0, "el Espejo vuelve al cuerpo masculino")
 	var pose: HeroPose = hero.get("_pose")
 	check(pose != null and pose.get_parent() == hero.get("_skeleton") and pose.idle > 0.9,
 		"quieto en el Espejo respira y relaja los brazos (%s)" % (pose.idle if pose else -1.0))

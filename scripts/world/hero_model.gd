@@ -225,6 +225,8 @@ var _face_material: ShaderMaterial
 ## que usan también las narices.
 var _skin_material: Material
 var _skin_color := SKIN_TEXTURE_TONE
+## Complexión (BodyShape.STYLES).
+var _body_style: String = BodyShape.STYLES[0]
 var _nose_material: Material
 var _beard: Node3D
 var _beard_material: ShaderMaterial
@@ -475,9 +477,17 @@ func _zoned_body_mesh(body: MeshInstance3D) -> Mesh:
 	var shapes := []
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null \
 			else PackedInt32Array(range(verts.size()))
+	var shaped_by_name := {}
 	for style in Ears.STYLES:
-		mesh.add_blend_shape(Ears.shape_name(style))
-		var shaped := Ears.deform(style, verts, s)
+		shaped_by_name[Ears.shape_name(style)] = Ears.deform(style, verts, s)
+	# Complexión: también una forma de mezcla (BodyShape), que se suma a la de las orejas
+	# (no tocan los mismos vértices).
+	for style in BodyShape.STYLES:
+		if BodyShape.shape_name(style) != "":
+			shaped_by_name[BodyShape.shape_name(style)] = BodyShape.deform(style, verts, s, bones)
+	for shape_name in shaped_by_name:
+		mesh.add_blend_shape(shape_name)
+		var shaped: PackedVector3Array = shaped_by_name[shape_name]
 		var shape := []
 		shape.resize(Mesh.ARRAY_MAX)
 		shape[Mesh.ARRAY_VERTEX] = shaped
@@ -628,6 +638,44 @@ func _set_ears(style: String) -> bool:
 			body.set_blend_shape_value(index, 1.0 if other == style else 0.0)
 			found = found or other == style
 	return found
+
+
+## Pone la complexión: la primera de BodyShape.STYLES es el cuerpo tal cual; las demás, su
+## forma de mezcla. La cara también cambia un poco (pestañas y labios).
+func set_body(style: String) -> bool:
+	if not BodyShape.STYLES.has(style):
+		push_warning("No existe la complexión «%s» (hay: %s)." % [style, ", ".join(BodyShape.STYLES)])
+		return false
+	var body := _skinned_mesh() if _skeleton else null
+	if body == null or body.mesh == null:
+		return style == BodyShape.STYLES[0]
+	var found := style == BodyShape.STYLES[0]
+	for other in BodyShape.STYLES:
+		var index := body.find_blend_shape_by_name(BodyShape.shape_name(other)) \
+				if BodyShape.shape_name(other) != "" else -1
+		if index != -1:
+			body.set_blend_shape_value(index, 1.0 if other == style else 0.0)
+			found = found or other == style
+	if not found:
+		return false
+	_body_style = style
+	if _face_material:
+		_face_material.set_shader_parameter("feminine", 1.0 if style == "femenino" else 0.0)
+	return true
+
+
+## Complexión puesta.
+func get_body() -> String:
+	return _body_style
+
+
+## Peso de la forma de la complexión dada en el cuerpo (0 si no está puesta).
+func body_shape_weight(style: String) -> float:
+	var body := _skinned_mesh() if _skeleton else null
+	if body == null or BodyShape.shape_name(style) == "":
+		return 0.0
+	var index := body.find_blend_shape_by_name(BodyShape.shape_name(style))
+	return body.get_blend_shape_value(index) if index != -1 else 0.0
 
 
 ## Peso de la forma de las orejas del estilo dado en el cuerpo (0 si no está puesta).
@@ -833,6 +881,7 @@ func apply_profile(profile: CharacterProfile) -> void:
 	var hair: String = look.get("pelo", DEFAULT_HAIR)
 	if hair != get_hair():
 		set_hair(hair)
+	set_body(look.get("cuerpo", BodyShape.STYLES[0]))
 	set_hair_color(profile.color("color_pelo"))
 	set_skin_color(profile.color("color_piel"))
 	var face := {"color_ojos": profile.color("color_ojos")}
