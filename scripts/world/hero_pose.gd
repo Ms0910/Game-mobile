@@ -44,6 +44,8 @@ const HEAD := 0.91
 const ELBOW_BEND := 6.0
 ## Parte de la separación de los brazos que se queda al andar o correr.
 const MOVING_ARMS := 0.5
+## En marcha, cuánto se endereza la muñeca del adulto (el clip la echa hacia atrás).
+const MOVING_WRIST := 0.65
 ## Respiraciones por segundo y cuánto se mueven pecho, hombros y cuello, en grados.
 const BREATH_RATE := 0.27
 const BREATH_CHEST := 1.2
@@ -72,6 +74,9 @@ var head_size := HEAD
 ## Lo que se separan los brazos, en grados, y lo que se abre de más el derecho (con el adulto, menos).
 var arm_out := ARM_OUT
 var right_extra := RIGHT_ARM_EXTRA
+## Con dedos de verdad (el adulto): quieto del todo y en marcha en parte (MOVING_WRIST), la muñeca sigue al antebrazo y los dedos los pone
+## HeroGestures. En grados, lo que se dobla la muñeca hacia la palma; NAN, la mano del clip.
+var wrist_rest := NAN
 ## Parte de SHOULDER_OUT que se usa (la complexión femenina, menos; lo pone HeroModel).
 var shoulders := 1.0
 
@@ -154,6 +159,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		_swing(skeleton, name + "ForeArm", name + "Hand", Vector3.BACK, deg_to_rad(ELBOW_BEND) * idle)
 		# Muñeca hacia delante y algo hacia fuera; dedos un poco curvados hacia delante.
 		var relax := idle
+		if not is_nan(wrist_rest):
+			_rest_wrist(skeleton, name)
+			continue
 		_swing(skeleton, name + "Hand", name + "HandIndex1", Vector3.BACK + out * 0.25,
 				deg_to_rad(WRIST_BEND + FINGER_BREATH * inhale) * relax)
 		for finger in _fingers:
@@ -162,6 +170,17 @@ func _process_modification_with_delta(delta: float) -> void:
 				var child := "%sHand%s%d" % [name, finger, i + 1]
 				_swing(skeleton, bone, child, Vector3.BACK - out * 0.3,
 						deg_to_rad(FINGER_BEND + FINGER_BREATH * inhale) * relax)
+
+
+## Muñeca en línea con el antebrazo, como en la malla, y algo doblada hacia la palma.
+func _rest_wrist(skeleton: Skeleton3D, side: String) -> void:
+	var hand: int = _bones[side + "Hand"]
+	var rest := skeleton.get_bone_rest(hand).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(hand, skeleton.get_bone_pose_rotation(hand).slerp(rest, lerpf(MOVING_WRIST, 1.0, idle)))
+	var at := func(key: String) -> Vector3: return skeleton.get_bone_global_pose(_find(skeleton, side + "Hand" + key)).origin
+	var forward: Vector3 = at.call("Middle1") - skeleton.get_bone_global_pose(hand).origin
+	var palm := forward.cross(at.call("Index1") - at.call("Pinky1")) * (1.0 if side == "Left" else -1.0)
+	_apply(skeleton, hand, Quaternion(forward.cross(palm).normalized(), deg_to_rad(wrist_rest) * idle))
 
 
 ## Proporciones: la cabeza algo menor y, con el cuerpo grande, hombros más anchos y piernas más
@@ -246,7 +265,7 @@ func _twist(skeleton: Skeleton3D, key: String, tip: String, angle: float) -> voi
 
 
 ## Añade el giro `turn` (en el espacio del esqueleto) a la pose del hueso.
-func _apply(skeleton: Skeleton3D, bone: int, turn: Quaternion) -> void:
+static func _apply(skeleton: Skeleton3D, bone: int, turn: Quaternion) -> void:
 	var parent := skeleton.get_bone_parent(bone)
 	var parent_rot := skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion() \
 			if parent != -1 else Quaternion.IDENTITY

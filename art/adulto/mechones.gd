@@ -1,5 +1,5 @@
 extends RefCounted
-## Peinados y barbas de mechones planos («hair cards») para los adultos: tiras con una textura de
+## Peinados de mechones planos («hair cards») para los adultos: tiras con una textura de
 ## hebras (atlas) que nacen de la piel y crecen paso a paso, con su dirección y su peso, apoyándose en
 ## la cabeza, los hombros y la ropa.
 ##
@@ -30,61 +30,27 @@ const LONG := [
 	{"count": 140, "up": 0.009, "width": 0.024, "segs": 8, "tex": MEDIUM, "light": 1.0, "part": 24},
 	{"count": 60, "up": 0.012, "width": 0.018, "segs": 8, "tex": LOOSE, "light": 1.0},
 ]
-const BOB := [
-	{"count": 170, "up": 0.004, "width": 0.034, "segs": 5, "tex": DENSE, "light": 0.74},
-	{"count": 210, "up": 0.009, "width": 0.028, "segs": 6, "tex": DENSE, "light": 0.90, "part": 24},
-	{"count": 150, "up": 0.013, "width": 0.022, "segs": 6, "tex": MEDIUM, "light": 1.0, "part": 24},
-	{"count": 60, "up": 0.016, "width": 0.016, "segs": 6, "tex": LOOSE, "light": 1.0},
-]
 const COMBED := [
 	{"count": 170, "up": 0.002, "width": 0.030, "segs": 5, "tex": DENSE, "light": 0.74},
 	{"count": 200, "up": 0.004, "width": 0.024, "segs": 5, "tex": DENSE, "light": 0.92, "part": 22},
 	{"count": 130, "up": 0.006, "width": 0.018, "segs": 5, "tex": MEDIUM, "light": 1.0, "part": 22},
 ]
-const SHORT := [
-	{"count": 260, "up": 0.002, "width": 0.026, "segs": 3, "tex": DENSE, "light": 0.70},
-	{"count": 330, "up": 0.005, "width": 0.022, "segs": 4, "tex": DENSE, "light": 0.90},
-	{"count": 220, "up": 0.008, "width": 0.018, "segs": 5, "tex": MEDIUM, "light": 1.0},
-	{"count": 90, "up": 0.011, "width": 0.014, "segs": 5, "tex": LOOSE, "light": 1.0},
-]
-const CROP := [
-	{"count": 380, "up": 0.002, "width": 0.020, "segs": 2, "tex": DENSE, "light": 0.72},
-	{"count": 460, "up": 0.004, "width": 0.017, "segs": 3, "tex": DENSE, "light": 0.90},
-	{"count": 340, "up": 0.007, "width": 0.014, "segs": 3, "tex": MEDIUM, "light": 1.0},
-]
 const BUZZ := [
-	{"count": 1000, "up": 0.0012, "width": 0.018, "segs": 1, "tex": DENSE, "light": 0.80},
-	{"count": 1200, "up": 0.0020, "width": 0.015, "segs": 1, "tex": MEDIUM, "light": 0.95},
+	{"count": 2300, "up": 0.0006, "width": 0.0085, "segs": 1, "tex": MEDIUM, "light": 0.88},
+	{"count": 2700, "up": 0.0010, "width": 0.0070, "segs": 1, "tex": MEDIUM, "light": 0.98},
 ]
 ## kind: cómo crece. drop: hasta dónde baja, respecto a los hombros (con bob, respecto a los ojos); wave y turns, la onda; ties: hacia
 ## dónde se recoge (desde el centro de la cabeza); shoulders: cae sobre los hombros, así que cada
 ## constitución necesita el suyo.
 const STYLES := {
-	"largo": {"kind": "long", "layers": LONG, "drop": -0.085, "wave": 0.0065, "turns": 9.0, "shoulders": true},
-	"ondas": {"kind": "long", "layers": LONG, "drop": -0.045, "wave": 0.0125, "turns": 7.0, "shoulders": true},
 	"flequillo": {"kind": "long", "layers": LONG, "drop": -0.075, "wave": 0.002, "turns": 5.0, "fringe": true, "shoulders": true},
-	"melena": {"kind": "long", "layers": BOB, "drop": -0.138, "wave": 0.003, "turns": 6.0, "bob": true},
 	"coleta": {"kind": "comb", "layers": COMBED, "ties": [Vector3(0, 0.45, -1)], "end": "tail", "length": 0.34, "shoulders": true},
 	"coletas": {"kind": "comb", "layers": COMBED, "ties": [Vector3(0.85, -0.25, -0.75), Vector3(-0.85, -0.25, -0.75)],
 			"end": "tail", "length": 0.27, "shoulders": true},
 	"trenza": {"kind": "comb", "layers": COMBED, "ties": [Vector3(0, -0.30, -1)], "end": "braid", "length": 0.34, "shoulders": true},
 	"mono": {"kind": "comb", "layers": COMBED, "ties": [Vector3(0, 0.80, -1)], "end": "bun", "ball": 0.036},
 	"monos": {"kind": "comb", "layers": COMBED, "ties": [Vector3(0.75, 0.95, -0.30), Vector3(-0.75, 0.95, -0.30)], "end": "bun", "ball": 0.030},
-	"ondulado": {"kind": "wavy", "layers": SHORT},
-	"corto": {"kind": "crop", "layers": CROP},
 	"rapado": {"kind": "buzz", "layers": BUZZ},
-	"cresta": {"kind": "buzz", "layers": BUZZ, "crest": true},
-	"afro": {"kind": "afro", "layers": []},
-}
-## Barbas: largo del pelo en el bigote, la barbilla y las mejillas (0, no hay), en metros; cards:
-## mechones; width y segs, los de cada uno.
-const BEARDS := {
-	"bigote": {"lip": 0.017, "chin": 0.0, "cheek": 0.0, "cards": 240, "width": 0.009, "segs": 2},
-	"perilla": {"lip": 0.014, "chin": 0.026, "cheek": 0.0, "cards": 330, "width": 0.011, "segs": 2},
-	"corta": {"lip": 0.010, "chin": 0.013, "cheek": 0.012, "cards": 1700, "width": 0.012, "segs": 1},
-	"completa": {"lip": 0.014, "chin": 0.032, "cheek": 0.022, "cards": 900, "width": 0.014, "segs": 2},
-	"larga": {"lip": 0.017, "chin": 0.115, "cheek": 0.034, "cards": 800, "width": 0.016, "segs": 3},
-	"mago": {"lip": 0.042, "chin": 0.24, "cheek": 0.050, "cards": 760, "width": 0.018, "segs": 4},
 }
 
 var _eye: Vector3
@@ -114,21 +80,29 @@ func _init(ropa: RefCounted, parts: Dictionary) -> void:
 	var tris: PackedInt32Array = _body["t"]
 	_normals = Ropa.normals(p, tris, true)
 	var ears := {}
+	# Cien veces más grande: con triángulos muy pequeños intersect_segment falla.
+	var whole := PackedVector3Array()
+	for t in range(0, tris.size(), 3):
+		if p[tris[t]].y > _eye.y - 0.20 and p[tris[t + 1]].y > _eye.y - 0.20 and p[tris[t + 2]].y > _eye.y - 0.20:
+			for k in 3:
+				whole.append(p[tris[t + k]] * 100.0)
+	_face = TriangleMesh.new()
+	_face.create_from_faces(whole)
 	for i in p.size():
 		if ropa._ear(_body["src"][i]) > 0.15:
 			ears[i] = true
 			_ear_z += p[i].z
-		elif p[i].y > _shoulder.y - 0.35 and not _in_mouth(p[i]):
+		elif p[i].y > _shoulder.y - 0.35 and not _in_mouth(p[i]) and not _lining(p[i]):
 			_add(p[i], _normals[i])
 	_ear_z /= ears.size()
-	var cloth_p: PackedVector3Array = parts["Tunica"]["p"]
-	var cloth_n := Ropa.normals(cloth_p, parts["Tunica"]["t"], true)
-	for i in cloth_p.size():
-		if cloth_p[i].y > _shoulder.y - 0.35:
-			_add(cloth_p[i], cloth_n[i])
-	# Cien veces más grande: con triángulos muy pequeños intersect_segment falla.
+	# En traje de baño no hay túnica: el pelo se apoya en la piel.
+	if parts.has("Tunica"):
+		var cloth_p: PackedVector3Array = parts["Tunica"]["p"]
+		var cloth_n := Ropa.normals(cloth_p, parts["Tunica"]["t"], true)
+		for i in cloth_p.size():
+			if cloth_p[i].y > _shoulder.y - 0.35:
+				_add(cloth_p[i], cloth_n[i])
 	var soup := PackedVector3Array()
-	var whole := PackedVector3Array()
 	var back := INF
 	var front := -INF
 	for t in range(0, tris.size(), 3):
@@ -138,7 +112,6 @@ func _init(ropa: RefCounted, parts: Dictionary) -> void:
 		var skull := not ids.any(func(i): return ears.has(i) or p[i].y < _eye.y - 0.12)
 		for i in ids:
 			var v := p[i]
-			whole.append(v * 100.0)
 			if not skull:
 				continue
 			soup.append(v * 100.0)
@@ -147,8 +120,6 @@ func _init(ropa: RefCounted, parts: Dictionary) -> void:
 				front = maxf(front, v.z)
 	_skull = TriangleMesh.new()
 	_skull.create_from_faces(soup)
-	_face = TriangleMesh.new()
-	_face.create_from_faces(whole)
 	_center = Vector3(0, _eye.y + 0.02, (back + front) * 0.5)
 	_noise.frequency = 14.0
 	_noise.seed = 5
@@ -156,6 +127,13 @@ func _init(ropa: RefCounted, parts: Dictionary) -> void:
 
 func _in_mouth(v: Vector3) -> bool:
 	return absf(v.y - _mouth.y) < 0.014 and absf(v.x) < 0.028 and v.z < _mouth.z - 0.002
+
+
+## El forro de los labios: cerca de la boca, lo que de frente tapa la propia cara.
+func _lining(v: Vector3) -> bool:
+	if absf(v.y - _mouth.y) > 0.024 or absf(v.x) > 0.036 or v.z < _mouth.z - 0.07:
+		return false
+	return not _face.intersect_segment((v + Vector3(0, 0, 0.0008)) * 100.0, (v + Vector3(0, 0, 0.1)) * 100.0).is_empty()
 
 
 func _add(p: Vector3, n: Vector3) -> void:
@@ -259,10 +237,6 @@ func build(style: String, skeleton: Skeleton3D) -> ArrayMesh:
 					if ties.size() == 2 and root.x < 0.0:
 						tie = ties[1]
 					path = _comb(root, layer, tie[0] + tie[1] * 0.004)
-				"wavy":
-					path = _wavy(root, layer)
-				"crop":
-					path = _crop(root, layer)
 				"buzz":
 					path = _buzz(root)
 			if path.size() > 2:
@@ -273,22 +247,19 @@ func build(style: String, skeleton: Skeleton3D) -> ArrayMesh:
 		match look["kind"]:
 			"long":
 				o["free"] = 0.40
-			"wavy":
-				o["free"] = 0.16
 			"comb":
 				o["narrow"] = 0.4
 				o["to"] = 0.75
 			"buzz":
 				o["flat"] = 1.0
-			"crop":
-				o["flat"] = 0.6
 		for card in cards:
 			_card(geo, card[1], layer, o)
-	if look["kind"] == "afro":
-		_afro(geo)
-	if look.has("crest"):
-		_crest(geo)
+	# Lo recogido cuelga de su cadena de huesos: [malla, primer vértice, último, cadena].
+	var spans := []
+	var chains := []
 	for tie: Array in ties:
+		var first: int = geo["p"].size()
+		var first_band: int = bands["p"].size()
 		match look["end"]:
 			"tail":
 				_tail(geo, tie[0], tie[1], look["length"], ties.size() == 2)
@@ -298,22 +269,70 @@ func build(style: String, skeleton: Skeleton3D) -> ArrayMesh:
 			"bun":
 				_bun(geo, tie[0], tie[1], look["ball"])
 				_band(bands, tie[0] + tie[1] * 0.004, tie[1], float(look["ball"]) * 0.62)
+		if look["end"] != "bun":
+			var last: int = geo["p"].size()
+			chains.append(_chain_points(geo["p"].slice(first, last), tie[0] + tie[1] * 0.012))
+			spans.append([geo, first, last, chains.size() - 1])
+			if look["end"] == "braid":
+				spans.append([bands, first_band, bands["p"].size(), chains.size() - 1])
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _hair_arrays(geo, skeleton))
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _hair_arrays(geo, skeleton, spans, chains))
 	mesh.surface_set_name(0, "Mechones")
 	if not bands["p"].is_empty():
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _hair_arrays(bands, skeleton))
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _hair_arrays(bands, skeleton, spans, chains))
 		mesh.surface_set_name(1, "Goma")
 		var leather := StandardMaterial3D.new()
 		leather.albedo_color = Color("3a2a20")
 		leather.roughness = 0.75
 		mesh.surface_set_material(1, leather)
 	mesh.set_meta("centro_z", _center.z)
+	# Dónde nace cada hueso de las cadenas (HeroSprings).
+	mesh.set_meta("cadenas", chains)
 	print(style, ": ", geo["t"].size() / 3, " triángulos")
 	return mesh
 
 
-func _hair_arrays(geo: Dictionary, skeleton: Skeleton3D) -> Array:
+const CHAIN := 4
+
+
+## Línea por el medio de un mechón que cuelga de root: el nacimiento de cada hueso y la punta.
+func _chain_points(p: PackedVector3Array, root: Vector3) -> PackedVector3Array:
+	var far := PackedFloat32Array()
+	for v in p:
+		far.append(v.distance_to(root))
+	var sorted := far.duplicate()
+	sorted.sort()
+	var length := sorted[int(sorted.size() * 0.95)]
+	var line := PackedVector3Array([root])
+	for k in range(1, CHAIN + 1):
+		var sum := Vector3.ZERO
+		var total := 0.0
+		for i in p.size():
+			var w := exp(-pow((far[i] - length * k / CHAIN) / (length * 0.07), 2.0))
+			sum += p[i] * w
+			total += w
+		line.append(sum / total)
+	return line
+
+
+## Pesos de un punto en su cadena: {hueso (0 a 3, -1 la cabeza): peso}, según por dónde va de la línea.
+func _chain_weights(v: Vector3, line: PackedVector3Array) -> Dictionary:
+	var best := INF
+	var at := 0.0
+	for k in CHAIN:
+		var ab := line[k + 1] - line[k]
+		var u := clampf((v - line[k]).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var d := v.distance_squared_to(line[k] + ab * u)
+		if d < best:
+			best = d
+			at = k + u
+	var s := clampf(at - 0.5, -0.5, CHAIN - 1.0)
+	var low := int(floorf(s))
+	var t := smoothstep(0.0, 1.0, s - low)
+	return {low: 1.0 - t, mini(low + 1, CHAIN - 1): t} if low < CHAIN - 1 else {low: 1.0}
+
+
+func _hair_arrays(geo: Dictionary, skeleton: Skeleton3D, spans := [], chains := []) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = geo["p"]
@@ -334,6 +353,18 @@ func _hair_arrays(geo: Dictionary, skeleton: Skeleton3D) -> Array:
 		var high := maxf(1.0 - down * 2.0, 0.0)
 		bones.append_array(PackedInt32Array([head, neck, chest, 0]))
 		weights.append_array(PackedFloat32Array([high, 1.0 - high - low, low, 0.0]))
+	for span in spans:
+		if not is_same(span[0], geo):
+			continue
+		for i in range(span[1], span[2]):
+			var slot := 0
+			for k in 4:
+				weights[i * 4 + k] = 0.0
+			var on := _chain_weights(geo["p"][i], chains[span[3]])
+			for k: int in on:
+				bones[i * 4 + slot] = head if k < 0 else skeleton.find_bone("mixamorig_Pelo%s%d" % [["A", "B"][span[3]], k + 1])
+				weights[i * 4 + slot] = on[k]
+				slot += 1
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	return arrays
@@ -372,38 +403,15 @@ func _long(root: Vector3, layer: Dictionary, look: Dictionary) -> PackedVector3A
 	return _grow(root, n, v, o)
 
 
-## Corte medio peinado hacia atrás, con onda; los lados y la nuca, cortos.
-func _wavy(root: Vector3, layer: Dictionary) -> PackedVector3Array:
-	var n: Vector3 = _above(root)[1]
-	var high := smoothstep(_eye.y + 0.030, _eye.y + 0.085, root.y)
-	var front := smoothstep(_center.z, _eye.z - 0.01, root.z) * high
-	var clump := _noise.get_noise_3dv(root)
-	var v := (Vector3.DOWN + Vector3.FORWARD * 0.7).lerp(Vector3(-0.45, 0.0, -1.0), high)
-	v += n * lerpf(0.05, 0.16, high) + n * front * 0.40
-	v += Vector3(clump * 0.6 + _rng.randf_range(-0.15, 0.15), 0.0, _rng.randf_range(-0.15, 0.15)) * high
-	return _grow(root, n, v, {"up": lerpf(minf(layer["up"], 0.005), layer["up"], high),
-			"length": lerpf(0.024, 0.074, high) * _rng.randf_range(0.8, 1.1), "weight": lerpf(0.06, 0.10, high),
-			"wave": 0.0045 * high, "turns": 16.0, "phase": clump * 8.0 + _rng.randf_range(-0.6, 0.6),
-			"lift": 0.006 * front})
-
-
-## Corto y despeinado hacia delante; los lados, muy cortos.
-func _crop(root: Vector3, layer: Dictionary) -> PackedVector3Array:
-	var n: Vector3 = _above(root)[1]
-	var high := smoothstep(_eye.y + 0.035, _eye.y + 0.090, root.y)
-	var clump := _noise.get_noise_3dv(root * 1.6)
-	var v := (Vector3.DOWN + Vector3.FORWARD * 0.35).lerp(Vector3(0.35 + clump * 2.0, 0.0, 0.8), high)
-	v += n * lerpf(0.10, 0.55, high) + Vector3(_rng.randf_range(-0.2, 0.2), 0.0, _rng.randf_range(-0.2, 0.2))
-	return _grow(root, n, v, {"up": lerpf(0.002, layer["up"], high), "length": lerpf(0.011, 0.032, high) * _rng.randf_range(0.75, 1.15),
-			"weight": lerpf(0.05, 0.03, high), "stick": 0.12})
-
-
-## Rapado: pelusa de un centímetro, siguiendo el remolino de la coronilla.
+## Rapado: pelusa de medio centímetro, siguiendo el remolino de la coronilla. En el borde se queda en el
+## cuero cabelludo pintado, que se desvanece solo.
 func _buzz(root: Vector3) -> PackedVector3Array:
 	var n: Vector3 = _above(root)[1]
 	var crown := _center + Vector3(0.01, 0.10, -0.045)
 	var v := (root - crown).slide(n).normalized() + Vector3.DOWN * 0.3 + n * 0.12
-	return _grow(root, n, v, {"up": 0.002, "length": 0.012 * _rng.randf_range(0.8, 1.2), "weight": 0.05})
+	if root.y < _line(root) + _rng.randf_range(0.006, 0.014):
+		return PackedVector3Array()
+	return _grow(root, n, v, {"up": 0.0012, "length": 0.0065 * _rng.randf_range(0.8, 1.2), "weight": 0.05})
 
 
 ## Peinado hacia la goma, pegado al cráneo.
@@ -553,168 +561,7 @@ func _band(geo: Dictionary, at: Vector3, axis: Vector3, radius: float) -> void:
 			geo["t"].append_array(PackedInt32Array([q, q + 6, q + 1, q + 1, q + 6, q + 7]))
 
 
-## Afro: capas de rizos sobre una cabeza cada vez mayor y, por fuera, rizos sueltos que salen.
-func _afro(geo: Dictionary) -> void:
-	for layer: Dictionary in [
-			{"count": 260, "width": 0.046, "segs": 1, "tex": DENSE, "light": 0.45, "high": 0.012, "out": 0.0},
-			{"count": 460, "width": 0.040, "segs": 1, "tex": CURLS, "light": 0.62, "high": 0.024, "out": 0.10},
-			{"count": 1000, "width": 0.034, "segs": 1, "tex": CURLS, "light": 0.86, "high": 0.036, "out": 0.25},
-			{"count": 1200, "width": 0.028, "segs": 1, "tex": CURLS, "light": 1.0, "high": 0.043, "out": 0.60}]:
-		for root in _roots(layer["count"], 0.006):
-			var n := (root - _center).normalized()
-			# En el nacimiento, más bajo: el borde se redondea.
-			var tall := lerpf(0.25, 1.0, smoothstep(0.0, 0.055, root.y - _line(root)))
-			var dir := n.cross(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1))).normalized()
-			var start := root + n * float(layer["high"]) * tall * _rng.randf_range(0.85, 1.1)
-			var path := PackedVector3Array()
-			var far := start.distance_to(_center)
-			for k in 7:
-				var s := k / 6.0 - 0.5
-				var q := start + dir * s * lerpf(0.040, 0.026, float(layer["light"]))
-				var on := (q - _center).normalized() * far
-				path.append(_center + on + n * (s + 0.5) * float(layer["out"]) * 0.026 * tall)
-			_card(geo, path, layer, {"ball": _center, "even": true, "flat": 0.8})
-
-
-## Cresta: de la frente a la nuca, de pie y algo hacia atrás.
-func _crest(geo: Dictionary) -> void:
-	for layer: Dictionary in [
-			{"count": 70, "width": 0.030, "segs": 3, "tex": DENSE, "light": 0.70, "x": 0.008},
-			{"count": 90, "width": 0.026, "segs": 4, "tex": DENSE, "light": 0.90, "x": 0.015},
-			{"count": 80, "width": 0.020, "segs": 4, "tex": MEDIUM, "light": 1.0, "x": 0.018}]:
-		for i in layer["count"]:
-			# Del borde de la frente a la nuca, en ángulo.
-			var s: float = (i + _rng.randf()) / layer["count"]
-			var a := lerpf(0.62, 3.35, s)
-			var root := _scalp(Vector3(0.0, sin(a), cos(a)) + Vector3.RIGHT * _rng.randf_range(-1, 1) * float(layer["x"]) * 9.0)
-			if root == Vector3.INF or root.y < _line(root):
-				continue
-			var n := (root - _center).normalized()
-			var tall := 0.075 * lerpf(0.55, 1.0, smoothstep(0.0, 0.25, s)) * lerpf(1.0, 0.45, smoothstep(0.55, 1.0, s))
-			var v := (n + Vector3(-root.x * 9.0, 0.10, -0.28) + Vector3(_rng.randf_range(-0.12, 0.12), 0.0, _rng.randf_range(-0.12, 0.12))).normalized()
-			var path := PackedVector3Array()
-			var p := root - n * 0.001
-			for k in 9:
-				path.append(p)
-				p += v * tall * _rng.randf_range(0.9, 1.1) / 8.0
-				v = (v + Vector3.FORWARD * 0.05).normalized()
-			_card(geo, path, layer, {"free": 0.20, "upright": Vector3.RIGHT * signf(root.x + 0.0001)})
-
-
 # --- Barbas -----------------------------------------------------------------------
-
-## Pieza (como las de Ropa) con esa barba. Cada mechón va con el punto de la piel del que nace: sus
-## huesos y lo que se mueve con las formas de la boca.
-func beard(style: String) -> Dictionary:
-	_rng.seed = hash(style)
-	var look: Dictionary = BEARDS[style]
-	var geo := _empty()
-	geo["src"] = PackedInt32Array()
-	geo["w"] = []
-	var cards := []
-	for spot in _beard_spots(look):
-		var root: Vector3 = spot[0]
-		var n: Vector3 = spot[1]
-		var length: float = spot[2]
-		var ax := absf(root.x)
-		var v := Vector3(0.0, -1.0, 0.25)
-		if spot[3]:
-			# El bigote, hacia los lados.
-			v = Vector3(signf(root.x + 0.0001) * lerpf(0.12, 1.0, smoothstep(0.0, 0.012, ax)), -0.50 - smoothstep(0.022, 0.034, ax), 0.0)
-		var big := length > 0.036
-		v = v.normalized() + n * (0.05 if big else 0.22) + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.0) * 0.16
-		var clump := _noise.get_noise_3dv(root * 2.0)
-		var path := _grow(root, n, v, {"up": lerpf(0.0015, 0.0070 if look["chin"] > 0.02 and not spot[3] else 0.0035, _rng.randf()), "length": length,
-				"weight": 0.26 if big else 0.10, "wave": 0.004 if big else 0.0, "turns": 11.0, "phase": clump * 6.0,
-				"stick": (0.6 if spot[3] else 0.12) if big else 0.25, "taper": 2.6 if big and not spot[3] else 0.0, "soft": 8 if big else 3})
-		cards.append([length + root.z * 0.5, path, root, ax])
-	# Lo de detrás y lo corto primero.
-	cards.sort_custom(func(a, b): return a[0] < b[0])
-	for card in cards:
-		var path: PackedVector3Array = card[1]
-		var before: int = geo["p"].size()
-		var layer := {"width": float(look["width"]) * _rng.randf_range(0.8, 1.2), "segs": look["segs"],
-				"tex": DENSE if _rng.randf() < 0.55 else MEDIUM, "light": _rng.randf_range(0.80, 1.0)}
-		_card(geo, path, layer, {"free": 0.30 if look["chin"] > 0.05 else 10.0, "flat": 0.85 if look["chin"] < 0.02 else 0.4})
-		var skin := _nearest(card[2])
-		for i in geo["p"].size() - before:
-			geo["src"].append(_body["src"][skin])
-			geo["w"].append(_body["w"][skin])
-	return geo
-
-
-## Raíces de la barba, al azar por la piel: [punto, normal, largo, si es del bigote].
-func _beard_spots(look: Dictionary) -> Array:
-	var p: PackedVector3Array = _body["p"]
-	var tris: PackedInt32Array = _body["t"]
-	var sum := PackedFloat32Array()
-	var ids := PackedInt32Array()
-	var total := 0.0
-	for t in range(0, tris.size(), 3):
-		var mid := (p[tris[t]] + p[tris[t + 1]] + p[tris[t + 2]]) / 3.0
-		if _beard_length(mid, look, 0.006)[0] <= 0.0:
-			continue
-		total += (p[tris[t + 1]] - p[tris[t]]).cross(p[tris[t + 2]] - p[tris[t]]).length()
-		sum.append(total)
-		ids.append(t)
-	var out := []
-	var tries := 0
-	while out.size() < look["cards"] and tries < 20000:
-		tries += 1
-		var t := ids[mini(sum.bsearch(_rng.randf() * total), ids.size() - 1)]
-		var a := _rng.randf()
-		var b := _rng.randf()
-		if a + b > 1.0:
-			a = 1.0 - a
-			b = 1.0 - b
-		var at := p[tris[t]] + (p[tris[t + 1]] - p[tris[t]]) * a + (p[tris[t + 2]] - p[tris[t]]) * b
-		var n := (_normals[tris[t]] * (1.0 - a - b) + _normals[tris[t + 1]] * a + _normals[tris[t + 2]] * b).normalized()
-		var zone := _beard_length(at, look, 0.0)
-		if zone[0] <= 0.0:
-			continue
-		# Que sea piel de fuera, no de dentro de la boca.
-		var hit := _face.intersect_segment((at + n * 0.02) * 100.0, (at - n * 0.002) * 100.0)
-		if hit.is_empty() or (hit["position"] as Vector3).distance_to(at * 100.0) > 0.2:
-			continue
-		out.append([at, n, zone[0] * _rng.randf_range(0.75, 1.1), zone[1]])
-	return out
-
-
-## Largo de la barba en ese punto de la cara (0 si no hay) y si es bigote. more agranda las zonas.
-func _beard_length(v: Vector3, look: Dictionary, more: float) -> Array:
-	var ax := absf(v.x)
-	var y := v.y - _mouth.y
-	if v.z < _ear_z + 0.012 - more:
-		return [0.0, false]
-	# Bigote: sobre el labio, bajando por la comisura.
-	var tache := Vector2(maxf(ax - 0.014, 0.0) / (0.021 + more), (y - 0.0145 + smoothstep(0.016, 0.034, ax) * 0.010) / (0.0055 + more))
-	if look["lip"] > 0.0 and v.z > _mouth.z - 0.02 and tache.length() < 1.0:
-		return [look["lip"], true]
-	# Debajo del labio y por encima del cuello.
-	var ahead := smoothstep(_ear_z + 0.01, _mouth.z - 0.005, v.z)
-	if y < lerpf(-0.028, -0.066, ahead) - more or (ax < 0.030 - more and y > -0.0145 + more):
-		return [0.0, false]
-	var goatee := smoothstep(0.034, 0.024, ax)
-	if look["cheek"] <= 0.0:
-		return [look["chin"], false] if look["chin"] > 0.0 and ax < 0.027 + more and v.z > _mouth.z - 0.045 \
-				else ([look["lip"], false] if look["chin"] > 0.0 and ax > 0.024 - more and ax < 0.033 + more and y < 0.008 and y > -0.02 else [0.0, false])
-	# Mejilla: de la comisura a la patilla, con el borde algo irregular.
-	if y > maxf(ax - 0.030, 0.0) * 1.05 + 0.002 + _noise.get_noise_3dv(v * 6.0) * 0.004 + more:
-		return [0.0, false]
-	var near := smoothstep(0.062, 0.020, ax) * smoothstep(0.0, -0.030, y)
-	return [lerpf(look["cheek"], look["chin"], maxf(near * near, goatee)), false]
-
-
-func _nearest(at: Vector3) -> int:
-	var p: PackedVector3Array = _body["p"]
-	var best := INF
-	var out := 0
-	for i in p.size():
-		var d := at.distance_squared_to(p[i])
-		if d < best:
-			best = d
-			out = i
-	return out
 
 
 # --- Mechones ---------------------------------------------------------------------

@@ -48,6 +48,9 @@ const FACE_FRAME_ABOVE := HeroModel.FACE_VIEW_ABOVE
 const CHARACTER_CAMERA_SMOOTH := 7.0
 const CHARACTER_RETURN_TIME := 0.6
 const FLY_TIME := 0.28
+## El personaje mira lo que tiene cerca: hasta qué distancia, y cada cuánto elige otra cosa.
+const LOOK_RANGE := 5.0
+const LOOK_EVERY := 0.6
 ## Color de la niebla lejana y del horizonte (azul de noche).
 const FOG_COLOR := Color("40506f")
 
@@ -82,6 +85,7 @@ var _harvest_timer := 0.0
 var _deposit_timer := 0.0
 var _pay_fx_timer := 0.0
 var _incoming := 0
+var _look_timer := 0.0
 var _has_moved := false
 
 
@@ -151,6 +155,7 @@ func _process(delta: float) -> void:
 	else:
 		_handle_shop()
 		_handle_mirror()
+	_update_look(delta)
 	_update_hint()
 	# Si el juego volvió de segundo plano con progreso offline, avisamos.
 	var report: Dictionary = Game.take_offline_report()
@@ -307,6 +312,7 @@ func _handle_harvest(delta: float) -> void:
 			continue
 		_harvest_timer = GameData.PLAYER_HARVEST_INTERVAL
 		_incoming += 1
+		player.react_harvest(from)
 		var item_type := patch.item_type
 		fly_item(Props.spore(item_type), from, player.carry_stack.top_global_position(), func():
 			_incoming -= 1
@@ -383,6 +389,37 @@ func _update_mirror_camera(delta: float, view: Vector2) -> void:
 		_frame_player(delta, view, free, dir, _body_center(), BODY_FRAME)
 	else:
 		_frame_player(delta, view, free, dir, player.face_position() + Vector3(0, FACE_FRAME_ABOVE, 0), FACE_FRAME)
+
+
+## Qué mira el personaje: a la cámara en su pantalla y en el Espejo; en el bosque, lo más cercano
+## de lo que le interesa (hongos si puede cargar más, el altar si lleva esporas, y los gólems).
+func _update_look(delta: float) -> void:
+	if hud.is_character_open() or hud.is_style_open():
+		player.look_at_point(camera.global_position)
+		_look_timer = 0.0
+		return
+	_look_timer -= delta
+	if _look_timer > 0.0:
+		return
+	_look_timer = LOOK_EVERY
+	var points: Array[Vector3] = []
+	if Game.can_carry_more():
+		for patch in patches:
+			var mushroom: Variant = patch.nearest_mushroom(player.global_position)
+			if mushroom != null:
+				points.append(mushroom)
+	if not Game.carried.is_empty():
+		points.append(altar.crystal_point())
+	for golem in golems:
+		points.append(golem.global_position + Vector3(0, 1.25, 0))
+	var best: Variant = null
+	var best_distance := LOOK_RANGE
+	for point in points:
+		var distance := Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length()
+		if distance < best_distance:
+			best = point
+			best_distance = distance
+	player.look_at_point(best)
 
 
 func _update_hint() -> void:

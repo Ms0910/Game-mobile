@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "mohicano",
+  "folder": "20261222_190811_mohicano_01a2a03a",
+  "root_task_id": "01a2a03a-069e-7577-a20e-367a4b5be7b8",
+  "created_at": "2026-12-23T00:08:11.171Z",
+  "updated_at": "2026-12-23T00:11:14.287Z",
+  "tasks": [
+    {
+      "task_id": "01a2a03a-069e-7577-a20e-367a4b5be7b8",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a03a-069e-7577-a20e-367a4b5be7b8.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:08:28.947Z",
+      "updated_at": "2026-12-23T00:08:31.479Z"
+    },
+    {
+      "task_id": "01a2a03b-2fea-73fd-87c8-fdd64ccbe892",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a03b-2fea-73fd-87c8-fdd64ccbe892.json",
+      "operation_id": "00ff634f-a9d7-43dc-bb67-5560ea5ced04",
+      "created_at": "2026-12-23T00:09:27.507Z",
+      "updated_at": "2026-12-23T00:11:14.287Z"
+    }
+  ]
+}

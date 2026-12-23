@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "mujer_busto",
+  "folder": "20261222_194956_mujer-busto_01a2a060",
+  "root_task_id": "01a2a060-43a5-70dd-b81f-5cbb146106a0",
+  "created_at": "2026-12-23T00:49:56.764Z",
+  "updated_at": "2026-12-23T00:56:16.150Z",
+  "tasks": [
+    {
+      "task_id": "01a2a060-43a5-70dd-b81f-5cbb146106a0",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a060-43a5-70dd-b81f-5cbb146106a0.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:50:13.910Z",
+      "updated_at": "2026-12-23T00:50:16.195Z"
+    },
+    {
+      "task_id": "01a2a064-9a1d-7064-bd58-27db7dacefed",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a064-9a1d-7064-bd58-27db7dacefed.json",
+      "operation_id": "de8f6299-f2a0-4097-9f2a-06dff5a35778",
+      "created_at": "2026-12-23T00:54:41.797Z",
+      "updated_at": "2026-12-23T00:56:16.150Z"
+    }
+  ]
+}

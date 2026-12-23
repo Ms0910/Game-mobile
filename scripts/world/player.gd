@@ -76,9 +76,9 @@ func _physics_process(delta: float) -> void:
 		var to: Vector3 = face_target - global_position
 		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * 6.0))
 	_animate(delta, velocity.length() / maxf(Game.player_speed(), 0.01))
-	# La pila de esporas sube y baja con el cuerpo (al saltar, sobre todo).
+	# La pila de esporas sube y baja con el cuerpo (al saltar y al agacharse a coger algo).
 	if _hero:
-		carry_stack.position.y = _stack_height + _hero.body_lift() * WORLD_SCALE
+		carry_stack.position = Vector3(0, _stack_height + _hero.body_lift() * WORLD_SCALE, 0) + _hero.head_shift()
 	carry_stack.sync(Game.carried)
 
 
@@ -103,6 +103,18 @@ func react_pickup() -> void:
 		_hero.play_pickup()
 	else:
 		_spirit.play_pickup()
+
+
+## Va a coger algo de ese punto del mundo: alarga una mano hacia él.
+func react_harvest(from: Vector3) -> void:
+	if _hero:
+		_hero.reach_for(from)
+
+
+## Mira a un punto del mundo (null: a nada en concreto).
+func look_at_point(point: Variant) -> void:
+	if _hero:
+		_hero.look_at_point(point)
 
 
 func react_deliver() -> void:

@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "paje",
+  "folder": "20261222_190839_paje_01a2a03a",
+  "root_task_id": "01a2a03a-7094-701f-9d19-e21379998cc6",
+  "created_at": "2026-12-23T00:08:39.106Z",
+  "updated_at": "2026-12-23T00:11:36.352Z",
+  "tasks": [
+    {
+      "task_id": "01a2a03a-7094-701f-9d19-e21379998cc6",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a03a-7094-701f-9d19-e21379998cc6.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:08:56.564Z",
+      "updated_at": "2026-12-23T00:08:59.431Z"
+    },
+    {
+      "task_id": "01a2a03b-5069-71b7-a4ad-25be276be597",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a03b-5069-71b7-a4ad-25be276be597.json",
+      "operation_id": "0beafd7a-b8cb-417e-ba19-62403e8c8052",
+      "created_at": "2026-12-23T00:09:35.905Z",
+      "updated_at": "2026-12-23T00:11:36.352Z"
+    }
+  ]
+}

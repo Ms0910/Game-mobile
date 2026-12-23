@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "cresta-completa",
+  "folder": "20261222_205926_cresta-completa_01a2a09f",
+  "root_task_id": "01a2a09f-e134-70ea-addb-803280e49a3e",
+  "created_at": "2026-12-23T01:59:26.586Z",
+  "updated_at": "2026-12-23T02:02:41.984Z",
+  "tasks": [
+    {
+      "task_id": "01a2a09f-e134-70ea-addb-803280e49a3e",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a09f-e134-70ea-addb-803280e49a3e.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T01:59:43.815Z",
+      "updated_at": "2026-12-23T01:59:45.891Z"
+    },
+    {
+      "task_id": "01a2a0a0-d692-734a-9286-226a60b6fdb6",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a0a0-d692-734a-9286-226a60b6fdb6.json",
+      "operation_id": "1bf9cf23-e387-41b4-94bd-42a6d0559bf7",
+      "created_at": "2026-12-23T02:00:29.043Z",
+      "updated_at": "2026-12-23T02:02:41.984Z"
+    }
+  ]
+}

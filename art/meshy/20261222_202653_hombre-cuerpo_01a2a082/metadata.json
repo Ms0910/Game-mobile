@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "hombre-cuerpo",
+  "folder": "20261222_202653_hombre-cuerpo_01a2a082",
+  "root_task_id": "01a2a082-184b-70e5-ab66-ab00f41316f2",
+  "created_at": "2026-12-23T01:26:53.556Z",
+  "updated_at": "2026-12-23T01:28:35.755Z",
+  "tasks": [
+    {
+      "task_id": "01a2a082-184b-70e5-ab66-ab00f41316f2",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a082-184b-70e5-ab66-ab00f41316f2.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T01:27:10.628Z",
+      "updated_at": "2026-12-23T01:27:12.812Z"
+    },
+    {
+      "task_id": "01a2a082-95ba-708d-ac20-033b088455eb",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a082-95ba-708d-ac20-033b088455eb.json",
+      "operation_id": "1ccda260-73ef-435d-ab7f-1a4909883833",
+      "created_at": "2026-12-23T01:27:26.960Z",
+      "updated_at": "2026-12-23T01:28:35.755Z"
+    }
+  ]
+}

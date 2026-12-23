@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "texturizado",
+  "folder": "20261222_190811_texturizado_01a2a03a",
+  "root_task_id": "01a2a03a-05fb-749a-8756-4b0915487645",
+  "created_at": "2026-12-23T00:08:11.105Z",
+  "updated_at": "2026-12-23T00:11:11.771Z",
+  "tasks": [
+    {
+      "task_id": "01a2a03a-05fb-749a-8756-4b0915487645",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a03a-05fb-749a-8756-4b0915487645.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:08:28.755Z",
+      "updated_at": "2026-12-23T00:08:31.259Z"
+    },
+    {
+      "task_id": "01a2a03b-2fd9-766f-bdc2-9fe948feafb2",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a03b-2fd9-766f-bdc2-9fe948feafb2.json",
+      "operation_id": "40e5404f-9168-463d-a27c-b62402cea433",
+      "created_at": "2026-12-23T00:09:27.764Z",
+      "updated_at": "2026-12-23T00:11:11.771Z"
+    }
+  ]
+}

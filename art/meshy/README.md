@@ -1,0 +1,46 @@
+# Peinados y barbas hechos con Meshy
+
+Peinados macizos para los adultos. Hombre: `degradado`, `texturizado`, `bohemio`, `guerrero`, `vikingo`,
+`mohicano`, `corto`, `ondulado`, `afro` y `cresta`. Mujer: `cascada`, `lisa`, `paje`, `amazona`, `trenza_lateral` y `corona`. Barbas:
+`bigote`, `perilla`, `corta`, `completa`, `larga` y `mago`. Cada modelo, 39 créditos: 9 de la imagen y 30 del
+modelo con textura; un peinado y una barba caben en el mismo (`…corto-bigote…`).
+
+1. `vistas.gd` saca cuatro vistas grises de la cabeza (frente, izquierda, espalda y derecha) y su `.obj`:
+   `godot --path . -s art/meshy/vistas.gd -- <carpeta> <hombre|mujer|mujer_grande> <ancho> <dy>`
+   (hombre: 0.42 y -0.01; pelo largo de mujer: 0.66 y -0.12). Escribe la altura del ojo.
+2. Meshy, `image-to-image` (`nano-banana-pro`): la misma lámina con el peinado puesto en naranja vivo y el
+   maniquí en gris. El color es lo que luego separa el pelo del cuerpo. La barba, en azul cobalto.
+3. Se recorta en cuatro y va a `multi-image-to-3d`, con textura y PBR.
+4. `ajustar.py` (Blender) coloca el busto sobre el cuerpo, deja solo el pelo, lo aligera, lo separa de la
+   ropa y hace la versión del cuerpo grande. El color queda en gris, para teñirlo. Dos ajustes por variable
+   de entorno: `UMBRAL=0.32` si la imagen tiñó también lo rapado (`vikingo`; `cresta`, 0.45) y `OREJA=1` si junto a la
+   oreja queda una cuña negra (`lisa`). Para sacar la barba, `PIEZA=barba`; con `LADO=0.05`, sin las patillas
+   (`perilla`), y con `CALVO=1` si es larga y va sola en un busto calvo (se coloca por el cráneo).
+5. Las texturas van a `assets/textures/pelo/meshy/` (con mipmaps, y el relieve como mapa de normales) y
+   `art/adulto/pelo_meshy.gd` guarda el `.res` (con `barba` al final, si es una barba; sus texturas, `hombre_barba_*`). Lo que se apoya en la túnica se mueve con ella. Las coletas
+   y trenzas que cuelgan sueltas van en `TAILS`: dónde empiezan a caer y la línea que las separa de la cabeza.
+6. Se apunta en `HAIRS` y `HAIRS_BY_BODY` (`scripts/world/hero_model.gd`). El material es
+   `assets/shaders/pelo_macizo.gdshader`. Si deja ver el cuero cabelludo, también en `SHAVED`
+   (`pelo_meshy.gd`).
+
+`modelo.glb` no está en git (unos 70 MB cada uno): se vuelve a bajar con el id de `metadata.json`.
+
+# Cuerpo y cara hechos con Meshy
+
+La mujer y el hombre, cada uno en normal y grande. La malla sigue siendo la del juego, con sus huesos, sus
+gestos y sus estilos de cara: solo se le da la forma y la piel del modelo de Meshy.
+
+1. `vistas_cuerpo.gd` saca las láminas en gris del cuerpo base: `… -- datos=<makehuman/data>/ <carpeta> <hombre|mujer>
+   <cuerpo|busto>`. Con `malla` vuelca la malla para el paso 4.
+2. Meshy, `image-to-image` (`nano-banana-pro`, 9 créditos cada una): las mismas láminas, acabadas. El cuerpo
+   lleva el traje de baño granate y dorado (`…mujer-cuerpo-elfa…`); la cara sale de `…mujer-busto…`.
+   El hombre, `…hombre-cuerpo…` (bóxer a juego) y `…hombre-busto…`. La primera petición del
+   cuerpo la rechazó la política de contenido de Meshy; salió con una descripción más sencilla.
+3. `multi-image-to-3d` con textura y PBR (30 cada uno): tres vistas del cuerpo y cuatro del busto.
+4. `calcar.py` (Blender) coloca los dos modelos sobre la malla, la lleva hasta su superficie y pasa el color y
+   el relieve a su UV. Deja un `.target` (a `art/adulto/formas/`) y dos texturas (a
+   `assets/textures/piel/`). El alfa del color es la tela, que no se tiñe con el tono de piel.
+   Las manos no se calcan (las de Meshy están en otra postura y arrugaban la unión de los dedos): son las de
+   MakeHuman, y el antebrazo se afina hasta la muñeca. `mend()` repara la tela del bóxer entre los muslos.
+5. `crear_adulto.gd` (`solo=mujer pelo marca`, `solo=mujer_grande pelo`, `solo=hombre pelo marca` y `solo=hombre_grande pelo`) construye los cuerpos (`TRACED`).
+6. Si cambia la cabeza o los hombros, los peinados de Meshy se vuelven a ajustar desde su paso 1.

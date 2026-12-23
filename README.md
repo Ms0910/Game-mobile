@@ -95,8 +95,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   (ver sus README). Se eligen al crear el personaje y luego se cambian en el **Espejo**,
   el círculo azul a la derecha de la salida: complexión (masculina o femenina), constitución
   (normal o grande, más alta y musculosa; las dos se combinan), peinado (los de hombre son corto,
-  ondulado, rapado, afro, cresta y calvo; los de mujer, largo, ondas, flequillo, melena, coleta,
-  coletas, trenza, moño y dos moños), color del pelo, color de piel, pecas, cejas, ojos,
+  ondulado, rapado, afro, cresta, calvo, degradado, texturizado, bohemio, guerrero, vikingo y mohicano; los de mujer, flequillo, coleta,
+  coletas, trenza, moño, dos moños, cascada, lisa, paje, amazona, trenza al hombro y corona trenzada), color del pelo, color de piel, pecas, cejas, ojos,
   color de ojos, nariz, boca, barba (solo con la complexión masculina: de tres días, bigote,
   perilla, corta, completa, larga o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
   elfo). Los dos sitios usan el
@@ -108,6 +108,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Partida guardada:** `user://save.json` (en Windows,
   `%APPDATA%\Godot\app_userdata\Reino Micelial\`), con su copia `save.bak.json`. El formato
   y la migración entre versiones están en `scripts/game_state.gd` (`SAVE_VERSION`).
+- **Mirada, manos y alcance del protagonista:** `scripts/world/hero_gestures.gd` (posturas de la mano en
+  `HANDS`); qué mira en el bosque, `_update_look` en `scripts/world/world.gd`
+- **Expresiones del protagonista:** `MOODS` en `scripts/world/hero_face.gd`. **Rebote del faldón, las coletas y la
+  trenza:** `SKIRT` y `HAIR` en `scripts/world/hero_springs.gd`
 - **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
 - **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

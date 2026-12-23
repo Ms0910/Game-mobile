@@ -245,7 +245,10 @@ func load_appearance(saved: Variant) -> void:
 		return
 	for key in APPEARANCE_KEYS:
 		if saved.has(key):
-			set_trait(key, str(saved[key]))
+			var value := str(saved[key])
+			if key == "pelo" and not options(key).has(value):
+				value = HeroModel.RETIRED_HAIRS.get(value, value)
+			set_trait(key, value)
 
 
 static func _color_presets(key: String) -> Array:

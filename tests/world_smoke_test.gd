@@ -409,6 +409,8 @@ func _run() -> void:
 		"el Espejo cambia el peinado del personaje (%s)" % hero.get_hair())
 	if HeroModel.ADULT:
 		await test_adult_look(hero, style_editor)
+		await test_gestures()
+		await test_body_motion()
 	else:
 		await test_old_look(hero, style_editor)
 	await go(GameData.PLAYER_SPAWN, 0.3)
@@ -436,6 +438,191 @@ func _run() -> void:
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## Dónde queda un hueso después de los gestos. El esqueleto recupera la pose del clip al acabar, así
+## que se mide con un enganche.
+func final_bone(skeleton: Skeleton3D, bone: String) -> BoneAttachment3D:
+	var at := BoneAttachment3D.new()
+	at.bone_name = "mixamorig_" + bone
+	skeleton.add_child(at)
+	return at
+
+
+## Mirada, manos y alcance (HeroGestures) en los cuatro cuerpos.
+func test_gestures() -> void:
+	var hero := HeroModel.create() as AdultModel
+	root.add_child(hero)
+	hero.position = Vector3(50, 0, 50)
+	var act := func(frames: int, speed := 0.0, reach_to: Variant = null) -> void:
+		for i in frames:
+			if reach_to != null:
+				hero.reach_for(reach_to)
+			hero.animate(1.0 / 60.0, speed)
+			await process_frame
+	for body in AdultModel.BODIES:
+		for build in AdultModel.BODIES[body]:
+			var who := "%s %s" % [body, build]
+			hero.set_body(body)
+			hero.set_build(build)
+			var gestures: HeroGestures = hero.get("_gestures")
+			gestures.restless = false
+			var skeleton: Skeleton3D = hero.get("_skeleton")
+			var head := final_bone(skeleton, "Head")
+			var hand := final_bone(skeleton, "RightHandMiddle1")
+			var foot := final_bone(skeleton, "RightFoot")
+			var tip := final_bone(skeleton, "RightHandMiddle3")
+			var wrist := final_bone(skeleton, "RightHand")
+			# El modelo mira a -Z y su izquierda es -X.
+			hero.look_at_point(null)
+			await act.call(90)
+			var ahead := head.global_basis.orthonormalized()
+			var standing := foot.global_position
+			var straight := tip.global_position.distance_to(wrist.global_position)
+			# Quieto, la mano cuelga en línea con el antebrazo, que es algo más corto que el brazo.
+			var elbow := final_bone(skeleton, "RightForeArm").global_position
+			var forearm := wrist.global_position - elbow
+			var bent := rad_to_deg(forearm.angle_to(hand.global_position - wrist.global_position))
+			check(bent < 25.0, "%s deja la muñeca recta en reposo (%.0f°)" % [who, bent])
+			var ratio := forearm.length() / elbow.distance_to(final_bone(skeleton, "RightArm").global_position)
+			check(ratio > 0.82 and ratio < 0.96, "%s tiene el antebrazo proporcionado (%.2f)" % [who, ratio])
+			# Los dedos, casi paralelos: ni abiertos en abanico ni cruzados.
+			var joints := []
+			for finger in ["Index", "Middle", "Ring", "Pinky"]:
+				joints.append([final_bone(skeleton, "RightHand%s1" % finger), final_bone(skeleton, "RightHand%s2" % finger)])
+			# Recién puestos aún no llevan la postura.
+			await act.call(2)
+			var apart := []
+			for f in 3:
+				var a: Vector3 = joints[f][1].global_position - joints[f][0].global_position
+				var b: Vector3 = joints[f + 1][1].global_position - joints[f + 1][0].global_position
+				apart.append(snappedf(rad_to_deg(a.angle_to(b)), 0.1))
+			check(apart.max() < 12.0, "%s deja los dedos juntos en reposo (%s)" % [who, apart])
+			hero.look_at_point(hero.position + Vector3(-3, 1.1, -3))
+			await act.call(90)
+			var turned := (head.global_basis.orthonormalized() * ahead.inverse()).get_euler().y
+			check(turned > 0.35 and gestures.eyes.x > 0.05, "%s gira la cabeza y los ojos a su izquierda (%.2f, %.2f)" % [who, turned, gestures.eyes.x])
+			check(turned + gestures.eyes.x < 0.95, "%s no se pasa del punto" % who)
+			hero.look_at_point(hero.position + Vector3(0.2, 1.1, 3))
+			await act.call(90)
+			turned = (head.global_basis.orthonormalized() * ahead.inverse()).get_euler().y
+			check(absf(turned) < 0.12, "%s no mira lo que tiene detrás (%.2f)" % [who, turned])
+			# Un hongo a su derecha, a la altura a la que se cosechan.
+			var mushroom := hero.position + Vector3(0.3, 0.36, -0.4)
+			hero.look_at_point(mushroom)
+			await act.call(60, 0.0, mushroom)
+			var off := hand.global_position.distance_to(mushroom)
+			check(off < 0.09, "%s llega al hongo con la mano (a %.3f m)" % [who, off])
+			check(foot.global_position.distance_to(standing) < 0.04, "%s no mueve los pies al agacharse" % who)
+			check(hero.head_shift().y < -0.1, "%s baja la pila de esporas con la cabeza" % who)
+			check(gestures.reach_weight("Left") == 0.0, "%s usa la mano de ese lado" % who)
+			await act.call(60)
+			check(gestures.reach_weight("Right") == 0.0, "%s vuelve a ponerse de pie" % who)
+			await act.call(40, 1.0)
+			check(tip.global_position.distance_to(wrist.global_position) < straight * 0.8, "%s corre con el puño cerrado" % who)
+	check(not hero.reach_for(hero.position + Vector3(0, 0.4, 3)), "no coge lo que tiene detrás")
+	check(not hero.reach_for(hero.position + Vector3(0, 0.4, -6)), "ni lo que está lejos")
+	hero.queue_free()
+
+
+## Cara (HeroFace), giro repartido (HeroGestures) y lo que cuelga (HeroSprings) en los cuatro cuerpos.
+func test_body_motion() -> void:
+	var hero := HeroModel.create() as AdultModel
+	root.add_child(hero)
+	hero.position = Vector3(60, 0, 60)
+	var act := func(frames: int, speed := 0.0) -> void:
+		for i in frames:
+			hero.position.z -= speed * 5.0 / 60.0
+			hero.animate(1.0 / 60.0, speed)
+			await process_frame
+	for body in AdultModel.BODIES:
+		for build in AdultModel.BODIES[body]:
+			var who := "%s %s" % [body, build]
+			hero.set_body(body)
+			hero.set_build(build)
+			hero.expression.restless = false
+			await act.call(30)
+			var face: MeshInstance3D = hero.call("_part", "Cuerpo")
+			var teeth: MeshInstance3D = hero.call("_part", "Boca")
+			var missing := []
+			for gesture in HeroFace.GESTURES:
+				if face.find_blend_shape_by_name("gesto_" + gesture) == -1:
+					missing.append(gesture)
+			check(missing.is_empty(), "%s tiene todos los gestos de la cara (faltan %s)" % [who, missing])
+			var open := face.find_blend_shape_by_name("gesto_abrir")
+			hero.show_mood("risa", 0.8)
+			await act.call(30)
+			check(face.get_blend_shape_value(open) > 0.1, "%s abre la boca al reír" % who)
+			check(is_equal_approx(teeth.get_blend_shape_value(teeth.find_blend_shape_by_name("gesto_abrir")), face.get_blend_shape_value(open)),
+				"%s mueve los dientes con la boca" % who)
+			await act.call(90)
+			check(face.get_blend_shape_value(open) < 0.02, "%s vuelve a la cara tranquila" % who)
+			var skeleton: Skeleton3D = hero.get("_skeleton")
+			# El cuerpo base (en traje de baño) no lleva faldón, y tiene más huesos.
+			if skeleton.find_bone("mixamorig_Falda2_1") == -1:
+				var extra := ["LeftToe11", "RightToe52", "LeftHandPalm4", "RightLegTwist", "NeckTwist"].filter(
+					func(b): return skeleton.find_bone("mixamorig_" + b) == -1)
+				check(extra.is_empty(), "%s tiene los huesos del pie, la palma y el cuello (faltan %s)" % [who, extra])
+				# Corriendo cierra los puños (AdultModel.animate).
+				await act.call(40, 1.0)
+				var ring := final_bone(skeleton, "LeftHandPalm4")
+				var hand := final_bone(skeleton, "LeftHand")
+				await act.call(20, 1.0)
+				check(ring.global_basis.get_rotation_quaternion().angle_to(hand.global_basis.get_rotation_quaternion()) > 0.15,
+					"%s ahueca la palma al correr con los puños cerrados" % who)
+				await act.call(60)
+				continue
+			var hem := final_bone(skeleton, "Falda2_1")
+			var hips := final_bone(skeleton, "Hips")
+			# Cuánto se levanta la tira de delante respecto a la cadera (el tronco se inclina al correr).
+			var low := func() -> float:
+				return hem.global_basis.get_rotation_quaternion().angle_to(hips.global_basis.get_rotation_quaternion())
+			await act.call(30)
+			var still: float = low.call()
+			var most := still
+			for i in 40:
+				await act.call(1, 1.0)
+				most = maxf(most, low.call())
+			check(most > still + 0.6, "%s levanta el faldón al correr (%.2f)" % [who, most - still])
+			await act.call(90)
+			check(absf(low.call() - still) < 0.08, "%s deja caer el faldón al parar (%.2f y %.2f)" % [who, still, low.call()])
+	var skeleton: Skeleton3D = hero.get("_skeleton")
+	var twists := ["LeftArmTwist", "RightForeArmTwist", "LeftUpLegTwist"].filter(func(b): return skeleton.find_bone("mixamorig_" + b) == -1)
+	check(twists.is_empty(), "están los huesos de giro")
+	# El pelo recogido cuelga de sus huesos y se queda atrás al arrancar.
+	hero.set_build("normal")
+	var tails := {"coleta": 1, "coletas": 2, "trenza": 1, "amazona": 1, "paje": 0, "vikingo": 1}
+	for hair in tails:
+		hero.set_body("masculino" if hair == "vikingo" else "femenino")
+		skeleton = hero.get("_skeleton")
+		var chains: int = tails[hair]
+		check(hero.set_hair(hair), "se pone %s" % hair)
+		var springs: HeroSprings = hero.get("_springs")
+		check(springs.setting_count == (HeroSprings.SKIRT_CHAINS if skeleton.find_bone("mixamorig_Falda0_1") != -1 else 0) + chains, "%s lleva %d cadenas" % [hair, chains])
+		if chains == 0:
+			continue
+		var tip := final_bone(skeleton, "PeloA4")
+		var head := final_bone(skeleton, "Head")
+		await act.call(120)
+		var calm := (tip.global_position - head.global_position).z
+		await act.call(20, 1.0)
+		var behind := (tip.global_position - head.global_position).z - calm
+		check(behind > 0.01, "%s se queda atrás al correr (%.3f m)" % [hair, behind])
+		check(tip.global_position.distance_to(head.global_position) < 0.6, "%s no se dispara" % hair)
+		if chains == 1:
+			# Ni atraviesa el cuello: sigue detrás durante toda la carrera.
+			var middle := final_bone(skeleton, "PeloA3")
+			var neck := final_bone(skeleton, "Neck")
+			var closest := INF
+			for i in 60:
+				await act.call(1, 1.0)
+				closest = minf(closest, minf(middle.global_position.z, tip.global_position.z) - neck.global_position.z)
+			check(closest > 0.03, "%s no atraviesa el cuello al correr (%.3f m)" % [hair, closest])
+			middle.free()
+			neck.free()
+		tip.free()
+		head.free()
+	hero.queue_free()
 
 
 ## Aspecto del protagonista adulto (AdultModel), cambiado desde el Espejo.
@@ -470,8 +657,9 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 				var strands := (hero.get("_hair") as Node3D).get_child(0) as MeshInstance3D
 				meshes.append(strands.mesh)
 				cards_ok = cards_ok and strands.skin != null and strands.get_node_or_null(strands.skeleton) is Skeleton3D \
-					and strands.mesh.surface_get_array_index_len(0) / 3 < 7000
-			cards_ok = cards_ok and (meshes[0] != meshes[1]) == (hair_name in ["largo", "ondas", "flequillo", "coleta", "coletas", "trenza"])
+					and strands.mesh.surface_get_array_index_len(0) / 3 < (17000 if (strands.mesh as ArrayMesh).surface_get_name(0) == AdultModel.SOLID else 7000)
+			cards_ok = cards_ok and (meshes[0] != meshes[1]) == (hair_name in ["flequillo", "coleta", "coletas", "trenza", "cascada",
+				"lisa", "amazona", "trenza_lateral", "bohemio", "guerrero", "vikingo"])
 	check(cards_ok, "los peinados son ligeros y siguen al cuerpo")
 	hero.set_build(BodyShape.BUILDS[0])
 	for i in 30:
@@ -493,9 +681,22 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 	check(smile != -1 and beard.get_blend_shape_value(smile) == 1.0, "la barba sigue a la boca")
 	hero.set_face({"boca": game.appearance["boca"]})
 	var all_beards := true
-	for beard_name in HeroModel.BEARD_STYLES:
-		all_beards = hero.set_face({"barba": beard_name}) and all_beards
+	var solid_beards := true
+	for build in BodyShape.BUILDS:
+		hero.set_build(build)
+		for beard_name in HeroModel.BEARD_STYLES:
+			all_beards = hero.set_face({"barba": beard_name}) and all_beards
+			var worn: MeshInstance3D = hero.get("_beard_mesh")
+			if beard_name in ["ninguna", "sombra"]:
+				solid_beards = solid_beards and worn == null
+				continue
+			var tint = (worn.material_override as ShaderMaterial).get_shader_parameter("hair_color")
+			solid_beards = solid_beards and (worn.mesh as ArrayMesh).surface_get_name(0) == AdultModel.SOLID and tint != null \
+				and worn.find_blend_shape_by_name("gesto_abrir") != -1 and worn.mesh.surface_get_array_index_len(0) / 3 < 13000 \
+				and worn.mesh.resource_path.contains("_grande_") == (build == "grande" and beard_name in ["larga", "mago"])
 	check(all_beards, "se pueden poner todas las barbas")
+	check(solid_beards, "las barbas son macizas, del color del pelo y siguen a la boca; las largas, una por constitución")
+	hero.set_build(BodyShape.BUILDS[0])
 	game.appearance["barba"] = "mago"
 	game.cycle_appearance("barba", 1)
 	check(hero.get_face()["barba"] == "ninguna" and hero.get("_beard_mesh") == null, "sin barba no queda ninguna")
@@ -576,9 +777,19 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 	var pose: HeroPose = hero.get("_pose")
 	check(pose != null and pose.get_parent() == hero.get("_skeleton") and pose.idle > 0.9,
 		"quieto en el Espejo respira y relaja los brazos (%s)" % (pose.idle if pose else -1.0))
-	# Siempre vestido.
-	for part in ["Tunica", "Pantalon", "Botas", "Cinturon"]:
-		check((hero.get("_skeleton") as Skeleton3D).get_node(part).visible, "lleva puesto: %s" % part)
+	# Siempre vestidos: el traje de baño y el bóxer van pintados en la piel (el alfa de su textura es la tela).
+	for body in ["hombre", "hombre_grande", "mujer", "mujer_grande"]:
+		var scene := (load("res://assets/models/adulto/%s.scn" % body) as PackedScene).instantiate()
+		var suit := (scene.find_child("Cuerpo") as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
+		var cloth := (suit.get_shader_parameter("color_tex") as Texture2D).get_image()
+		cloth.decompress()
+		cloth.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+		var covered := 0
+		for i in 256 * 256:
+			if cloth.get_pixel(i % 256, i / 256).a > 0.5:
+				covered += 1
+		check(suit.get_shader_parameter("painted") == 1.0 and covered > 1500, "%s lleva su traje de baño (%d)" % [body, covered])
+		scene.free()
 	var saved: Dictionary = game.to_save_dict()
 	check(saved["character"]["appearance"]["marca"] == game.appearance["marca"], "el aspecto se guarda en la partida")
 

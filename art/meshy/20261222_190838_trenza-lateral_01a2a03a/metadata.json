@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "trenza_lateral",
+  "folder": "20261222_190838_trenza-lateral_01a2a03a",
+  "root_task_id": "01a2a03a-7036-7229-b9be-5685b00f6dec",
+  "created_at": "2026-12-23T00:08:38.387Z",
+  "updated_at": "2026-12-23T00:11:38.288Z",
+  "tasks": [
+    {
+      "task_id": "01a2a03a-7036-7229-b9be-5685b00f6dec",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a03a-7036-7229-b9be-5685b00f6dec.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:08:55.977Z",
+      "updated_at": "2026-12-23T00:08:58.825Z"
+    },
+    {
+      "task_id": "01a2a03b-5089-771d-9fd8-14ef447482b8",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a03b-5089-771d-9fd8-14ef447482b8.json",
+      "operation_id": "fb3c9da4-b980-445a-bd6a-631e0d0256a0",
+      "created_at": "2026-12-23T00:09:35.886Z",
+      "updated_at": "2026-12-23T00:11:38.288Z"
+    }
+  ]
+}

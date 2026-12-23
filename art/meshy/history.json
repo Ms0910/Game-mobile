@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "folder": "20261222_185616_hombre-rapado-largo_01a2a02f",
+      "prompt": "hombre_rapado_largo",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a02f-0d10-71ba-b3eb-44d345a499e9",
+      "created_at": "2026-12-22T23:56:16.739Z",
+      "updated_at": "2026-12-22T23:58:46.709Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_185616_mujer-ondas-largas_01a2a02f",
+      "prompt": "mujer_ondas_largas",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a02f-0d87-7735-b82a-8630570a0ecc",
+      "created_at": "2026-12-22T23:56:16.867Z",
+      "updated_at": "2026-12-22T23:58:47.776Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190811_texturizado_01a2a03a",
+      "prompt": "texturizado",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-05fb-749a-8756-4b0915487645",
+      "created_at": "2026-12-23T00:08:11.105Z",
+      "updated_at": "2026-12-23T00:11:11.771Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190811_bohemio_01a2a03a",
+      "prompt": "bohemio",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-0756-738d-af62-d1759aefdd1e",
+      "created_at": "2026-12-23T00:08:11.105Z",
+      "updated_at": "2026-12-23T00:11:33.077Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190811_mohicano_01a2a03a",
+      "prompt": "mohicano",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-069e-7577-a20e-367a4b5be7b8",
+      "created_at": "2026-12-23T00:08:11.171Z",
+      "updated_at": "2026-12-23T00:11:14.287Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190811_guerrero_01a2a03a",
+      "prompt": "guerrero",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-06af-735a-a30d-c192ecbf8e40",
+      "created_at": "2026-12-23T00:08:11.643Z",
+      "updated_at": "2026-12-23T00:11:34.188Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190811_vikingo_01a2a03a",
+      "prompt": "vikingo",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-0607-75f7-9861-1ac690889e73",
+      "created_at": "2026-12-23T00:08:11.692Z",
+      "updated_at": "2026-12-23T00:11:13.272Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190837_amazona_01a2a03a",
+      "prompt": "amazona",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-7014-750a-ba35-8279576a4cbd",
+      "created_at": "2026-12-23T00:08:37.954Z",
+      "updated_at": "2026-12-23T00:11:39.004Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190838_trenza-lateral_01a2a03a",
+      "prompt": "trenza_lateral",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-7036-7229-b9be-5685b00f6dec",
+      "created_at": "2026-12-23T00:08:38.387Z",
+      "updated_at": "2026-12-23T00:11:38.288Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190838_lisa_01a2a03a",
+      "prompt": "lisa",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-7016-74ff-b762-9c5db661fbe7",
+      "created_at": "2026-12-23T00:08:38.423Z",
+      "updated_at": "2026-12-23T00:11:14.853Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190838_corona_01a2a03a",
+      "prompt": "corona",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-709e-7443-baac-47589c76d0b0",
+      "created_at": "2026-12-23T00:08:38.662Z",
+      "updated_at": "2026-12-23T00:11:39.426Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_190839_paje_01a2a03a",
+      "prompt": "paje",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a03a-7094-701f-9d19-e21379998cc6",
+      "created_at": "2026-12-23T00:08:39.106Z",
+      "updated_at": "2026-12-23T00:11:36.352Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_194956_mujer-busto_01a2a060",
+      "prompt": "mujer_busto",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a060-43a5-70dd-b81f-5cbb146106a0",
+      "created_at": "2026-12-23T00:49:56.764Z",
+      "updated_at": "2026-12-23T00:56:16.150Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_194958_mujer-cuerpo_01a2a060",
+      "prompt": "mujer_cuerpo",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a060-42f8-71b5-aad6-49ee3a1e70e3",
+      "created_at": "2026-12-23T00:49:58.055Z",
+      "updated_at": "2026-12-23T00:50:17.205Z",
+      "task_count": 1
+    },
+    {
+      "folder": "20261222_195137_mujer-cuerpo-elfa_01a2a061",
+      "prompt": "mujer_cuerpo_elfa",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a061-cc54-779a-a1ef-721baaca7c4d",
+      "created_at": "2026-12-23T00:51:37.980Z",
+      "updated_at": "2026-12-23T00:55:56.088Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_202445_hombre-busto_01a2a080",
+      "prompt": "hombre-busto",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a080-1f41-754e-a842-af72b99f7193",
+      "created_at": "2026-12-23T01:24:45.027Z",
+      "updated_at": "2026-12-23T01:26:34.551Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_202653_hombre-cuerpo_01a2a082",
+      "prompt": "hombre-cuerpo",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a082-184b-70e5-ab66-ab00f41316f2",
+      "created_at": "2026-12-23T01:26:53.556Z",
+      "updated_at": "2026-12-23T01:28:35.755Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_205926_cresta-completa_01a2a09f",
+      "prompt": "cresta-completa",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a09f-e134-70ea-addb-803280e49a3e",
+      "created_at": "2026-12-23T01:59:26.586Z",
+      "updated_at": "2026-12-23T02:02:41.984Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_205927_corto-bigote_01a2a09f",
+      "prompt": "corto-bigote",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a09f-e369-72c1-b6bd-030e6103e9e6",
+      "created_at": "2026-12-23T01:59:27.669Z",
+      "updated_at": "2026-12-23T02:02:40.708Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_205927_ondulado-perilla_01a2a09f",
+      "prompt": "ondulado-perilla",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a09f-e26a-751e-9703-53b625b538c0",
+      "created_at": "2026-12-23T01:59:27.783Z",
+      "updated_at": "2026-12-23T02:02:20.925Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_205928_afro-corta_01a2a09f",
+      "prompt": "afro-corta",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a09f-e2b3-7129-b73b-9ebc3d1d4361",
+      "created_at": "2026-12-23T01:59:28.048Z",
+      "updated_at": "2026-12-23T02:03:23.665Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_205952_barba-mago_01a2a0a0",
+      "prompt": "barba-mago",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a0a0-4a63-7228-8c54-f443ace636fc",
+      "created_at": "2026-12-23T01:59:52.764Z",
+      "updated_at": "2026-12-23T02:02:19.955Z",
+      "task_count": 2
+    },
+    {
+      "folder": "20261222_205953_barba-larga_01a2a0a0",
+      "prompt": "barba-larga",
+      "task_type": "image-to-image",
+      "root_task_id": "01a2a0a0-4a8f-72d3-9a1b-371f1d1b3d8a",
+      "created_at": "2026-12-23T01:59:53.004Z",
+      "updated_at": "2026-12-23T02:02:43.117Z",
+      "task_count": 2
+    }
+  ]
+}

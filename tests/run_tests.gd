@@ -209,7 +209,7 @@ func test_save_roundtrip() -> void:
 	check_eq(loaded.appearance["color_piel"], g.appearance["color_piel"], "se carga el color de piel")
 	check_eq(loaded.appearance["orejas"], "elfo", "se cargan las orejas")
 	check_eq(g.appearance_label("color_piel"), "Trigueña", "el color de piel se enseña por su nombre")
-	for hair_name in ["largo", "coleta", "mono", "afro", "calvo"]:
+	for hair_name in ["lisa", "coleta", "mono", "afro", "calvo"]:
 		check(hair_name in CharacterProfile.options("pelo"), "hay peinado «%s»" % hair_name)
 	g.appearance["pelo"] = "mono"
 	check_eq(g.appearance_label("pelo"), "Moño", "el moño se enseña con su tilde")
@@ -222,8 +222,11 @@ func test_save_roundtrip() -> void:
 	check_eq(female.appearance["cuerpo"], "femenino", "se carga el cuerpo")
 	check_eq(female.appearance["pelo"], g.appearance["pelo"], "se carga el peinado junto al cuerpo")
 	female.free()
-	for hair_name in ["ondas", "flequillo", "coletas", "trenza", "monos"]:
+	for hair_name in ["cascada", "flequillo", "coletas", "trenza", "monos"]:
 		check(hair_name in CharacterProfile.options("pelo"), "hay peinado «%s»" % hair_name)
+	for old_hair in HeroModel.RETIRED_HAIRS:
+		var old := CharacterProfile.from_dict({"appearance": {"cuerpo": "femenino", "pelo": old_hair}})
+		check_eq(old.appearance["pelo"], HeroModel.RETIRED_HAIRS[old_hair], "una partida con «%s» pasa a su sustituto" % old_hair)
 	var body_profile := CharacterProfile.new()
 	body_profile.cycle("cuerpo", 1)
 	check_eq(body_profile.appearance["pelo"], HeroModel.BODY_HAIRS["femenino"],

@@ -121,7 +121,7 @@ const HAIR_COLORS := [
 ## Nombres para enseñar de los estilos que no son su clave con mayúscula (las claves van
 ## sin tildes).
 const STYLE_NAMES := {"caidos": "Caídos", "picara": "Pícara", "boton": "Botón", "elfo": "De elfo",
-	"mono": "Moño", "monos": "Dos moños",
+	"mono": "Moño", "monos": "Dos moños", "trenza_lateral": "Trenza al hombro", "corona": "Corona trenzada",
 	"sombra": "De tres días",
 	"mago": "De mago", "aguilena": "Aguileña", "ceja": "En la ceja"}
 ## Colores de piel: el tono medio que tendrá (HeroModel.set_skin_color). El primero es el

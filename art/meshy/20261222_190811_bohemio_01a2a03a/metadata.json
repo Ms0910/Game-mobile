@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "bohemio",
+  "folder": "20261222_190811_bohemio_01a2a03a",
+  "root_task_id": "01a2a03a-0756-738d-af62-d1759aefdd1e",
+  "created_at": "2026-12-23T00:08:11.105Z",
+  "updated_at": "2026-12-23T00:11:33.077Z",
+  "tasks": [
+    {
+      "task_id": "01a2a03a-0756-738d-af62-d1759aefdd1e",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a03a-0756-738d-af62-d1759aefdd1e.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:08:28.762Z",
+      "updated_at": "2026-12-23T00:08:31.263Z"
+    },
+    {
+      "task_id": "01a2a03b-2fb3-714a-80b1-032898326ab5",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a03b-2fb3-714a-80b1-032898326ab5.json",
+      "operation_id": "24bd1676-ecab-4388-8d10-9a5b49b53be2",
+      "created_at": "2026-12-23T00:09:27.833Z",
+      "updated_at": "2026-12-23T00:11:33.077Z"
+    }
+  ]
+}

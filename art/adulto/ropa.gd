@@ -11,7 +11,6 @@ const SOLE := 0.018
 ## Cuánto se separa del cuerpo cada prenda, en metros.
 const TUNIC_OUT := 0.010
 const PANTS_OUT := 0.007
-const BOOT_OUT := 0.013
 const WRAP_OUT := 0.005
 const SKIRT_OUT := 0.016
 const BELT_OUT := 0.010
@@ -20,50 +19,143 @@ const HEM := 0.007
 ## Escote: cuánto cae hacia delante y a qué altura va respecto a la base del cuello.
 const NECK_SLOPE := 0.30
 const NECK_UP := -0.012
+## Corte de cada complexión: altura del cinturón (de la cadera a la base de las costillas), del faldón
+## (de la cadera a la rodilla) y de la bota (del tobillo a la rodilla); lo que se tensa la túnica; hombro que
+## tapa; pico del escote, en metros; vuelo del faldón (parte de su radio) y fondo de sus pliegues, en metros.
+const CUTS := {
+	"hombre": {"belt": 0.80, "skirt": 0.50, "boot": 0.64, "taut": 12, "strap": 0.36, "dip": 0.02, "flare": 0.05, "pleat": 0.0, "boot_out": 0.013},
+	"mujer": {"belt": 1.22, "skirt": 0.50, "boot": 0.74, "taut": 5, "strap": 0.30, "dip": 0.065, "flare": 0.20, "pleat": 0.007, "boot_out": 0.009},
+}
+const PLEATS := 9
 
 var data: RefCounted
+var cut: Dictionary
 var q: PackedVector3Array
 var j: Dictionary
 var waist_y := 0.0
 var skirt_y := 0.0
 var boot_y := 0.0
 var _ears := {}
+## Grosor del muslo izquierdo: cinco alturas, de la cadera a la rodilla, por THIGH_TURNS direcciones
+## alrededor (0 = fuera, un cuarto = delante). ropa.gdshader saca de ahí la tela.
+const THIGH_TURNS := 12
+var thigh := PackedFloat32Array()
+## Cadenas del faldón: por cada una, sus puntos de arriba, de en medio y de abajo.
+var skirt_lines := []
 
 
-func _init(source: RefCounted, points: PackedVector3Array) -> void:
+func _init(source: RefCounted, points: PackedVector3Array, sex := "hombre") -> void:
 	data = source
+	cut = CUTS[sex]
 	q = points
 	j = data.bone_points(q)
-	waist_y = lerpf(j["LeftUpLeg"].y, j["Spine1"].y, 0.62)
-	skirt_y = lerpf(j["LeftUpLeg"].y, j["LeftLeg"].y, 0.52)
-	boot_y = lerpf(j["LeftFoot"].y, j["LeftLeg"].y, 0.64)
+	waist_y = lerpf(j["LeftUpLeg"].y, j["Spine1"].y, cut["belt"])
+	skirt_y = lerpf(j["LeftUpLeg"].y, j["LeftLeg"].y, cut["skirt"])
+	boot_y = lerpf(j["LeftFoot"].y, j["LeftLeg"].y, cut["boot"])
 
 
 func build() -> Dictionary:
 	var tights := _geo(data.faces["helper-tights"])
-	var tunic := _relaxed(tights, TUNIC_OUT, 14)
+	var tunic := _relaxed(tights, TUNIC_OUT, cut["taut"])
 	# La sisa, pegada al hombro (si no, la hombrera sale volando al bajar el brazo).
 	var close := normals(tights["p"], tights["t"])
 	for i in tunic["p"].size():
 		var near := smoothstep(0.08, 0.34, _arm_weight(tights["w"][i]))
 		tunic["p"][i] = tunic["p"][i].lerp(tights["p"][i] + close[i] * 0.004, near)
 	var pants := _relaxed(tights, PANTS_OUT, 6)
-	var boots := _relaxed(tights, BOOT_OUT, 6)
+	var boots := _relaxed(tights, cut["boot_out"], 6)
 	var parts := {}
 	parts["Cuerpo"] = _body()
 	parts["Ojos"] = _geo(data.faces["helper-l-eye"] + data.faces["helper-r-eye"])
 	# Solo las de arriba.
-	parts["Boca"] = _mouth_back()
+	parts["Boca"] = _mouth_inside()
 	parts["Pestanas"] = _geo(data.faces["helper-l-eyelashes-2"] + data.faces["helper-r-eyelashes-2"])
 	var torso := _clip(_clip(_clip(tunic, _sleeve), _neck), func(p, _w): return p.y - (waist_y - 0.012))
 	var skirt := _skirt(tunic)
+	_hang(skirt)
 	parts["Tunica"] = _join(_hem(torso), _hem(skirt))
-	parts["Pantalon"] = _clip(_clip(pants, func(p, _w): return waist_y - p.y), func(p, _w): return p.y - (boot_y - 0.04))
+	# Acaba debajo del cinturón: más arriba, al subir la rodilla, lo atravesaría.
+	parts["Pantalon"] = _clip(_clip(pants, func(p, _w): return waist_y - BELT_HALF - 0.03 - p.y), func(p, _w): return p.y - (boot_y - 0.04))
 	parts["Botas"] = _hem(_soles(_clip(boots, func(p, _w): return boot_y - p.y)))
 	parts["Vendas"] = _wraps(tights)
 	parts["Cinturon"] = _belt(tunic, skirt)
+	_measure_thigh(parts["Pantalon"])
 	shade(parts)
 	return parts
+
+
+## Cuerpo base, sin la ropa de aventura: el cuerpo entero y el traje de baño (dos piezas la mujer, bóxer
+## el hombre).
+func build_base(sex: String) -> Dictionary:
+	var parts := {}
+	parts["Cuerpo"] = body_whole()
+	_zones(parts["Cuerpo"])
+	parts["Ojos"] = _geo(data.faces["helper-l-eye"] + data.faces["helper-r-eye"])
+	parts["Boca"] = _mouth_inside()
+	parts["Pestanas"] = _geo(data.faces["helper-l-eyelashes-2"] + data.faces["helper-r-eyelashes-2"])
+	var tight := _split(_split(_relaxed(_geo(data.faces["helper-tights"]), 0.0025, 3)))
+	_find_swim_marks()
+	if sex == "mujer":
+		_pad(tight)
+	var low := _clip(tight, _swim_bottom if sex == "mujer" else _boxer)
+	parts["Bano"] = _hem(low, 0.003)
+	if sex == "mujer":
+		parts["Bano"] = _join(parts["Bano"], _hem(_clip(tight, _swim_top), 0.003))
+	return parts
+
+
+## Lo más saliente del pecho izquierdo y lo más bajo del tronco, de donde salen los cortes del traje de baño.
+var _bust := Vector3.ZERO
+var _crotch := 0.0
+
+
+## Copa acolchada: la tela se separa del pecho para taparlo del todo y quedar lisa.
+func _pad(geo: Dictionary) -> void:
+	var p: PackedVector3Array = geo["p"]
+	var n := normals(p, geo["t"])
+	for i in p.size():
+		if p[i].z > 0.02:
+			var far := Vector3(absf(p[i].x), p[i].y, p[i].z).distance_to(_bust)
+			p[i] += n[i] * 0.006 * (1.0 - smoothstep(0.03, 0.075, far))
+	geo["p"] = p
+
+
+func _find_swim_marks() -> void:
+	_crotch = INF
+	for i in 13380:
+		var v := q[i]
+		if v.x > 0.04 and v.x < 0.14 and v.y > j["Spine2"].y and v.y < j["LeftArm"].y - 0.03 and v.z > _bust.z:
+			_bust = v
+		if absf(v.x) < 0.012 and v.y > j["LeftLeg"].y + 0.1:
+			_crotch = minf(_crotch, v.y)
+
+
+func _swim_bottom(p: Vector3, w: Dictionary) -> float:
+	var ax := absf(p.x)
+	var top: float = j["LeftUpLeg"].y + 0.050 - 0.012 * exp(-pow(ax / 0.06, 2.0)) * float(p.z > 0.0)
+	# Ingle por delante; por detrás cubre más.
+	var from := lerpf(0.090, 0.040, smoothstep(-0.06, 0.05, p.z))
+	var leg := minf(_crotch - 0.03 + maxf(ax - from, 0.0) * 1.15, top - 0.040)
+	return minf(minf(top - p.y, (p.y - leg) * 0.7), 0.3 - _arm_weight(w))
+
+
+func _boxer(p: Vector3, w: Dictionary) -> float:
+	var top: float = j["LeftUpLeg"].y + 0.075
+	var leg: float = lerpf(j["LeftUpLeg"].y, j["LeftLeg"].y, 0.42)
+	return minf(minf(top - p.y, p.y - leg), 0.3 - _arm_weight(w))
+
+
+func _swim_top(p: Vector3, w: Dictionary) -> float:
+	var ax := absf(p.x)
+	var band := 0.013 - absf(p.y - (_bust.y - 0.070))
+	var cup := Vector2((ax - _bust.x * 1.02) / 0.078, (p.y - _bust.y + 0.004) / 0.074)
+	var cups := (1.0 - cup.length()) * 0.07 if p.z > 0.02 else -1.0
+	# Tirantes: de lo alto de la copa al hombro y, por detrás, hasta la banda.
+	var up := smoothstep(_bust.y + 0.03, j["LeftArm"].y + 0.03, p.y)
+	var strap := 0.008 - absf(ax - lerpf(_bust.x * 1.05, 0.098, up)) if p.y > _bust.y - 0.07 else -1.0
+	if p.z > 0.02 and p.y < _bust.y + 0.03:
+		strap = -1.0
+	return minf(maxf(maxf(band, cups), strap), (0.55 - _arm_weight(w)) * 0.1)
 
 
 ## El cuerpo entero (para asentar el pelo).
@@ -81,7 +173,7 @@ func measures() -> Dictionary:
 	for i in ids:
 		eye += q[i]
 	eye /= ids.size()
-	return {"ojo": eye, "boca": _mouth(eye), "cabeza": j["Head"], "cuello": j["Neck"],
+	return {"muslo": thigh, "cintura": waist_y - BELT_HALF, "ojo": eye, "boca": _mouth(eye), "cabeza": j["Head"], "cuello": j["Neck"],
 			"codo": j["LeftForeArm"], "muneca": j["LeftHand"], "hombro": j["LeftArm"], "alto": _top()}
 
 
@@ -109,14 +201,15 @@ static func _arm_weight(w: Dictionary) -> float:
 
 
 func _sleeve(_p: Vector3, w: Dictionary) -> float:
-	return (0.36 - _arm_weight(w)) * 0.1
+	return (cut["strap"] - _arm_weight(w)) * 0.1
 
 
 ## Escote redondo: un plano que baja hacia delante.
 func _neck(p: Vector3, _w: Dictionary) -> float:
 	# Poca caída: con más, por detrás sube recto hasta la nuca y parece una joroba.
 	var n := Vector3(0.0, 1.0, NECK_SLOPE).normalized()
-	return n.dot(j["Neck"] + Vector3(0, NECK_UP, 0.045) - p)
+	var ahead := smoothstep(0.01, 0.06, p.z - j["Neck"].z)
+	return n.dot(j["Neck"] + Vector3(0, NECK_UP, 0.045) - p) - cut["dip"] * ahead * maxf(1.0 - absf(p.x) / 0.085, 0.0)
 
 
 # --- Piezas ------------------------------------------------------------------------
@@ -160,7 +253,7 @@ func _zones(geo: Dictionary) -> void:
 		var w: Dictionary = geo["w"][i]
 		var fingers := 0.0
 		for bone: String in w:
-			if bone.contains("Hand") and not bone.ends_with("Hand"):
+			if bone.contains("Hand") and not bone.ends_with("Hand") and not bone.contains("Palm"):
 				fingers += w[bone]
 		pink = maxf(pink, fingers * 0.45)
 		geo["c"][i] = Color(pink, oil, ear, 1.0)
@@ -239,35 +332,17 @@ func _wraps(tights: Dictionary) -> Dictionary:
 	return _hem(_clip(geo, func(p, w): return (0.96 - _along(p, w)) * 0.25), 0.003)
 
 
-## Un fondo oscuro detrás de los labios, para que por la rendija no se vea el otro lado.
-func _mouth_back() -> Dictionary:
-	var geo := _empty()
-	var m: Vector3 = measures()["boca"]
-	for x in [-0.021, -0.010, 0.0, 0.010, 0.021]:
-		for y in [-0.006, 0.006]:
-			_add(geo, m + Vector3(x, y, -0.0050 - x * x * 26.0), {"Head": 1.0})
-	for k in 4:
-		var a := k * 2
-		geo["t"].append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+## Dientes y lengua (color de vértice r = lengua).
+func _mouth_inside() -> Dictionary:
+	var geo := _geo(data.faces["helper-upper-teeth"] + data.faces["helper-lower-teeth"] + data.faces["helper-tongue"])
+	var tongue := {}
+	for face in data.faces["helper-tongue"]:
+		for c in face:
+			tongue[c.x] = true
+	for i in geo["src"].size():
+		geo["w"][i] = {"Head": 1.0}
+		geo["c"][i] = Color(1.0 if tongue.has(geo["src"][i]) else 0.0, 0, 0, 1)
 	return geo
-
-
-## Vértices de los labios más cercanos a esos puntos (los de abajo, del labio de abajo).
-func lip_points(points: PackedVector3Array) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	var m: Vector3 = measures()["boca"]
-	for p in points:
-		var best := INF
-		var at := 0
-		for i in 13380:
-			if absf(q[i].y - m.y) > 0.012 or q[i].z < m.z - 0.03 or (q[i].y > m.y) != (p.y > m.y):
-				continue
-			var d := p.distance_squared_to(q[i])
-			if d < best:
-				best = d
-				at = i
-		out.append(at)
-	return out
 
 
 ## La bota: el pie se alisa (sin dedos) y lo de abajo se baja hasta la suela, plana.
@@ -295,6 +370,13 @@ func _skirt(tunic: Dictionary) -> Dictionary:
 	var geo := _geo(data.faces["helper-skirt"])
 	var p: PackedVector3Array = geo["p"]
 	var axis := Vector2(j["Hips"].x, 0.0)
+	# De la cintura (que puede ir más alta que la de MakeHuman) al borde.
+	var high := 0.0
+	for v in p:
+		high = maxf(high, v.y)
+	for i in p.size():
+		if p[i].y > skirt_y:
+			p[i].y = remap(p[i].y, skirt_y, high, skirt_y, maxf(high, waist_y + 0.016))
 	var reach := {}
 	for i in tunic["p"].size():
 		var v: Vector3 = tunic["p"][i]
@@ -308,9 +390,90 @@ func _skirt(tunic: Dictionary) -> Dictionary:
 			p = _smooth(p, geo["t"], 5)
 		for i in p.size():
 			p[i] = _outside(p[i], axis, reach, SKIRT_OUT - TUNIC_OUT if turn == 0 else 0.004)
-	geo["p"] = _smooth(p, geo["t"], 1)
+	p = _smooth(p, geo["t"], 1)
+	var tall := waist_y - skirt_y
+	for i in p.size():
+		var flat := Vector2(p[i].x, p[i].z) - axis
+		# Arriba, ceñido; hacia abajo, con vuelo y pliegues.
+		var snug := _need(p[i], axis, reach) + 0.004
+		var down := clampf((waist_y - p[i].y) / tall, 0.0, 1.3)
+		var far := lerpf(minf(snug, flat.length()), flat.length(), smoothstep(0.0, 0.35, down))
+		far *= 1.0 + cut["flare"] * smoothstep(0.1, 1.2, down)
+		far += cut["pleat"] * cos(flat.angle() * PLEATS + 0.4) * smoothstep(0.15, 1.0, down)
+		flat = flat.normalized() * far + axis
+		p[i] = Vector3(flat.x, p[i].y, flat.y)
+	geo["p"] = p
 	geo = _clip(geo, func(v, _w): return v.y - skirt_y)
 	return _clip(geo, func(v, _w): return waist_y + 0.012 - v.y)
+
+
+func _measure_thigh(pants: Dictionary) -> void:
+	thigh.resize(5 * THIGH_TURNS)
+	var a: Vector3 = j["LeftUpLeg"]
+	var b: Vector3 = j["LeftLeg"]
+	var axis := (b - a).normalized()
+	var front := axis.cross(Vector3.RIGHT).normalized()
+	var side := front.cross(axis)
+	for i in pants["t"].size():
+		# También el medio de cada arista, que la malla tiene los triángulos grandes.
+		var one: int = pants["t"][i]
+		var two: int = pants["t"][i - 2 if i % 3 == 2 else i + 1]
+		for v: Vector3 in [pants["p"][one], (pants["p"][one] + pants["p"][two]) * 0.5]:
+			var s := (v - a).dot(axis) / a.distance_to(b)
+			# Solo lo que se mueve con el muslo: la barriga no.
+			if s > 1.1 or pants["w"][one].get("LeftUpLeg", 0.0) + pants["w"][one].get("LeftLeg", 0.0) < 0.6:
+				continue
+			var r := v - a - axis * (v - a).dot(axis)
+			var turn := posmod(roundi(atan2(r.dot(front), r.dot(side)) / TAU * THIGH_TURNS), THIGH_TURNS)
+			var k := clampi(roundi(s * 4.0), 0, 4) * THIGH_TURNS + turn
+			thigh[k] = maxf(thigh[k], r.length())
+	for k in range(4 * THIGH_TURNS - 1, -1, -1):
+		if thigh[k] == 0.0:
+			thigh[k] = thigh[k + THIGH_TURNS]
+
+
+## Pasa el faldón a sus cadenas (HeroSprings): arriba va con la cintura y, cuanto más abajo, más con
+## las dos cadenas que tiene al lado. Algo le queda de los muslos, para que nunca los atraviese.
+const HANG_CHAINS := 8
+const HANG := 0.50
+
+
+func _hang(geo: Dictionary) -> void:
+	var tall := waist_y - skirt_y
+	var center := Vector2(j["Hips"].x, 0.0)
+	for i in geo["p"].size():
+		center.y += geo["p"][i].z / geo["p"].size()
+	for c in HANG_CHAINS:
+		var dir := Vector2.from_angle(c * TAU / HANG_CHAINS)
+		var line := PackedVector3Array()
+		for y in [waist_y - tall * 0.08, waist_y - tall * 0.52, skirt_y]:
+			var far := 0.0
+			var total := 0.0
+			for v: Vector3 in geo["p"]:
+				var flat := Vector2(v.x, v.z) - center
+				var w := exp(-pow((v.y - y) / 0.02, 2.0) - pow(flat.angle_to(dir) / 0.25, 2.0))
+				far += flat.length() * w
+				total += w
+			dir = dir.normalized() * far / maxf(total, 1e-9)
+			line.append(Vector3(center.x + dir.x, y, center.y + dir.y))
+		skirt_lines.append(line)
+	for i in geo["p"].size():
+		var v: Vector3 = geo["p"][i]
+		var down := (waist_y - v.y) / tall
+		var part := smoothstep(0.08, 0.45, down) * HANG
+		if part <= 0.0:
+			continue
+		var turn := fposmod((Vector2(v.x, v.z) - center).angle() / TAU * HANG_CHAINS, HANG_CHAINS)
+		var w := {}
+		for bone in geo["w"][i]:
+			w[bone] = geo["w"][i][bone] * (1.0 - part)
+		var low := smoothstep(0.42, 0.75, down)
+		for side in 2:
+			var c := (int(turn) + side) % HANG_CHAINS
+			var near := absf(1.0 - side - fposmod(turn, 1.0))
+			w["Falda%d_1" % c] = part * near * (1.0 - low)
+			w["Falda%d_2" % c] = part * near * low
+		geo["w"][i] = w
 
 
 const BINS := 48
@@ -321,13 +484,17 @@ const STEP := 0.02
 ## cae desde ahí).
 static func _outside(v: Vector3, axis: Vector2, reach: Dictionary, gap: float) -> Vector3:
 	var flat := Vector2(v.x, v.z) - axis
-	var a := int(round(flat.angle() / TAU * BINS))
+	flat = flat.normalized() * maxf(flat.length(), _need(v, axis, reach) + gap) + axis
+	return Vector3(flat.x, v.y, flat.y)
+
+
+static func _need(v: Vector3, axis: Vector2, reach: Dictionary) -> float:
+	var a := int(round((Vector2(v.x, v.z) - axis).angle() / TAU * BINS))
 	var need := 0.0
 	for up in range(-1, 9):
 		for around in range(-1, 2):
 			need = maxf(need, reach.get(Vector2i(int(v.y / STEP) + up, posmod(a + around, BINS)), 0.0))
-	flat = flat.normalized() * maxf(flat.length(), need + gap) + axis
-	return Vector3(flat.x, v.y, flat.y)
+	return need
 
 
 ## Cinturón: una banda ceñida a la túnica y al faldón, con la hebilla delante. Arriba y abajo
@@ -405,6 +572,33 @@ func _box(geo: Dictionary, c: Vector3, half: Vector3, w: Dictionary) -> void:
 			for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				_add(geo, c + (n + u * k.x + v * k.y) * half, w, Color(0, 1, 0, 1))
 			geo["t"].append_array([first, first + 2, first + 1, first, first + 3, first + 2])
+
+
+## Parte cada triángulo en cuatro, con los puntos nuevos sobre la curva que marcan las normales.
+static func _split(geo: Dictionary) -> Dictionary:
+	var out := {"p": geo["p"].duplicate(), "w": geo["w"].duplicate(), "uv": geo["uv"].duplicate(), "c": geo["c"].duplicate(), "t": PackedInt32Array()}
+	var n := normals(geo["p"], geo["t"])
+	var mids := {}
+	for t in range(0, geo["t"].size(), 3):
+		var m := []
+		for k in 3:
+			var a: int = geo["t"][t + k]
+			var b: int = geo["t"][t + (k + 1) % 3]
+			var key := Vector2i(mini(a, b), maxi(a, b))
+			if not mids.has(key):
+				var ab: Vector3 = geo["p"][b] - geo["p"][a]
+				var bow := (n[a] * -ab.dot(n[a]) + n[b] * ab.dot(n[b])) * -0.125
+				var w := {}
+				for i in [a, b]:
+					for bone in geo["w"][i]:
+						w[bone] = w.get(bone, 0.0) + geo["w"][i][bone] * 0.5
+				mids[key] = _add(out, (geo["p"][a] + geo["p"][b]) * 0.5 + bow, w, geo["c"][a].lerp(geo["c"][b], 0.5), geo["uv"][a].lerp(geo["uv"][b], 0.5))
+			m.append(mids[key])
+		var i: int = geo["t"][t]
+		var j_: int = geo["t"][t + 1]
+		var k_: int = geo["t"][t + 2]
+		out["t"].append_array([i, m[0], m[2], m[0], j_, m[1], m[2], m[1], k_, m[0], m[1], m[2]])
+	return out
 
 
 # --- Herramientas de malla -----------------------------------------------------------

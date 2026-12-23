@@ -28,11 +28,70 @@ uniform float wraps = 0.0;
 uniform vec3 wrap_a = vec3(0.3, 1.1, 0.0);
 uniform vec3 wrap_b = vec3(0.45, 0.9, 0.05);
 
+// Muslos, en el espacio del esqueleto: cadera, rodilla, su lado de fuera, y su grosor en cinco alturas
+// por 12 direcciones (Ropa.thigh). En thigh_b, w es cuánto se dobla. La tela que quede dentro sale
+// hacia el lado del muslo en el que está en reposo. 0 = sin muslos.
+uniform float thigh_room = 0.0;
+uniform vec4 thigh_a[2];
+uniform vec4 thigh_b[2];
+uniform vec4 thigh_side[2];
+uniform float thigh_size[60];
+// Borde de abajo del cinturón, que sujeta la tela.
+uniform float belt_y = 10.0;
+
 varying vec3 v_rest;
 varying vec3 v_rest_normal;
 varying float v_scale;
 
+float thigh_at(float level, vec2 dir) {
+	float turn = fract(atan(dir.y, dir.x) / 6.28318 + 1.0) * 12.0;
+	int t0 = int(turn) % 12;
+	int t1 = (t0 + 1) % 12;
+	int k = min(int(level), 3);
+	float f = fract(turn);
+	return mix(mix(thigh_size[k * 12 + t0], thigh_size[k * 12 + t1], f),
+			mix(thigh_size[k * 12 + 12 + t0], thigh_size[k * 12 + 12 + t1], f), level - float(k));
+}
+
+void out_of_thigh(int i, vec3 rest, inout vec3 p, inout vec3 n) {
+	vec3 axis = thigh_b[i].xyz - thigh_a[i].xyz;
+	float len = length(axis);
+	axis /= len;
+	float s = dot(p - thigh_a[i].xyz, axis);
+	// Por encima de la cadera se acaba enseguida.
+	float cap = smoothstep(-0.05, 0.0, s) * thigh_b[i].w * smoothstep(0.0, 0.035, belt_y - rest.y);
+	if (cap <= 0.0 || s > len) {
+		return;
+	}
+	// Alrededor del muslo: x hacia fuera, y hacia delante.
+	vec3 out_dir = normalize(thigh_side[i].xyz - axis * dot(thigh_side[i].xyz, axis));
+	vec3 front = cross(axis, out_dir) * (i == 0 ? 1.0 : -1.0);
+	vec3 off = p - thigh_a[i].xyz - axis * s;
+	vec2 r = vec2(dot(off, out_dir), dot(off, front));
+	float level = clamp(s / len, 0.0, 1.0) * 4.0;
+	float far = length(r);
+	float size = thigh_at(level, r) + thigh_room;
+	if (far >= size) {
+		return;
+	}
+	vec2 way = vec2(rest.x * (i == 0 ? 1.0 : -1.0) - thigh_a[0].w, rest.z);
+	way = normalize(way / max(length(way), 1e-4) + r / max(far, 1e-4) * 0.5);
+	float goal = max(thigh_at(level, way) + thigh_room, far);
+	float along = dot(r, way);
+	float go = sqrt(max(along * along + goal * goal - far * far, 0.0)) - along;
+	go *= cap * smoothstep(0.0, 0.006, size - far);
+	vec2 to = r + way * go;
+	p += (out_dir * way.x + front * way.y) * go;
+	vec3 round_n = normalize(out_dir * to.x + front * to.y);
+	n = normalize(mix(n, round_n * (dot(n, round_n) < 0.0 ? -1.0 : 1.0), smoothstep(0.0, 0.03, go) * 0.7));
+}
+
 void vertex() {
+	if (thigh_room > 0.0) {
+		for (int i = 0; i < 2; i++) {
+			out_of_thigh(i, CUSTOM0.xyz, VERTEX, NORMAL);
+		}
+	}
 	v_rest = CUSTOM0.xyz;
 	v_rest_normal = CUSTOM1.xyz;
 	v_scale = length((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);

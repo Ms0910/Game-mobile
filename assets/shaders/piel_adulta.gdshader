@@ -76,6 +76,14 @@ uniform float muscle = 0.0;
 // Pectorales y esternón (0 con la complexión femenina, que solo tonifica).
 uniform float muscle_chest = 1.0;
 
+// Piel de un modelo de Meshy (art/meshy/calcar.py), en el UV del cuerpo: color (el alfa es la tela del
+// traje de baño), relieve, y el tono medio de la piel en la textura, que se cambia por skin_color.
+uniform sampler2D color_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
+uniform sampler2D relief_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 painted_skin : source_color = vec3(0.7, 0.55, 0.45);
+uniform float painted : hint_range(0.0, 1.0) = 0.0;
+uniform float relief = 1.0;
+
 varying vec4 v_zones;
 varying vec3 v_rest;
 varying vec3 v_rest_normal;
@@ -84,6 +92,8 @@ varying float v_rest_scale;
 // dejan los surcos y poros.
 varying vec3 v_soft_normal;
 varying float v_gloss;
+// Brillo del dorado del traje.
+varying float v_gold;
 
 void vertex() {
 	v_zones = COLOR;
@@ -111,16 +121,23 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-// Pelos cortos: rayas finas en la dirección dada, con un poco de desorden.
-float hairs(vec2 p, vec2 dir, float size) {
-	vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x))) / vec2(size * 7.0, size);
-	q.x += hash(vec2(floor(q.y), 3.0)) * 7.0;
-	float a = hash(floor(q));
-	return smoothstep(0.5, 0.15, abs(fract(q.y) - 0.5)) * mix(0.45, 1.0, a);
+// Pelos de la ceja, uno a uno: nacen cada poco a lo largo de ella (s), suben h y se tumban (lean).
+// Cada uno con su largo y su grueso; de lejos, la media.
+float brow_hairs(float s, float h, float reach, float lean, float seed) {
+	float x = (s - lean * h * (0.7 + 0.3 * h / reach)) / 0.00085;
+	float cell = floor(x);
+	float r = hash(vec2(cell, seed));
+	float k = (h - reach * 0.18 * r) / (reach * mix(0.55, 1.1, hash(vec2(cell, seed + 7.0))));
+	float wide = mix(0.26, 0.42, r) * sqrt(max(1.0 - k, 0.0)) * step(0.0, k);
+	float soft = max(fwidth(x), 0.05);
+	float one = clamp((wide - abs(fract(x) - 0.5 - (r - 0.5) * 0.36)) / soft + 0.5, 0.0, 1.0) * step(0.001, wide);
+	return mix(one, wide * 1.8, smoothstep(0.5, 1.3, soft));
 }
 
 // Lo que se pinta en la cara: cejas, labios, ojeras, barba incipiente y cicatriz.
-vec3 paint_face(vec3 base, vec3 p, vec3 noise) {
+// En brow, cuánto hay de ceja.
+vec3 paint_face(vec3 base, vec3 p, vec3 noise, out float brow) {
+	brow = 0.0;
 	float front = smoothstep(eye_center.z - 0.055, eye_center.z - 0.025, p.z);
 	if (front <= 0.0) {
 		return base;
@@ -153,12 +170,20 @@ vec3 paint_face(vec3 base, vec3 p, vec3 noise) {
 	if (t > -0.1 && t < 1.1 && brow_thick > 0.0) {
 		float mid = brow_height + brow_arch * sin(clamp(t, 0.0, 1.0) * 2.5) - brow_drop * t * t;
 		float thick = brow_thick * mix(1.0, 0.28, smoothstep(0.45, 1.0, t)) * smoothstep(-0.05, 0.12, t);
-		float d = abs(e.y - mid) / max(thick, 0.0003);
-		vec2 dir = normalize(mix(vec2(0.35, 1.0), vec2(1.0, -0.12), smoothstep(-0.05, 0.4, t)));
-		float body = smoothstep(1.25, 0.35, d) * smoothstep(-0.08, 0.05, t) * smoothstep(1.06, 0.88, t);
+		thick = max(thick, 0.0003);
+		float d = abs(e.y - mid) / thick;
+		// Los de abajo suben y se van tumbando hacia la sien; los de arriba bajan a su encuentro.
+		float flow = smoothstep(-0.05, 0.55, t);
+		float s = e.x + 0.06 + 0.2 * step(0.0, p.x);
+		float up = brow_hairs(s, e.y - mid + thick * 1.05, thick * 2.0, mix(0.15, 2.1, flow), 1.0);
+		float middle = brow_hairs(s + 0.0004, e.y - mid + thick * 0.45, thick * 1.6, mix(0.40, 2.6, flow), 2.0);
+		float down = brow_hairs(s, mid + thick * 1.05 - e.y, thick * 1.5, mix(0.9, 2.3, flow), 3.0);
+		float strands = 1.0 - (1.0 - up) * (1.0 - middle) * (1.0 - down * smoothstep(0.02, 0.2, t));
+		float body = max(strands, 0.62 * smoothstep(1.15, 0.2, d)) * smoothstep(-0.09, 0.10, t) * smoothstep(1.08, 0.90, t);
 		// La cicatriz corta la ceja izquierda.
 		body *= 1.0 - scar * step(0.0, p.x) * smoothstep(0.0024, 0.0010, abs(t - 0.62) * 0.0425);
-		base = mix(base, brow_color, front * body * mix(0.62, 1.0, hairs(e, dir, 0.0007)));
+		brow = front * body;
+		base = mix(base, brow_color, brow);
 	}
 	if (scar > 0.0 && p.x > 0.0) {
 		vec2 a = vec2(0.0095, 0.031);
@@ -182,6 +207,21 @@ void fragment() {
 	vec3 r1 = cross(dpy, n);
 	vec3 r2 = cross(n, dpx);
 	float det = dot(dpx, r1);
+	vec4 paint = vec4(painted_skin, 0.0);
+	if (painted > 0.0) {
+		paint = texture(color_tex, UV);
+		// Relieve en el espacio del UV, sin tangentes en la malla.
+		vec2 du = dFdx(UV);
+		vec2 dv = dFdy(UV);
+		vec3 along = (r1 * du.x + r2 * dv.x) * sign(det);
+		vec3 down = (r1 * du.y + r2 * dv.y) * sign(det);
+		float size = max(dot(along, along), dot(down, down));
+		if (size > 0.0) {
+			vec2 bump = (texture(relief_tex, UV).rg * 2.0 - 1.0) * relief * painted;
+			n = normalize(n * sqrt(max(1.0 - dot(bump, bump), 0.05)) + (along * bump.x - down * bump.y) * inversesqrt(size));
+		}
+	}
+	float cloth = paint.a * painted;
 	// Pendiente de la piel (en la T-pose): la de los músculos y la del relieve fino. La normal
 	// se inclina según lo que sube la altura de un píxel al siguiente (bump mapping con
 	// derivadas de pantalla, sin tangentes).
@@ -203,11 +243,12 @@ void fragment() {
 	vec3 s = v_rest / stain_size;
 	vec3 stain = w.x * texture(stain_tex, s.zy).rgb + w.y * texture(stain_tex, s.xz).rgb
 			+ w.z * texture(stain_tex, s.xy).rgb;
-	slope += fine * detail_depth;
+	slope += fine * detail_depth * (1.0 - 0.8 * cloth);
 	NORMAL = normalize(abs(det) * n - sign(det) * (dot(slope, drx) * r1 + dot(slope, dry) * r2));
 
 	vec3 base = skin_color;
 	base *= mix(1.0, albedo_level, smoothstep(0.03, 0.45, dot(base, vec3(0.299, 0.587, 0.114))));
+	base *= mix(vec3(1.0), clamp(paint.rgb / painted_skin, vec3(0.0), vec3(2.0)), painted * (1.0 - paint.a));
 	float f = v_zones.r;
 	// Sangre: las zonas rosadas y manchas suaves por todo el cuerpo. Baja el verde y el azul
 	// (vale para cualquier tono de piel); donde hay menos, más amarilla.
@@ -234,7 +275,8 @@ void fragment() {
 		base = mix(base, mix(base * 0.7, hair_color * 0.55, 0.95), cap * scalp);
 		covered = cap;
 	}
-	base = paint_face(base, v_rest, stain);
+	float brow;
+	base = paint_face(base, v_rest, stain, brow);
 
 	// Marca del micelio: la raíz sube algo de la piel, oscura en el borde y encendida en el centro.
 	vec2 mark = texture(mark_tex, UV).rg;
@@ -245,9 +287,17 @@ void fragment() {
 	vec3 in_mouth = v_rest - mouth_center;
 	float inside = smoothstep(-0.0012, -0.0036, in_mouth.z + in_mouth.x * in_mouth.x * 26.0) * step(-0.045, in_mouth.z)
 			* smoothstep(0.012, 0.009, abs(in_mouth.y)) * smoothstep(0.027, 0.023, abs(in_mouth.x));
-	base *= 1.0 - 0.92 * inside;
+	// Con la boca abierta se ve el fondo: la piel de dentro (la oclusión la delata), rojiza y a oscuras.
+	float bag = smoothstep(0.60, 0.35, v_zones.a) * step(-0.11, in_mouth.z) * smoothstep(0.048, 0.042, abs(in_mouth.x))
+			* smoothstep(0.045, 0.035, abs(in_mouth.y)) * smoothstep(-0.004, -0.009, in_mouth.z + in_mouth.x * in_mouth.x * 22.0);
+	inside = max(inside, bag);
+	base = mix(base, base * vec3(0.16, 0.05, 0.05), inside);
+	// Granate y dorado, más oscuros que en la textura, que con las luces del juego se queman.
+	v_gold = cloth * smoothstep(0.10, 0.30, paint.g);
+	base = mix(base, paint.rgb * mix(vec3(0.72, 0.62, 0.62), vec3(0.60, 0.49, 0.30), v_gold), cloth);
 	ALBEDO = base;
-	v_gloss = (1.0 - smoothstep(0.05, 0.60, hollow) * 0.75) * (1.0 - inside) * (1.0 - covered);
+	// Las cejas son pelo: sin el brillo de la piel, que las dejaría grises.
+	v_gloss = (1.0 - smoothstep(0.05, 0.60, hollow) * 0.75) * (1.0 - inside) * (1.0 - covered) * (1.0 - 0.85 * brow);
 	ROUGHNESS = mix(0.75, 0.50, v_zones.g);
 	// Pliegues: la luz de ambiente (AO) y, en light(), algo de la directa; con tinte cálido.
 	// (0,95 ya es al aire; por debajo de 0,35, del todo metido.)
@@ -274,7 +324,7 @@ void light() {
 
 	// Brillo: una capa ancha y suave y otra más nítida donde hay grasa. Crece de refilón.
 	vec3 h = normalize(LIGHT + VIEW);
-	float oil = v_zones.g;
+	float oil = max(v_zones.g, v_gold * 1.6);
 	float ndh = max(dot(NORMAL, h), 0.0);
 	float fresnel = 0.035 + 0.965 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
 	float spec = (pow(ndh, 12.0) * 2.5 * mix(shine_matte, shine_oily, oil) + pow(ndh, 60.0) * 8.5 * oil * 0.6 * shine_oily)

@@ -15,7 +15,9 @@ const BONE_MAP := {
 	"finger5-1": "HandPinky1", "finger5-2": "HandPinky2", "finger5-3": "HandPinky3",
 	"upperleg01": "UpLeg", "upperleg02": "UpLeg", "lowerleg01": "Leg", "lowerleg02": "Leg",
 	"foot": "Foot",
-	"toe1-1": "ToeBase", "toe2-1": "ToeBase", "toe3-1": "ToeBase", "toe4-1": "ToeBase", "toe5-1": "ToeBase",
+	"toe1-1": "Toe11", "toe1-2": "Toe12", "toe2-1": "Toe21", "toe2-2": "Toe22", "toe3-1": "Toe31", "toe3-2": "Toe32",
+	"toe4-1": "Toe41", "toe4-2": "Toe42", "toe5-1": "Toe51", "toe5-2": "Toe52",
+	"metacarpal1": "HandPalm1", "metacarpal2": "HandPalm2", "metacarpal3": "HandPalm3", "metacarpal4": "HandPalm4",
 }
 ## Articulación de MakeHuman (cabeza de ese hueso) en la que está cada hueso de Mixamo.
 const JOINT_OF := {
@@ -27,6 +29,9 @@ const JOINT_OF := {
 	"HandRing1": "finger4-1", "HandRing2": "finger4-2", "HandRing3": "finger4-3",
 	"HandPinky1": "finger5-1", "HandPinky2": "finger5-2", "HandPinky3": "finger5-3",
 	"UpLeg": "upperleg01", "Leg": "lowerleg01", "Foot": "foot", "ToeBase": "toe3-1",
+	"Toe11": "toe1-1", "Toe12": "toe1-2", "Toe21": "toe2-1", "Toe22": "toe2-2", "Toe31": "toe3-1", "Toe32": "toe3-2",
+	"Toe41": "toe4-1", "Toe42": "toe4-2", "Toe51": "toe5-1", "Toe52": "toe5-2",
+	"HandPalm1": "metacarpal1", "HandPalm2": "metacarpal2", "HandPalm3": "metacarpal3", "HandPalm4": "metacarpal4",
 }
 ## Los vértices del cuerpo van primero; detrás, las mallas auxiliares (ojos, ropa…).
 const BODY_VERTS := 13380
@@ -118,7 +123,7 @@ func delta(mix: Dictionary) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	out.resize(base.size())
 	for path in mix:
-		var f := FileAccess.open(dir + "targets/" + path + ".target", FileAccess.READ)
+		var f := FileAccess.open(path if path.begins_with("res://") else dir + "targets/" + path + ".target", FileAccess.READ)
 		if f == null:
 			push_error("Falta la forma " + path)
 			continue

@@ -8,6 +8,8 @@ extends HeroModel
 ## - Los rasgos de la cara (ojos, nariz, boca, orejas y parpadeo) son formas de mezcla de la malla;
 ##   las cejas, las pecas, la sombra de la barba, la cicatriz y la marca del micelio las pinta
 ##   piel_adulta.gdshader.
+## - La mirada, las manos y el alcance de los brazos los pone HeroGestures encima de los clips.
+## - La cara la mueve HeroFace, y el faldón y el pelo recogido, HeroSprings.
 ## - Los clips de Mixamo se pasan a este esqueleto (_adapt_clip), que tiene todos los dedos.
 
 const BODIES := {
@@ -19,6 +21,8 @@ const HAIR_PATH := "res://assets/models/adulto/pelo/%s_%s.res"
 ## Mechones planos del pelo y la barba (art/adulto/mechones.gd): su superficie, su material y su textura.
 const CARDS := "Mechones"
 const CARD_SHADER := "res://assets/shaders/mechones.gdshader"
+## Los peinados macizos (Meshy, art/adulto/pelo_meshy.gd) traen su material, con sus texturas.
+const SOLID := "Macizo"
 const STRANDS := "res://assets/textures/pelo/hebras.png"
 ## Movimiento de las puntas: un muelle que sigue a la cabeza. Vueltas por segundo, freno (1 = sin
 ## rebote), cuánto notan los cambios de velocidad, roce con el aire y lo más que se apartan, en metros.
@@ -27,7 +31,7 @@ const SWAY_DAMPING := 0.45
 const SWAY_GAIN := 0.05
 const SWAY_DRAG := 0.002
 const SWAY_MAX := 0.022
-const ADULT_BEARD_PATH := "res://assets/models/adulto/barba/hombre_%s.res"
+const ADULT_BEARD_PATH := "res://assets/models/adulto/barba/%s_%s.res"
 ## Altura de cada complexión respecto a HEIGHT (la constitución grande crece BUILD_HEIGHT).
 const BODY_HEIGHT := {"masculino": 1.0, "femenino": 0.95}
 ## Altura de la cadera en los clips de Mixamo, de pie.
@@ -35,7 +39,9 @@ const CLIP_HIPS := 0.00812
 ## Parte del giro de los dedos de los clips que se conserva.
 const CURL := 0.5
 ## Cuánto se separan los brazos del cuerpo (HeroPose.arm_out), en grados.
-const ARMS_OUT := 2.0
+const ARMS_OUT := {"masculino": 2.0, "femenino": 4.0}
+## Quieto, lo que cae la muñeca hacia la palma (HeroPose.wrist_rest), en grados.
+const WRIST_REST := 6.0
 ## Hombros: los clips giran la clavícula del rig de Mixamo, que es más corta; en el adulto los hombros
 ## caían y se iban hacia delante. Se dejan en la postura de la malla, algo más atrás y, los de la mujer,
 ## más altos (en grados; al hombre le quedarían cuadrados), con esta parte del movimiento de cada clip.
@@ -60,12 +66,24 @@ const STUBBLE := {"ninguna": 0.0, "sombra": 1.0, "bigote": 0.35, "perilla": 0.45
 ## Cuánto crece la marca del micelio desde la mano, y la cicatriz.
 const MARKS := {"ninguna": 0.0, "leve": 0.42, "extendida": 1.0}
 const SCARS := {"ninguna": 0.0, "ceja": 1.0}
+## Holgura de la túnica sobre el muslo doblado, en metros.
+const THIGH_ROOM := 0.008
 ## Cuero cabelludo pintado bajo el pelo.
 const SCALP := 0.9
 
 static var _libraries := {}
 
 var _beard_mesh: MeshInstance3D
+## Material de la barba puesta, si es maciza.
+var _solid_beard: ShaderMaterial
+var _gestures: HeroGestures
+var _springs: HeroSprings
+## Expresión de la cara, y lo que se lleva corriendo (cansa y se abre la boca).
+var expression := HeroFace.new()
+var _effort := 0.0
+var _calm := ""
+## Lo que mira, para que lo siga mirando al cambiar de cuerpo.
+var _look: Variant = null
 ## Punta imaginaria del pelo: lo que se aparta de su sitio, su velocidad, y dónde
 ## estaba la cabeza y a qué velocidad iba.
 var _sway := Vector3.ZERO
@@ -74,6 +92,9 @@ var _sway_from := Vector3.INF
 var _hair_tip := Vector3.ZERO
 var _head_speed := Vector3.ZERO
 var _eye_material: ShaderMaterial
+## El del peinado macizo puesto (null si es de mechones).
+var _solid_material: ShaderMaterial
+var _cloth: ShaderMaterial
 ## Medidas del cuerpo puesto (ojo, boca, cabeza, alto) y lo que se corre la cabeza respecto a la del
 ## cuerpo normal, para el que están hechos el pelo y la barba.
 var _sizes := {}
@@ -126,10 +147,21 @@ func _use_body(style: String, build: String) -> bool:
 	_pose = HeroPose.new()
 	_pose.name = "Pose"
 	_pose.head_size = 1.0
-	_pose.arm_out = ARMS_OUT
+	_pose.arm_out = ARMS_OUT[_body_style]
 	_pose.right_extra = 0.0
+	_pose.wrist_rest = WRIST_REST
 	_pose.posture = POSTURE
 	_skeleton.add_child(_pose)
+	_gestures = HeroGestures.new()
+	_gestures.name = "Gestos"
+	_skeleton.add_child(_gestures)
+	_gestures.look(_look)
+	_springs = HeroSprings.new()
+	_springs.name = "Muelles"
+	_skeleton.add_child(_springs)
+	_springs.setup(_skeleton)
+	if _cloth:
+		_springs.modification_processed.connect(_clear_thighs)
 	_anim = AnimationPlayer.new()
 	_model.add_child(_anim)
 	_anim.add_animation_library("", _library(id))
@@ -154,6 +186,36 @@ func _setup_materials() -> void:
 	var eyes := _part("Ojos")
 	_eye_material = eyes.mesh.surface_get_material(0).duplicate()
 	eyes.set_surface_override_material(0, _eye_material)
+	_cloth = null
+	if not _skeleton.has_node("Tunica"):
+		return
+	var tunic := _part("Tunica")
+	_cloth = tunic.mesh.surface_get_material(0).duplicate()
+	tunic.set_surface_override_material(0, _cloth)
+	_cloth.set_shader_parameter("thigh_size", _sizes["muslo"])
+	_cloth.set_shader_parameter("thigh_room", THIGH_ROOM)
+	_cloth.set_shader_parameter("belt_y", _sizes["cintura"])
+
+
+## Dice a la ropa dónde han quedado los muslos, para que no la atraviesen (ropa.gdshader). Va después
+## de los modificadores, con la postura definitiva de este fotograma.
+func _clear_thighs() -> void:
+	var from := PackedVector4Array()
+	var to := PackedVector4Array()
+	var out := PackedVector4Array()
+	for side in ["Left", "Right"]:
+		var thigh := _skeleton.find_bone("mixamorig_%sUpLeg" % side)
+		var pose := _skeleton.get_bone_global_pose(thigh)
+		var rest := _skeleton.get_bone_global_rest(thigh)
+		var a := pose.origin
+		var b := _skeleton.get_bone_global_pose(_skeleton.find_bone("mixamorig_%sLeg" % side)).origin
+		var aside := pose.basis * rest.basis.inverse() * (Vector3.RIGHT if side == "Left" else Vector3.LEFT)
+		from.append(Vector4(a.x, a.y, a.z, absf(rest.origin.x)))
+		to.append(Vector4(b.x, b.y, b.z, smoothstep(0.1, 0.5, (a - b).normalized().angle_to(Vector3.UP))))
+		out.append(Vector4(aside.x, aside.y, aside.z, 0.0))
+	_cloth.set_shader_parameter("thigh_a", from)
+	_cloth.set_shader_parameter("thigh_b", to)
+	_cloth.set_shader_parameter("thigh_side", out)
 
 
 func _part(part_name: String) -> MeshInstance3D:
@@ -231,6 +293,7 @@ func set_hair(hair_name: String) -> bool:
 	if _hair:
 		_hair.queue_free()
 		_hair = null
+	_solid_material = null
 	_hair_name = ""
 	_skin_material.set_shader_parameter("scalp", 0.0)
 	if hair_name == "":
@@ -260,10 +323,15 @@ func set_hair(hair_name: String) -> bool:
 		# La goma de la coleta y el moño trae su propio color.
 		if mesh.surface_get_name(i) == CARDS:
 			strands.set_surface_override_material(i, _hair_material)
+		elif mesh.surface_get_name(i) == SOLID:
+			_solid_material = mesh.surface_get_material(i).duplicate()
+			_solid_material.set_shader_parameter("hair_color", _hair_material.get_shader_parameter("hair_color"))
+			strands.set_surface_override_material(i, _solid_material)
 	_hair.add_child(strands)
-	strands.skin = _part("Cuerpo").skin if own else _head_skin()
+	strands.skin = _springs.wear(_skeleton, _part("Cuerpo").skin if own else _head_skin(), mesh.get_meta("cadenas", []))
 	strands.skeleton = NodePath("../..")
-	_skin_material.set_shader_parameter("scalp", SCALP)
+	# Con los lados rapados, solo una sombra.
+	_skin_material.set_shader_parameter("scalp", mesh.get_meta("cuero", SCALP))
 	_skin_material.set_shader_parameter("scalp_z", float(mesh.get_meta("centro_z")) + (0.0 if own else _head_move.z))
 	return true
 
@@ -282,6 +350,56 @@ func _head_skin() -> Skin:
 func animate(delta: float, speed01: float) -> void:
 	super(delta, speed01)
 	_swing_hair(delta)
+	_gestures.idle = _pose.idle
+	_effort = move_toward(_effort, 1.0 if speed01 >= RUN_FROM else 0.0, delta * (0.25 if speed01 >= RUN_FROM else 0.5))
+	expression.rest("esfuerzo" if is_jumping() else ("jadeo" if _effort > 0.6 else _calm))
+	expression.update(delta)
+	for gesture in expression.now:
+		_weigh("gesto_" + gesture, expression.now[gesture])
+	_eye_material.set_shader_parameter("gaze", _gestures.eyes)
+	if _gestures.jumped:
+		# Al llevar la vista lejos se suele parpadear.
+		_gestures.jumped = false
+		_blink_wait = minf(_blink_wait, 0.05)
+	# Corriendo o saltando, los puños; si no, la mano suelta.
+	var hand := "suelta"
+	if is_jumping() or speed01 >= RUN_FROM:
+		hand = "punio"
+	for side in ["Left", "Right"]:
+		_gestures.set_hand(side, hand)
+
+
+## Pone una expresión (HeroFace.MOODS) unos segundos.
+func show_mood(mood: String, seconds := 1.5) -> void:
+	expression.show(mood, seconds)
+
+
+## Expresión que tiene cuando no pasa nada.
+func set_calm_mood(mood: String) -> void:
+	_calm = mood
+
+
+func play_celebrate() -> void:
+	super()
+	show_mood("risa", 2.2)
+
+
+func play_deliver() -> void:
+	super()
+	show_mood("alegre", 1.4)
+
+
+func look_at_point(point: Variant) -> void:
+	_look = point
+	_gestures.look(point)
+
+
+func head_shift() -> Vector3:
+	return _skeleton.global_basis * _gestures.lean
+
+
+func reach_for(point: Vector3) -> bool:
+	return _gestures.reach(point)
 
 
 ## Las puntas se quedan un poco atrás cuando la cabeza acelera, gira o para.
@@ -309,7 +427,9 @@ func _swing_hair(delta: float) -> void:
 	for i in steps:
 		_sway_speed += ((rest - _sway) * rate * rate - _sway_speed * 2.0 * SWAY_DAMPING * rate) * step
 		_sway = (_sway + _sway_speed * step).limit_length(SWAY_MAX)
-	for material: ShaderMaterial in [_hair_material, _beard_material]:
+	for material: ShaderMaterial in [_hair_material, _beard_material, _solid_material, _solid_beard]:
+		if material == null:
+			continue
 		material.set_shader_parameter("sway", _skeleton.global_basis.inverse() * _sway)
 
 
@@ -319,8 +439,22 @@ func set_hair_color(color: Color) -> void:
 	var tint := _mute(color, 0.30, lerpf(1.0, 0.55, smoothstep(0.05, 0.22, color.get_luminance())))
 	_hair_material.set_shader_parameter("hair_color", tint)
 	_beard_material.set_shader_parameter("hair_color", tint.darkened(0.08))
+	if _solid_material:
+		_solid_material.set_shader_parameter("hair_color", tint)
+	if _solid_beard:
+		_solid_beard.set_shader_parameter("hair_color", tint.darkened(0.08))
 	_skin_material.set_shader_parameter("hair_color", tint)
-	_skin_material.set_shader_parameter("brow_color", tint.darkened(0.25))
+	_skin_material.set_shader_parameter("brow_color", _brow_color(tint))
+
+
+## Más oscuras que el pelo, sobre todo con el pelo claro, que si no se pierden en la piel.
+func _brow_color(tint: Color) -> Color:
+	var dark := tint.darkened(lerpf(0.40, 0.62, smoothstep(0.10, 0.45, tint.get_luminance())))
+	dark.s = minf(dark.s * 1.15, 1.0)
+	# El rubio, tan oscuro, tira a verde: se lleva hacia el castaño.
+	if dark.h > 0.075 and dark.h < 0.2:
+		dark.h = 0.075
+	return dark
 
 
 func set_skin_color(color: Color) -> void:
@@ -427,16 +561,26 @@ func _set_beard(style: String) -> bool:
 	if _beard_mesh:
 		_beard_mesh.queue_free()
 		_beard_mesh = null
+	_solid_beard = null
 	var grows := BEARDED_BODIES.has(_body_style)
 	_skin_material.set_shader_parameter("stubble", STUBBLE[style] if grows else 0.0)
-	var path := ADULT_BEARD_PATH % style
+	# Las largas, que caen por el pecho, son de cada constitución; las demás, las del cuerpo normal.
+	var path := ADULT_BEARD_PATH % [BODIES[_body_style][_body_build], style]
+	var own := ResourceLoader.exists(path)
+	if not own:
+		path = ADULT_BEARD_PATH % [BODIES[_body_style]["normal"], style]
 	if not grows or not ResourceLoader.exists(path):
 		return true
 	_beard_mesh = MeshInstance3D.new()
 	_beard_mesh.name = "Barba"
 	_beard_mesh.mesh = load(path)
-	_beard_mesh.material_override = _beard_material
-	_beard_mesh.skin = _head_skin()
+	if (_beard_mesh.mesh as ArrayMesh).surface_get_name(0) == SOLID:
+		_solid_beard = _beard_mesh.mesh.surface_get_material(0).duplicate()
+		_solid_beard.set_shader_parameter("hair_color", _beard_material.get_shader_parameter("hair_color"))
+		_beard_mesh.material_override = _solid_beard
+	else:
+		_beard_mesh.material_override = _beard_material
+	_beard_mesh.skin = _part("Cuerpo").skin if own else _head_skin()
 	_skeleton.add_child(_beard_mesh)
 	_beard_mesh.skeleton = NodePath("..")
 	if _face.has("boca"):

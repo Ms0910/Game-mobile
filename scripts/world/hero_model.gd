@@ -59,10 +59,7 @@ const HAIRS := {
 		"corto": "res://assets/models/adulto/pelo/hombre_corto.res",
 		"ondulado": "res://assets/models/adulto/pelo/hombre_ondulado.res",
 		"rapado": "res://assets/models/adulto/pelo/hombre_rapado.res",
-		"largo": "res://assets/models/adulto/pelo/mujer_largo.res",
-		"ondas": "res://assets/models/adulto/pelo/mujer_ondas.res",
 		"flequillo": "res://assets/models/adulto/pelo/mujer_flequillo.res",
-		"melena": "res://assets/models/adulto/pelo/mujer_melena.res",
 		"coleta": "res://assets/models/adulto/pelo/mujer_coleta.res",
 		"coletas": "res://assets/models/adulto/pelo/mujer_coletas.res",
 		"trenza": "res://assets/models/adulto/pelo/mujer_trenza.res",
@@ -70,6 +67,19 @@ const HAIRS := {
 		"monos": "res://assets/models/adulto/pelo/mujer_monos.res",
 		"afro": "res://assets/models/adulto/pelo/hombre_afro.res",
 		"cresta": "res://assets/models/adulto/pelo/hombre_cresta.res",
+		# Macizos, hechos con Meshy (art/meshy/, art/adulto/pelo_meshy.gd).
+		"degradado": "res://assets/models/adulto/pelo/hombre_degradado.res",
+		"cascada": "res://assets/models/adulto/pelo/mujer_cascada.res",
+		"texturizado": "res://assets/models/adulto/pelo/hombre_texturizado.res",
+		"bohemio": "res://assets/models/adulto/pelo/hombre_bohemio.res",
+		"guerrero": "res://assets/models/adulto/pelo/hombre_guerrero.res",
+		"vikingo": "res://assets/models/adulto/pelo/hombre_vikingo.res",
+		"mohicano": "res://assets/models/adulto/pelo/hombre_mohicano.res",
+		"lisa": "res://assets/models/adulto/pelo/mujer_lisa.res",
+		"paje": "res://assets/models/adulto/pelo/mujer_paje.res",
+		"amazona": "res://assets/models/adulto/pelo/mujer_amazona.res",
+		"trenza_lateral": "res://assets/models/adulto/pelo/mujer_trenza_lateral.res",
+		"corona": "res://assets/models/adulto/pelo/mujer_corona.res",
 		"calvo": "",
 	},
 	"mixamo": {
@@ -100,10 +110,17 @@ const DEFAULT_HAIR := "ondulado"
 ## Peinado con el que empieza cada complexión (BodyShape.STYLES) y los que puede llevar cada
 ## una. Todo peinado de HAIRS tiene que estar en alguna lista (si está en las dos, vale para
 ## las dos).
-const BODY_HAIRS := {"masculino": DEFAULT_HAIR, "femenino": "ondas"}
+const BODY_HAIRS := {"masculino": DEFAULT_HAIR, "femenino": "cascada" if ADULT else "ondas"}
+## Peinados retirados de los adultos y el que los sustituye en las partidas guardadas.
+const RETIRED_HAIRS := {"largo": "lisa", "ondas": "cascada", "melena": "paje"}
+## Los macizos, solo para los adultos.
+const MESHY_HAIRS := {
+	"masculino": ["degradado", "texturizado", "bohemio", "guerrero", "vikingo", "mohicano"],
+	"femenino": ["cascada", "lisa", "paje", "amazona", "trenza_lateral", "corona"],
+}
 const HAIRS_BY_BODY := {
-	"masculino": ["corto", "ondulado", "rapado", "afro", "cresta", "calvo"],
-	"femenino": ["largo", "ondas", "flequillo", "melena", "coleta", "coletas", "trenza", "mono", "monos"],
+	"masculino": ["corto", "ondulado", "rapado", "afro", "cresta", "calvo"] + (MESHY_HAIRS["masculino"] if ADULT else []),
+	"femenino": ["flequillo", "coleta", "coletas", "trenza", "mono", "monos"] + (MESHY_HAIRS["femenino"] if ADULT else ["largo", "ondas", "melena"]),
 }
 ## Complexiones que pueden llevar barba.
 const BEARDED_BODIES := ["masculino"]
@@ -1226,6 +1243,30 @@ func get_level() -> int:
 func play_pickup() -> void:
 	if not _play_clip("pickup"):
 		_squash = maxf(_squash, 0.6)
+
+
+## Mira a un punto del mundo (null: a nada en concreto). Solo sabe el adulto.
+func look_at_point(_point: Variant) -> void:
+	pass
+
+
+## Expresión de la cara unos segundos, y la que tiene cuando no pasa nada (HeroFace.MOODS). Solo el adulto.
+func show_mood(_mood: String, _seconds := 1.5) -> void:
+	pass
+
+
+func set_calm_mood(_mood: String) -> void:
+	pass
+
+
+## Cuánto se aparta la cabeza de su sitio al agacharse, en el mundo. La sigue la pila de esporas.
+func head_shift() -> Vector3:
+	return Vector3.ZERO
+
+
+## Lleva una mano a un punto del mundo, si lo alcanza. Solo sabe el adulto.
+func reach_for(_point: Vector3) -> bool:
+	return false
 
 
 func play_deliver() -> void:

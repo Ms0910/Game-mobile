@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "barba-mago",
+  "folder": "20261222_205952_barba-mago_01a2a0a0",
+  "root_task_id": "01a2a0a0-4a63-7228-8c54-f443ace636fc",
+  "created_at": "2026-12-23T01:59:52.764Z",
+  "updated_at": "2026-12-23T02:02:19.955Z",
+  "tasks": [
+    {
+      "task_id": "01a2a0a0-4a63-7228-8c54-f443ace636fc",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a0a0-4a63-7228-8c54-f443ace636fc.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T02:00:09.844Z",
+      "updated_at": "2026-12-23T02:00:12.376Z"
+    },
+    {
+      "task_id": "01a2a0a0-d70d-7104-8b2c-76515449e015",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a0a0-d70d-7104-8b2c-76515449e015.json",
+      "operation_id": "b76596ad-d9f3-4400-b5c7-9424ca1f97a7",
+      "created_at": "2026-12-23T02:00:29.164Z",
+      "updated_at": "2026-12-23T02:02:19.955Z"
+    }
+  ]
+}

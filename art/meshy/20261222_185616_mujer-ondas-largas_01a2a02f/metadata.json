@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "mujer_ondas_largas",
+  "folder": "20261222_185616_mujer-ondas-largas_01a2a02f",
+  "root_task_id": "01a2a02f-0d87-7735-b82a-8630570a0ecc",
+  "created_at": "2026-12-22T23:56:16.867Z",
+  "updated_at": "2026-12-22T23:58:47.776Z",
+  "tasks": [
+    {
+      "task_id": "01a2a02f-0d87-7735-b82a-8630570a0ecc",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a02f-0d87-7735-b82a-8630570a0ecc.json",
+      "operation_id": null,
+      "created_at": "2026-12-22T23:56:26.997Z",
+      "updated_at": "2026-12-22T23:56:29.152Z"
+    },
+    {
+      "task_id": "01a2a02f-a143-71c2-ad7a-1973566aa769",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a02f-a143-71c2-ad7a-1973566aa769.json",
+      "operation_id": "75981251-7bae-48a8-a58a-6ef76d97b1b3",
+      "created_at": "2026-12-22T23:56:50.703Z",
+      "updated_at": "2026-12-22T23:58:47.776Z"
+    }
+  ]
+}

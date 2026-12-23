@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "afro-corta",
+  "folder": "20261222_205928_afro-corta_01a2a09f",
+  "root_task_id": "01a2a09f-e2b3-7129-b73b-9ebc3d1d4361",
+  "created_at": "2026-12-23T01:59:28.048Z",
+  "updated_at": "2026-12-23T02:03:23.665Z",
+  "tasks": [
+    {
+      "task_id": "01a2a09f-e2b3-7129-b73b-9ebc3d1d4361",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a09f-e2b3-7129-b73b-9ebc3d1d4361.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T01:59:45.246Z",
+      "updated_at": "2026-12-23T01:59:47.343Z"
+    },
+    {
+      "task_id": "01a2a0a0-d6c4-720f-a8a0-bcb9eddbd093",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a0a0-d6c4-720f-a8a0-bcb9eddbd093.json",
+      "operation_id": "266c39a6-8c08-45ab-b79d-9538782fa52e",
+      "created_at": "2026-12-23T02:00:29.695Z",
+      "updated_at": "2026-12-23T02:03:23.665Z"
+    }
+  ]
+}

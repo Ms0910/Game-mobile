@@ -92,6 +92,7 @@ func _process(delta: float) -> void:
 		_yaw -= Controls.camera_vector().x * KEY_TURN * delta
 	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, _yaw, minf(1.0, delta * 10.0))
 	if hero:
+		hero.look_at_point(_camera.global_position)
 		hero.animate(delta, 0.0)
 	elif _spirit:
 		_spirit.animate(delta, 0.0)

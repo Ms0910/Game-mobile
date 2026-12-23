@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "project_name": "amazona",
+  "folder": "20261222_190837_amazona_01a2a03a",
+  "root_task_id": "01a2a03a-7014-750a-ba35-8279576a4cbd",
+  "created_at": "2026-12-23T00:08:37.954Z",
+  "updated_at": "2026-12-23T00:11:39.004Z",
+  "tasks": [
+    {
+      "task_id": "01a2a03a-7014-750a-ba35-8279576a4cbd",
+      "task_type": "image-to-image",
+      "resource": "image-to-image",
+      "endpoint": "/openapi/v1/image-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a03a-7014-750a-ba35-8279576a4cbd.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T00:08:55.596Z",
+      "updated_at": "2026-12-23T00:08:58.397Z"
+    },
+    {
+      "task_id": "01a2a03b-5131-7424-b26c-2719c47f2b90",
+      "task_type": "multi-image-to-3d",
+      "resource": "multi-image-to-3d",
+      "endpoint": "/openapi/v1/multi-image-to-3d",
+      "stage": "modelo",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "modelo.glb",
+        "vista.png"
+      ],
+      "task_json": "task_01a2a03b-5131-7424-b26c-2719c47f2b90.json",
+      "operation_id": "5af864db-7529-4fe9-96cd-597705406068",
+      "created_at": "2026-12-23T00:09:36.337Z",
+      "updated_at": "2026-12-23T00:11:39.004Z"
+    }
+  ]
+}

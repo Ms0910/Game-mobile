@@ -54,17 +54,7 @@ func contains_point(point: Vector3, margin := 0.5) -> bool:
 
 ## Cosecha el hongo crecido más cercano a «near». Devuelve su posición global o null.
 func harvest_near(near: Vector3) -> Variant:
-	if not is_unlocked():
-		return null
-	var best := -1
-	var best_dist := INF
-	for i in _slots.size():
-		if not _slots[i]["grown"]:
-			continue
-		var d := (_slots[i]["node"] as Node3D).global_position.distance_squared_to(near)
-		if d < best_dist:
-			best_dist = d
-			best = i
+	var best := _nearest_grown(near)
 	if best < 0:
 		return null
 	var slot := _slots[best]
@@ -74,6 +64,28 @@ func harvest_near(near: Vector3) -> Variant:
 	var tween := node.create_tween()
 	tween.tween_property(node, "scale", Vector3.ONE * 0.01, 0.15)
 	return node.global_position + Vector3(0, 0.4, 0)
+
+
+## Dónde está el hongo crecido más cercano a «near», sin cosecharlo (null si no hay).
+func nearest_mushroom(near: Vector3) -> Variant:
+	var best := _nearest_grown(near)
+	return (_slots[best]["node"] as Node3D).global_position + Vector3(0, 0.3, 0) if best >= 0 else null
+
+
+## Hueco del hongo crecido más cercano (-1 si no hay o la parcela está cerrada).
+func _nearest_grown(near: Vector3) -> int:
+	if not is_unlocked():
+		return -1
+	var best := -1
+	var best_dist := INF
+	for i in _slots.size():
+		if not _slots[i]["grown"]:
+			continue
+		var d := (_slots[i]["node"] as Node3D).global_position.distance_squared_to(near)
+		if d < best_dist:
+			best_dist = d
+			best = i
+	return best
 
 
 ## Punto aleatorio dentro de la parcela (para que los gólems no se amontonen).
