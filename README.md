@@ -44,6 +44,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
 # Creación de personaje: nombre, aspecto, vista previa, encuadre en PC y móvil
 # y paso al bosque
 godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.gd
+
+# El cuerpo al disparar con el arco y la varita: pasos hacia cualquier lado sin resbalar y sin dejar de apuntar
+godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -87,6 +90,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
   Los modelos sin esqueleto se animan por código moviendo el cuerpo entero. El modelo
   anterior de Blender sigue en `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
+- **Cuerpo al disparar (arco y varita):** pasos, cadera e inclinación del tronco, por código, en
+  `scripts/world/hero_stride.gd` (constantes al principio). Los brazos y el arma, en `scripts/world/hero_combat.gd`;
+  los hechizos de la varita (guardia de duelo, cuatro toques encadenados, cargar y lanzar), en `scripts/world/wand_moves.gd`.
 - **Creación de personaje:** la primera vez (o tras «Reiniciar partida») el juego empieza
   en `scenes/character_creation.tscn` (`scripts/ui/character_creation.gd`): nombre y
   aspecto con el personaje en 3D. La escena de arranque, `scenes/boot.tscn`, decide si

@@ -91,7 +91,7 @@ const HANDLE := {
 	"arco": Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO),
 	"varita": Transform3D.IDENTITY,
 }
-const HANDLE_TILT := {"espada": 0.7, "arco": 0.12}
+const HANDLE_TILT := {"espada": 0.7, "arco": 0.12, "varita": 0.9}
 
 static var _libraries := {}
 
@@ -378,7 +378,10 @@ func _head_skin() -> Skin:
 
 
 func animate(delta: float, speed01: float) -> void:
-	super(delta, speed01)
+	# Disparando con el arco o la varita, las piernas no llevan clip (HeroStride): el cuerpo parte del reposo.
+	_combat.stride.travel = travel
+	_clip_blend = 0.35 if _combat.stride.weight > 0.0 else 0.2
+	super(delta, 0.0 if _combat.is_striding() else speed01)
 	_swing_hair(delta)
 	_gestures.idle = _pose.idle
 	_combat.idle = _pose.idle

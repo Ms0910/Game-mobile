@@ -87,9 +87,12 @@ static func blast(parent: Node, at: Vector3, radius: float) -> void:
 	burst(parent, at, MAGIC, int(14 + radius * 16), 2.5 + radius * 2.0, 2.0, 0.04)
 
 
-## Estela que deja la hoja: une dónde han estado su base y su punta en las últimas centésimas.
+## Estela que deja la hoja o la punta de la varita: une dónde han estado su base y su punta en las últimas centésimas.
 class Trail extends MeshInstance3D:
 	const LIFE := 0.13
+	## Lo que dura y de qué color es en la punta.
+	var life := LIFE
+	var tint := Color(0.85, 0.93, 1.0, 0.42)
 	var _points: Array[Array] = []
 	var _time := 0.0
 
@@ -109,7 +112,7 @@ class Trail extends MeshInstance3D:
 		_time += delta
 		if on:
 			_points.append([_time, base, tip])
-		while not _points.is_empty() and _points[0][0] < _time - LIFE:
+		while not _points.is_empty() and _points[0][0] < _time - life:
 			_points.pop_front()
 		var im := mesh as ImmediateMesh
 		im.clear_surfaces()
@@ -117,9 +120,9 @@ class Trail extends MeshInstance3D:
 			return
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for i in _points.size():
-			var a := clampf(1.0 - (_time - _points[i][0]) / LIFE, 0.0, 1.0)
-			im.surface_set_color(Color(0.75, 0.85, 1.0, a * 0.05))
+			var a := clampf(1.0 - (_time - _points[i][0]) / life, 0.0, 1.0)
+			im.surface_set_color(Color(tint, a * tint.a * 0.12))
 			im.surface_add_vertex((_points[i][1] as Vector3).lerp(_points[i][2], 0.25))
-			im.surface_set_color(Color(0.85, 0.93, 1.0, a * 0.42))
+			im.surface_set_color(Color(tint, a * tint.a))
 			im.surface_add_vertex(_points[i][2])
 		im.surface_end()

@@ -284,6 +284,10 @@ var _model: Node3D
 var _anim: AnimationPlayer
 var _skeleton: Skeleton3D
 var _anim_one_shot := ""
+## Segundos que se mezclan el reposo, andar y correr al pasar de uno a otro.
+var _clip_blend := 0.2
+## Velocidad del personaje en el mundo (la pone quien lo mueve): el adulto la usa para andar mientras apunta.
+var travel := Vector3.ZERO
 ## Retoques encima de los clips: brazos separados, respiración y manos relajadas.
 var _pose: HeroPose
 var _time := 0.0
@@ -1417,7 +1421,7 @@ func _animate_clips(speed01: float) -> void:
 	if clip == "":
 		clip = _find_clip("walk") if moving else ""
 	if clip != "" and _anim.current_animation != clip:
-		_anim.play(clip, 0.2)
+		_anim.play(clip, _clip_blend)
 
 
 func _find_clip(key: String) -> String:

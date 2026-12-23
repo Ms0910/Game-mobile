@@ -5,7 +5,8 @@ extends Node
 ## quién da y cuánto quita (GameData.ATTACKS y roll_damage del que pelea).
 ## - Espada: tres tajos encadenados. Quitan vida cuando la hoja toca.
 ## - Arco: se tensa al mantener y dispara al soltar; cuanto más tensado, más fuerte.
-## - Varita: un toque lanza una chispa; manteniendo se carga un orbe que explota.
+## - Varita: un toque lanza una chispa, con un gesto distinto cada vez (WandMoves.SPELLS); manteniendo se carga un orbe
+##   que explota.
 
 ## Ha dado a algo: cuánto y si ha sido crítico.
 signal landed(amount: int, crit: bool)
@@ -27,6 +28,10 @@ const COMBO_TIME := 0.9
 ## Hoja de la espada (m desde la empuñadura) y punta de la varita.
 const BLADE := Vector2(0.18, 1.10)
 const WAND_TIP := 0.34
+## Varita: hasta cuándo cuenta como un toque (s), cuánto se prepara como poco y la estela de la punta.
+const TAP := 0.30
+const TAP_LEAST := 0.08
+const WAND_TRAIL := Vector2(0.12, 0.24)
 ## Espada: hasta dónde busca a quién pegar, y a qué distancia quiere quedar.
 const MELEE_RANGE := 3.6
 const MELEE_GAP := 1.35
@@ -143,6 +148,8 @@ func stop() -> void:
 		return
 	if c.move() == "tensar" or c.move() == "cargar":
 		c.reset()
+	elif c.move() == "duelo":
+		c.let_go()
 	if c.drawn and c.kind != "varita" and not c.is_busy():
 		c.grab("guardar")
 
@@ -173,8 +180,12 @@ func _process(delta: float) -> void:
 	elif c.kind == "varita" and c.move() == "cargar":
 		var full: float = GameData.ATTACKS["varita"]["charge"]
 		_power = clampf((c.time() - 0.2) / full, 0.0, 1.0)
-		if not _held and c.time() >= 0.14:
+		if not _held and c.time() >= TAP:
 			c.play("lanzar")
+			_next = 0
+		elif not _held and c.time() >= TAP_LEAST:
+			c.play(WandMoves.SPELLS[_next % WandMoves.SPELLS.size()])
+			_next = (_next + 1) % WandMoves.SPELLS.size()
 	if c.is_busy():
 		_since = 0.0
 	elif c.drawn and c.kind != "varita" and _since > STOW_AFTER:
@@ -190,6 +201,7 @@ func _begin(c: HeroCombat) -> void:
 	_wanted = false
 	match c.kind:
 		"espada":
+			_next = _next % SWINGS.size()
 			c.play(SWINGS[_next])
 			_swing = GameData.ATTACKS["espada"]["swings"][_next]
 			_next = (_next + 1) % SWINGS.size()
@@ -257,6 +269,12 @@ func _steer(c: HeroCombat) -> void:
 
 func _blade(c: HeroCombat, delta: float) -> void:
 	var weapon := _hero.weapon_node()
+	var wand := c.kind == "varita"
+	_trail.life = WAND_TRAIL.y if wand else CombatFx.Trail.LIFE
+	_trail.tint = Color(CombatFx.MAGIC, 0.85) if wand else Color(0.85, 0.93, 1.0, 0.42)
+	if wand and weapon != null and weapon.is_inside_tree():
+		_trail.step(delta, c.is_casting(), weapon.global_transform * Vector3(0, WAND_TIP - WAND_TRAIL.x, 0), weapon.global_transform * Vector3(0, WAND_TIP, 0))
+		return
 	if c.kind != "espada" or weapon == null or not weapon.is_inside_tree():
 		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
 		return

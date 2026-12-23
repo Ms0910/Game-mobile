@@ -1,0 +1,177 @@
+extends SceneTree
+## Prueba del cuerpo al disparar con el arco y la varita (HeroStride): apuntando y andando hacia cualquier lado, los pies que pisan no
+## resbalan, siempre hay uno en el suelo y se sigue apuntando; al girar en el sitio, los pies se recolocan.
+## Con la varita, además, los toques encadenan los cuatro hechizos, cada uno sale apuntando al blanco y luego se queda en guardia.
+## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
+## Al final se puede pedir solo un cuerpo, para correr varios a la vez: «-- masculino» o «-- femenino grande».
+
+const WEAPONS := ["arco_iniciado", "varita_iniciado"]
+const WAYS := {"adelante": Vector2(0, -1), "atrás": Vector2(0, 1), "a la izquierda": Vector2(-1, 0), "a la derecha": Vector2(1, 0),
+	"en diagonal": Vector2(-0.707, -0.707)}
+## Lo más que puede resbalar de media un pie apoyado (m/s; se anda a 2,25), y a qué altura (m) está apoyada la punta.
+const SLIP := 0.35
+const DOWN := 0.05
+const LIFTED := 0.09
+
+var _failures := 0
+var _checks := 0
+## Sin tipo: Player usa Game, que aún no existe al compilar esto.
+var player: Node3D
+
+
+func _initialize() -> void:
+	var game := root.get_node("Game")
+	game.save_enabled = false
+	game.reset_state()
+	player = load("res://scripts/world/player.gd").new()
+	root.add_child(player)
+	_run.call_deferred()
+
+
+func check(condition: bool, message: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		printerr("FALLO: " + message)
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+		await process_frame
+
+
+func wear(id: String) -> void:
+	var game := root.get_node("Game")
+	for item in game.equipment.bag("arma"):
+		if item["id"] == id:
+			game.equip_item(item["uid"])
+			return
+
+
+func hook(bone: String) -> BoneAttachment3D:
+	var at := BoneAttachment3D.new()
+	at.bone_name = "mixamorig_" + bone
+	(player.model().get("_skeleton") as Skeleton3D).add_child(at)
+	return at
+
+
+func _run() -> void:
+	await frames(10)
+	var hero: AdultModel = player.model()
+	var only := OS.get_cmdline_user_args()
+	for body: String in AdultModel.BODIES:
+		if not only.is_empty() and only[0] != body:
+			continue
+		for build: String in AdultModel.BODIES[body]:
+			if only.size() > 1 and only[1] != build:
+				continue
+			hero.set_body(body)
+			hero.set_build(build)
+			for weapon: String in WEAPONS:
+				wear(weapon)
+				await _check_body("%s %s con %s" % [body, build, weapon.get_slice("_", 0)])
+			await _check_spells("%s %s" % [body, build])
+	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _check_body(who: String) -> void:
+	player.global_position = Vector3.ZERO
+	player.combat.aim = Vector3(0, 1.5, -40)
+	await frames(5)
+	var toes := [hook("LeftToeBase"), hook("RightToeBase")]
+	var combat: HeroCombat = player.model().combat()
+	player.combat.press()
+	await frames(75)
+	var archer := combat.kind == "arco"
+	check(combat.is_striding() and (combat.pull >= 1.0 or not archer), "%s prepara el disparo" % who)
+	for way: String in WAYS:
+		player.move_input = WAYS[way]
+		await frames(20)
+		var slip := 0.0
+		var steps := 0
+		var floating := 0
+		var turned := 0.0
+		var last := [toes[0].global_position, toes[1].global_position]
+		for i in 60:
+			await frames(1)
+			var low := INF
+			for foot in 2:
+				var at: Vector3 = toes[foot].global_position
+				low = minf(low, at.y)
+				if at.y < DOWN and last[foot].y < DOWN:
+					slip += Vector2(at.x - last[foot].x, at.z - last[foot].z).length() * 60.0
+					steps += 1
+				last[foot] = at
+			floating += 1 if low > LIFTED else 0
+			var to: Vector3 = player.combat.aim - player.global_position
+			if not archer:
+				# El modelo mira a -Z.
+				var ahead: Vector3 = -player.model().global_basis.z
+				turned = maxf(turned, absf(rad_to_deg(Vector2(ahead.x, ahead.z).angle_to(Vector2(to.x, to.z)))))
+				continue
+			# La flecha va de la cuerda a la empuñadura.
+			var bow: Node3D = player.model().weapon_node()
+			var arrow: Vector3 = bow.global_transform * Vector3(0, HeroCombat.REST, 0) - bow.global_transform * (AdultModel.HANDLE["arco"].affine_inverse() * combat.nock)
+			turned = maxf(turned, rad_to_deg(arrow.angle_to(player.combat.aim - bow.global_position)))
+		check(steps > 40 and slip / maxf(steps, 1.0) < SLIP, "%s, andando %s, no resbala (%.2f m/s)" % [who, way, slip / maxf(steps, 1.0)])
+		check(floating == 0, "%s, andando %s, tiene siempre un pie en el suelo (%d fotogramas sin él)" % [who, way, floating])
+		check(turned < 12.0, "%s, andando %s, sigue apuntando (%.0f°)" % [who, way, turned])
+	player.move_input = Vector2.ZERO
+	await frames(60)
+	var feet := [toes[0].global_position, toes[1].global_position]
+	await frames(20)
+	check(feet[0].distance_to(toes[0].global_position) + feet[1].distance_to(toes[1].global_position) < 0.02, "%s, parado, deja los pies quietos" % who)
+	player.combat.aim = player.global_position + Vector3(40, 1.5, 0)
+	await frames(70)
+	check(feet[0].distance_to(toes[0].global_position) > 0.1 or feet[1].distance_to(toes[1].global_position) > 0.1, "%s, al girar, recoloca los pies" % who)
+	player.combat.release()
+	# Con la varita se queda un rato en guardia.
+	await frames(100 if archer else 110 + int(WandMoves.READY * 60.0))
+	check(combat.stride.weight == 0.0 and not player.combat.is_attacking(), "%s, tras el disparo, vuelve a los clips" % who)
+	for toe: Node in toes:
+		toe.queue_free()
+
+
+## Los hechizos de la varita, que ya lleva puesta.
+func _check_spells(who: String) -> void:
+	player.global_position = Vector3.ZERO
+	player.combat.aim = Vector3(0, 1.5, -40)
+	await frames(5)
+	var combat: HeroCombat = player.model().combat()
+	# FighterCombat también usa Game.
+	var wand_tip: float = load("res://scripts/world/fighter_combat.gd").WAND_TIP
+	var shots := []
+	var note := func() -> void:
+		var wand: Node3D = player.model().weapon_node()
+		var tip: Vector3 = wand.global_transform * Vector3(0, wand_tip, 0)
+		shots.append([combat.move(), rad_to_deg(wand.global_basis.y.angle_to(player.combat.aim - tip))])
+	combat.fired.connect(note)
+	for i in WandMoves.SPELLS.size():
+		player.combat.press()
+		player.combat.release()
+		# Pulsa otra vez en cuanto sale el hechizo.
+		for wait in 60:
+			await frames(1)
+			if shots.size() > i:
+				break
+	check(shots.map(func(shot: Array) -> String: return shot[0]) == WandMoves.SPELLS, "%s: cuatro toques, cuatro hechizos distintos (%s)" % [who, shots])
+	await frames(70)
+	check(combat.move() == "duelo" and not player.combat.is_attacking(), "%s se queda en guardia tras los hechizos" % who)
+	player.combat.press()
+	await frames(70)
+	check(combat.move() == "cargar", "%s carga al mantener" % who)
+	player.combat.release()
+	await frames(30)
+	check(not shots.is_empty() and shots[-1][0] == "lanzar", "%s lanza lo cargado al soltar" % who)
+	for shot: Array in shots:
+		check(shot[1] < 25.0, "%s: con «%s» la varita apunta al blanco (%.0f°)" % [who, shot[0], shot[1]])
+	await frames(50)
+	check(combat.move() == "duelo", "%s vuelve a la guardia" % who)
+	player.move_input = Vector2(0, -1)
+	await frames(20)
+	check(combat.move() == "", "%s deja la guardia al echar a andar" % who)
+	player.move_input = Vector2.ZERO
+	combat.fired.disconnect(note)
+	await frames(40)

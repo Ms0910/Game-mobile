@@ -20,7 +20,8 @@ signal finished(move: String)
 ## Movimientos. «keys»: [segundo, empuñadura (en largos de brazo desde el medio de los hombros), hacia dónde apunta
 ## el arma, hacia dónde van los nudillos (el filo), giro del tronco (grados: inclinado hacia delante, girado a la
 ## izquierda, ladeado), paso (0 a 1), sin usar]. «cut»: cuándo corta la hoja. «fire»: cuándo sale el
-## disparo. «chain»: desde cuándo se puede encadenar otro. «hold»: se queda en la última clave.
+## disparo. «chain»: desde cuándo se puede encadenar otro. «hold»: se queda en la última clave. Los de la varita están
+## en WandMoves.
 const MOVES := {
 	"guardia": {"hold": true, "keys": [
 		[0.24, Vector3(-0.12, -0.58, 0.62), Vector3(0.22, 0.86, 0.46), Vector3(0.0, -0.46, 0.88), Vector3(3, -14, 0), 0.0, 0.0]]},
@@ -43,13 +44,6 @@ const MOVES := {
 		[0.43, Vector3(-0.04, -0.62, 0.74), Vector3(0.0, -0.40, 0.92), Vector3(0.0, -0.92, -0.40), Vector3(27, 2, 0), 1.4, 0.0],
 		[0.64, Vector3(-0.04, -0.66, 0.70), Vector3(0.0, -0.36, 0.93), Vector3(0.0, -0.93, -0.36), Vector3(26, 2, 0), 1.3, 0.0],
 		[0.98, Vector3(-0.12, -0.58, 0.62), Vector3(0.22, 0.86, 0.46), Vector3(0.0, -0.46, 0.88), Vector3(3, -14, 0), 0.0, 0.0]]},
-	"cargar": {"hold": true, "keys": [
-		[0.16, Vector3(-0.50, 0.02, 0.34), Vector3(-0.05, 0.96, -0.10), Vector3(0.0, 0.10, 1.0), Vector3(-3, -26, 0), 0.0, 0.0],
-		[0.60, Vector3(-0.46, 0.42, 0.40), Vector3(0.04, 1.0, -0.12), Vector3(0.0, 0.12, 1.0), Vector3(-7, -30, 0), 0.0, 0.0]]},
-	"lanzar": {"fire": 0.13, "chain": 0.30, "keys": [
-		[0.13, Vector3(-0.16, 0.06, 1.0), Vector3(0.04, 0.30, 1.0), Vector3(0.0, -0.95, 0.30), Vector3(8, 24, 0), 1.0, 0.0],
-		[0.30, Vector3(-0.14, 0.0, 0.98), Vector3(0.06, 0.12, 1.0), Vector3(0.0, -1.0, 0.12), Vector3(9, 27, 0), 1.0, 0.0],
-		[0.56, Vector3(-0.42, -0.72, 0.42), Vector3(0.10, -0.10, 1.0), Vector3(0.0, -1.0, -0.10), Vector3(2, 0, 0), 0.0, 0.0]]},
 	"tensar": {"hold": true, "keys": [
 		[0.22, Vector3(0.20, -0.10, 1.05), Vector3(0.10, 1.0, 0.05), Vector3(0.0, 0.0, 1.0), Vector3(1, -52, 0), 0.3, 0.0],
 		[0.50, Vector3(0.0, 0.18, 1.30), Vector3(-0.08, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(-2, -72, 0), 0.5, 0.0],
@@ -105,6 +99,22 @@ var windup := 1.0
 var pull := 0.0
 var nock := Vector3(-STRING, REST, 0)
 var _loosed := 0.0
+## Piernas, cadera y tronco al disparar con el arco o la varita.
+var stride := HeroStride.new()
+## Arco: lo que está en alto, lo que cabecea y lo que lleva la mano a la cuerda (cuánto, dónde respecto a _middle y
+## cuánto se echa atrás su hombro). Los «_was» son los de cuando empezó el movimiento, para seguir desde ahí.
+var _raised := 0.0
+var _nod := 0.0
+var _string_on := 0.0
+var _string_at := Vector3.ZERO
+var _open := 0.0
+## Cuánto sigue el arma la altura del blanco, y dónde va la mano que no lleva la varita (WandMoves.FREE).
+var _aimed := 0.0
+var _free := Vector3.ZERO
+var _raised_was := 0.0
+var _nod_was := 0.0
+var _string_was := 0.0
+var _string_from := Vector3.ZERO
 
 var _gestures: HeroGestures
 var _bones := {}
@@ -123,19 +133,35 @@ var _stance := 0.0
 
 func setup(gestures: HeroGestures) -> void:
 	_gestures = gestures
+	stride.gestures = gestures
 
 
 ## Empieza un movimiento desde la pose de ahora.
 func play(move: String) -> void:
+	var fresh := _weight < 0.05
 	if _weight < 0.05 or _now.is_empty():
-		_now = _key(MOVES[move]["keys"][0])
+		_now = _key(_data(move)["keys"][0])
+		_raised = 0.0
+		_nod = 0.0
+		_string_on = 0.0
+		_open = 0.0
+	_raised_was = _raised
+	_nod_was = _nod
+	_string_was = _string_on
+	_string_from = _string_at
 	_from = _now
 	if move == "soltar":
 		_loosed = pull
+	if fresh:
+		_free = WandMoves.FREE.get(move, Vector3.ZERO)
 	_move = move
 	_time = 0.0
 	_fired = false
 	cutting = false
+
+
+static func _data(move: String) -> Dictionary:
+	return WandMoves.MOVES[move] if WandMoves.MOVES.has(move) else MOVES[move]
 
 
 func move() -> String:
@@ -148,12 +174,22 @@ func time() -> float:
 
 ## Atacando (o preparando el ataque), no solo en guardia.
 func is_busy() -> bool:
-	return _grab != "" or (_move != "" and _move != "guardia")
+	return _grab != "" or not _move in ["", "guardia", "duelo"]
+
+
+## La varita va hacia el blanco: es cuando deja estela.
+func is_casting() -> bool:
+	return _move in WandMoves.CASTS and _time < float(_data(_move)["fire"]) + 0.12
+
+
+## Disparando: las piernas las lleva HeroStride y no los clips.
+func is_striding() -> bool:
+	return _move in ["tensar", "soltar"] or WandMoves.MOVES.has(_move)
 
 
 ## Se puede empezar otro ataque.
 func can_chain() -> bool:
-	return _grab == "" and (_move == "" or _move == "guardia" or _time >= MOVES[_move].get("chain", INF))
+	return _grab == "" and (not is_busy() or _time >= _data(_move).get("chain", INF))
 
 
 ## Lleva la mano a la espalda, a por el arma o a dejarla. Avisa con `grabbed` cuando llega.
@@ -178,6 +214,7 @@ func reset() -> void:
 	_grab = ""
 	_now = []
 	_weight = 0.0
+	stride.weight = 0.0
 	cutting = false
 	pull = 0.0
 
@@ -187,14 +224,14 @@ func hand_pose(side: String) -> String:
 	if not drawn and _grab == "":
 		return ""
 	if side == MAIN.get(kind, ""):
-		return "agarre"
+		return "varita" if kind == "varita" else "agarre"
 	if kind == "espada" and _weight > 0.2:
 		return "agarre"
 	if kind == "arco" and _move == "tensar":
 		return "cuerda"
 	if kind == "arco" and _move == "soltar" and _time < 0.45:
 		return "abierta"
-	if kind == "varita" and is_busy():
+	if kind == "varita" and _move in ["cargar", "lanzar", "hechizo4"]:
 		return "abierta"
 	return ""
 
@@ -206,6 +243,7 @@ func _ready() -> void:
 	for key in ["Hips", "Spine", "Spine1", "Spine2", "Head", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm",
 			"LeftHand", "RightHand", "LeftUpLeg", "RightUpLeg", "LeftFoot", "RightFoot"]:
 		_bones[key] = skeleton.find_bone("mixamorig_" + key)
+	stride.setup(skeleton)
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -217,29 +255,53 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _weight <= 0.0 or (_now.is_empty() and _grab == ""):
 		pull = 0.0
 		_stance = 0.0
+		if stride.weight > 0.0:
+			stride.update(skeleton, delta, false, Vector3.ZERO, 0.0, 0.0)
 		return
+	_aimed = move_toward(_aimed, 1.0 if _move in ["tensar", "soltar", "cargar"] or _move in WandMoves.CASTS else 0.0, delta * 8.0)
 	var w := smoothstep(0.0, 1.0, _weight)
 	var arm := _gestures._length(skeleton, "LeftForeArm") + _gestures._length(skeleton, "LeftHand")
 	if _grab != "":
+		if stride.weight > 0.0:
+			stride.update(skeleton, delta, false, Vector3.ZERO, 0.0, 0.0)
 		_reach_back(skeleton, arm, w)
 		return
-	_body(skeleton, delta, w)
+	if kind == "espada":
+		_body(skeleton, delta, w)
+	else:
+		_middle = _shoulders(skeleton)
+		stride.kind = kind
+		stride.lunge = _now[3] if _move in WandMoves.CASTS else 0.0
+		# Al cargar la varita el peso también se va atrás.
+		stride.update(skeleton, delta, is_striding(), _now[2], w, smoothstep(0.1, 0.6, _time) if _move == "cargar" else pull)
+		_middle += stride.moved
+	if kind == "arco":
+		_archery(skeleton, _goal(skeleton, arm), arm, w, delta)
+		return
 	var goal := _goal(skeleton, arm)
 	var main: String = MAIN[kind]
 	var other := "Left" if main == "Right" else "Right"
-	if kind == "arco":
-		_archery(skeleton, goal, arm, w)
-		return
 	var held := _hold(skeleton, main, goal, _pole(main), w)
 	match kind:
+		"varita":
+			_free_hand(skeleton, arm, w, delta)
 		"espada":
 			# La izquierda va a donde ha quedado de verdad la empuñadura.
 			_hold(skeleton, other, held * Transform3D(Basis.IDENTITY, Vector3(0, -SECOND_HAND, 0)), _pole(other), w)
 
 
+## La mano que no lleva la varita equilibra el cuerpo, y se mueve con el paso.
+func _free_hand(skeleton: Skeleton3D, arm: float, w: float, delta: float) -> void:
+	_free = _free.lerp(WandMoves.FREE.get(_move, _free), 1.0 - exp(-delta * WandMoves.FREE_RATE))
+	var at := _middle + (_free + Vector3(0, 0, stride.split * WandMoves.FREE_SWING)) * arm
+	at = HeroStride.soften(skeleton.get_bone_global_pose(_bones["LeftArm"]).origin, at, arm)
+	var hand := skeleton.get_bone_global_pose(_bones["LeftHand"]).origin
+	_gestures._two_bones(skeleton, "LeftArm", "LeftForeArm", "LeftHand", hand.lerp(at, w), Vector3(0.3, -0.65, -0.7), w)
+
+
 ## Tirar con el arco. La flecha va por una línea recta que pasa junto a la mandíbula: el brazo izquierdo se estira
 ## del todo sobre ella y la mano derecha recorre esa misma línea hacia atrás.
-func _archery(skeleton: Skeleton3D, low: Transform3D, arm: float, w: float) -> void:
+func _archery(skeleton: Skeleton3D, low: Transform3D, arm: float, w: float, delta: float) -> void:
 	var way := Quaternion(Vector3.RIGHT, -aim_pitch * _aiming()) * Vector3.BACK
 	var anchor := skeleton.get_bone_global_pose(_bones["Head"]).origin + ANCHOR * arm
 	var shoulder := skeleton.get_bone_global_pose(_bones["LeftArm"]).origin
@@ -252,14 +314,15 @@ func _archery(skeleton: Skeleton3D, low: Transform3D, arm: float, w: float) -> v
 	var up := Vector3(0.16, 1, 0)
 	up = (up - way * up.dot(way)).normalized()
 	var high := Transform3D(Basis(way, up, way.cross(up)), anchor + way * far - up * REST)
-	var raised := 0.0
 	if _move == "tensar":
-		raised = smoothstep(RAISE.x, RAISE.y, _time)
+		_raised = lerpf(_raised_was, 1.0, smoothstep(RAISE.x, RAISE.y, _time))
+		_nod = _nod_was * (1.0 - smoothstep(0.0, RAISE.y, _time))
 	elif _move == "soltar":
-		raised = 1.0 - smoothstep(0.36, 0.80, _time)
+		_raised = _raised_was * (1.0 - smoothstep(0.36, 0.80, _time))
 		# El arco cabecea hacia delante al salir la flecha.
-		high.basis = high.basis.rotated(way.cross(up).normalized(), -0.16 * smoothstep(0.02, 0.30, _time))
-	var held := _hold(skeleton, "Left", low.interpolate_with(high, raised), Vector3(0.5, -0.9, -0.1), w)
+		_nod = smoothstep(0.02, 0.30, _time)
+	high.basis = high.basis.rotated(way.cross(up).normalized(), -0.16 * _nod)
+	var held := _hold(skeleton, "Left", low.interpolate_with(high, _raised), Vector3(0.5, -0.9, -0.1), w)
 	var rest := held * Vector3(-STRING, REST, 0)
 	if _move == "tensar":
 		# Arranca suave y frena al llegar.
@@ -270,24 +333,36 @@ func _archery(skeleton: Skeleton3D, low: Transform3D, arm: float, w: float) -> v
 			# Aguantando, el pulso y la respiración.
 			at += up * sin(_time * 2.4) * 0.0025 + way * sin(_time * 31.0) * 0.0008
 		nock = held.affine_inverse() * at
-		_string_hand(skeleton, held, at, w * smoothstep(0.0, DRAW.x, _time))
+		# Si aún volvía del disparo anterior, sigue desde donde estaba.
+		var reached := smoothstep(0.0, DRAW.x, _time)
+		if _string_was > 0.01:
+			at = (_middle + _string_from).lerp(at, reached)
+		_string_on = lerpf(_string_was, 1.0, reached)
+		_string_hand(skeleton, held, at, w * _string_on, delta)
 	elif _move == "soltar":
 		pull = 0.0
 		# La cuerda vibra al soltarse.
 		nock = Vector3(-STRING + 0.03 * sin(_time * 95.0) * exp(-_time * 16.0), REST, 0)
 		var back := 1.0 - pow(1.0 - clampf(_time / 0.16, 0.0, 1.0), 3.0)
 		var at := rest.lerp(anchor, _loosed) - way * arm * FOLLOW * back * _loosed + Vector3(-0.02, -0.02, 0) * back
-		_string_hand(skeleton, held, at, w * (1.0 - smoothstep(0.14, 0.66, _time)))
+		_string_on = 1.0 - smoothstep(0.14, 0.66, _time)
+		_string_hand(skeleton, held, at, w * _string_on, delta)
 	else:
 		pull = 0.0
 		nock = Vector3(-STRING, REST, 0)
+		_raised = 0.0
+		_string_on = 0.0
 
 
-func _string_hand(skeleton: Skeleton3D, held: Transform3D, at: Vector3, on: float) -> void:
+func _string_hand(skeleton: Skeleton3D, held: Transform3D, at: Vector3, on: float, delta: float) -> void:
+	_string_at = at - _middle
+	_open = lerpf(_open, maxf(pull, _loosed if _move == "soltar" else 0.0), 1.0 - exp(-delta * 22.0))
 	if on <= 0.0:
 		return
 	# El hombro se va atrás, para que el codo quede en línea con la flecha.
-	HeroPose._apply(skeleton, _bones["RightShoulder"], Quaternion(Vector3.UP, -deg_to_rad(16.0) * on * maxf(pull, _loosed if _move == "soltar" else 0.0)))
+	HeroPose._apply(skeleton, _bones["RightShoulder"], Quaternion(Vector3.UP, -deg_to_rad(16.0) * on * _open))
+	var arm := _gestures._length(skeleton, "RightForeArm") + _gestures._length(skeleton, "RightHand") + (holds["Right"] as Transform3D).origin.length()
+	at = HeroStride.soften(skeleton.get_bone_global_pose(_bones["RightArm"]).origin, at, arm)
 	_hold(skeleton, "Right", Transform3D(held.basis.orthonormalized(), at), Vector3(-0.65, 0.12, -1.0), on)
 
 
@@ -310,20 +385,29 @@ func _advance(delta: float) -> void:
 		return
 	if _move == "":
 		return
-	var data: Dictionary = MOVES[_move]
+	var data := _data(_move)
 	_time += delta * (windup if data.has("cut") and _time < data["cut"][0] else tempo)
 	var keys: Array = data["keys"]
 	_now = _sample(keys, _time)
+	if _move == "cargar":
+		# La punta hace círculos mientras se carga.
+		var turn := _time * TAU * WandMoves.CIRCLE.y
+		var wide := WandMoves.CIRCLE.x * smoothstep(0.3, 0.8, _time)
+		_now[1] = Quaternion(Vector3.RIGHT, sin(turn) * wide) * Quaternion(Vector3.UP, cos(turn) * wide) * (_now[1] as Quaternion)
 	cutting = data.has("cut") and _time >= data["cut"][0] and _time <= data["cut"][1]
 	if data.has("fire") and not _fired and _time >= data["fire"]:
 		_fired = true
 		_emit.call_deferred("fired")
+		stride.kick(_loosed if kind == "arco" else 0.4)
 	if _time >= keys[-1][0] and not data.has("hold"):
 		var done := _move
-		_move = "guardia" if kind == "espada" else ""
+		_move = {"espada": "guardia", "varita": "duelo"}.get(kind, "")
 		_from = _now
 		_time = 0.0
 		finished.emit(done)
+	elif _move == "duelo" and (_time > WandMoves.READY or stride.travel.length() > 0.3):
+		# Se relaja al rato, o al echar a andar.
+		_move = ""
 
 
 func _emit(what: String) -> void:
@@ -384,7 +468,7 @@ func _goal(_skeleton: Skeleton3D, arm: float) -> Transform3D:
 
 ## Los disparos siguen la altura del objetivo; los tajos, no.
 func _aiming() -> float:
-	return 1.0 if _move in ["tensar", "soltar", "lanzar"] else 0.0
+	return smoothstep(0.0, 1.0, _aimed)
 
 
 ## Tronco y piernas: gira, se inclina y, quieto, planta los pies.

@@ -230,6 +230,7 @@ func model() -> Node3D:
 
 func _animate(delta: float, speed01: float) -> void:
 	if _hero:
+		_hero.travel = velocity
 		_hero.animate(delta, speed01)
 	else:
 		_spirit.animate(delta, speed01)

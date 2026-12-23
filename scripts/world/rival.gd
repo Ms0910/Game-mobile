@@ -160,6 +160,7 @@ func _physics_process(delta: float) -> void:
 	if can_fight():
 		_face(delta, walk)
 	if _hero:
+		_hero.travel = velocity
 		_hero.animate(delta, walk.length() * combat_slow * full / GameData.PLAYER_SPEED)
 	_bar.show_part(health / float(data["health"]))
 
