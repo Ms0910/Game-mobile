@@ -209,10 +209,10 @@ func test_save_roundtrip() -> void:
 	check_eq(loaded.appearance["color_piel"], g.appearance["color_piel"], "se carga el color de piel")
 	check_eq(loaded.appearance["orejas"], "elfo", "se cargan las orejas")
 	check_eq(g.appearance_label("color_piel"), "Trigueña", "el color de piel se enseña por su nombre")
-	for hair_name in ["lisa", "coleta", "mono", "afro", "calvo"]:
+	for hair_name in ["lisa", "corona", "corto", "afro", "calvo"]:
 		check(hair_name in CharacterProfile.options("pelo"), "hay peinado «%s»" % hair_name)
-	g.appearance["pelo"] = "mono"
-	check_eq(g.appearance_label("pelo"), "Moño", "el moño se enseña con su tilde")
+	g.appearance["pelo"] = "corona"
+	check_eq(g.appearance_label("pelo"), "Corona trenzada", "la corona se enseña por su nombre")
 	check_eq(CharacterProfile.default_appearance()["cuerpo"], "masculino", "se empieza con el cuerpo masculino")
 	check_eq(CharacterProfile.options("cuerpo"), ["masculino", "femenino"], "hay cuerpo masculino y femenino")
 	g.cycle_appearance("cuerpo", 1)
@@ -222,10 +222,12 @@ func test_save_roundtrip() -> void:
 	check_eq(female.appearance["cuerpo"], "femenino", "se carga el cuerpo")
 	check_eq(female.appearance["pelo"], g.appearance["pelo"], "se carga el peinado junto al cuerpo")
 	female.free()
-	for hair_name in ["cascada", "flequillo", "coletas", "trenza", "monos"]:
+	for hair_name in ["cascada", "paje", "amazona", "trenza_lateral", "vikingo"]:
 		check(hair_name in CharacterProfile.options("pelo"), "hay peinado «%s»" % hair_name)
 	for old_hair in HeroModel.RETIRED_HAIRS:
-		var old := CharacterProfile.from_dict({"appearance": {"cuerpo": "femenino", "pelo": old_hair}})
+		var owner := "masculino" if old_hair == "rapado" else "femenino"
+		check(not old_hair in CharacterProfile.options("pelo"), "«%s» ya no se ofrece" % old_hair)
+		var old := CharacterProfile.from_dict({"appearance": {"cuerpo": owner, "pelo": old_hair}})
 		check_eq(old.appearance["pelo"], HeroModel.RETIRED_HAIRS[old_hair], "una partida con «%s» pasa a su sustituto" % old_hair)
 	var body_profile := CharacterProfile.new()
 	body_profile.cycle("cuerpo", 1)
@@ -247,7 +249,7 @@ func test_save_roundtrip() -> void:
 	check_eq(listed, existing, "todos los peinados son de alguna complexión, y todos existen")
 	check(body_profile.set_trait("pelo", "afro") and body_profile.set_trait("barba", "corta"),
 		"el cuerpo masculino lleva peinados de hombre y barba")
-	check(not body_profile.set_trait("pelo", "trenza"), "el cuerpo masculino no lleva peinados de mujer")
+	check(not body_profile.set_trait("pelo", "trenza_lateral"), "el cuerpo masculino no lleva peinados de mujer")
 	body_profile.set_trait("cuerpo", "femenino")
 	check(body_profile.appearance["pelo"] in HeroModel.HAIRS_BY_BODY["femenino"],
 		"al pasar a femenino se pone un peinado de mujer")
@@ -313,7 +315,7 @@ func test_save_roundtrip() -> void:
 	# Una partida de antes de los adultos: lo que ya no existe o no estaba queda en lo de por defecto.
 	var from_before := CharacterProfile.from_dict({"name": "Brumo", "created_at": 1, "appearance": {
 		"cuerpo": "femenino", "pelo": "trenza", "nariz": "inventada", "boca": "sonrisa"}})
-	check(from_before.is_created() and from_before.appearance["pelo"] == "trenza" and from_before.appearance["boca"] == "sonrisa",
+	check(from_before.is_created() and from_before.appearance["pelo"] == "trenza_lateral" and from_before.appearance["boca"] == "sonrisa",
 		"una partida anterior conserva su aspecto")
 	check_eq(from_before.appearance["nariz"], HeroModel.DEFAULT_FACE["nariz"], "una nariz que no existe pasa a la de por defecto")
 	check_eq(from_before.appearance["marca"], HeroModel.DEFAULT_FACE["marca"], "y estrena la marca de por defecto")
@@ -495,23 +497,27 @@ func test_equipment() -> void:
 	var gear := Equipment.starter()
 	check_eq(gear.items.size(), GameData.STARTER_GEAR["equipped"].size() + GameData.STARTER_GEAR["bag"].size(),
 		"se empieza con el equipo inicial")
-	check_eq(gear.id_of(gear.equipped_uid("arma")), "rama_nudosa", "se empieza con la rama puesta")
+	check_eq(gear.id_of(gear.equipped_uid("arma")), "espada_iniciado", "se empieza con la espada puesta")
+	check_eq(gear.id_of(gear.equipped_uid("armadura")), "armadura_iniciado", "se empieza con la armadura puesta")
+	var weapons := gear.bag("arma").map(func(item: Dictionary) -> String: return item["id"])
+	check(weapons.has("arco_iniciado") and weapons.has("varita_iniciado"), "el arco y la varita empiezan en la mochila")
 	check_eq(gear.equipped_uid("cabeza"), 0, "la cabeza empieza vacía")
 	check_eq(gear.bag().size(), GameData.STARTER_GEAR["bag"].size(), "lo no puesto está en la mochila")
 
 	var staff := gear.add("baston_micelio")
 	check(staff > 0, "se consigue un bastón")
 	check_eq(gear.add("objeto_que_no_existe"), 0, "no se añade un objeto que no existe")
-	var branch := gear.equipped_uid("arma")
+	var spares := gear.bag("arma").size()
+	var sword := gear.equipped_uid("arma")
 	check(gear.equip(staff), "se pone el bastón")
 	check_eq(gear.equipped_uid("arma"), staff, "el bastón ocupa el hueco del arma")
-	check(not gear.is_equipped(branch), "la rama vuelve a la mochila")
-	check(gear.has_item(branch), "la rama no se pierde al cambiarla")
+	check(not gear.is_equipped(sword), "la espada vuelve a la mochila")
+	check(gear.has_item(sword), "la espada no se pierde al cambiarla")
 	check(not gear.equip(9999), "no se pone un objeto que no se tiene")
 
 	var second := gear.add("baston_micelio")
 	check(second != staff, "dos objetos iguales tienen uid distinto")
-	check(gear.bag("arma").size() == 2, "la mochila filtra por hueco (rama y segundo bastón)")
+	check(gear.bag("arma").size() == spares + 1, "la mochila filtra por hueco (con la espada y el segundo bastón)")
 	check_eq(gear.def_of(gear.bag("arma")[0]["uid"])["rarity"], "rara", "en la mochila va primero lo más raro")
 
 	check(gear.unequip("arma"), "se quita el arma")
@@ -529,9 +535,9 @@ func test_equipment() -> void:
 func test_equipment_stats() -> void:
 	var g := new_game()
 	var gear: Equipment = g.equipment
-	check_near(g.stat_value("ataque"), GameData.STATS["ataque"]["base"] + 4, "la rama suma 4 de ataque")
-	check_near(g.stat_value("vida"), GameData.STATS["vida"]["base"] + 20, "la túnica suma 20 de vida")
-	check_near(g.stat_value("defensa"), 4.0, "la túnica suma 4 de defensa")
+	check_near(g.stat_value("ataque"), GameData.STATS["ataque"]["base"] + 5, "la espada suma 5 de ataque")
+	check_near(g.stat_value("vida"), GameData.STATS["vida"]["base"] + 10, "la armadura suma 10 de vida")
+	check_near(g.stat_value("defensa"), 5.0, "la armadura suma 5 de defensa")
 
 	var events := [0]
 	g.equipment_changed.connect(func(): events[0] += 1)
@@ -554,11 +560,11 @@ func test_equipment_stats() -> void:
 
 	var staff: int = g.add_gear("baston_micelio")
 	var diff: Dictionary = gear.compare(staff)
-	check_near(diff.get("ataque", 0.0), 5.0, "el bastón tiene 5 de ataque más que la rama")
+	check_near(diff.get("ataque", 0.0), 4.0, "el bastón tiene 4 de ataque más que la espada")
 	check_near(diff.get("critico", 0.0), 2.0, "el bastón añade crítico")
 	check(not diff.has("vida"), "la comparación solo trae lo que cambia")
 	var worn: Dictionary = gear.compare(gear.equipped_uid("arma"))
-	check_near(worn.get("ataque", 0.0), -4.0, "quitarse la rama resta su ataque")
+	check_near(worn.get("ataque", 0.0), -5.0, "quitarse la espada resta su ataque")
 
 	check(g.unequip_slot("abalorio"), "se quita el saquito")
 	check_eq(g.carry_capacity(), GameData.PLAYER_CAPACITY, "sin el saquito se vuelve a la carga normal")
@@ -591,6 +597,20 @@ func test_equipment_save() -> void:
 	check_eq(hacked.equipped_uid("anillo"), 0, "no se pone un objeto que no se tiene")
 	check(hacked.add("gorro_hongo") > 5, "el siguiente uid no choca con los cargados")
 	check(Equipment.from_dict("basura").items.is_empty(), "datos que no son un diccionario dan un equipo vacío")
+
+	# Partida de antes de los objetos de iniciado: los recibe en la mochila, sin tocar lo puesto.
+	var before := new_game()
+	before.from_save_dict({"version": 4, "equipment": {"next_uid": 3, "items": [{"uid": 1, "id": "rama_nudosa"},
+		{"uid": 2, "id": "arco_iniciado"}], "equipped": {"arma": 1}}})
+	check_eq(before.equipment.id_of(before.equipment.equipped_uid("arma")), "rama_nudosa", "una partida v4 conserva lo puesto")
+	check_eq(before.equipment.items.size(), 5, "una partida v4 recibe lo de iniciado que le falta, sin repetir")
+	before.unequip_slot("arma")
+	before.equipment.remove(2)
+	var again := new_game()
+	again.from_save_dict(JSON.parse_string(JSON.stringify(before.to_save_dict())))
+	check_eq(again.equipment.items.size(), 4, "en una partida nueva no se vuelve a dar lo que se quitó")
+	before.free()
+	again.free()
 
 	# Partida de antes del equipo: se queda con el equipo inicial.
 	var old := new_game()

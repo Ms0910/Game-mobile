@@ -95,8 +95,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   (ver sus README). Se eligen al crear el personaje y luego se cambian en el **Espejo**,
   el círculo azul a la derecha de la salida: complexión (masculina o femenina), constitución
   (normal o grande, más alta y musculosa; las dos se combinan), peinado (los de hombre son corto,
-  ondulado, rapado, afro, cresta, calvo, degradado, texturizado, bohemio, guerrero, vikingo y mohicano; los de mujer, flequillo, coleta,
-  coletas, trenza, moño, dos moños, cascada, lisa, paje, amazona, trenza al hombro y corona trenzada), color del pelo, color de piel, pecas, cejas, ojos,
+  ondulado, afro, cresta, degradado, texturizado, bohemio, guerrero, vikingo, mohicano y calvo; los de mujer, cascada,
+  lisa, paje, amazona, trenza al hombro y corona trenzada), color del pelo, color de piel, pecas, cejas, ojos,
   color de ojos, nariz, boca, barba (solo con la complexión masculina: de tres días, bigote,
   perilla, corta, completa, larga o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
   elfo). Los dos sitios usan el

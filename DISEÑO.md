@@ -147,13 +147,17 @@ Anillo y Abalorio. Al tocar un hueco, la mochila enseña solo lo que va en él.
 | Bosque | Velocidad (%) | +0 % | Se suma a las Botas de musgo |
 | Bosque | Esencia por espora (%) | +0 % | Se suma a las Runas del altar |
 
-**Objetos (15, dos o tres por hueco):** del gorro de hongo y la rama nudosa (comunes) a la
-hoz de cristal (legendaria). Se empieza con la rama y la túnica de musgo puestas y cinco
-comunes en la mochila. Todavía no hay forma de conseguir más en el juego: la API ya está
+**Objetos (19, de dos a seis por hueco):** del gorro de hongo y la rama nudosa (comunes) a la
+hoz de cristal (legendaria). Cualquier personaje empieza con la **armadura** (+5 defensa, +10 vida)
+y el **espadón a dos manos** (+5 ataque) de iniciado puestos, y en la mochila el **arco** (+3 ataque,
++3 % crítico), la **varita** (+3 ataque, +3 % esencia) y siete comunes más. Las partidas de antes
+(guardado v4) reciben los de iniciado en la mochila al cargarse. Todavía no hay forma de conseguir más en el juego: la API ya está
 (`Game.add_gear`) para la tienda, recompensas o botín.
 
-**Modelos 3D:** cada objeto tiene un campo `model` (vacío por ahora). Cuando exista el .glb,
-se enganchará al personaje: cabeza y arma a un hueso, armadura con pesos de Mixamo.
+**Modelos 3D:** los de iniciado se ven puestos (campo `model` de cada objeto; los demás aún no
+tienen). La armadura es de cada cuerpo (`assets/models/equipo/`) y se mueve con sus huesos; el espadón
+y el arco van a la espalda y la varita, en la mano derecha (`AdultModel.CARRY`). Cómo se hacen:
+`art/meshy/README.md`.
 
 Todo el contenido (huecos, rarezas, estadísticas, objetos y equipo inicial) está en
 `scripts/game_data.gd`; la lógica, en `scripts/equipment.gd`.

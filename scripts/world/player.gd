@@ -49,6 +49,8 @@ func _ready() -> void:
 		_pivot.add_child(_hero)
 		_apply_appearance()
 		Game.appearance_changed.connect(_apply_appearance)
+		_apply_gear()
+		Game.equipment_changed.connect(_apply_gear)
 	else:
 		_spirit = SpiritModel.new()
 		_pivot.add_child(_spirit)
@@ -135,6 +137,14 @@ func react_celebrate() -> void:
 func _apply_appearance() -> void:
 	_hero.apply_profile(Game.character)
 	_stack_height = _hero.stack_height() * WORLD_SCALE
+
+
+## Le pone encima lo que lleva equipado (lo que tenga modelo).
+func _apply_gear() -> void:
+	var models := {}
+	for slot in GameData.GEAR_SLOTS:
+		models[slot] = Game.equipment.equipped_def(slot).get("model", "")
+	_hero.wear_gear(models)
 
 
 ## Centro de la cara en el mundo (para que la cámara del Espejo la encuadre).

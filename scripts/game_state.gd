@@ -15,7 +15,8 @@ signal equipment_changed
 const SAVE_PATH := "user://save.json"
 ## 4: el equipo va en "equipment". 3: el personaje (nombre y aspecto) va en "character".
 ## 2: solo había "appearance".
-const SAVE_VERSION := 4
+## 5: hay armadura y armas de iniciado; a las de antes se les meten en la mochila.
+const SAVE_VERSION := 5
 const AUTOSAVE_INTERVAL := 10.0
 const MAX_OFFLINE_SECONDS := 8.0 * 3600.0
 const MIN_OFFLINE_SECONDS := 10.0
@@ -456,6 +457,8 @@ func from_save_dict(data: Dictionary) -> void:
 	# antes del equipo (v2 y v3) se quedan con el equipo inicial.
 	if version >= 4:
 		equipment = Equipment.from_dict(data.get("equipment", {}))
+		if version < 5:
+			equipment.add_missing_starters()
 	_load_items(carried, data.get("carried", []))
 	_load_items(altar_queue, data.get("altar_queue", []))
 	while carried.size() > carry_capacity():

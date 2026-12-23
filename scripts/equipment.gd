@@ -35,6 +35,14 @@ static func starter() -> Equipment:
 	return gear
 
 
+## Mete en la mochila lo del equipo inicial que falte (las partidas de antes de que existiera).
+func add_missing_starters() -> void:
+	var have := items.map(func(item: Dictionary) -> String: return item["id"])
+	for id in GameData.STARTER_GEAR["equipped"] + GameData.STARTER_GEAR["bag"]:
+		if GameData.GEAR[id]["model"] != "" and not have.has(id):
+			add(id)
+
+
 static func definition(id: String) -> Dictionary:
 	return GameData.GEAR.get(id, {})
 

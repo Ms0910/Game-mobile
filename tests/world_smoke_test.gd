@@ -305,6 +305,46 @@ func test_mirror_camera(editor: AppearanceEditor) -> void:
 	await wait(0.2)
 
 
+## La armadura y las armas de iniciado se ven puestas en los cuatro cuerpos, y al quitarlas vuelven a la mochila.
+func _check_gear_models(panel) -> void:
+	var hero: HeroModel = world.player.model()
+	var skeleton: Skeleton3D = hero.get("_skeleton")
+	check(skeleton.has_node("Armadura") and skeleton.has_node("Arma"), "se empieza con la armadura y la espada a la vista")
+	var skin: ShaderMaterial = hero.get("_skin_material")
+	check(skin.get_shader_parameter("cover_tex") != null, "la piel de debajo de la armadura no se dibuja")
+	panel.select_slot("armadura")
+	var suit: int = game.equipment.equipped_uid("armadura")
+	panel.select_item(suit)
+	await wait(0.1)
+	await click(panel.get("_detail_button"))
+	await wait(0.1)
+	check(not skeleton.has_node("Armadura"), "al quitársela, la armadura desaparece del cuerpo")
+	check(skin.get_shader_parameter("cover_tex") == null, "sin armadura se ve la piel")
+	check(game.equipment.bag("armadura").any(func(item): return item["uid"] == suit), "la armadura queda en la mochila")
+	await click(panel.get("_detail_button"))
+	await wait(0.1)
+	check(skeleton.has_node("Armadura"), "la armadura se vuelve a poner desde la mochila")
+	var sword: int = game.equipment.equipped_uid("arma")
+	for id in ["arco_iniciado", "varita_iniciado"]:
+		var uid: int = game.equipment.bag("arma").filter(func(item): return item["id"] == id)[0]["uid"]
+		game.equip_item(uid)
+		await wait(0.1)
+		var hold := skeleton.get_node("Arma") as BoneAttachment3D
+		check(hold.bone_name == ("mixamorig_RightHand" if id == "varita_iniciado" else "mixamorig_Spine2"),
+			"«%s» va en su sitio (%s)" % [id, hold.bone_name])
+	game.equip_item(sword)
+	var style: String = game.character.appearance["cuerpo"]
+	var build: String = game.character.appearance["constitucion"]
+	for body in ["masculino", "femenino"]:
+		for size in ["normal", "grande"]:
+			hero.set_body(body)
+			hero.set_build(size)
+			var worn := hero.get("_skeleton").get_node_or_null("Armadura") as MeshInstance3D
+			check(worn != null and hero.get("_skeleton").has_node("Arma"), "el cuerpo %s %s lleva el equipo" % [body, size])
+	hero.set_body(style)
+	hero.set_build(build)
+
+
 ## Pantalla del personaje: se abre con el botón «Equipo», cierra la tienda y el Espejo,
 ## para al jugador, encuadra al personaje entre los huecos (en PC y en el móvil) y
 ## permite ponerse y quitarse objetos.
@@ -336,6 +376,8 @@ func test_character_panel() -> void:
 			layout[1], cam.unproject_position(feet), cam.unproject_position(head), free])
 		var span := cam.unproject_position(feet).y - cam.unproject_position(head).y
 		check(span > free.size.y * 0.6, "el personaje llena el hueco %s (%d de %d px)" % [layout[1], span, free.size.y])
+
+	await _check_gear_models(panel)
 
 	# Elegir el hueco de la cabeza enseña lo que se puede poner ahí, y ponérselo suma.
 	var defense: float = game.stat_value("defensa")
@@ -591,7 +633,7 @@ func test_body_motion() -> void:
 	check(twists.is_empty(), "están los huesos de giro")
 	# El pelo recogido cuelga de sus huesos y se queda atrás al arrancar.
 	hero.set_build("normal")
-	var tails := {"coleta": 1, "coletas": 2, "trenza": 1, "amazona": 1, "paje": 0, "vikingo": 1}
+	var tails := {"amazona": 1, "paje": 0, "vikingo": 1}
 	for hair in tails:
 		hero.set_body("masculino" if hair == "vikingo" else "femenino")
 		skeleton = hero.get("_skeleton")
@@ -637,13 +679,7 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 			hair_ok = hero.set_hair(hair_name) and hair_ok
 			hair_ok = hair_ok and hero.get_hair() == hair_name and (hero.get("_hair") != null) == (hair_name != "calvo")
 	check(hair_ok, "se pueden poner todos los peinados (%d)" % HeroModel.hair_names().size())
-	hero.set_hair("coleta")
-	var tail := (hero.get("_hair") as Node3D).get_child(0) as MeshInstance3D
-	var bands := range(tail.mesh.get_surface_count()).filter(
-		func(i): return (tail.mesh as ArrayMesh).surface_get_name(i).begins_with("Goma"))
-	check(bands.size() == 1 and tail.get_surface_override_material(bands[0]) == null
-		and tail.mesh.surface_get_material(bands[0]) != null, "la goma de la coleta conserva su color")
-	# Mechones planos: ligeros y con el esqueleto; los que caen sobre los hombros, uno por constitución.
+	# Ligeros y con el esqueleto; los que caen sobre los hombros, uno por constitución.
 	var cards_ok := true
 	for body in HeroModel.HAIRS_BY_BODY:
 		hero.set_body(body)
@@ -657,9 +693,8 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 				var strands := (hero.get("_hair") as Node3D).get_child(0) as MeshInstance3D
 				meshes.append(strands.mesh)
 				cards_ok = cards_ok and strands.skin != null and strands.get_node_or_null(strands.skeleton) is Skeleton3D \
-					and strands.mesh.surface_get_array_index_len(0) / 3 < (17000 if (strands.mesh as ArrayMesh).surface_get_name(0) == AdultModel.SOLID else 7000)
-			cards_ok = cards_ok and (meshes[0] != meshes[1]) == (hair_name in ["flequillo", "coleta", "coletas", "trenza", "cascada",
-				"lisa", "amazona", "trenza_lateral", "bohemio", "guerrero", "vikingo"])
+					and strands.mesh.surface_get_array_index_len(0) / 3 < 17000
+			cards_ok = cards_ok and (meshes[0] != meshes[1]) == (hair_name in ["cascada", "lisa", "amazona", "trenza_lateral", "bohemio", "guerrero", "vikingo"])
 	check(cards_ok, "los peinados son ligeros y siguen al cuerpo")
 	hero.set_build(BodyShape.BUILDS[0])
 	for i in 30:

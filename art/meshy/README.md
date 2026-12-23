@@ -42,5 +42,28 @@ gestos y sus estilos de cara: solo se le da la forma y la piel del modelo de Mes
    `assets/textures/piel/`). El alfa del color es la tela, que no se tiñe con el tono de piel.
    Las manos no se calcan (las de Meshy están en otra postura y arrugaban la unión de los dedos): son las de
    MakeHuman, y el antebrazo se afina hasta la muñeca. `mend()` repara la tela del bóxer entre los muslos.
-5. `crear_adulto.gd` (`solo=mujer pelo marca`, `solo=mujer_grande pelo`, `solo=hombre pelo marca` y `solo=hombre_grande pelo`) construye los cuerpos (`TRACED`).
+5. `crear_adulto.gd` (`solo=mujer marca`, `solo=mujer_grande`, `solo=hombre marca` y `solo=hombre_grande`) construye los cuerpos (`TRACED`).
 6. Si cambia la cabeza o los hombros, los peinados de Meshy se vuelven a ajustar desde su paso 1.
+
+# Armadura y armas de iniciado hechas con Meshy
+
+La armadura (una por complexión), el espadón, el arco y la varita. Los modelos originales están en
+`2026…_hombre-armadura_…`, `…_mujer-armadura_…` y `…_armas_…`. Costaron 177 créditos en total.
+
+1. **Lámina.** `vistas_ropa.gd` fotografía el cuerpo como maniquí verde y vuelca su malla, sus pesos y sus
+   huesos: `godot --path . -s res://art/meshy/vistas_ropa.gd -- <carpeta> <hombre|mujer>`. Con esa lámina se
+   pide a Meshy la misma vista con la armadura puesta, y de la imagen, el modelo 3D (multi-image-to-3d).
+2. **Vestir.** `blender -b --factory-startup -P art/meshy/vestir.py -- <modelo.glb> <carpeta> <hombre|mujer> <salida>`
+   coloca la armadura por lo verde, lo quita, la ciñe a los dos cuerpos (normal y grande), copia los pesos de la
+   piel y saca las texturas y la máscara de la piel que queda tapada (`_tapa`).
+3. **Al juego.** Se copian las texturas a `assets/textures/equipo/armadura_<sexo>_*.png`, se importan (color, orm y
+   relieve con mipmaps y compresión VRAM; tapa, sin ellas) y
+   `godot --headless --path . -s res://art/adulto/ropa_meshy.gd -- <salida> <hombre|mujer> armadura` deja los
+   `assets/models/equipo/armadura_*.res`.
+4. **Armas.** `blender -b --factory-startup -P art/meshy/armas.py -- <modelo.glb> <espada|arco|varita> <salida.glb>`
+   las aligera y pone el origen en la empuñadura. Dónde se llevan lo dice `AdultModel.CARRY`.
+
+Los `.glb` originales tampoco están en git. Tareas de Meshy para volver a bajarlos (multi-image-to-3d o
+image-to-3d): espada `01a2a0d5-caab-74ff-a35d-9d2df22efb07`, arco `01a2a0d5-deca-7438-b114-64be83732c16`, varita
+`01a2a0d5-f10b-70a3-80ba-7152aad7458a`, armadura de hombre `01a2a0d5-cc90-75cb-857a-a6cb2d42e42e` y de mujer
+`01a2a0d6-6e7f-7131-a442-84316e4f59de`.

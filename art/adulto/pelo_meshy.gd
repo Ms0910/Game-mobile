@@ -7,6 +7,8 @@ extends SceneTree
 const OUT := "res://assets/models/adulto/pelo/%s_%s.res"
 const BEARD_OUT := "res://assets/models/adulto/barba/%s_%s.res"
 const TEXTURE := "res://assets/textures/pelo/meshy/%s_%s_%s.png"
+## Centro de la cabeza de cada uno, de delante atrás.
+const SCALP_Z := {"hombre": 0.05733, "mujer": 0.05001}
 ## Los que dejan ver el cuero cabelludo: cuánto se pinta (1, como con el resto).
 const SHAVED := {"degradado": 0.42, "vikingo": 0.42, "mohicano": 0.42, "cresta": 0.42}
 ## Lo que cuelga con huesos propios (HeroSprings): dónde empieza a caer, respecto al ojo (y) y al centro (z)
@@ -54,7 +56,7 @@ func _init() -> void:
 	for i in n:
 		var v := Vector3(raw[i * 8], raw[i * 8 + 1], raw[i * 8 + 2])
 		var normal := Vector3(raw[i * 8 + 3], raw[i * 8 + 4], raw[i * 8 + 5]).normalized()
-		# Mismo reparto que los mechones (mechones.gd): arriba la cabeza y, de los hombros para abajo, el pecho.
+		# Arriba la cabeza y, de los hombros para abajo, el pecho.
 		var down := smoothstep(eye.y - 0.09, shoulder.y - 0.01, v.y) * lerpf(1.0, 0.45, smoothstep(shoulder.z, shoulder.z + 0.05, v.z))
 		var low := maxf(down * 2.0 - 1.0, 0.0)
 		var high := maxf(1.0 - down * 2.0, 0.0)
@@ -123,8 +125,8 @@ func _init() -> void:
 		body.free()
 		quit()
 		return
-	# Como los mechones: centro de la cabeza (cuero cabelludo pintado) y sin cadenas de huesos.
-	mesh.set_meta("centro_z", (load(OUT % [sex, "coleta" if sex == "mujer" else "rapado"]) as Mesh).get_meta("centro_z"))
+	# Centro de la cabeza (cuero cabelludo pintado) y cadenas de huesos.
+	mesh.set_meta("centro_z", SCALP_Z[sex])
 	mesh.set_meta("cadenas", [line] if not line.is_empty() else [])
 	if SHAVED.has(a[2]):
 		mesh.set_meta("cuero", SHAVED[a[2]])
@@ -297,7 +299,7 @@ func _with_cloth(v: Vector3, on: Dictionary, cloth: Dictionary) -> Dictionary:
 	return out
 
 
-## Línea por el medio de lo que cuelga y reparto del peso en ella, como en mechones.gd.
+## Línea por el medio de lo que cuelga y reparto del peso en ella.
 func _line(p: PackedVector3Array, hangs: Dictionary, root: Vector3) -> PackedVector3Array:
 	var far := PackedFloat32Array()
 	var below := hangs.keys().filter(func(i: int) -> bool: return p[i].y < root.y)

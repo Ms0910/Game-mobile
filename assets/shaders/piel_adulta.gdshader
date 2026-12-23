@@ -33,6 +33,8 @@ uniform sampler2D mark_tex : filter_linear_mipmap_anisotropic, repeat_disable, h
 uniform vec3 mark_color : source_color = vec3(0.435, 0.84, 0.75);
 uniform float mark_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float mark_glow = 1.2;
+// La piel que tapa la armadura no se dibuja, para que no asome al moverse (UV del cuerpo).
+uniform sampler2D cover_tex : filter_linear, repeat_disable, hint_default_black;
 
 // Cuánto se sonrojan las zonas rosadas.
 uniform float flush = 0.26;
@@ -199,6 +201,9 @@ vec3 paint_face(vec3 base, vec3 p, vec3 noise, out float brow) {
 }
 
 void fragment() {
+	if (texture(cover_tex, UV).r > 0.5) {
+		discard;
+	}
 	vec3 n = normalize(NORMAL);
 	vec3 dpx = dFdx(VERTEX);
 	vec3 dpy = dFdy(VERTEX);

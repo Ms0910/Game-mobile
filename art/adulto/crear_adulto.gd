@@ -1,23 +1,14 @@
 extends SceneTree
 ## Construye los protagonistas adultos (hombre y mujer), ya vestidos, con el esqueleto de Mixamo.
 ##   godot --headless --path . -s res://art/adulto/crear_adulto.gd -- datos=<carpeta data de MakeHuman>
-## Deja assets/models/adulto/{hombre,mujer}[_grande].scn. Además: «pelo» hace los
-## peinados de mechones, «hebras» su textura, «marca» pinta la
+## Deja assets/models/adulto/{hombre,mujer}[_grande].scn. Además: «marca» pinta la
 ## marca del micelio (después hay que importar y construir otra vez) y «solo=mujer» hace solo uno.
 
 const Datos := preload("res://art/adulto/mh_datos.gd")
 const Ropa := preload("res://art/adulto/ropa.gd")
-const Mechones := preload("res://art/adulto/mechones.gd")
 const Marca := preload("res://art/adulto/marca.gd")
 const Rasgos := preload("res://art/adulto/rasgos.gd")
 const MARK_OUT := "res://assets/textures/piel/marca_%s.png"
-const HAIR_OUT := "res://assets/models/adulto/pelo/%s_%s.res"
-## Peinados de mechones de cada uno; los demás y las barbas son de Meshy (pelo_meshy.gd).
-const HAIRS := {
-	"hombre": ["rapado"],
-	"mujer": ["flequillo", "coleta", "coletas", "trenza", "mono", "monos"],
-}
-const STRANDS_OUT := "res://assets/textures/pelo/hebras.png"
 const OUT := "res://assets/models/adulto/%s.scn"
 const RIG := "res://assets/models/personaje/personaje_mixamo.fbx"
 
@@ -226,17 +217,6 @@ func _build(key: String, q: PackedVector3Array) -> Node3D:
 		skeleton.add_child(mi)
 		mi.owner = root
 		mi.skeleton = NodePath("..")
-	var args := OS.get_cmdline_user_args()
-	if args.has("pelo"):
-		var maker := Mechones.new(ropa, parts)
-		DirAccess.make_dir_recursive_absolute(HAIR_OUT.get_base_dir())
-		for style in HAIRS[sex]:
-			# Los que caen sobre los hombros, uno por constitución; los demás valen para las dos.
-			if own or Mechones.STYLES[style].has("shoulders"):
-				ResourceSaver.save(maker.build(style, skeleton), HAIR_OUT % [key, style], ResourceSaver.FLAG_COMPRESS)
-	if key == "hombre" and args.has("hebras"):
-		DirAccess.make_dir_recursive_absolute(STRANDS_OUT.get_base_dir())
-		Mechones.atlas().save_png(STRANDS_OUT)
 	if own and OS.get_cmdline_user_args().has("marca"):
 		var whole := ropa.body_whole()
 		Marca.new(whole, ropa.j, ropa.measures()["ojo"]).paint(whole).save_png(MARK_OUT % key)

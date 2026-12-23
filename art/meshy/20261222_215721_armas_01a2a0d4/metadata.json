@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "project_name": "armas",
+  "folder": "20261222_215721_armas_01a2a0d4",
+  "root_task_id": "01a2a0d4-eed0-7464-83ff-cf6d8b9b4adb",
+  "created_at": "2026-12-23T02:57:21.756Z",
+  "updated_at": "2026-12-23T02:59:12.506Z",
+  "tasks": [
+    {
+      "task_id": "01a2a0d4-eed0-7464-83ff-cf6d8b9b4adb",
+      "task_type": "text-to-image",
+      "resource": "text-to-image",
+      "endpoint": "/openapi/v1/text-to-image",
+      "stage": "imagen",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "imagen/image_0.png"
+      ],
+      "task_json": "task_01a2a0d4-eed0-7464-83ff-cf6d8b9b4adb.json",
+      "operation_id": null,
+      "created_at": "2026-12-23T02:57:39.047Z",
+      "updated_at": "2026-12-23T02:57:41.459Z"
+    },
+    {
+      "task_id": "01a2a0d5-caab-74ff-a35d-9d2df22efb07",
+      "task_type": "image-to-3d",
+      "resource": "image-to-3d",
+      "endpoint": "/openapi/v1/image-to-3d",
+      "stage": "espada",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "espada.glb",
+        "vista_espada.png"
+      ],
+      "task_json": "task_01a2a0d5-caab-74ff-a35d-9d2df22efb07.json",
+      "operation_id": "beec6cf5-d598-4f2d-88bc-e38f82837cd3",
+      "created_at": "2026-12-23T02:58:18.273Z",
+      "updated_at": "2026-12-23T02:59:11.368Z"
+    },
+    {
+      "task_id": "01a2a0d5-deca-7438-b114-64be83732c16",
+      "task_type": "image-to-3d",
+      "resource": "image-to-3d",
+      "endpoint": "/openapi/v1/image-to-3d",
+      "stage": "arco",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "arco.glb",
+        "vista_arco.png"
+      ],
+      "task_json": "task_01a2a0d5-deca-7438-b114-64be83732c16.json",
+      "operation_id": "eb8c291d-c17d-4b25-81c4-ec820b41f5f3",
+      "created_at": "2026-12-23T02:58:23.060Z",
+      "updated_at": "2026-12-23T02:59:12.506Z"
+    },
+    {
+      "task_id": "01a2a0d5-f10b-70a3-80ba-7152aad7458a",
+      "task_type": "image-to-3d",
+      "resource": "image-to-3d",
+      "endpoint": "/openapi/v1/image-to-3d",
+      "stage": "varita",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "files": [
+        "varita.glb",
+        "vista_varita.png"
+      ],
+      "task_json": "task_01a2a0d5-f10b-70a3-80ba-7152aad7458a.json",
+      "operation_id": "dfb1f95a-4528-46c6-a2c8-b0e3171aa708",
+      "created_at": "2026-12-23T02:58:27.601Z",
+      "updated_at": "2026-12-23T02:59:11.947Z"
+    }
+  ]
+}

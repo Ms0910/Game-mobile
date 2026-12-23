@@ -18,12 +18,9 @@ const BODIES := {
 }
 const BODY_PATH := "res://assets/models/adulto/%s.scn"
 const HAIR_PATH := "res://assets/models/adulto/pelo/%s_%s.res"
-## Mechones planos del pelo y la barba (art/adulto/mechones.gd): su superficie, su material y su textura.
-const CARDS := "Mechones"
-const CARD_SHADER := "res://assets/shaders/mechones.gdshader"
+const SOLID_SHADER := "res://assets/shaders/pelo_macizo.gdshader"
 ## Los peinados macizos (Meshy, art/adulto/pelo_meshy.gd) traen su material, con sus texturas.
 const SOLID := "Macizo"
-const STRANDS := "res://assets/textures/pelo/hebras.png"
 ## Movimiento de las puntas: un muelle que sigue a la cabeza. Vueltas por segundo, freno (1 = sin
 ## rebote), cuánto notan los cambios de velocidad, roce con el aire y lo más que se apartan, en metros.
 const SWAY_RATE := 1.8
@@ -71,6 +68,23 @@ const THIGH_ROOM := 0.008
 ## Cuero cabelludo pintado bajo el pelo.
 const SCALP := 0.9
 
+## Equipo que se ve: la armadura es de cada cuerpo (art/adulto/ropa_meshy.gd); las armas, las mismas para todos.
+const ARMOR_PATH := "res://assets/models/equipo/%s_%s.res"
+const WEAPON_PATH := "res://assets/models/equipo/%s.glb"
+## Cómo se lleva cada arma: en una mano («Left», «Right») o a la espalda (""), y entonces dónde va la
+## empuñadura (m: de lado, sobre el hombro y separada de la espalda) y su giro (grados).
+const CARRY := {
+	"espada": {"hand": "", "at": Vector3(-0.17, 0.14, 0.035), "turn": 210.0},
+	"arco": {"hand": "", "at": Vector3(-0.02, -0.17, 0.035), "turn": 28.0},
+	"varita": {"hand": "Right"},
+}
+## Hasta dónde llega la espalda sin armadura (z, en el esqueleto).
+const BARE_BACK := {"masculino": -0.10, "femenino": -0.10}
+## Lo que se coge con la mano: cuánto se separa de los nudillos hacia la palma y hacia los dedos (m), y
+## lo que se inclina hacia delante.
+const GRIP := Vector2(0.032, 0.004)
+const GRIP_TILT := 0.35
+
 static var _libraries := {}
 
 var _beard_mesh: MeshInstance3D
@@ -92,7 +106,7 @@ var _sway_from := Vector3.INF
 var _hair_tip := Vector3.ZERO
 var _head_speed := Vector3.ZERO
 var _eye_material: ShaderMaterial
-## El del peinado macizo puesto (null si es de mechones).
+## El del peinado puesto (null si no lleva).
 var _solid_material: ShaderMaterial
 var _cloth: ShaderMaterial
 ## Medidas del cuerpo puesto (ojo, boca, cabeza, alto) y lo que se corre la cabeza respecto a la del
@@ -101,6 +115,11 @@ var _sizes := {}
 var _head_move := Vector3.ZERO
 var _face_point := Vector3.ZERO
 var _hair_tint := DEFAULT_HAIR_COLOR
+## Lo que lleva puesto (hueco → modelo) y sus nodos.
+var _gear := {}
+var _gear_nodes: Array[Node] = []
+## La mano que lleva un arma ("": ninguna).
+var _armed := ""
 var _scale := 1.0
 
 
@@ -175,6 +194,8 @@ func _use_body(style: String, build: String) -> bool:
 	set_hair(_hair_name)
 	set_skin_color(_skin_color)
 	set_hair_color(_hair_tint)
+	_gear_nodes.clear()
+	_dress()
 	return true
 
 
@@ -245,15 +266,10 @@ func _setup_head() -> void:
 	# Donde caerían las puntas si el pelo fuera rígido: detrás y debajo de la cabeza.
 	_hair_tip = rest.affine_inverse() * Vector3(0.0, eye.y - 0.22, -0.06)
 	if _hair_material == null:
-		_hair_material = _strands()
-		_beard_material = _strands()
-
-
-func _strands() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = load(CARD_SHADER)
-	material.set_shader_parameter("strands_tex", load(STRANDS))
-	return material
+		# Guardan el color; cada peinado y cada barba traen su material, con sus texturas.
+		_hair_material = ShaderMaterial.new()
+		_hair_material.shader = load(SOLID_SHADER)
+		_beard_material = _hair_material.duplicate()
 
 
 func set_body(style: String) -> bool:
@@ -320,10 +336,7 @@ func set_hair(hair_name: String) -> bool:
 	strands.name = "Pelo_" + hair_name
 	strands.mesh = mesh
 	for i in mesh.get_surface_count():
-		# La goma de la coleta y el moño trae su propio color.
-		if mesh.surface_get_name(i) == CARDS:
-			strands.set_surface_override_material(i, _hair_material)
-		elif mesh.surface_get_name(i) == SOLID:
+		if mesh.surface_get_name(i) == SOLID:
 			_solid_material = mesh.surface_get_material(i).duplicate()
 			_solid_material.set_shader_parameter("hair_color", _hair_material.get_shader_parameter("hair_color"))
 			strands.set_surface_override_material(i, _solid_material)
@@ -366,7 +379,7 @@ func animate(delta: float, speed01: float) -> void:
 	if is_jumping() or speed01 >= RUN_FROM:
 		hand = "punio"
 	for side in ["Left", "Right"]:
-		_gestures.set_hand(side, hand)
+		_gestures.set_hand(side, "agarre" if side == _armed else hand)
 
 
 ## Pone una expresión (HeroFace.MOODS) unos segundos.
@@ -626,6 +639,79 @@ func apply_profile(profile: CharacterProfile) -> void:
 		elif look.has(key) and _face.get(key) != look[key]:
 			face[key] = look[key]
 	set_face(face)
+
+
+# --- Equipo ---------------------------------------------------------------------
+
+func wear_gear(models: Dictionary) -> void:
+	if models == _gear:
+		return
+	_gear = models.duplicate()
+	_dress()
+
+
+## Pone los modelos de _gear al cuerpo que haya: la armadura, con los mismos huesos que la piel; el arma,
+## enganchada a la espalda o a la mano.
+func _dress() -> void:
+	for node in _gear_nodes:
+		# Fuera ya: si no, lo nuevo no podría llamarse igual y se verían los dos un fotograma.
+		_skeleton.remove_child(node)
+		node.queue_free()
+	_gear_nodes.clear()
+	var rise := 0.0
+	var back: float = BARE_BACK[_body_style]
+	var cover: Texture2D = null
+	var suit := ARMOR_PATH % [_gear.get("armadura", ""), BODIES[_body_style][_body_build]]
+	if _gear.get("armadura", "") != "" and ResourceLoader.exists(suit):
+		var mesh := load(suit) as ArrayMesh
+		var armor := MeshInstance3D.new()
+		armor.name = "Armadura"
+		armor.mesh = mesh
+		_skeleton.add_child(armor)
+		armor.skin = _part("Cuerpo").skin
+		armor.skeleton = NodePath("..")
+		_gear_nodes.append(armor)
+		rise = mesh.get_meta("suela")
+		back = mesh.get_meta("espalda")
+		cover = mesh.get_meta("tapa")
+	_skin_material.set_shader_parameter("cover_tex", cover)
+	# Las botas tienen suela: el cuerpo sube lo que miden.
+	_model.position.y = rise * _scale
+	var weapon: String = _gear.get("arma", "")
+	_armed = ""
+	if CARRY.has(weapon):
+		_armed = CARRY[weapon]["hand"]
+		var hold := BoneAttachment3D.new()
+		hold.name = "Arma"
+		hold.bone_name = "mixamorig_" + (_armed + "Hand" if _armed != "" else "Spine2")
+		_skeleton.add_child(hold)
+		_gear_nodes.append(hold)
+		var model := (load(WEAPON_PATH % weapon) as PackedScene).instantiate() as Node3D
+		var rest := _skeleton.get_bone_global_rest(_skeleton.find_bone(hold.bone_name))
+		model.transform = rest.affine_inverse() * (_grip(_armed) if _armed != "" else _on_back(CARRY[weapon], back))
+		hold.add_child(model)
+
+
+## Dónde va un arma a la espalda, en el espacio del esqueleto en reposo.
+func _on_back(how: Dictionary, back: float) -> Transform3D:
+	var shoulder: Vector3 = _sizes["hombro"]
+	var at: Vector3 = how["at"]
+	return Transform3D(Basis(Vector3.BACK, deg_to_rad(how["turn"])), Vector3(at.x, shoulder.y + at.y, back - at.z))
+
+
+## Dónde va lo que se coge con esa mano: a lo largo de los nudillos, en el hueco de los dedos cerrados.
+func _grip(side: String) -> Transform3D:
+	var bone := func(key: String) -> Vector3:
+		return _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_%sHand%s" % [side, key])).origin
+	var knuckles: Vector3 = (bone.call("Index1") + bone.call("Pinky1")) / 2.0
+	var along: Vector3 = (bone.call("Index1") - bone.call("Pinky1")).normalized()
+	var fingers: Vector3 = (knuckles - bone.call("")).normalized()
+	var palm := along.cross(fingers).normalized() * (1.0 if side == "Left" else -1.0)
+	if palm.dot(bone.call("Thumb3") - knuckles) < 0.0:
+		palm = -palm
+	along = (along * cos(GRIP_TILT) + fingers * sin(GRIP_TILT)).normalized()
+	palm = (palm - along * palm.dot(along)).normalized()
+	return Transform3D(Basis(along.cross(palm), along, palm), knuckles + palm * GRIP.x + fingers * GRIP.y)
 
 
 # --- Animación --------------------------------------------------------------------

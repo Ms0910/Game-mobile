@@ -54,20 +54,12 @@ const ANIMATIONS := {
 ## coordenadas que el OBJ en T-pose que se subió a Mixamo (metros, Y arriba), y se cuelga
 ## del hueso de la cabeza para que la siga al animarse.
 const HAIRS := {
-	# De mechones planos, hechos para los adultos (art/adulto/mechones.gd).
+	# Macizos, hechos con Meshy (art/meshy/, art/adulto/pelo_meshy.gd).
 	"adulto": {
 		"corto": "res://assets/models/adulto/pelo/hombre_corto.res",
 		"ondulado": "res://assets/models/adulto/pelo/hombre_ondulado.res",
-		"rapado": "res://assets/models/adulto/pelo/hombre_rapado.res",
-		"flequillo": "res://assets/models/adulto/pelo/mujer_flequillo.res",
-		"coleta": "res://assets/models/adulto/pelo/mujer_coleta.res",
-		"coletas": "res://assets/models/adulto/pelo/mujer_coletas.res",
-		"trenza": "res://assets/models/adulto/pelo/mujer_trenza.res",
-		"mono": "res://assets/models/adulto/pelo/mujer_mono.res",
-		"monos": "res://assets/models/adulto/pelo/mujer_monos.res",
 		"afro": "res://assets/models/adulto/pelo/hombre_afro.res",
 		"cresta": "res://assets/models/adulto/pelo/hombre_cresta.res",
-		# Macizos, hechos con Meshy (art/meshy/, art/adulto/pelo_meshy.gd).
 		"degradado": "res://assets/models/adulto/pelo/hombre_degradado.res",
 		"cascada": "res://assets/models/adulto/pelo/mujer_cascada.res",
 		"texturizado": "res://assets/models/adulto/pelo/hombre_texturizado.res",
@@ -112,15 +104,16 @@ const DEFAULT_HAIR := "ondulado"
 ## las dos).
 const BODY_HAIRS := {"masculino": DEFAULT_HAIR, "femenino": "cascada" if ADULT else "ondas"}
 ## Peinados retirados de los adultos y el que los sustituye en las partidas guardadas.
-const RETIRED_HAIRS := {"largo": "lisa", "ondas": "cascada", "melena": "paje"}
-## Los macizos, solo para los adultos.
+const RETIRED_HAIRS := {"largo": "lisa", "ondas": "cascada", "melena": "paje", "flequillo": "paje", "coleta": "amazona",
+	"coletas": "trenza_lateral", "trenza": "trenza_lateral", "mono": "corona", "monos": "corona", "rapado": "degradado"}
+## Los de los adultos.
 const MESHY_HAIRS := {
-	"masculino": ["degradado", "texturizado", "bohemio", "guerrero", "vikingo", "mohicano"],
+	"masculino": ["corto", "ondulado", "afro", "cresta", "degradado", "texturizado", "bohemio", "guerrero", "vikingo", "mohicano"],
 	"femenino": ["cascada", "lisa", "paje", "amazona", "trenza_lateral", "corona"],
 }
 const HAIRS_BY_BODY := {
-	"masculino": ["corto", "ondulado", "rapado", "afro", "cresta", "calvo"] + (MESHY_HAIRS["masculino"] if ADULT else []),
-	"femenino": ["flequillo", "coleta", "coletas", "trenza", "mono", "monos"] + (MESHY_HAIRS["femenino"] if ADULT else ["largo", "ondas", "melena"]),
+	"masculino": (MESHY_HAIRS["masculino"] if ADULT else ["corto", "ondulado", "rapado", "afro", "cresta"]) + ["calvo"],
+	"femenino": MESHY_HAIRS["femenino"] if ADULT else ["flequillo", "coleta", "coletas", "trenza", "mono", "monos", "largo", "ondas", "melena"],
 }
 ## Complexiones que pueden llevar barba.
 const BEARDED_BODIES := ["masculino"]
@@ -1091,6 +1084,11 @@ func face_center() -> Vector3:
 
 ## Pone el aspecto de un personaje (nombre aparte): peinado, colores y cara. Lo usan el
 ## jugador del mundo y la vista previa de la pantalla de creación.
+## Enseña el equipo puesto: hueco → campo «model» de GameData.GEAR. Solo lo hace el adulto (AdultModel).
+func wear_gear(_models: Dictionary) -> void:
+	pass
+
+
 func apply_profile(profile: CharacterProfile) -> void:
 	var look := profile.appearance
 	var hair: String = look.get("pelo", DEFAULT_HAIR)

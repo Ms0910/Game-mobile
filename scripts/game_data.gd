@@ -262,6 +262,8 @@ const GEAR := {
 		"stats": {"velocidad": 4, "defensa": 1}, "desc": "Hojas cosidas con hilo de araña.", "model": ""},
 	"alas_polilla": {"name": "Alas de polilla", "slot": "espalda", "rarity": "epica",
 		"stats": {"velocidad": 15, "critico": 2}, "desc": "No vuelan, pero casi.", "model": ""},
+	"armadura_iniciado": {"name": "Armadura de iniciado", "slot": "armadura", "rarity": "comun",
+		"stats": {"defensa": 5, "vida": 10}, "desc": "Cuero curtido, rodilleras y buenas botas. Con esto se empieza.", "model": "armadura"},
 	"tunica_musgo": {"name": "Túnica de musgo", "slot": "armadura", "rarity": "comun",
 		"stats": {"defensa": 4, "vida": 20}, "desc": "Abriga y se arregla sola con la lluvia.", "model": ""},
 	"coraza_quitina": {"name": "Coraza de quitina", "slot": "armadura", "rarity": "rara",
@@ -274,6 +276,12 @@ const GEAR := {
 		"stats": {"carga": 1}, "desc": "Cabe una espora más. Solo una.", "model": ""},
 	"farolillo_luciernaga": {"name": "Farolillo de luciérnaga", "slot": "abalorio", "rarity": "rara",
 		"stats": {"carga": 2, "esencia": 5}, "desc": "Su luz hace que las esporas rindan más.", "model": ""},
+	"espada_iniciado": {"name": "Espadón de iniciado", "slot": "arma", "rarity": "comun",
+		"stats": {"ataque": 5}, "desc": "A dos manos. Mellado, pero corta.", "model": "espada"},
+	"arco_iniciado": {"name": "Arco de iniciado", "slot": "arma", "rarity": "comun",
+		"stats": {"ataque": 3, "critico": 3}, "desc": "Madera oscura y una cuerda recién encerada.", "model": "arco"},
+	"varita_iniciado": {"name": "Varita de iniciado", "slot": "arma", "rarity": "comun",
+		"stats": {"ataque": 3, "esencia": 3}, "desc": "Raíz trenzada alrededor de un cristal verde.", "model": "varita"},
 	"rama_nudosa": {"name": "Rama nudosa", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": ""},
 	"baston_micelio": {"name": "Bastón de micelio", "slot": "arma", "rarity": "rara",
@@ -284,8 +292,9 @@ const GEAR := {
 
 ## Con lo que empieza una partida nueva: «equipped» ya puesto, «bag» en la mochila.
 const STARTER_GEAR := {
-	"equipped": ["rama_nudosa", "tunica_musgo"],
-	"bag": ["gorro_hongo", "colgante_bellota", "capa_hojas", "anillo_raiz", "saquito_esporas"],
+	"equipped": ["espada_iniciado", "armadura_iniciado"],
+	"bag": ["arco_iniciado", "varita_iniciado", "rama_nudosa", "tunica_musgo",
+		"gorro_hongo", "colgante_bellota", "capa_hojas", "anillo_raiz", "saquito_esporas"],
 }
 
 

@@ -15,26 +15,20 @@ carpeta `makehuman/data`.
 | `crear_adulto.gd` | Construye los cuatro cuerpos y los guarda en `assets/models/adulto/`. La mezcla de formas está en `MODELS`, los colores en `CLOTH` y `FACE` |
 | `mh_datos.gd` | Lee los datos de MakeHuman y pasa sus huesos a los de Mixamo |
 | `ropa.gd` | Túnica, faldón, cinturón, pantalón, botas y vendas, y los dientes y la lengua. Quita la piel que tapan |
-| `mechones.gd` | Peinados de mechones planos con textura de hebras: el rapado y los recogidos de mujer |
 | `pelo_meshy.gd` | Pasa al juego los peinados y las barbas macizos de Meshy. Las barbas llevan las formas de la boca y los gestos |
 | `rasgos.gd` | Ojos, narices, bocas, orejas, parpadeo y gestos (`gesto_*`): qué formas de MakeHuman suma cada estilo |
 | `marca.gd` | Hace crecer la marca del micelio por la piel y la pinta en una textura |
 
 ```sh
-godot --headless --path . -s res://art/adulto/crear_adulto.gd -- datos=<makehuman/data>/ [pelo] [hebras] [marca] [solo=mujer_grande]
+godot --headless --path . -s res://art/adulto/crear_adulto.gd -- datos=<makehuman/data>/ [marca] [solo=mujer_grande]
 ```
 
 Con `marca` hay que importar (`--import`) y construir otra vez, para que el modelo la recoja.
 
-Para añadir un peinado de mechones: una entrada en `STYLES` (`mechones.gd`), ponerla en `HAIRS`
-(`crear_adulto.gd`) y en las listas de `HeroModel`, y construir con `pelo`. `hebras` vuelve a pintar
-la textura (después hay que importar). Los peinados que caen sobre los hombros llevan `shoulders` y salen
-uno por constitución.
-
-Los peinados macizos (`degradado`, `corto`, `cascada`…) y todas las barbas son de Meshy: `art/meshy/README.md`.
+Los peinados y las barbas son de Meshy: `art/meshy/README.md`.
 
 Shaders: `piel_adulta.gdshader` (piel, cejas, labios, barba incipiente, cicatriz y marca),
-`ojo.gdshader`, `boca.gdshader` (dientes y lengua), `ropa.gdshader` y `mechones.gdshader` (pelo y barba). La marca crece con `mark_amount` (0 a 1).
+`ojo.gdshader`, `boca.gdshader` (dientes y lengua), `ropa.gdshader` y `pelo_macizo.gdshader` (pelo y barba). La marca crece con `mark_amount` (0 a 1).
 
 Movimiento (en `scripts/world/`, en este orden, encima de los clips):
 

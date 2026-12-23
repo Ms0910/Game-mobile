@@ -46,7 +46,7 @@ void light() {
 	float wrap = clamp((ndl + 0.30) / 1.30, 0.0, 1.0);
 	float att = LIGHT_IS_DIRECTIONAL ? mix(ATTENUATION, 1.0, 0.25) : ATTENUATION;
 	DIFFUSE_LIGHT += LIGHT_COLOR * att * wrap / PI;
-	// Brillo de pelo (Kajiya-Kay), como en los mechones planos.
+	// Brillo de pelo (Kajiya-Kay).
 	vec3 dir = normalize(v_dir - NORMAL * dot(v_dir, NORMAL) + vec3(1e-5));
 	vec3 h = normalize(LIGHT + VIEW);
 	float d1 = dot(normalize(dir + NORMAL * 0.10), h);

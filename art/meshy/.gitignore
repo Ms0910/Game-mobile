@@ -1,3 +1,4 @@
 # Pesados y se vuelven a bajar con el CLI de Meshy (el id de la tarea está en metadata.json).
 modelo.glb
 task_*.json
+*_armas_*/*.glb
