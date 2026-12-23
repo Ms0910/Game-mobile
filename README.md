@@ -47,6 +47,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.
 
 # El cuerpo al disparar con el arco y la varita: pasos hacia cualquier lado sin resbalar y sin dejar de apuntar
 godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
+
+# Espada: con los cuatro cuerpos, las dos manos siguen en el mango durante todo el combo
+godot --headless --path . --fixed-fps 60 -s res://tests/sword_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -117,6 +120,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   y la migración entre versiones están en `scripts/game_state.gd` (`SAVE_VERSION`).
 - **Mirada, manos y alcance del protagonista:** `scripts/world/hero_gestures.gd` (posturas de la mano en
   `HANDS`); qué mira en el bosque, `_update_look` en `scripts/world/world.gd`
+- **Movimientos de la espada y el arco:** `MOVES` en `scripts/world/hero_combat.gd` (por dónde pasa el arma,
+  cómo acompaña el cuerpo y cuándo corta). Cómo se cierra la mano en la espada: `SWORD_GRIP` en
+  `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Tras cambiarlos, pasa `tests/sword_test.gd`
 - **Expresiones del protagonista:** `MOODS` en `scripts/world/hero_face.gd`. **Rebote del faldón, las coletas y la
   trenza:** `SKIRT` y `HAIR` en `scripts/world/hero_springs.gd`
 - **Aspecto de las demás piezas 3D** (árboles, rocas…): `scripts/world/props.gd`

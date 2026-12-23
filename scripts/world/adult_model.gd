@@ -91,7 +91,12 @@ const HANDLE := {
 	"arco": Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO),
 	"varita": Transform3D.IDENTITY,
 }
-const HANDLE_TILT := {"espada": 0.7, "arco": 0.12, "varita": 0.9}
+const HANDLE_TILT := {"espada": 0.2, "arco": 0.12, "varita": 0.9}
+## La espada llena la mano: lo que se separa de los nudillos la palma del mango y lo que baja hacia la muñeca, con una
+## mano de SWORD_HAND de largo (m, de la muñeca al nudillo del corazón); con otra, en proporción. Y medio grueso del mango.
+const SWORD_GRIP := Vector2(0.0175, -0.022)
+const SWORD_HAND := 0.113
+const SWORD_HALF := 0.0155
 
 static var _libraries := {}
 
@@ -187,6 +192,7 @@ func _use_body(style: String, build: String) -> bool:
 	_combat.name = "Combate"
 	_skeleton.add_child(_combat)
 	_combat.grabbed.connect(_carry)
+	_combat.modification_processed.connect(_roll_sword)
 	_gestures = HeroGestures.new()
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
@@ -711,7 +717,8 @@ func _dress() -> void:
 	if not CARRY.has(weapon):
 		return
 	for side in ["Left", "Right"]:
-		_combat.holds[side] = _grip(side, HANDLE_TILT.get(weapon, GRIP_TILT))
+		_combat.holds[side] = _grip(side, HANDLE_TILT.get(weapon, GRIP_TILT), weapon == "espada")
+	_combat.sword_hand = "mango_mujer" if _body_style == "femenino" else "mango"
 	# La varita va siempre en la mano.
 	_combat.drawn = CARRY[weapon]["hand"] != ""
 	if not _combat.drawn:
@@ -741,6 +748,12 @@ func _carry() -> void:
 		_weapon_hold.bone_name = "mixamorig_Spine2"
 		var rest := _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_Spine2"))
 		_weapon.transform = rest.affine_inverse() * _combat.back_place * handle
+
+
+## La mano rueda un poco alrededor del mango y la hoja no va con ella.
+func _roll_sword() -> void:
+	if _weapon and _combat.kind == "espada" and _combat.drawn and _weapon_hold.bone_name == "mixamorig_RightHand":
+		_weapon.transform = _combat.holds["Right"] * Transform3D(Basis(Vector3.UP, _combat.weapon_roll()), Vector3.ZERO) * HANDLE["espada"]
 
 
 func combat() -> HeroCombat:
@@ -778,8 +791,8 @@ func _on_back(how: Dictionary, back: float) -> Transform3D:
 
 
 ## Lo que se coge con esa mano, en su hueso: X hacia los nudillos, Y a lo largo (sale por el pulgar) y el origen en el
-## hueco de los dedos cerrados. `tilt` es lo que se cruza en la palma.
-func _grip(side: String, tilt: float) -> Transform3D:
+## hueco de los dedos cerrados. `tilt` es lo que se cruza en la palma; `full`, si es el mango de la espada (SWORD_GRIP).
+func _grip(side: String, tilt: float, full := false) -> Transform3D:
 	var bone := func(key: String) -> Vector3:
 		return _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_%sHand%s" % [side, key])).origin
 	var knuckles: Vector3 = (bone.call("Index1") + bone.call("Pinky1")) / 2.0
@@ -788,9 +801,12 @@ func _grip(side: String, tilt: float) -> Transform3D:
 	var palm := along.cross(fingers).normalized()
 	if palm.dot(bone.call("Thumb3") - knuckles) < 0.0:
 		palm = -palm
+	var at := GRIP
+	if full:
+		at = SWORD_GRIP * (bone.call("Middle1") as Vector3).distance_to(bone.call("")) / SWORD_HAND + Vector2(SWORD_HALF, 0)
 	var y := (along * cos(tilt) + fingers * sin(tilt)).normalized()
 	var x := (fingers - y * fingers.dot(y)).normalized()
-	var here := Transform3D(Basis(x, y, x.cross(y)), knuckles + palm * GRIP.x + fingers * GRIP.y)
+	var here := Transform3D(Basis(x, y, x.cross(y)), knuckles + palm * at.x + fingers * at.y)
 	return _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_%sHand" % side)).affine_inverse() * here
 
 
