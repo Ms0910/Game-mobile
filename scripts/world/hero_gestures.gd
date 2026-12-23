@@ -36,12 +36,16 @@ const DART_EVERY := Vector2(0.5, 1.8)
 ## meñique), lo que se separan entre sí, y el pulgar (cuánto se cruza sobre la palma, y sus dos
 ## últimas falanges). Con «side», los dedos no parten de como están en la malla, donde el índice se va
 ## hacia el pulgar y cada uno trae su curva: lo que se dobla cada falange cuenta desde la palma recta, y
-## side es hacia dónde apunta cada dedo (+, hacia el pulgar).
+## side es hacia dónde apunta cada dedo (+, hacia el pulgar). «thumb_side» separa el pulgar de la palma.
+## «mango» y «mango_mujer» rodean la empuñadura de la espada: cada falange está doblada hasta que toca el cuero
+## (medido con la malla de la mano, el mango de art/meshy/mango.py y AdultModel.SWORD_GRIP; si cambia uno, cambian).
 const HANDS := {
 	"abierta": {"fingers": [[-4, 2, 2], [-4, 2, 2], [-4, 2, 2], [-4, 2, 2]], "spread": 7.0, "thumb": [-12, -4, -4]},
 	"suelta": {"fingers": [[16, 22, 10], [20, 26, 12], [24, 28, 13], [27, 28, 13]], "side": [4, 0, -4, -8], "spread": 0.0, "thumb": [8, 12, 10]},
 	"punio": {"fingers": [[72, 92, 52], [76, 94, 54], [78, 94, 54], [80, 92, 52]], "spread": -1.0, "thumb": [30, 42, 52], "palm": 14.0},
 	"agarre": {"fingers": [[38, 46, 26], [40, 48, 28], [42, 50, 28], [44, 50, 28]], "spread": 3.0, "thumb": [30, 18, 18], "palm": 10.0},
+	"mango": {"fingers": [[25, 51, 35], [50, 50, 53], [54, 46, 38], [50, 36, 22]], "spread": -1.0, "thumb": [33, 15, 9], "thumb_side": 8.0, "palm": 10.0},
+	"mango_mujer": {"fingers": [[19, 44, 33], [34, 64, 28], [48, 42, 40], [38, 38, 22]], "spread": -1.0, "thumb": [27, 4, 14], "thumb_side": 2.0, "palm": 10.0},
 	"cuerda": {"fingers": [[34, 78, 42], [36, 80, 44], [44, 78, 44], [70, 88, 50]], "spread": 0.0, "thumb": [26, 20, 14]},
 	"senalar": {"fingers": [[2, 4, 3], [76, 94, 54], [78, 94, 54], [80, 92, 52]], "spread": 0.0, "thumb": [30, 42, 52]},
 }
@@ -487,7 +491,7 @@ func _hand(skeleton: Skeleton3D, side: String, delta: float) -> void:
 			if _bones["%sHandPalm%d" % [side, i + 1]] != -1:
 				_aim(s, "%sHandPalm%d" % [side, i + 1], Vector2(pose.get("palm", 0.0) * i / 3.0, 0.0), k)
 		for i in 3:
-			_aim(s, "%sHandThumb%d" % [side, i + 1], Vector2(pose["thumb"][i], 0.0), k)
+			_aim(s, "%sHandThumb%d" % [side, i + 1], Vector2(pose["thumb"][i], pose.get("thumb_side", 0.0) if i == 0 else 0.0), k)
 	var flip := 1.0 if side == "Left" else -1.0
 	for key: String in s["now"]:
 		var angles: Vector2 = s["now"][key]

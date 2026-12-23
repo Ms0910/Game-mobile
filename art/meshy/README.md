@@ -62,6 +62,8 @@ La armadura (una por complexión), el espadón, el arco y la varita. Los modelos
    `assets/models/equipo/armadura_*.res`.
 4. **Armas.** `blender -b --factory-startup -P art/meshy/armas.py -- <modelo.glb> <espada|arco|varita> <salida.glb>`
    las aligera y pone el origen en la empuñadura. Dónde se llevan lo dice `AdultModel.CARRY`.
+   A la espada, además, `python3 art/meshy/mango.py assets/models/equipo/espada.glb` le afina el mango (de 6 a 3,7 cm),
+   para que los dedos lo rodeen.
 
 Los `.glb` originales tampoco están en git. Tareas de Meshy para volver a bajarlos (multi-image-to-3d o
 image-to-3d): espada `01a2a0d5-caab-74ff-a35d-9d2df22efb07`, arco `01a2a0d5-deca-7438-b114-64be83732c16`, varita
