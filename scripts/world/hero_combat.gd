@@ -98,7 +98,7 @@ const FADE_IN := 9.0
 const FADE_OUT := 5.0
 ## En guardia con la espada, se anda con pasos y no con los clips hasta esta velocidad (m/s), si no es de frente (grados).
 const STRAFE := Vector2(2.6, 35.0)
-## Con la espada: parte del giro del tronco que deshace la cabeza, para no perder de vista al enemigo. Lo que
+## Con la espada y la varita: parte del giro del tronco que deshace la cabeza, para no perder de vista al enemigo. Lo que
 ## acompaña la clavícula al brazo, y como mucho (grados).
 const HEAD_STAY := Vector2(0.55, 0.80)
 const SHRUG := Vector2(0.35, 24.0)
@@ -107,6 +107,14 @@ const SHRUG := Vector2(0.35, 24.0)
 const SPIN := Vector2(40.0, 100.0)
 const SPIN_STEP := 10.0
 const EASY := Vector2(30.0, 75.0)
+## Con la varita el tronco va suelto: cada vértebra es un muelle que persigue el giro del movimiento, de la cintura (la más
+## rápida) al pecho, que llega el último. Rapidez de cada una (rad/s) y freno (1 = sin pasarse).
+const LOOSE := [62.0, 44.0, 32.0]
+const LOOSE_DAMP := 0.58
+## Lo que gira el pecho en contra de la cadera con cada paso (grados por cada metro entre los pies).
+const LOOSE_STEP := 26.0
+## Freno de la mano libre, que también se pasa un poco.
+const FREE_DAMP := 0.6
 
 ## Lo pone AdultModel: arma, cómo se coge en cada mano (en el hueso) y dónde está a la espalda (en el esqueleto).
 var kind := ""
@@ -114,6 +122,8 @@ var holds := {}
 var back_place := Transform3D.IDENTITY
 ## Postura de HeroGestures.HANDS que rodea el mango de la espada con las manos de este cuerpo.
 var sword_hand := "mango"
+## Cómo maneja la varita este cuerpo (WandMoves.STYLES, por complexión).
+var wand: Dictionary = WandMoves.STYLES["masculino"]
 ## Arma en la mano. La varita siempre lo está.
 var drawn := false
 ## 1 quieto, 0 en marcha.
@@ -138,9 +148,12 @@ var _nod := 0.0
 var _string_on := 0.0
 var _string_at := Vector3.ZERO
 var _open := 0.0
-## Cuánto sigue el arma la altura del blanco, y dónde va la mano que no lleva la varita (WandMoves.FREE).
+## Cuánto sigue el arma la altura del blanco, y dónde va la mano que no lleva la varita.
 var _aimed := 0.0
 var _free := Vector3.ZERO
+var _free_speed := Vector3.ZERO
+## Varita: velocidad de cada vértebra de stride.chain (grados por segundo).
+var _chain_speed := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _raised_was := 0.0
 var _nod_was := 0.0
 var _string_was := 0.0
@@ -187,16 +200,18 @@ func play(move: String) -> void:
 	_from = _now
 	if move == "soltar":
 		_loosed = pull
-	if fresh:
-		_free = WandMoves.FREE.get(move, Vector3.ZERO)
+	if fresh and wand["moves"].has(move):
+		_free = WandMoves.free_at(wand, move, 0.0)
+		_free_speed = Vector3.ZERO
+		stride.chain = []
 	_move = move
 	_time = 0.0
 	_fired = false
 	cutting = false
 
 
-static func _data(move: String) -> Dictionary:
-	return WandMoves.MOVES[move] if WandMoves.MOVES.has(move) else MOVES[move]
+func _data(move: String) -> Dictionary:
+	return wand["moves"][move] if wand["moves"].has(move) else MOVES[move]
 
 
 func move() -> String:
@@ -227,7 +242,7 @@ func is_striding() -> bool:
 		var ahead := get_skeleton().global_basis.z
 		var off := Vector2(ahead.x, ahead.z).angle_to(Vector2(stride.travel.x, stride.travel.z))
 		return speed < STRAFE.x and absf(rad_to_deg(off)) > STRAFE.y
-	return MOVES.has(_move) or WandMoves.MOVES.has(_move)
+	return MOVES.has(_move) or wand["moves"].has(_move)
 
 
 ## Se puede empezar otro ataque.
@@ -279,13 +294,13 @@ func hand_pose(side: String) -> String:
 	if kind == "espada":
 		return sword_hand if side == MAIN[kind] or (drawn and _weight > 0.2) else ""
 	if side == MAIN.get(kind, ""):
-		return "varita" if kind == "varita" else "agarre"
+		return wand["hand"] if kind == "varita" else "agarre"
 	if kind == "arco" and _move == "tensar":
 		return "cuerda"
 	if kind == "arco" and _move == "soltar" and _time < 0.45:
 		return "abierta"
-	if kind == "varita" and _move in ["cargar", "lanzar", "hechizo4"]:
-		return "abierta"
+	if kind == "varita" and _move != "":
+		return wand["free_hands"].get(_move, wand["free_hand"])
 	return ""
 
 
@@ -322,14 +337,21 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	_middle = _shoulders(skeleton)
 	stride.kind = kind
+	stride.manner = wand["body"] if kind == "varita" else {}
 	stride.lunge = _now[3] if kind == "espada" or _move in WandMoves.CASTS else 0.0
 	stride.carry = (_now[4] as Vector3) * w
+	if kind == "varita":
+		_loosen(delta)
+	else:
+		stride.chain = []
 	# Al cargar la varita el peso también se va atrás.
 	stride.update(skeleton, delta, is_striding(), _now[2], w, smoothstep(0.1, 0.6, _time) if _move == "cargar" else pull)
 	# Las manos van con el cuerpo: si baja o avanza, el arma también.
 	_middle += stride.moved
 	if kind == "espada":
-		_keep_watch(skeleton, w)
+		_keep_watch(skeleton, _now[2], w)
+	elif kind == "varita":
+		_keep_watch(skeleton, (stride.chain[0] + stride.chain[1] + stride.chain[2]) / 3.0, w)
 	if kind == "arco":
 		_archery(skeleton, _goal(skeleton, arm), arm, w, delta)
 		return
@@ -338,7 +360,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if kind == "espada":
 		_two_hands(skeleton, goal, w)
 		return
-	_hold(skeleton, main, goal, _pole(main), w)
+	_shrug(skeleton, main, goal.origin, w)
+	_hold(skeleton, main, goal, wand["elbow"], w)
 	_free_hand(skeleton, arm, w, delta)
 
 
@@ -356,11 +379,47 @@ func _two_hands(skeleton: Skeleton3D, goal: Transform3D, w: float) -> void:
 
 ## La mano que no lleva la varita equilibra el cuerpo, y se mueve con el paso.
 func _free_hand(skeleton: Skeleton3D, arm: float, w: float, delta: float) -> void:
-	_free = _free.lerp(WandMoves.FREE.get(_move, _free), 1.0 - exp(-delta * WandMoves.FREE_RATE))
+	if _move != "":
+		var next := _spring(_free, _free_speed, WandMoves.free_at(wand, _move, _time), float(wand["free_rate"]) * 1.6, FREE_DAMP, delta)
+		_free = next[0]
+		_free_speed = next[1]
 	var at := _middle + (_free + Vector3(0, 0, stride.split * WandMoves.FREE_SWING)) * arm
+	_shrug(skeleton, "Left", at, w)
 	at = HeroStride.soften(skeleton.get_bone_global_pose(_bones["LeftArm"]).origin, at, arm)
 	var hand := skeleton.get_bone_global_pose(_bones["LeftHand"]).origin
-	_gestures._two_bones(skeleton, "LeftArm", "LeftForeArm", "LeftHand", hand.lerp(at, w), Vector3(0.3, -0.65, -0.7), w)
+	_gestures._two_bones(skeleton, "LeftArm", "LeftForeArm", "LeftHand", hand.lerp(at, w), wand["free_elbow"], w)
+
+
+## El tronco persigue el giro del movimiento vértebra a vértebra (LOOSE), y al andar el pecho va en contra de la cadera.
+func _loosen(delta: float) -> void:
+	if stride.chain.is_empty():
+		stride.chain = [_now[2], _now[2], _now[2]]
+		_chain_speed = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	for i in 3:
+		var want: Vector3 = _now[2] - Vector3(0, stride.split * LOOSE_STEP * i, 0)
+		var next := _spring(stride.chain[i], _chain_speed[i], want, LOOSE[i], LOOSE_DAMP, delta)
+		stride.chain[i] = next[0]
+		_chain_speed[i] = next[1]
+
+
+## Un muelle de rapidez `rate` (rad/s) hacia `want`: [dónde queda, su velocidad]. En pasos cortos, para que a pocos
+## fotogramas por segundo no se dispare.
+static func _spring(at: Vector3, speed: Vector3, want: Vector3, rate: float, damp: float, delta: float) -> Array:
+	var steps := maxi(ceili(delta / 0.005), 1)
+	var dt := delta / steps
+	for i in steps:
+		speed += ((want - at) * rate * rate - speed * 2.0 * damp * rate) * dt
+		at += speed * dt
+	return [at, speed]
+
+
+## Con la varita en guardia o cargando, el tronco se mece y la varita flota un poco detrás de él.
+func _alive() -> void:
+	var on := smoothstep(0.15, 0.8, _time)
+	var turn := _time * TAU * float(wand["alive_rate"])
+	var sway: Vector3 = wand["alive"]
+	_now[2] += Vector3(sin(turn * 2.0) * sway.x * 0.5, sin(turn) * sway.y, sin(turn + 0.6) * sway.z) * on
+	_now[0] += Vector3(-sin(turn - 0.7) * 0.8, sin(turn * 2.0 - 0.7), 0) * float(wand["alive_hand"]) * on
 
 
 ## Tirar con el arco. La flecha va por una línea recta que pasa junto a la mandíbula: el brazo izquierdo se estira
@@ -455,16 +514,18 @@ func _advance(delta: float) -> void:
 	_now = _sample(keys, _time, data.get("axis", Vector3.ZERO))
 	if _move == "guardia":
 		_ready_sway()
+	if _move in ["duelo", "cargar"]:
+		_alive()
 	if _move == "cargar":
 		# La punta hace círculos mientras se carga.
-		var turn := _time * TAU * WandMoves.CIRCLE.y
-		var wide := WandMoves.CIRCLE.x * smoothstep(0.3, 0.8, _time)
+		var turn := _time * TAU * (wand["circle"] as Vector2).y
+		var wide := (wand["circle"] as Vector2).x * smoothstep(0.3, 0.8, _time)
 		_now[1] = Quaternion(Vector3.RIGHT, sin(turn) * wide) * Quaternion(Vector3.UP, cos(turn) * wide) * (_now[1] as Quaternion)
 	cutting = data.has("cut") and _time >= data["cut"][0] and _time <= data["cut"][1]
 	if data.has("fire") and not _fired and _time >= data["fire"]:
 		_fired = true
 		_emit.call_deferred("fired")
-		stride.kick(_loosed if kind == "arco" else 0.4)
+		stride.kick(_loosed if kind == "arco" else float(wand["body"]["kick"]))
 	if _time >= keys[-1][0] and not data.has("hold"):
 		var done := _move
 		_move = {"espada": "guardia", "varita": "duelo"}.get(kind, "")
@@ -551,9 +612,8 @@ func _aiming() -> float:
 	return smoothstep(0.0, 1.0, _aimed)
 
 
-## Con la espada, la cabeza deshace parte del giro del tronco.
-func _keep_watch(skeleton: Skeleton3D, w: float) -> void:
-	var turn: Vector3 = _now[2]
+## Con la espada y la varita, la cabeza deshace parte del giro del tronco (`turn`).
+func _keep_watch(skeleton: Skeleton3D, turn: Vector3, w: float) -> void:
 	var back := Quaternion(Vector3.UP, -deg_to_rad(turn.y) * HEAD_STAY.y * w / 2.0) * Quaternion(Vector3.RIGHT, -deg_to_rad(turn.x) * HEAD_STAY.x * w / 2.0)
 	for key in ["Neck", "Head"]:
 		HeroPose._apply(skeleton, _bones[key], back)
@@ -561,10 +621,6 @@ func _keep_watch(skeleton: Skeleton3D, w: float) -> void:
 
 func _shoulders(skeleton: Skeleton3D) -> Vector3:
 	return (skeleton.get_bone_global_pose(_bones["LeftArm"]).origin + skeleton.get_bone_global_pose(_bones["RightArm"]).origin) / 2.0
-
-
-func _pole(side: String) -> Vector3:
-	return Vector3(0.8 if side == "Left" else -0.8, -0.75, -0.35)
 
 
 ## Con la espada en alto, los codos van hacia fuera y hacia delante, no hacia abajo.

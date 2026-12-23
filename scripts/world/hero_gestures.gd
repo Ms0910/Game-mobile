@@ -37,6 +37,7 @@ const DART_EVERY := Vector2(0.5, 1.8)
 ## últimas falanges). Con «side», los dedos no parten de como están en la malla, donde el índice se va
 ## hacia el pulgar y cada uno trae su curva: lo que se dobla cada falange cuenta desde la palma recta, y
 ## side es hacia dónde apunta cada dedo (+, hacia el pulgar). «thumb_side» separa el pulgar de la palma.
+## «varita_firme» la agarra a puño cerrado; «varita_fina», con el índice a lo largo y el meñique suelto (WandMoves.STYLES).
 ## «mango» y «mango_mujer» rodean la empuñadura de la espada: cada falange está doblada hasta que toca el cuero
 ## (medido con la malla de la mano, el mango de art/meshy/mango.py y AdultModel.SWORD_GRIP; si cambia uno, cambian).
 const HANDS := {
@@ -44,7 +45,9 @@ const HANDS := {
 	"suelta": {"fingers": [[16, 22, 10], [20, 26, 12], [24, 28, 13], [27, 28, 13]], "side": [4, 0, -4, -8], "spread": 0.0, "thumb": [8, 12, 10]},
 	"punio": {"fingers": [[72, 92, 52], [76, 94, 54], [78, 94, 54], [80, 92, 52]], "spread": -1.0, "thumb": [30, 42, 52], "palm": 14.0},
 	"agarre": {"fingers": [[38, 46, 26], [40, 48, 28], [42, 50, 28], [44, 50, 28]], "spread": 3.0, "thumb": [30, 18, 18], "palm": 10.0},
-	"varita": {"fingers": [[22, 34, 18], [46, 60, 34], [54, 64, 36], [60, 66, 38]], "spread": 2.0, "thumb": [28, 14, 10], "palm": 10.0},
+	"varita_firme": {"fingers": [[42, 58, 34], [50, 64, 36], [56, 66, 38], [60, 66, 38]], "spread": 0.0, "thumb": [32, 22, 16], "palm": 12.0},
+	"varita_fina": {"fingers": [[14, 26, 14], [40, 56, 30], [40, 48, 26], [30, 36, 18]], "spread": 4.0, "thumb": [28, 10, 6], "palm": 6.0},
+	"delicada": {"fingers": [[2, 8, 5], [18, 20, 10], [14, 16, 8], [2, 10, 6]], "side": [5, 0, -4, -10], "spread": 0.0, "thumb": [10, 12, 8]},
 	"mango": {"fingers": [[25, 51, 35], [50, 50, 53], [54, 46, 38], [50, 36, 22]], "spread": -1.0, "thumb": [33, 15, 9], "thumb_side": 8.0, "palm": 10.0},
 	"mango_mujer": {"fingers": [[19, 44, 33], [34, 64, 28], [48, 42, 40], [38, 38, 22]], "spread": -1.0, "thumb": [27, 4, 14], "thumb_side": 2.0, "palm": 10.0},
 	"cuerda": {"fingers": [[34, 78, 42], [36, 80, 44], [44, 78, 44], [70, 88, 50]], "spread": 0.0, "thumb": [26, 20, 14]},

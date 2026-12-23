@@ -198,6 +198,7 @@ func _use_body(style: String, build: String) -> bool:
 	_skeleton.add_child(_gestures)
 	_gestures.look(_look)
 	_combat.setup(_gestures)
+	_combat.wand = WandMoves.STYLES[_body_style]
 	_react = HeroReact.new()
 	_react.name = "Golpes"
 	_skeleton.add_child(_react)

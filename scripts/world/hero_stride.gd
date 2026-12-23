@@ -121,6 +121,11 @@ var travel := Vector3.ZERO
 ## Arma con la que se ataca (HIPS_WAY), y cuánto se adelanta al lanzar o en el tajo (0 a 1; menos de 0, atrás).
 var kind := "arco"
 var lunge := 0.0
+## Maneras de este cuerpo con la varita (WandMoves.STYLES, «body»): sustituyen a STANCE, WIDTH, CROUCH, STRETCH, LUNGE,
+## SWAY y ROLL, y levantan el talón de atrás al lanzar. Vacío con las otras armas.
+var manner := {}
+## Giro de cada vértebra (como `turn`), si no van todas a una: con la varita, de la cintura al pecho. Vacío, todas igual.
+var chain := []
 ## Lo que el movimiento lleva la cadera (m: a la izquierda, arriba, adelante).
 var carry := Vector3.ZERO
 ## Distancia entre los pies a lo largo del paso (+ el derecho delante), suavizada.
@@ -139,7 +144,7 @@ var _drop := 0.0
 var _sway := 0.0
 var _back := 0.0
 var _forward := 0.0
-## Espada: cuánto levanta el talón de atrás (0 a 1).
+## Cuánto levanta el talón de atrás (0 a 1).
 var _heel := 0.0
 ## Pie que va delante parado.
 var _front := "Left"
@@ -263,11 +268,11 @@ func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, fac
 	for side: String in _feet:
 		var out := 1.0 if side == "Left" else -1.0
 		var rest := skeleton.get_bone_global_rest(_bones[side + "Foot"]).origin
-		var place := SWORD_STANCE if sword else STANCE
+		var place: Vector2 = SWORD_STANCE if sword else manner.get("stance", STANCE)
 		var still := Vector3(rest.x + out * place.x, 0, center.z + (place.y if side == _front else -place.y))
 		if side == _front:
-			still.z += lunge * LUNGE.x
-		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * (SWORD_WIDTH if sword else WIDTH), 0, 0)
+			still.z += lunge * (manner.get("lunge", LUNGE) as Vector2).x
+		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * (SWORD_WIDTH if sword else float(manner.get("width", WIDTH))), 0, 0)
 		var look := deg_to_rad(turn.y) * HIPS_STILL * (FEET_STILL.x if side == _front else FEET_STILL.y)
 		var foot: Foot = _feet[side]
 		if sword:
@@ -348,9 +353,9 @@ func _carry(skeleton: Skeleton3D, delta: float, k: float, center: Vector3, hips:
 	_forward = lerpf(_forward, lunge * (1.0 - going), 1.0 - exp(-delta * 16.0))
 	_heel = lerpf(_heel, smoothstep(SWORD_HEEL_FROM.x, SWORD_HEEL_FROM.y, lunge) * (1.0 - going), 1.0 - exp(-delta * 14.0))
 	split = lerpf(split, (ahead["Right"] - ahead["Left"]) * going, 1.0 - exp(-delta * 14.0))
-	var shift := spin * Vector3(_sway * SWAY, 0, 0) + Vector3(carry.x, 0, _forward * LUNGE.y - WEIGHT_BACK * _back + carry.z)
-	var leg := (gestures._length(skeleton, "LeftLeg") + gestures._length(skeleton, "LeftFoot")) * STRETCH
-	var crouch := SWORD_CROUCH if kind == "espada" else CROUCH
+	var shift := spin * Vector3(_sway * float(manner.get("sway", SWAY)), 0, 0) + Vector3(carry.x, 0, _forward * (manner.get("lunge", LUNGE) as Vector2).y - WEIGHT_BACK * _back + carry.z)
+	var leg := (gestures._length(skeleton, "LeftLeg") + gestures._length(skeleton, "LeftFoot")) * float(manner.get("stretch", STRETCH))
+	var crouch: Vector2 = SWORD_CROUCH if kind == "espada" else manner.get("crouch", CROUCH)
 	var drop := lerpf(crouch.x, crouch.y, going)
 	for side: String in _feet:
 		var foot: Foot = _feet[side]
@@ -366,7 +371,7 @@ func _carry(skeleton: Skeleton3D, delta: float, k: float, center: Vector3, hips:
 	var turn := Quaternion(Vector3.UP, (hips + swing) * k)
 	# Gira alrededor del centro de las piernas, no del hueso, que queda más atrás.
 	skeleton.set_bone_pose_position(bone, center + turn * (skeleton.get_bone_pose_position(bone) - center) + shift * k)
-	HeroPose._apply(skeleton, bone, Quaternion(spin * Vector3.BACK, deg_to_rad(ROLL) * _sway * k) * turn)
+	HeroPose._apply(skeleton, bone, Quaternion(spin * Vector3.BACK, deg_to_rad(manner.get("roll", ROLL)) * _sway * k) * turn)
 	moved = shift * k
 
 
@@ -376,9 +381,9 @@ func _pitch(foot: Foot, at: Vector3, facing: float, center: Vector3) -> float:
 	var pitch := smoothstep(0.10, 0.44, behind) * HEEL_UP - smoothstep(0.20, 0.42, -behind) * TOE_UP
 	if foot.step < 1.0:
 		pitch += sin(foot.step * PI) * 9.0
-	elif kind == "espada" and foot == _feet.get("Right"):
+	elif foot != _feet[_front]:
 		# Con el peso delante, el pie de atrás se queda de puntillas.
-		pitch = maxf(pitch, _heel * SWORD_HEEL)
+		pitch = maxf(pitch, _heel * (SWORD_HEEL if kind == "espada" else float(manner.get("heel", 0.0))))
 	return deg_to_rad(pitch)
 
 
@@ -435,9 +440,10 @@ func _bend(delta: float, local: Vector3) -> void:
 
 ## El tronco pone el giro que no hace la cadera, y el cuello deshace parte de la inclinación.
 func _spine(skeleton: Skeleton3D, turn: Vector3, w: float, hips: float, k: float) -> void:
-	var left := deg_to_rad(turn.y) * w - hips * k
 	var lean := Quaternion(Vector3.RIGHT, _lean.x * k / 3.0) * Quaternion(Vector3.BACK, -_lean.y * k / 3.0)
-	for key in ["Spine", "Spine1", "Spine2"]:
-		HeroPose._apply(skeleton, _bones[key], lean * Quaternion(Vector3.UP, left / 3.0)
-				* Quaternion(Vector3.RIGHT, deg_to_rad(turn.x) * w / 3.0) * Quaternion(Vector3.BACK, deg_to_rad(turn.z) * w / 3.0))
+	for i in 3:
+		var own: Vector3 = turn if chain.is_empty() else chain[i]
+		var left := deg_to_rad(own.y) * w - hips * k
+		HeroPose._apply(skeleton, _bones[["Spine", "Spine1", "Spine2"][i]], lean * Quaternion(Vector3.UP, left / 3.0)
+				* Quaternion(Vector3.RIGHT, deg_to_rad(own.x) * w / 3.0) * Quaternion(Vector3.BACK, deg_to_rad(own.z) * w / 3.0))
 	HeroPose._apply(skeleton, _bones["Neck"], Quaternion(Vector3.RIGHT, -_lean.x * k * 0.7) * Quaternion(Vector3.BACK, _lean.y * k * 0.7))

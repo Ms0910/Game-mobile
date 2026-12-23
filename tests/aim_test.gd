@@ -4,7 +4,8 @@ extends SceneTree
 ## Con la varita, además, los toques encadenan los cuatro hechizos, cada uno sale apuntando al blanco y luego se queda en guardia.
 ## Con la espada, encadenando tajos hacia cualquier lado y embistiendo, los pies tampoco resbalan.
 ## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
-## Al final se puede pedir solo un cuerpo, para correr varios a la vez: «-- masculino» o «-- femenino grande».
+## Cada complexión hace los hechizos a su manera, pero en los mismos tiempos.
+## Al final se puede pedir solo un cuerpo, y solo un arma, para correr varios a la vez: «-- masculino» o «-- femenino grande varita».
 
 const WEAPONS := ["arco_iniciado", "varita_iniciado"]
 const WAYS := {"adelante": Vector2(0, -1), "atrás": Vector2(0, 1), "a la izquierda": Vector2(-1, 0), "a la derecha": Vector2(1, 0),
@@ -13,6 +14,10 @@ const WAYS := {"adelante": Vector2(0, -1), "atrás": Vector2(0, 1), "a la izquie
 const SLIP := 0.35
 const DOWN := 0.05
 const LIFTED := 0.09
+## Con la varita: lo más que se va la cabeza del blanco (grados) y lo menos que se acercan las manos a la cadera (m, en el
+## esqueleto): no se llevan a la cintura.
+const HEAD_OFF := 25.0
+const WAIST := 0.38
 
 var _failures := 0
 var _checks := 0
@@ -61,6 +66,8 @@ func _run() -> void:
 	await frames(10)
 	var hero: AdultModel = player.model()
 	var only := OS.get_cmdline_user_args()
+	var arm := only[2] if only.size() > 2 else ""
+	_check_styles()
 	for body: String in AdultModel.BODIES:
 		if not only.is_empty() and only[0] != body:
 			continue
@@ -70,13 +77,32 @@ func _run() -> void:
 			hero.set_body(body)
 			hero.set_build(build)
 			for weapon: String in WEAPONS:
+				if arm != "" and not weapon.begins_with(arm):
+					continue
 				wear(weapon)
 				await _check_body("%s %s con %s" % [body, build, weapon.get_slice("_", 0)])
-			await _check_spells("%s %s" % [body, build])
-			wear("espada_iniciado")
-			await _check_sword("%s %s con espada" % [body, build])
+			if arm in ["", "varita"]:
+				check(hero.combat().wand == WandMoves.STYLES[body], "%s %s lleva la varita a su manera" % [body, build])
+				await _check_spells("%s %s" % [body, build])
+			if arm in ["", "espada"]:
+				wear("espada_iniciado")
+				await _check_sword("%s %s con espada" % [body, build])
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## Elegir cuerpo no da ventaja: el hechizo sale, se encadena y acaba a la vez, aunque el gesto sea otro.
+func _check_styles() -> void:
+	var one: Dictionary = WandMoves.STYLES["masculino"]["moves"]
+	var other: Dictionary = WandMoves.STYLES["femenino"]["moves"]
+	check(one.keys() == other.keys(), "las dos complexiones tienen los mismos movimientos de varita")
+	for move: String in one:
+		for when in ["fire", "chain", "hold"]:
+			check(one[move].get(when) == other[move].get(when), "«%s» tiene el mismo «%s» en las dos complexiones" % [move, when])
+		check(one[move]["keys"][-1][0] == other[move]["keys"][-1][0], "«%s» dura lo mismo en las dos complexiones" % move)
+		check(one[move]["keys"] != other[move]["keys"], "«%s» es distinto en cada complexión" % move)
+		for style: String in WandMoves.STYLES:
+			check(WandMoves.STYLES[style]["free"].has(move), "«%s» dice dónde va la otra mano (%s)" % [move, style])
 
 
 func _check_body(who: String) -> void:
@@ -151,22 +177,44 @@ func _check_spells(who: String) -> void:
 		var tip: Vector3 = wand.global_transform * Vector3(0, wand_tip, 0)
 		shots.append([combat.move(), rad_to_deg(wand.global_basis.y.angle_to(player.combat.aim - tip))])
 	combat.fired.connect(note)
+	player.model().get("_gestures").restless = false
+	var parts := {"Head": hook("Head"), "Hips": hook("Hips"), "LeftHand": hook("LeftHand"), "RightHand": hook("RightHand")}
+	var skeleton: Skeleton3D = player.model().get("_skeleton")
+	var level := skeleton.get_bone_global_rest(skeleton.find_bone("mixamorig_Head")).basis.orthonormalized().inverse()
+	var seen := {"head": 0.0, "waist": INF}
+	var watch := func() -> void:
+		var here := skeleton.global_transform.affine_inverse()
+		var look: Vector3 = (here * parts["Head"].global_transform).basis.orthonormalized() * level * Vector3.BACK
+		seen["head"] = maxf(seen["head"], absf(rad_to_deg(atan2(look.x, look.z))))
+		for hand in ["LeftHand", "RightHand"]:
+			seen["waist"] = minf(seen["waist"], (here * parts[hand].global_position).distance_to(here * parts["Hips"].global_position))
+	# Ya en guardia: al sacarla, las manos suben desde los muslos.
+	player.combat.press()
+	await frames(30)
+	player.combat.release()
+	await frames(60)
+	shots.clear()
 	for i in WandMoves.SPELLS.size():
 		player.combat.press()
 		player.combat.release()
 		# Pulsa otra vez en cuanto sale el hechizo.
 		for wait in 60:
 			await frames(1)
+			watch.call()
 			if shots.size() > i:
 				break
 	check(shots.map(func(shot: Array) -> String: return shot[0]) == WandMoves.SPELLS, "%s: cuatro toques, cuatro hechizos distintos (%s)" % [who, shots])
-	await frames(70)
+	for i in 70:
+		await frames(1)
+		watch.call()
 	check(combat.move() == "duelo" and not player.combat.is_attacking(), "%s se queda en guardia tras los hechizos" % who)
 	player.combat.press()
 	await frames(70)
 	check(combat.move() == "cargar", "%s carga al mantener" % who)
 	player.combat.release()
-	await frames(30)
+	for i in 30:
+		await frames(1)
+		watch.call()
 	check(not shots.is_empty() and shots[-1][0] == "lanzar", "%s lanza lo cargado al soltar" % who)
 	for shot: Array in shots:
 		check(shot[1] < 25.0, "%s: con «%s» la varita apunta al blanco (%.0f°)" % [who, shot[0], shot[1]])
@@ -177,6 +225,11 @@ func _check_spells(who: String) -> void:
 	check(combat.move() == "", "%s deja la guardia al echar a andar" % who)
 	player.move_input = Vector2.ZERO
 	combat.fired.disconnect(note)
+	check(seen["head"] < HEAD_OFF, "%s no pierde de vista el blanco al girar el cuerpo (%.0f°)" % [who, seen["head"]])
+	check(seen["waist"] > WAIST, "%s no se lleva las manos a la cintura (%.2f m)" % [who, seen["waist"]])
+	player.model().get("_gestures").restless = true
+	for part: Node in parts.values():
+		part.queue_free()
 	await frames(40)
 
 
