@@ -114,6 +114,7 @@ func _ready() -> void:
 	if player.combat:
 		player.combat.notice.connect(hud.toast)
 		player.combat.landed.connect(func(_amount: int, crit: bool): _shake = maxf(_shake, 0.05 if crit else 0.022))
+		player.combat.thunder.connect(func(force: float): _shake = maxf(_shake, force))
 
 	camera = Camera3D.new()
 	add_child(camera)
@@ -121,6 +122,17 @@ func _ready() -> void:
 
 	if Game.take_welcome():
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
+
+
+## Solo al probar el juego, no en el exportado: 1 a 5 cambian el rango del rayo, mientras no se gane jugando.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not OS.is_debug_build() or key == null or not key.pressed or key.echo:
+		return
+	var rank := key.physical_keycode - KEY_0
+	if rank >= 1 and rank <= GameData.BOLT_RANKS.size():
+		Game.set_bolt_rank(rank)
+		hud.toast("Rayo de rango %d: %s" % [rank, GameData.BOLT_RANKS[rank - 1]])
 
 
 func _process(delta: float) -> void:

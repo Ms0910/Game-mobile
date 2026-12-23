@@ -65,9 +65,15 @@ func _ready() -> void:
 		combat = FighterCombat.new()
 		add_child(combat)
 		combat.setup(self, _hero)
+		_apply_bolt_rank()
+		Game.bolt_rank_changed.connect(_apply_bolt_rank)
 	else:
 		_spirit = SpiritModel.new()
 		_pivot.add_child(_spirit)
+
+
+func _apply_bolt_rank() -> void:
+	combat.rank = Game.bolt_rank
 
 
 func _physics_process(delta: float) -> void:

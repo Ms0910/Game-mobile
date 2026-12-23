@@ -5,11 +5,13 @@ extends Node
 ## quién da y cuánto quita (GameData.ATTACKS y roll_damage del que pelea).
 ## - Espada: tres tajos encadenados. Quitan vida cuando la hoja toca.
 ## - Arco: se tensa al mantener y dispara al soltar; cuanto más tensado, más fuerte.
-## - Varita: un toque lanza una chispa, con un gesto distinto cada vez (WandMoves.SPELLS); manteniendo se carga un orbe
-##   que explota.
+## - Varita: un toque lanza un rayo (MagicBolt), con un gesto distinto cada vez (WandMoves.SPELLS); manteniendo se carga, y
+##   el rayo sale más fuerte; del todo, cambia de tono y estalla.
 
 ## Ha dado a algo: cuánto y si ha sido crítico.
 signal landed(amount: int, crit: bool)
+## Un rayo de los grandes ha caído: cuánto tiembla la vista.
+signal thunder(force: float)
 ## Pide un aviso en pantalla.
 signal notice(text: String)
 
@@ -50,9 +52,15 @@ var _next := 0
 var _since := 0.0
 var _swing := {}
 var _struck: Array[Node3D] = []
+## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
+var rank := 1
 var _power := 0.0
 var _trail: CombatFx.Trail
+## Cargando la varita: destello, luz y descargas alrededor del cristal.
 var _glow: Node3D
+var _arcs: MagicBolt.Strips
+var _loaded := false
+var _hum: MagicSound.Hum
 var _linked: HeroCombat
 
 
@@ -64,14 +72,16 @@ func setup(fighter: CharacterBody3D, hero: HeroModel, against := FOES) -> void:
 	add_child(_trail)
 	_glow = Node3D.new()
 	_glow.top_level = true
-	_glow.add_child(Props.sphere(1.0, CombatFx.MAGIC, Vector3.ZERO, 0.9))
-	(_glow.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow.add_child(MagicBolt.star_node())
 	var light := OmniLight3D.new()
-	light.light_color = CombatFx.MAGIC
 	light.omni_range = 3.0
 	_glow.add_child(light)
+	_arcs = MagicBolt.Strips.new()
+	_glow.add_child(_arcs)
 	_glow.visible = false
 	add_child(_glow)
+	_hum = MagicSound.Hum.new()
+	add_child(_hum)
 
 
 func _combat() -> HeroCombat:
@@ -271,7 +281,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	var weapon := _hero.weapon_node()
 	var wand := c.kind == "varita"
 	_trail.life = WAND_TRAIL.y if wand else CombatFx.Trail.LIFE
-	_trail.tint = Color(CombatFx.MAGIC, 0.85) if wand else Color(0.85, 0.93, 1.0, 0.42)
+	_trail.tint = Color(_magic(), 0.85) if wand else Color(0.85, 0.93, 1.0, 0.42)
 	if wand and weapon != null and weapon.is_inside_tree():
 		_trail.step(delta, c.is_casting(), weapon.global_transform * Vector3(0, WAND_TIP - WAND_TRAIL.x, 0), weapon.global_transform * Vector3(0, WAND_TIP, 0))
 		return
@@ -302,40 +312,45 @@ func _on_fired() -> void:
 	var weapon := _hero.weapon_node()
 	if c == null or weapon == null or not weapon.is_inside_tree():
 		return
-	var world := body.get_parent()
-	var size := weapon.global_basis.get_scale().x
-	var data: Dictionary = GameData.ATTACKS[c.kind]
-	var power := _power
-	var shot: Projectile
-	var from: Vector3
 	if c.kind == "arco":
-		from = weapon.global_position
-		var way := (aim - from).normalized()
-		var speed := lerpf(data["speed"].x, data["speed"].y, power)
-		# Apunta algo más alto lo que va a caer por el camino.
-		var flight := from.distance_to(aim) / speed
-		way = (aim + Vector3(0, 0.5 * Projectile.ARROW_FALL * flight * flight, 0) - from).normalized()
-		shot = Projectile.arrow(way * speed, size)
-		var mult := lerpf(data["mult"].x, data["mult"].y, power)
-		shot.struck.connect(func(target: Node3D, at: Vector3):
-			if target:
-				_damage(target, mult, way, at, 0.5 + power * 0.7))
+		_shoot_arrow(weapon, _power)
 	else:
-		from = weapon.global_transform * Vector3(0, WAND_TIP, 0)
-		var full := power >= 1.0
-		var way := (aim - from).normalized()
-		var reach: float = data["reach"] if full else 0.0
-		shot = Projectile.spell(way * float(data["speed"]), power, maxf(reach, 0.01))
-		var mult := lerpf(data["mult"].x, data["mult"].y, power)
-		shot.struck.connect(func(target: Node3D, at: Vector3):
-			for other: Node3D in get_tree().get_nodes_in_group(foes):
-				if other == target or (reach > 0.0 and other.nearest(at, at)[1] <= reach + RADIUS):
-					_damage(other, mult, way, at, 0.7 + power * 1.1))
-		CombatFx.burst(world, from, CombatFx.MAGIC, 8, 1.6, 2.0, 0.03)
+		_cast_bolt(weapon, _power)
+
+
+func _shoot_arrow(weapon: Node3D, power: float) -> void:
+	var data: Dictionary = GameData.ATTACKS["arco"]
+	var from := weapon.global_position
+	var speed := lerpf(data["speed"].x, data["speed"].y, power)
+	# Apunta algo más alto lo que va a caer por el camino.
+	var flight := from.distance_to(aim) / speed
+	var way := (aim + Vector3(0, 0.5 * Projectile.ARROW_FALL * flight * flight, 0) - from).normalized()
+	var shot := Projectile.arrow(way * speed, weapon.global_basis.get_scale().x)
+	var mult := lerpf(data["mult"].x, data["mult"].y, power)
+	shot.struck.connect(func(target: Node3D, at: Vector3):
+		if target:
+			_damage(target, mult, way, at, 0.5 + power * 0.7))
 	shot.foes = foes
-	world.add_child(shot)
+	body.get_parent().add_child(shot)
 	shot.global_position = from
 	shot._face()
+
+
+## El rayo da a uno; cargado del todo estalla y da también a los de alrededor.
+func _cast_bolt(weapon: Node3D, power: float) -> void:
+	var data: Dictionary = GameData.ATTACKS["varita"]
+	var tip := Vector3(0, WAND_TIP, 0)
+	var way := (aim - weapon.global_transform * tip).normalized()
+	var reach: float = data["reach"] if power >= 1.0 else 0.0
+	var mult := lerpf(data["mult"].x, data["mult"].y, power)
+	var bolt := MagicBolt.cast(body.get_parent(), weapon, tip, aim, data["range"], foes, power, reach, rank)
+	MagicSound.strike(body.get_parent(), weapon.global_transform * tip, rank, reach > 0.0)
+	bolt.struck.connect(func(target: Node3D, at: Vector3):
+		if rank >= 4:
+			thunder.emit((0.03 if reach <= 0.0 else 0.07) * (rank - 3))
+		for other: Node3D in get_tree().get_nodes_in_group(foes):
+			if other == target or (reach > 0.0 and other.nearest(at, at)[1] <= reach + RADIUS):
+				_damage(other, mult, way, at, 0.7 + power * 1.1))
 
 
 func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: float) -> void:
@@ -344,7 +359,12 @@ func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: floa
 		landed.emit(hit["amount"], hit["crit"])
 
 
-# --- Varita: luz que crece en el cristal --------------------------------------------
+# --- Varita: cargando, el cristal chisporrotea ---------------------------------------
+
+## El color de la varita: el de su rango, que cambia de tono al cargarse del todo.
+func _magic() -> Color:
+	return MagicBolt.color_of(rank, _power >= 1.0)
+
 
 func _charge_glow(c: HeroCombat) -> void:
 	var weapon := _hero.weapon_node()
@@ -352,10 +372,47 @@ func _charge_glow(c: HeroCombat) -> void:
 		_calm()
 		return
 	_glow.visible = true
-	var size := lerpf(0.04, 0.13, _power) * (1.0 + 0.08 * sin(Time.get_ticks_msec() * 0.02))
-	_glow.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * size), weapon.global_transform * Vector3(0, WAND_TIP + size * 0.4, 0))
+	var now := Time.get_ticks_msec() * 0.001
+	var tip: Vector3 = weapon.global_transform * Vector3(0, WAND_TIP, 0)
+	_glow.global_position = tip
+	_hum.charge(rank, _power, tip)
+	var look := MagicBolt.look_of(rank)
+	var size := sqrt(look["size"])
+	var star := _glow.get_child(0) as MeshInstance3D
+	star.scale = Vector3.ONE * lerpf(0.12, 0.42, _power) * size * (1.0 + 0.10 * sin(now * 23.0))
+	(star.material_override as ShaderMaterial).set_shader_parameter("turn", now * 0.9)
+	(star.material_override as ShaderMaterial).set_shader_parameter("strength", lerpf(0.45, 0.95, _power))
+	(star.material_override as ShaderMaterial).set_shader_parameter("tint", _magic())
 	(_glow.get_child(1) as OmniLight3D).light_energy = 0.6 + _power * 2.0
+	(_glow.get_child(1) as OmniLight3D).light_color = _magic()
+	# Descargas que bajan por la varita y saltan alrededor, más cuanto más cargada. Empiezan a 1 m: al principio la cinta es
+	# más fina, y estas son muy cortas.
+	_arcs.begin(int(now / MagicBolt.FLICKER))
+	var low: Vector3 = weapon.global_transform * Vector3(0, WAND_TIP * 0.35, 0)
+	for i in int(lerpf(0.0, 3.0 + 1.5 * rank, _power)):
+		var out := _arcs.any().normalized() * lerpf(0.10, 0.24, _power) * size
+		_arcs.ink = _magic() if i % 4 < 2 else look["second"]
+		if i % 2 == 0:
+			_arcs.line(tip, tip + out, 0.022, 0.05, 0.9, true, 1.0)
+		else:
+			_arcs.line(tip, low.lerp(tip, _arcs.dice.randf() * 0.6) + out * 0.25, 0.018, 0.05, 0.8, false, 1.0)
+	if _power > 0.6:
+		# De los rangos altos se escapan descargas al suelo, alrededor de los pies.
+		for i in (rank - 3) * 2:
+			var turn := _arcs.dice.randf() * TAU
+			_arcs.ink = _magic() if i % 2 == 0 else look["second"]
+			_arcs.line(tip, Vector3(body.global_position.x, 0.05, body.global_position.z) + Vector3(cos(turn), 0, sin(turn)) * _arcs.dice.randf_range(0.7, 1.5), 0.04, 0.22, 0.9)
+	_arcs.finish()
+	if _power >= 1.0 and not _loaded:
+		# Ya está: cambia de tono, y un destello y un anillo avisan de que se puede soltar.
+		_loaded = true
+		MagicSound.ready(body.get_parent(), tip, rank)
+		var eye := get_viewport().get_camera_3d()
+		MagicBolt.wave(body.get_parent(), tip, (tip - eye.global_position).normalized() if eye else Vector3.FORWARD, 0.42 * size, 0.40, 9.0, _magic())
+		MagicBolt.star(body.get_parent(), tip, 0.8 * size, 0.25, _magic())
 
 
 func _calm() -> void:
+	_loaded = false
 	_glow.visible = false
+	_hum.hush()

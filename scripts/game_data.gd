@@ -110,13 +110,16 @@ const STATS := {
 
 ## Ataques por arma (campo «model» del objeto). «mult»: parte del Ataque que quitan; «slow»: a qué velocidad se anda
 ## mientras tanto. Espada: un valor por tajo, con el lado al que empuja. Arco: de poco tensado a tensado del todo.
-## Varita: de la chispa al orbe cargado, que explota con ese alcance (m); «charge», segundos hasta cargarlo.
+## Varita: del rayo de un toque al cargado, que estalla con ese alcance («reach», m); «range», hasta dónde llega el rayo (m);
+## «charge», segundos hasta cargarlo.
 const ATTACKS := {
 	"espada": {"slow": 0.3, "swings": [
 		{"mult": 1.0, "side": -1.0, "force": 1.0}, {"mult": 1.0, "side": 1.0, "force": 1.0}, {"mult": 1.8, "side": 0.0, "force": 1.9}]},
 	"arco": {"slow": 0.45, "mult": Vector2(0.7, 1.8), "speed": Vector2(15.0, 30.0), "min_pull": 0.35},
-	"varita": {"slow": 0.45, "mult": Vector2(1.0, 2.6), "speed": 15.0, "charge": 0.9, "reach": 1.7},
+	"varita": {"slow": 0.45, "mult": Vector2(1.0, 2.6), "range": 24.0, "charge": 0.9, "reach": 1.7},
 }
+## Rangos del rayo de la varita, del primero al último. Cómo se ve cada uno, en MagicBolt.RANKS.
+const BOLT_RANKS: Array[String] = ["Chispa", "Centella", "Relámpago", "Tormenta", "Ira del cielo"]
 ## Lo que multiplican los críticos, y lo que varía cada golpe hacia arriba y hacia abajo.
 const CRIT_MULT := 2.0
 const DAMAGE_SPREAD := 0.15

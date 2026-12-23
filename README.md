@@ -99,6 +99,11 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   los hechizos de la varita (guardia de duelo, cuatro toques encadenados, cargar y lanzar), en `scripts/world/wand_moves.gd`:
   cada complexión los hace a su manera (`STYLES`: la masculina, a golpes; la femenina, con la muñeca), en los mismos tiempos.
   El tronco va suelto, vértebra a vértebra, y se mece en guardia: `LOOSE` en `hero_combat.gd` y «alive» en `STYLES`.
+- **Rayo de la varita (poder básico de los hechiceros):** a qué da y cómo se ve, en `scripts/world/magic_bolt.gd` (constantes al
+  principio) con los shaders `rayo`, `destello` y `onda` de `assets/shaders/`. Alcance, daño y carga, en
+  `GameData.ATTACKS`. Tiene cinco rangos (`GameData.BOLT_RANKS`), cada uno con su color y su forma (`MagicBolt.RANKS`): al
+  probar el juego, las teclas **1 a 5** cambian de rango (no en el exportado). Aún no se sube jugando ni se guarda.
+  Cómo suena cada rango, en `scripts/world/magic_sound.gd` (volúmenes) y `art/sonidos/` (el script que hace los sonidos).
 - **Creación de personaje:** la primera vez (o tras «Reiniciar partida») el juego empieza
   en `scenes/character_creation.tscn` (`scripts/ui/character_creation.gd`): nombre y
   aspecto con el personaje en 3D. La escena de arranque, `scenes/boot.tscn`, decide si

@@ -6,6 +6,8 @@ extends Node
 signal appearance_changed
 ## Se puso, se quitó o se consiguió un objeto de equipo.
 signal equipment_changed
+## El rayo de la varita cambió de rango.
+signal bolt_rank_changed
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
@@ -25,6 +27,8 @@ var save_path := SAVE_PATH
 
 ## Veces que se ha derribado al rival.
 var victories := 0
+## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Aún no se gana ni se guarda: está por decidir cómo se sube.
+var bolt_rank := 1
 ## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
 ## creación y su aspecto se cambia después en el Espejo.
 var character := CharacterProfile.new()
@@ -61,6 +65,7 @@ func _notification(what: int) -> void:
 
 func reset_state() -> void:
 	victories = 0
+	set_bolt_rank(1)
 	character = CharacterProfile.new()
 	equipment = Equipment.starter()
 
@@ -138,6 +143,11 @@ func attack_damage(mult := 1.0) -> Dictionary:
 ## Lo que quita de verdad al jugador un golpe de `amount`, con su Defensa.
 func damage_taken(amount: float) -> int:
 	return maxi(1, roundi(amount * 100.0 / (100.0 + GameData.DEFENSE_SCALE * stat_value("defensa"))))
+
+
+func set_bolt_rank(rank: int) -> void:
+	bolt_rank = clampi(rank, 1, GameData.BOLT_RANKS.size())
+	bolt_rank_changed.emit()
 
 
 ## Ha derribado al rival.

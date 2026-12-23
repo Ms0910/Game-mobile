@@ -338,6 +338,77 @@ func wear(id: String) -> void:
 			return
 
 
+## El rayo de la varita se para en el primero que encuentra, y solo cargado alcanza a los de alrededor.
+func _test_bolt(dummy: Node3D, way: Vector3) -> void:
+	var bolt_script: GDScript = load("res://scripts/world/magic_bolt.gd")
+	var behind: Node3D = load("res://scripts/world/training_dummy.gd").new()
+	world.add_child(behind)
+	behind.global_position = dummy.global_position - way * 1.2
+	await wait(0.2)
+	var health := [dummy.health, behind.health]
+	attack_key(true)
+	attack_key(false)
+	await wait(0.45)
+	check(dummy.health < health[0] and behind.health == health[1], "el rayo da al primero y no lo atraviesa")
+	await wait(0.8)
+	health = [dummy.health, behind.health]
+	var light: OmniLight3D = world.player.combat._glow.get_child(1)
+	var sound: GDScript = load("res://scripts/world/magic_sound.gd")
+	var hum: AudioStreamPlayer3D = world.player.combat._hum
+	attack_key(true)
+	await wait(0.6)
+	var before := light.light_color
+	check(hum.playing and hum.stream == sound.stream("carga", 1), "la varita zumba mientras se carga")
+	await wait(0.8)
+	check(before.is_equal_approx(bolt_script.color_of(1, false)) and light.light_color.is_equal_approx(bolt_script.color_of(1, true)), "la varita cambia de tono al cargarse del todo")
+	attack_key(false)
+	await wait(1.0)
+	check(not hum.playing, "el zumbido se calla al soltar")
+	check(dummy.health < health[0] and behind.health < health[1], "el rayo cargado estalla y alcanza al de detrás")
+	behind.queue_free()
+	# De más lejos de lo que llega, y al aire: no da a nadie.
+	var hits := []
+	var wand: Node3D = world.player.model().weapon_node()
+	for spec: Array in [[dummy.center(), 1.0], [wand.global_position + Vector3(0, 8, 0.1), 24.0], [wand.global_position, 24.0]]:
+		var bolt: Node3D = bolt_script.cast(world, wand, Vector3.ZERO, spec[0], spec[1], &"blancos")
+		bolt.struck.connect(func(target: Node3D, _at: Vector3): hits.append(target))
+	await wait(1.0)
+	check(hits.is_empty(), "el rayo no da a quien queda más lejos de su alcance (%s)" % [hits])
+	check(world.get_children().all(func(node: Node) -> bool: return node.get_script() != bolt_script), "los rayos se borran al apagarse")
+	# Cada rango se ve distinto, y quita lo mismo.
+	check(bolt_script.RANKS.size() == GameData.BOLT_RANKS.size(), "cada rango del rayo tiene su aspecto")
+	var size := 0.0
+	var colors := []
+	for rank in range(1, GameData.BOLT_RANKS.size() + 1):
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_0 + rank
+		key.pressed = true
+		Input.parse_input_event(key)
+		await wait(0.1)
+		check(world.player.combat.rank == rank, "la tecla %d pone el rayo en ese rango" % rank)
+		var look: Dictionary = bolt_script.look_of(world.player.combat.rank)
+		check(look["size"] > size and look["color"] not in colors, "el rayo de rango %d es mayor y de otro color" % rank)
+		size = look["size"]
+		colors.append(look["color"])
+		# Con la vida entera, para que no caiga a mitad.
+		dummy.health = dummy.HEALTH
+		var full: float = dummy.health
+		var heard := []
+		var listen := func(node: Node):
+			if node is AudioStreamPlayer3D:
+				heard.append(node.stream)
+		world.child_entered_tree.connect(listen)
+		attack_key(true)
+		attack_key(false)
+		await wait(1.0)
+		world.child_entered_tree.disconnect(listen)
+		check(heard.size() == 1 and heard[0] in [sound.stream("toque", rank, "_a"), sound.stream("toque", rank, "_b")], "el rayo de rango %d suena a su rango" % rank)
+		for kind: Array in [["cargado", ""], ["carga", ""], ["listo", ""]]:
+			check(sound.stream(kind[0], rank, kind[1]) != null, "hay sonido «%s» de rango %d" % [kind[0], rank])
+		check(dummy.health < full, "el rayo de rango %d da en el blanco" % rank)
+	game.set_bolt_rank(1)
+
+
 ## Muñeco de práctica: se saca el arma, se pega con las tres y se guarda.
 func test_combat() -> void:
 	var dummy = world.dummy
@@ -402,14 +473,15 @@ func test_combat() -> void:
 	attack_key(true)
 	attack_key(false)
 	await wait(1.0)
-	check(landed.size() == 1, "un toque de varita lanza una chispa (%d)" % landed.size())
+	check(landed.size() == 1, "un toque de varita lanza un rayo (%d)" % landed.size())
 	attack_key(true)
 	await wait(1.4)
 	attack_key(false)
 	await wait(1.0)
-	check(landed.size() == 2, "manteniendo, la varita lanza un orbe (%d)" % landed.size())
+	check(landed.size() == 2, "manteniendo, la varita lanza un rayo cargado (%d)" % landed.size())
 	if landed.size() == 2 and not landed[0][1] and not landed[1][1]:
-		check(landed[1][0] > landed[0][0], "el orbe quita más que la chispa")
+		check(landed[1][0] > landed[0][0], "el rayo cargado quita más que el de un toque")
+	await _test_bolt(dummy, way)
 
 	# Derribado se cae, no recibe golpes y se vuelve a levantar.
 	dummy.take_hit(9999, false, Vector3.LEFT, dummy.center())

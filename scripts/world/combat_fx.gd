@@ -1,7 +1,7 @@
 class_name CombatFx
 extends RefCounted
-## Efectos del combate, sin lógica: chispas, números de daño, explosión del hechizo y estela de la espada. Cada
-## uno se borra solo.
+## Efectos del combate, sin lógica: chispas, números de daño y estela de la espada. Cada uno se borra
+## solo. El rayo de la varita está en MagicBolt.
 
 const MAGIC := Color("4ff0d2")
 
@@ -58,33 +58,6 @@ static func number(parent: Node, at: Vector3, amount: int, crit: bool, color := 
 	tween.tween_property(label, "modulate:a", 0.0, 0.25)
 	tween.parallel().tween_property(label, "outline_modulate:a", 0.0, 0.25)
 	tween.tween_callback(label.queue_free)
-
-
-## Bola de luz que crece y se apaga, con sus chispas.
-static func blast(parent: Node, at: Vector3, radius: float) -> void:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(MAGIC, 0.38)
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	var node := Props.mesh_node(ball, m, Vector3.ZERO, false)
-	parent.add_child(node)
-	node.global_position = at
-	node.scale = Vector3.ONE * radius * 0.2
-	var light := OmniLight3D.new()
-	light.light_color = MAGIC
-	light.light_energy = 3.0 * radius
-	light.omni_range = radius * 4.0
-	node.add_child(light)
-	var tween := node.create_tween()
-	tween.tween_property(node, "scale", Vector3.ONE * radius, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.parallel().tween_property(m, "albedo_color:a", 0.0, 0.28)
-	tween.parallel().tween_property(light, "light_energy", 0.0, 0.28)
-	tween.tween_callback(node.queue_free)
-	burst(parent, at, MAGIC, int(14 + radius * 16), 2.5 + radius * 2.0, 2.0, 0.04)
 
 
 ## Estela que deja la hoja o la punta de la varita: une dónde han estado su base y su punta en las últimas centésimas.
