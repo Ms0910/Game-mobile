@@ -9,7 +9,21 @@ extends CharacterBody3D
 ## Le han quitado vida, y lo han derribado.
 signal hurt(amount: int)
 signal downed
+## Ha recogido un botín: sus objetos, y si no le caben.
+signal looted(items: Array[String])
+signal bag_full
 
+## Rapidez con la que coge y pierde velocidad al andar, y con la que entra un empujón: sin esto arranca y frena en seco.
+const PICK_UP := 16.0
+## Disparando con el arco o la varita, casi al instante: ahí son los pasos y el tronco (HeroStride) los que lo suavizan.
+const PICK_UP_AIMING := 60.0
+const SHOVE_RATE := 32.0
+## Lo más deprisa que se da la vuelta (radianes por segundo).
+const TURN_MOST := 11.0
+## Al ir a por un botín: a cuánto de su sitio (m) y de cara (radianes) ya se agacha, y los segundos que lo intenta.
+const LOOT_NEAR := 0.07
+const LOOT_FACING := 0.25
+const LOOT_PATIENCE := 3.5
 ## Escala en el mundo.
 const WORLD_SCALE := 1.45
 
@@ -33,6 +47,14 @@ var health := 1.0
 var _down := 0.0
 var _heal_wait := 0.0
 var _push := Vector3.ZERO
+## Velocidad a la que quiere andar; la que lleva y la del empujón, que cambian poco a poco.
+var _going := Vector3.ZERO
+var _walk := Vector3.ZERO
+var _shove := Vector3.ZERO
+## El botín al que va o que está cogiendo, si lo tiene ya en la mano, y lo que lleva intentándolo.
+var _loot: LootDrop
+var _loot_held := false
+var _loot_time := 0.0
 var _pivot: Node3D
 var _hero: HeroModel
 var _spirit: SpiritModel
@@ -42,6 +64,8 @@ func _ready() -> void:
 	Controls.setup()
 	add_to_group(FighterCombat.HEROES)
 	health = max_health()
+	# Antes que el mundo, para que la cámara siga al sitio donde está en este fotograma.
+	process_priority = -1
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -66,6 +90,8 @@ func _ready() -> void:
 		add_child(combat)
 		combat.setup(self, _hero)
 		_apply_bolt_rank()
+		_hero.loot_taken.connect(_on_loot_taken)
+		_hero.loot_stashed.connect(_on_loot_stashed)
 		Game.bolt_rank_changed.connect(_apply_bolt_rank)
 	else:
 		_spirit = SpiritModel.new()
@@ -76,32 +102,51 @@ func _apply_bolt_rank() -> void:
 	combat.rank = Game.bolt_rank
 
 
-func _physics_process(delta: float) -> void:
+## Se mueve en cada fotograma y no en los pasos de física (60 por segundo): en un monitor de otra frecuencia, el cuerpo se
+## quedaría quieto en algunos fotogramas y se vería a tirones.
+func _process(delta: float) -> void:
 	_recover(delta)
 	var input := Vector2.ZERO if is_stunned() else move_input
 	var right := Vector3(cos(camera_yaw), 0, -sin(camera_yaw))
 	var forward := Vector3(-sin(camera_yaw), 0, -cos(camera_yaw))
 	var direction := right * input.x - forward * input.y
-	var pushed := _push
-	velocity = direction * Game.player_speed() * combat_slow + pushed
+	if _loot != null:
+		direction = _go_loot(delta, direction)
+	_going = direction * Game.player_speed() * combat_slow
+	_walk = _walk.lerp(_going, 1.0 - exp(-delta * (PICK_UP_AIMING if combat and combat.is_shooting() else PICK_UP)))
+	if direction == Vector3.ZERO and _walk.length() < 0.08:
+		_walk = Vector3.ZERO
+	_shove = _shove.lerp(_push, 1.0 - exp(-delta * SHOVE_RATE))
+	if _push == Vector3.ZERO and _shove.length() < 0.02:
+		_shove = Vector3.ZERO
+	velocity = _walk + _shove
 	_push = _push.move_toward(Vector3.ZERO, delta * 28.0)
+	var before := position
 	move_and_slide()
-	position.y = 0.0
+	position = Terrain.walk(before, position)
 
 	if is_stunned():
 		pass
 	elif combat_face != null:
 		var at: Vector3 = combat_face - global_position
 		if Vector2(at.x, at.z).length() > 0.05:
-			_pivot.rotation.y = lerp_angle(_pivot.rotation.y, atan2(-at.x, -at.z), minf(1.0, delta * 18.0))
+			_turn(atan2(-at.x, -at.z), 18.0, delta)
+	elif _loot != null:
+		var item := _loot_way()
+		if item.length() > 0.05:
+			_turn(atan2(-item.x, -item.z), 14.0, delta)
 	elif direction.length() > 0.05:
-		var target_angle := atan2(-direction.x, -direction.z)
-		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, target_angle, minf(1.0, delta * 14.0))
+		_turn(atan2(-direction.x, -direction.z), 14.0, delta)
 	elif face_target != null:
 		var to: Vector3 = face_target - global_position
-		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * 6.0))
+		_turn(atan2(-to.x, -to.z), 6.0, delta)
 	# El empujón del tajo no cuenta como andar.
-	_animate(delta, (velocity.length() if pushed.is_zero_approx() else direction.length() * Game.player_speed() * combat_slow) / maxf(Game.player_speed(), 0.01))
+	_animate(delta, (velocity.length() if _shove.is_zero_approx() else _walk.length()) / maxf(Game.player_speed(), 0.01))
+
+
+func _turn(to: float, rate: float, delta: float) -> void:
+	var left := angle_difference(_pivot.rotation.y, to)
+	_pivot.rotation.y += clampf(left * (1.0 - exp(-delta * rate)), -TURN_MOST * delta, TURN_MOST * delta)
 
 
 ## Empujón que se va frenando (el paso de cada tajo).
@@ -129,7 +174,7 @@ func is_stunned() -> bool:
 
 
 func can_fight() -> bool:
-	return not is_stunned() and not is_jumping()
+	return not is_stunned() and not is_jumping() and not (_hero and _hero.is_picking())
 
 
 func roll_damage(mult: float) -> Dictionary:
@@ -158,6 +203,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), lost, crit, Color("ff8a80"))
 	CombatFx.burst(get_parent(), at, Color("ff9d80"), 8, 2.2)
 	push(Vector3(way.x, 0, way.z).normalized() * force * 1.8)
+	_leave_loot()
 	if _hero:
 		_hero.flinch(way, force)
 	hurt.emit(lost)
@@ -184,6 +230,103 @@ func _recover(delta: float) -> void:
 	if _heal_wait <= 0.0:
 		health += max_health() * GameData.PLAYER_HEAL_RATE * delta
 	health = minf(health, max_health())
+
+
+# --- Botín -------------------------------------------------------------------------
+
+## Va a por ese botín y lo recoge: guarda el arma, se pone a su distancia, se agacha y se lo guarda. Echar a andar antes
+## de agacharse lo deja. Devuelve false si no puede.
+func collect(drop: LootDrop) -> bool:
+	if _loot != null or drop == null or not drop.is_ready() or is_stunned():
+		return false
+	if Game.equipment.items.size() + drop.items.size() > Equipment.MAX_ITEMS:
+		bag_full.emit()
+		return false
+	_loot = drop
+	_loot_held = false
+	_loot_time = 0.0
+	return true
+
+
+func is_collecting() -> bool:
+	return _loot != null
+
+
+## Lo que mira mientras lo recoge.
+func loot_point() -> Vector3:
+	return _loot.neck()
+
+
+func _loot_way() -> Vector3:
+	var to := _loot.global_position - global_position
+	return Vector3(to.x, 0, to.z) if not _loot_held else Vector3.ZERO
+
+
+## Hacia dónde anda mientras va a por el botín. `wish` es lo que pide el jugador.
+func _go_loot(delta: float, wish: Vector3) -> Vector3:
+	if not is_instance_valid(_loot) or _loot.is_queued_for_deletion():
+		_loot = null
+		return wish
+	if _hero and _hero.is_picking():
+		if wish.length() > 0.1:
+			_hero.hurry_pick_up()
+		return Vector3.ZERO if _hero.is_planted() else wish
+	if _loot_held:
+		# Se ha cortado con el botín ya en la mano.
+		_on_loot_stashed()
+		return wish
+	_loot_time += delta
+	if wish.length() > 0.3 or _loot_time > LOOT_PATIENCE or is_stunned():
+		_loot = null
+		return wish
+	if is_jumping() or (combat and combat.is_attacking()):
+		return Vector3.ZERO
+	var armed := combat != null and combat.is_drawn() and _hero.combat().kind != "varita"
+	if armed:
+		combat.toggle()
+	var to := _loot_way()
+	var off := to.length() - (_hero.pickup_distance() if _hero else 0.5)
+	if absf(off) > LOOT_NEAR:
+		return to.normalized() * clampf(off * 3.0, -0.35, 1.0) if to.length() > 0.02 else Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y)) * 0.35
+	var facing := absf(angle_difference(_pivot.rotation.y, atan2(-to.x, -to.z)))
+	if facing > LOOT_FACING or armed or _walk.length() > 0.6:
+		return Vector3.ZERO
+	if _hero == null or not _hero.pick_up(_loot.neck()):
+		# Este modelo no sabe agacharse: se lo lleva sin más.
+		_on_loot_taken()
+		model().play_pickup()
+		_on_loot_stashed()
+	return Vector3.ZERO
+
+
+func _on_loot_taken() -> void:
+	if not is_instance_valid(_loot):
+		return
+	_loot_held = true
+	var hand := _hero.pickup_hand() if _hero else null
+	if hand:
+		_loot.hold(hand)
+	for id in _loot.items:
+		Game.add_gear(id)
+	Game.save_game()
+	looted.emit(_loot.items)
+
+
+func _on_loot_stashed() -> void:
+	if is_instance_valid(_loot):
+		_loot.stash()
+	_loot = null
+
+
+## Un golpe lo corta: lo que ya tiene en la mano es suyo; lo que no, se queda en el suelo.
+func _leave_loot() -> void:
+	if _loot == null:
+		return
+	if _hero:
+		_hero.cancel_pick_up()
+	if _loot_held:
+		_on_loot_stashed()
+	_loot = null
 
 
 # --- Reacciones (las llama el mundo) --------------------------------------------
@@ -236,7 +379,8 @@ func model() -> Node3D:
 
 func _animate(delta: float, speed01: float) -> void:
 	if _hero:
-		_hero.travel = velocity
+		# Las piernas pisan contando con la velocidad que va a llevar.
+		_hero.travel = _going + _shove
 		_hero.animate(delta, speed01)
 	else:
 		_spirit.animate(delta, speed01)

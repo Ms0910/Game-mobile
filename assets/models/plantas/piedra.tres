@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/plantas/roca_color.jpg" id="1_ckq3c"]
+[ext_resource type="Texture2D" path="res://assets/textures/plantas/roca_relieve.jpg" id="2_vmdjv"]
+
+[resource]
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_ckq3c")
+metallic_specular = 0.2
+roughness = 0.95
+normal_enabled = true
+normal_texture = ExtResource("2_vmdjv")
+uv1_scale = Vector3(0.45, 0.45, 0.45)
+uv1_triplanar = true

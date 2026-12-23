@@ -69,3 +69,23 @@ Los `.glb` originales tampoco están en git. Tareas de Meshy para volver a bajar
 image-to-3d): espada `01a2a0d5-caab-74ff-a35d-9d2df22efb07`, arco `01a2a0d5-deca-7438-b114-64be83732c16`, varita
 `01a2a0d5-f10b-70a3-80ba-7152aad7458a`, armadura de hombre `01a2a0d5-cc90-75cb-857a-a6cb2d42e42e` y de mujer
 `01a2a0d6-6e7f-7131-a442-84316e4f59de`.
+
+# Árbol seco hecho con Meshy
+
+El de las zonas oscuras del mapa (`KINDS` en `scripts/world/scenery.gd`). Costó 30 créditos: solo el modelo, porque la lámina se hizo aquí.
+
+1. **Lámina.** `boceto.gd` y `boceto.gdshader` (en la carpeta `…_arbol-seco_…`) construyen el árbol por código
+   en un proyecto de Godot aparte: `-- seed=42 envio` saca las cuatro vistas (`vista_arbol.png`). Con otra
+   semilla sale otro árbol.
+2. **Meshy.** `multi-image-to-3d` con las cuatro vistas, textura y PBR. Tarea `01a2a450-0310-7400-b881-0565a715dfb6`.
+3. **Aligerar.** `node art/meshy/aligerar.mjs <modelo.glb> <salida>`, desde una carpeta con los paquetes que
+   pide el script: de un millón de triángulos a 14.000 (4.500 y 1.500 de lejos). Quita las ramas sueltas, pasa
+   los surcos a la textura de relieve y oscurece la corteza (`want`).
+4. **Al juego.** Se copian `color.png` y `relieve.png` a `assets/textures/arboles/arbol_seco_*.png`, se importan (mipmaps
+   y compresión VRAM) y `godot --headless --path . -s res://art/meshy/crear_arbol.gd -- <salida>/malla.json arbol_seco 9`
+   deja `assets/models/arboles/arbol_seco.res`.
+5. **Variantes, sin gastar créditos.** `node art/meshy/corteza.mjs <modelo.glb> <salida>` desenrolla la corteza del
+   tronco y la hace repetible (`corteza_color.png` y `corteza_relieve.png`, a `assets/textures/arboles/`). Con ella,
+   `godot --headless --path . -s res://art/meshy/variantes.gd` construye los árboles de `TREES`: `arbol_seco_alto`,
+   `arbol_seco_inclinado` y `arbol_seco_roto`. Para otro, se copia una entrada, se cambian la semilla y las medidas, y se apunta
+   en `KINDS` y en `PLANTING` de `scripts/world/scenery.gd`, que dice cuántos salen en cada zona.

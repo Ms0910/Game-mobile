@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 			return
 	global_position = to
 	_face()
-	if to.y <= 0.02:
+	if to.y <= Terrain.height(to.x, to.z) + 0.02:
 		_land()
 
 
@@ -77,5 +77,5 @@ func _hit(target: Node3D, at: Vector3) -> void:
 
 func _land() -> void:
 	_stuck = true
-	global_position.y = 0.03
+	global_position = Terrain.on_ground(global_position, 0.03)
 	_life = GROUND_TIME

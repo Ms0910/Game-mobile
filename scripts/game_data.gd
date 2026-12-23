@@ -69,8 +69,42 @@ const MARK_COLORS := [
 	{"name": "Hueso", "color": Color(0.86, 0.84, 0.74)},
 ]
 
-## Límites del mapa.
-const BOUNDS := Rect2(-9.5, -21.5, 19.0, 31.0)
+## Límites del mapa (x y z). El norte es -z.
+const BOUNDS := Rect2(-250.0, -1562.0, 500.0, 1650.0)
+## El claro donde se empieza: llano y sin árboles.
+const CLEARING := Rect2(-9.5, -21.5, 19.0, 31.0)
+## Zonas, de sur a norte. «to»: hasta qué z llega. «levels»: de qué nivel son sus enemigos.
+## Ambiente: color de la niebla y dónde empieza y acaba (m), cielo (en el horizonte es la niebla), luz de relleno y su fuerza,
+## y color y fuerza del sol o la luna.
+## Cielo: cuánto lo tapan las nubes («cover») y su color, cuánto se ven las estrellas, tamaño del sol o la luna («disc») y
+## cuánto oscurece el suelo la sombra de las nubes («shade»). Color de la niebla baja («mist»).
+const ZONES := [
+	{"name": "Claro del Alba", "levels": Vector2i(1, 5), "to": -280.0,
+		"fog": Color("a9b4b8"), "fog_from": 50.0, "fog_to": 380.0, "sky": Color("5f8fc4"),
+		"fill": Color("a9b4cc"), "fill_power": 0.55, "sun": Color("ffe0b4"), "sun_power": 1.3,
+		"cover": 0.42, "cloud": Color("fff6e6"), "stars": 0.0, "disc": 0.045, "shade": 0.42, "mist": Color("d8dccf")},
+	{"name": "Bosque Viejo", "levels": Vector2i(6, 10), "to": -600.0,
+		"fog": Color("71836f"), "fog_from": 25.0, "fog_to": 210.0, "sky": Color("4c6474"),
+		"fill": Color("7f9a90"), "fill_power": 0.55, "sun": Color("e2dcae"), "sun_power": 1.0,
+		"cover": 0.70, "cloud": Color("b9c4b8"), "stars": 0.0, "disc": 0.04, "shade": 0.30, "mist": Color("a7b49c")},
+	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15), "to": -920.0,
+		"fog": Color("56645a"), "fog_from": 8.0, "fog_to": 115.0, "sky": Color("3b4a4a"),
+		"fill": Color("6f8a80"), "fill_power": 0.55, "sun": Color("b5c7a8"), "sun_power": 0.62,
+		"cover": 0.95, "cloud": Color("7f8f86"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa092")},
+	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20), "to": -1240.0,
+		"fog": Color("262535"), "fog_from": 10.0, "fog_to": 125.0, "sky": Color("12101f"),
+		"fill": Color("6d6a8c"), "fill_power": 0.75, "sun": Color("c3c8ea"), "sun_power": 0.85,
+		"cover": 0.34, "cloud": Color("5a5a80"), "stars": 1.0, "disc": 0.075, "shade": 0.30, "mist": Color("5a5a80")},
+	{"name": "Tierra Quemada", "levels": Vector2i(21, 25), "to": -1568.0,
+		"fog": Color("301614"), "fog_from": 14.0, "fog_to": 170.0, "sky": Color("120606"),
+		"fill": Color("80666a"), "fill_power": 0.7, "sun": Color("ffa880"), "sun_power": 0.8,
+		"cover": 0.80, "cloud": Color("7a2a1a"), "stars": 0.0, "disc": 0.06, "shade": 0.0, "mist": Color("3a1c18")},
+]
+## Sitios llanos del mapa: el cementerio y la explanada del final.
+const PLACES := [
+	{"name": "Cementerio", "at": Vector2(49.0, -1085.0), "radius": 24.0},
+	{"name": "Fin del camino", "at": Vector2(44.0, -1478.0), "radius": 30.0},
+]
 
 # --- Equipo del personaje -----------------------------------------------------------
 ## Lo que se pone el personaje.
@@ -138,6 +172,16 @@ const RIVAL := {
 	"health": 140, "attack": 9, "crit": 5.0, "speed": 3.3,
 	"see": 5.5, "leash": 11.0, "rest": Vector2(0.7, 1.6), "swings": Vector2i(1, 3), "windup": 0.38, "tempo": 0.85,
 	"down_time": 4.0,
+}
+
+## Botín que suelta cada enemigo al morir (LootDrop.spawn). «chance»: probabilidad de que suelte algo; «count»: cuántos
+## objetos, de mínimo a máximo; «items»: qué puede tocar y con cuántas papeletas (los raros, con pocas).
+const LOOT := {
+	"rival": {"chance": 1.0, "count": Vector2i(1, 1), "items": {
+		"saquito_esporas": 12, "anillo_raiz": 12, "colgante_bellota": 12,
+		"yelmo_corteza": 12, "amuleto_lunar": 12, "coraza_quitina": 10, "farolillo_luciernaga": 12, "baston_micelio": 8,
+		"alas_polilla": 4, "anillo_ambar": 4,
+		"hoz_cristal": 2}},
 }
 
 ## Objetos de equipo. «stats»: lo que suma cada uno (en % las que tienen «percent»).

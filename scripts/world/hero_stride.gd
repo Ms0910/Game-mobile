@@ -63,6 +63,9 @@ const SLOWEST := 1.0
 ## Lo que se puede alejar de su sitio el pie apoyado antes de que el otro se dé prisa (m, desde y hasta), y cuánta.
 const FAR := Vector2(0.36, 0.58)
 const HURRY := 1.2
+## Altura sobre el suelo desde la que un pie del clip se da por levantado (m), y lo que tarda en caer.
+const AIRBORNE := 0.09
+const LAND_TIME := 0.22
 ## Lo que sube el pie (m): fijo y por cada m/s.
 const LIFT := Vector2(0.045, 0.022)
 ## Quieto: cuánto se tiene que ir un pie de su sitio para dar un paso (m; girado, 0,01 m por cada 2,5°) y lo que tarda.
@@ -213,6 +216,15 @@ func _plant(skeleton: Skeleton3D, facing: float) -> void:
 		foot.at = skeleton.global_transform * _flat(_at(skeleton, side + "Foot"))
 		foot.yaw = facing
 		_feet[side] = foot
+	# Si viene corriendo, el pie que está en el aire sigue su camino hasta pisar.
+	var high := "Left" if _at(skeleton, "LeftFoot").y > _at(skeleton, "RightFoot").y else "Right"
+	if _at(skeleton, high + "Foot").y - skeleton.get_bone_global_rest(_bones[high + "Foot"]).origin.y > AIRBORNE:
+		var foot: Foot = _feet[high]
+		foot.step = 0.0
+		foot.from = foot.at
+		foot.from_yaw = facing
+		foot.to = foot.at
+		foot.time = LAND_TIME
 	_hips_yaw = facing
 	_speed = travel / skeleton.global_basis.get_scale().x
 	_drop = 0.0
@@ -249,6 +261,11 @@ func _turn_hips(delta: float, facing: float, local: Vector3, going: float, turn:
 ## Decide qué pie da el paso y mueve el que está en el aire.
 func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, facing: float, speed: float, going: float, turn: Vector3) -> void:
 	var frame := skeleton.global_transform
+	# Los pies van a la altura del cuerpo: subir o bajar una cuesta no los deja atrás.
+	for foot: Foot in _feet.values():
+		foot.at.y = frame.origin.y
+		foot.from.y = frame.origin.y
+		foot.to.y = frame.origin.y
 	# Al frenar de golpe (se corre y se dispara), el pie cae donde pide la velocidad nueva, no la que se traía.
 	var velocity := _speed.limit_length(maxf(travel.length() / frame.basis.get_scale().x, SLOWEST)) * frame.basis.get_scale().x
 	# El ritmo es el de la velocidad que va a llevar: si no, al arrancar el primer paso llegaría tarde.
@@ -410,7 +427,9 @@ func _legs(skeleton: Skeleton3D, k: float, facing: float, center: Vector3) -> vo
 		var to := foot.clip.origin.lerp(_ankle(skeleton, side, facing, center), k)
 		var joint := _at(skeleton, side + "UpLeg")
 		to = to.lerp(soften(joint, to, leg), k)
-		gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", to, spin * Vector3(out * (0.40 if kind == "espada" else 0.12), 0, 1), k)
+		# La rodilla, hacia delante de la pierna y no del cuerpo: con el pie atrás y en alto (al venir corriendo) apunta al suelo.
+		var pole := (to - joint).normalized().cross(spin * Vector3(1, 0, -out * (0.40 if kind == "espada" else 0.12)))
+		gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", to, pole, k)
 		var rest := skeleton.get_bone_global_rest(bone).basis.get_rotation_quaternion()
 		gestures._face(skeleton, bone, foot.clip.basis.get_rotation_quaternion().slerp(spin * Quaternion(Vector3.RIGHT, pitch) * rest, k))
 		# Los dedos siguen en el suelo al levantar el talón.

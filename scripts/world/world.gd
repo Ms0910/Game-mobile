@@ -50,13 +50,20 @@ const CHARACTER_RETURN_TIME := 0.6
 ## El personaje mira lo que tiene cerca: hasta qué distancia, y cada cuánto elige otra cosa.
 const LOOK_RANGE := 5.0
 const LOOK_EVERY := 0.6
-## Color de la niebla lejana y del horizonte (azul de noche).
-const FOG_COLOR := Color("40506f")
+## Hasta dónde se puede recoger un botín.
+const LOOT_RANGE := 2.6
+## Lo que queda siempre entre la cámara y el suelo, y hasta dónde se ve.
+const CAMERA_ABOVE := 0.45
+const CAMERA_FAR := 700.0
 
 var player: Player
 var dummy: TrainingDummy
 var rival: Rival
 var hud: Hud
+var scenery: Scenery
+var atmosphere: Atmosphere
+var birds: Birds
+var ambience: Ambience
 var camera: Camera3D
 ## Giro de la cámara alrededor del eje Y; «adelante» en el joystick es hacia donde mira.
 var camera_yaw := CAMERA_START_YAW
@@ -84,21 +91,18 @@ var _shake := 0.0
 
 
 func _ready() -> void:
-	_build_environment()
-	_build_ground()
-	_build_bounds()
-	_build_forest()
-
 	_build_mirror()
 
 	player = Player.new()
 	player.position = GameData.PLAYER_SPAWN
 	player.camera_yaw = camera_yaw
 	add_child(player)
+	_build_map()
 
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_requested.connect(_on_reset_requested)
+	hud.loot_requested.connect(func(): player.collect(_near_loot()))
 	dummy = TrainingDummy.new()
 	add_child(dummy)
 	dummy.position = GameData.DUMMY_POS
@@ -111,12 +115,15 @@ func _ready() -> void:
 	rival.defeated.connect(_on_rival_defeated)
 	player.hurt.connect(_on_player_hurt)
 	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
+	player.looted.connect(_on_looted)
+	player.bag_full.connect(func(): hud.toast("La mochila está llena"))
 	if player.combat:
 		player.combat.notice.connect(hud.toast)
 		player.combat.landed.connect(func(_amount: int, crit: bool): _shake = maxf(_shake, 0.05 if crit else 0.022))
 		player.combat.thunder.connect(func(force: float): _shake = maxf(_shake, force))
 
 	camera = Camera3D.new()
+	camera.far = CAMERA_FAR
 	add_child(camera)
 	_update_camera(1.0)
 
@@ -124,13 +131,16 @@ func _ready() -> void:
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
 
 
-## Solo al probar el juego, no en el exportado: 1 a 5 cambian el rango del rayo, mientras no se gane jugando.
+## Solo al probar el juego, no en el exportado: 1 a 5 cambian el rango del rayo, mientras no se gane jugando, y 6 a 0 llevan
+## al principio de cada zona del mapa.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not OS.is_debug_build() or key == null or not key.pressed or key.echo:
 		return
 	var rank := key.physical_keycode - KEY_0
-	if rank >= 1 and rank <= GameData.BOLT_RANKS.size():
+	if key.physical_keycode in [KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]:
+		visit(posmod(rank - 6, 10))
+	elif rank >= 1 and rank <= GameData.BOLT_RANKS.size():
 		Game.set_bolt_rank(rank)
 		hud.toast("Rayo de rango %d: %s" % [rank, GameData.BOLT_RANKS[rank - 1]])
 
@@ -147,6 +157,7 @@ func _process(delta: float) -> void:
 	if Controls.jump_pressed() and not hud.is_blocking_input() and not (player.combat and player.combat.is_attacking()):
 		player.jump()
 	_handle_combat()
+	_handle_loot()
 	if player.is_moving():
 		_has_moved = true
 	_update_camera(delta)
@@ -208,14 +219,32 @@ func _update_camera(delta: float) -> void:
 		# Sin sitio detrás: se sube manteniendo la distancia, en vez de acercarse.
 		horizontal = maxf(room, CAMERA_MIN_HORIZONTAL)
 		height = sqrt(maxf(camera_distance * camera_distance - horizontal * horizontal, 0.0))
-	var target := pivot + back * horizontal + Vector3(0, height, 0)
-	camera.global_position = camera.global_position.lerp(target, minf(1.0, delta * 12.0))
+	var target := _clear_view(pivot, pivot + back * horizontal + Vector3(0, height, 0))
+	camera.global_position = _above_ground(camera.global_position.lerp(target, minf(1.0, delta * 12.0)))
 	var look := Basis.looking_at(pivot + Vector3(0, CAMERA_LOOK_ABOVE, 0) - camera.global_position, Vector3.UP)
 	if _camera_return > 0.0:
 		# Al volver de la pantalla del personaje o del Espejo la cámara gira poco a poco, no de golpe.
 		_camera_return -= delta
 		look = camera.global_basis.slerp(look, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH * 1.5)).orthonormalized()
 	camera.global_basis = look
+
+
+## A dónde puede ir la cámara: por encima del suelo y sin meterse detrás de una loma o de un tronco grueso.
+func _clear_view(pivot: Vector3, target: Vector3) -> Vector3:
+	target = _above_ground(target)
+	var way := target - pivot
+	var far := way.length()
+	way /= far
+	var free := Terrain.hit(pivot, way, far, CAMERA_ABOVE * 0.5)
+	var ray := PhysicsRayQueryParameters3D.create(pivot, target, Scenery.CAMERA_LAYER)
+	var wall := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not wall.is_empty():
+		free = minf(free, pivot.distance_to(wall["position"]) - 0.3)
+	return pivot + way * maxf(free, minf(far, 1.0))
+
+
+func _above_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, maxf(at.y, Terrain.height(at.x, at.z) + CAMERA_ABOVE), at.z)
 
 
 ## Pantalla del personaje: la cámara se pone delante de él (del lado en que ya estaba) y
@@ -259,7 +288,7 @@ func _frame_player(delta: float, view: Vector2, free: Rect2, dir: Vector3, focus
 		+ right * (0.5 - center.x) * visible_height * aspect \
 		- up * (0.5 - center.y) * visible_height
 	var k := minf(1.0, delta * CHARACTER_CAMERA_SMOOTH)
-	camera.global_position = camera.global_position.lerp(target, k)
+	camera.global_position = _above_ground(camera.global_position.lerp(target, k))
 	camera.global_basis = camera.global_basis.slerp(Basis.looking_at(forward, Vector3.UP), k).orthonormalized()
 
 
@@ -334,6 +363,31 @@ func _handle_combat() -> void:
 		player.combat.aim = _aim_point()
 
 
+## Enseña el botín que se tiene al lado y lo recoge con la tecla o el botón.
+func _handle_loot() -> void:
+	var near := _near_loot()
+	if near == null:
+		hud.set_loot("")
+		return
+	hud.set_loot(near.title(), near.color())
+	if Input.is_action_just_pressed(Controls.LOOT):
+		player.collect(near)
+
+
+## El botín más cercano que puede recoger ahora (null si no hay).
+func _near_loot() -> LootDrop:
+	if player.is_collecting() or player.is_stunned() or hud.is_blocking_input() or hud.is_style_open():
+		return null
+	var best: LootDrop = null
+	var best_distance := LOOT_RANGE
+	for drop: LootDrop in get_tree().get_nodes_in_group(LootDrop.GROUP):
+		var distance := drop.global_position.distance_to(player.global_position)
+		if drop.is_ready() and distance < best_distance:
+			best = drop
+			best_distance = distance
+	return best
+
+
 ## A dónde se apunta: el blanco que quede cerca de la mira y, si no hay, el suelo a la altura del pecho.
 func _aim_point() -> Vector3:
 	var point := _pointer
@@ -357,13 +411,11 @@ func _aim_point() -> Vector3:
 	if best != null:
 		return best
 	var me := player.global_position
-	var ground := from + way * 30.0
-	if way.y < -0.02:
-		ground = from - way * (from.y / way.y)
+	var ground := from + way * Terrain.hit(from, way, 40.0)
 	var out := Vector3(ground.x - me.x, 0, ground.z - me.z)
 	if out.length() < 1.2:
 		out = Vector3(way.x, 0, way.z).normalized() * 6.0
-	return me + out.limit_length(22.0) + chest
+	return Terrain.on_ground(me + out.limit_length(22.0)) + chest
 
 
 ## Espejo: dentro del círculo se abre el panel para cambiar el aspecto, la cámara se
@@ -400,6 +452,10 @@ func _update_look(delta: float) -> void:
 		player.look_at_point(camera.global_position)
 		_look_timer = 0.0
 		return
+	if player.is_collecting():
+		player.look_at_point(player.loot_point())
+		_look_timer = 0.0
+		return
 	if player.combat and player.combat.is_attacking():
 		player.look_at_point(player.combat.aim)
 		_look_timer = 0.3
@@ -412,6 +468,9 @@ func _update_look(delta: float) -> void:
 	for target: Node3D in get_tree().get_nodes_in_group(FighterCombat.FOES):
 		if not target.is_down():
 			points.append(target.center() + Vector3(0, 0.35, 0))
+	for drop: LootDrop in get_tree().get_nodes_in_group(LootDrop.GROUP):
+		if drop.is_ready():
+			points.append(drop.neck())
 	var best: Variant = null
 	var best_distance := LOOK_RANGE
 	for point in points:
@@ -449,8 +508,14 @@ func _on_rival_defeated() -> void:
 	Game.add_victory()
 	hud.toast("¡Has derribado al rival! Victorias: %d" % Game.victories)
 	player.celebrate()
+	LootDrop.spawn(self, rival.global_position, player.global_position, "rival")
 
 
+func _on_looted(items: Array[String]) -> void:
+	var names := items.map(func(id: String) -> String:
+		var gear: Dictionary = GameData.GEAR[id]
+		return "%s (%s)" % [gear["name"], GameData.RARITIES[gear["rarity"]]["name"]])
+	hud.toast("Has conseguido: %s" % ", ".join(names))
 
 
 ## Partida nueva: se borra todo y se vuelve a crear el personaje.
@@ -461,119 +526,56 @@ func _on_reset_requested() -> void:
 
 # --- Construcción del escenario ----------------------------------------------
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	# Cielo de noche de luna: en tercera persona se ve el horizonte.
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("1d1a3f")
-	# Bajo el horizonte, el mismo color que la niebla: el suelo lejano se funde con él.
-	sky_mat.sky_horizon_color = FOG_COLOR
-	sky_mat.ground_horizon_color = FOG_COLOR
-	sky_mat.ground_bottom_color = FOG_COLOR
-	sky_mat.sun_angle_max = 6.0
-	sky_mat.sun_curve = 0.3
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	# Niebla solo a lo lejos: tapa el borde del suelo y funde el bosque con el cielo.
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = FOG_COLOR
-	env.fog_depth_begin = 16.0
-	env.fog_depth_end = 42.0
-	env.fog_sky_affect = 0.0
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("7d74b8")
-	env.ambient_light_energy = 0.5
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_bloom = 0.0
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-
-	var moon := DirectionalLight3D.new()
-	moon.rotation = Vector3(deg_to_rad(-58), deg_to_rad(35), 0)
-	moon.light_color = Color("f4ecff")
-	moon.light_energy = 1.35
-	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 40.0
-	add_child(moon)
+## Suelo, plantas, cielo y luz. Todo sigue al jugador.
+func _build_map() -> void:
+	var terrain := Terrain.new()
+	add_child(terrain)
+	scenery = Scenery.new()
+	scenery.follow = player
+	add_child(scenery)
+	terrain.ground.set_shader_parameter("painted", scenery.light_map)
+	var air := Air.new()
+	air.follow = player
+	air.scenery = scenery
+	add_child(air)
+	birds = Birds.new()
+	birds.follow = player
+	birds.scenery = scenery
+	add_child(birds)
+	var lamps := Lamps.new()
+	lamps.follow = player
+	lamps.all = scenery.lamps
+	add_child(lamps)
+	atmosphere = Atmosphere.new()
+	atmosphere.shaded = [terrain.ground] as Array[ShaderMaterial]
+	for id: String in ["pino", "hojas", "hierba"]:
+		var leaves: ShaderMaterial = load("res://assets/models/plantas/%s.tres" % id)
+		Terrain.dress(leaves)
+		atmosphere.shaded.append(leaves)
+	atmosphere.follow = player
+	add_child(atmosphere)
+	atmosphere.entered.connect(_on_zone_entered)
+	ambience = Ambience.new()
+	ambience.follow = player
+	ambience.birds = birds
+	ambience.lamps = scenery.lamps
+	add_child(ambience)
 
 
-func _build_ground() -> void:
-	var ground := PlaneMesh.new()
-	# Grande para que llegue al horizonte: la niebla lejana tapa dónde acaba.
-	ground.size = Vector2(400, 400)
-	add_child(Props.mesh_node(ground, Props.mat(Color("23502f")), Vector3(0, 0, -6)))
-	# Claro central más claro.
-	var clearing := Props.disc(9.0, Color("3f7a3e"), 0.005)
-	clearing.position = Vector3(0, 0.005, 0)
-	clearing.scale = Vector3(1.0, 1.0, 1.2)
-	add_child(clearing)
-	# Camino de tierra hacia el norte.
-	add_child(Props.box(Vector3(2.2, 0.02, 5.0), Color("6b5a45"), Vector3(0, 0.0, -4.2)))
-	# Tierra pisada donde espera el rival.
-	var ring := Props.disc(3.4, Color("6b5a45"), 0.012)
-	ring.position += Vector3(GameData.RIVAL_POS.x, 0, GameData.RIVAL_POS.z)
-	add_child(ring)
+func _on_zone_entered(zone: int) -> void:
+	var data: Dictionary = GameData.ZONES[zone]
+	hud.toast("%s · Nivel %d a %d" % [data["name"], data["levels"].x, data["levels"].y])
 
 
-func _build_bounds() -> void:
-	var b := GameData.BOUNDS
-	var walls := [
-		[Vector3(b.get_center().x, 1, b.position.y - 0.5), Vector3(b.size.x + 2, 2, 1)],
-		[Vector3(b.get_center().x, 1, b.end.y + 0.5), Vector3(b.size.x + 2, 2, 1)],
-		[Vector3(b.position.x - 0.5, 1, b.get_center().y), Vector3(1, 2, b.size.y + 2)],
-		[Vector3(b.end.x + 0.5, 1, b.get_center().y), Vector3(1, 2, b.size.y + 2)],
-	]
-	for w in walls:
-		add_child(_wall(w[0], w[1]))
-
-
-func _wall(pos: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.position = pos
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	return body
-
-
-func _build_forest() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	var b := GameData.BOUNDS
-	# Anillo de árboles alrededor del mapa.
-	for i in 140:
-		var x := rng.randf_range(b.position.x - 7.0, b.end.x + 7.0)
-		var z := rng.randf_range(b.position.y - 7.0, b.end.y + 7.0)
-		var inside := x > b.position.x + 0.3 and x < b.end.x - 0.3 and z > b.position.y + 0.3 and z < b.end.y - 0.3
-		if inside:
-			continue
-		var t := Props.tree(rng)
-		t.position = Vector3(x, 0, z)
-		add_child(t)
-	# Rocas sueltas de decoración.
-	for i in 30:
-		var r := Props.rock(rng)
-		r.position = Vector3(rng.randf_range(b.position.x + 0.5, b.end.x - 0.5), 0, rng.randf_range(b.position.y + 0.5, b.end.y - 0.5))
-		if _is_clear_spot(r.position):
-			add_child(r)
-		else:
-			r.queue_free()
-
-
-## Evita poner decoración encima de la salida, el Espejo, el muñeco o el rival.
-func _is_clear_spot(p: Vector3) -> bool:
-	for q: Vector3 in [GameData.PLAYER_SPAWN, GameData.MIRROR_POS, GameData.DUMMY_POS, GameData.RIVAL_POS]:
-		if Vector2(p.x - q.x, p.z - q.z).length() < (4.0 if q == GameData.RIVAL_POS else 2.2):
-			return false
-	return absf(p.x) > 1.4  # el camino central
+## Lleva al jugador al camino, al principio de una zona (para probar).
+func visit(zone: int) -> void:
+	var at := GameData.PLAYER_SPAWN
+	if zone > 0:
+		var z: float = GameData.ZONES[zone - 1]["to"] - 45.0
+		at = Vector3(Terrain.road_x(z), 0, z)
+	player.global_position = Terrain.on_ground(at)
+	atmosphere.jump()
+	_on_zone_entered(zone)
 
 
 ## Círculo del Espejo, junto a la salida.

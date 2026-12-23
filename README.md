@@ -21,6 +21,7 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Saltar | — | **Espacio** o botón **A** del mando |
 | Atacar | — | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
 | Sacar / guardar el arma | — | **X** o botón **Y** del mando |
+| Recoger el botín | Botón «Recoger» | **G**, botón **B** del mando o el botón «Recoger» |
 | Menú | Botón ≡ | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | — | **F11** o **Alt+Intro** |
 
@@ -51,6 +52,12 @@ godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
 
 # Espada: con los cuatro cuerpos, las dos manos siguen en el mango durante todo el combo
 godot --headless --path . --fixed-fps 60 -s res://tests/sword_test.gd
+
+# Botín: el rival lo suelta al morir y los cuatro cuerpos lo recogen (al final, «-- gesto» o «-- mundo» hace solo esa mitad)
+godot --headless --path . --fixed-fps 60 -s res://tests/loot_test.gd
+
+# Fluidez con la espada: corriendo, atacando y volviendo a correr, nada da tirones (a 74 fotogramas a propósito)
+godot --headless --path . --fixed-fps 74 -s res://tests/fluid_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -77,7 +84,11 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
 ## Dónde cambiar cosas
 
-- **Números y posiciones del mapa:** `scripts/game_data.gd`
+- **Números y posiciones del mapa:** `scripts/game_data.gd`. Zonas (nivel, luz, niebla y límites), `ZONES`; qué crece en cada
+  una, `PLANTING` en `scripts/world/scenery.gd`; relieve y camino, `art/mapa/README.md`. Luces, `_light_up`
+  y `MUSHROOMS` en el mismo `scenery.gd`; partículas, niebla baja y rayos, las listas de `scripts/world/air.gd`; pájaros,
+  `scripts/world/birds.gd`. Al probar desde el editor, las teclas
+  6, 7, 8, 9 y 0 llevan al principio de cada zona
 - **Rival:** vida, daño, ritmo y distancias en `RIVAL`, en `scripts/game_data.gd`; cómo se comporta, en `scripts/world/rival.gd`
 - **Protagonista:** modelos de Meshy AI optimizados para móvil (~30k triángulos,
   texturas de 1024 px), en `scripts/world/hero_model.gd`. Cuál se usa lo elige
@@ -104,6 +115,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `GameData.ATTACKS`. Tiene cinco rangos (`GameData.BOLT_RANKS`), cada uno con su color y su forma (`MagicBolt.RANKS`): al
   probar el juego, las teclas **1 a 5** cambian de rango (no en el exportado). Aún no se sube jugando ni se guarda.
   Cómo suena cada rango, en `scripts/world/magic_sound.gd` (volúmenes) y `art/sonidos/` (el script que hace los sonidos).
+- **Sonido ambiente:** qué suena en cada zona, cada cuánto, desde dónde y a qué volumen, en `scripts/world/ambience.gd`
+  (`BEDS` y `CALLS`, al principio). Los sonidos se hacen con `art/sonidos/ambiente.js`. Sale por el bus «Ambiente»
+  (`default_bus_layout.tres`): su volumen sube o baja todo a la vez.
 - **Creación de personaje:** la primera vez (o tras «Reiniciar partida») el juego empieza
   en `scenes/character_creation.tscn` (`scripts/ui/character_creation.gd`): nombre y
   aspecto con el personaje en 3D. La escena de arranque, `scenes/boot.tscn`, decide si
@@ -130,9 +144,14 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `HANDS`); qué mira en el bosque, `_update_look` en `scripts/world/world.gd`
 - **Movimientos de la espada y el arco:** `MOVES` en `scripts/world/hero_combat.gd` (por dónde pasa el arma,
   cómo acompaña el cuerpo y cuándo corta). Cómo se cierra la mano en la espada: `SWORD_GRIP` en
-  `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Tras cambiarlos, pasa `tests/sword_test.gd`
+  `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Cada tajo empieza con la velocidad que ya
+  traía la hoja; lo que se mueve al correr está en `RUN_*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
+  Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
+- **Recoger el botín:** cómo se agacha cada complexión y los tiempos, en `STYLES` y las constantes de
+  `scripts/world/hero_pickup.gd`; qué suelta cada enemigo y con qué probabilidad, `LOOT` en `scripts/game_data.gd`; el
+  saquito y su luz, `scripts/world/loot_drop.gd`. Tras cambiarlo, pasa `tests/loot_test.gd`
 - **Expresiones del protagonista:** `MOODS` en `scripts/world/hero_face.gd`. **Rebote del faldón, las coletas y la
   trenza:** `SKIRT` y `HAIR` en `scripts/world/hero_springs.gd`
-- **Aspecto de las demás piezas 3D** (árboles, rocas…): `scripts/world/props.gd`
-- **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
+- **Aspecto de las piezas 3D sencillas** (muñeco, letreros…): `scripts/world/props.gd`
+- **Cámara (tercera persona):** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

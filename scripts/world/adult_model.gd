@@ -9,6 +9,7 @@ extends HeroModel
 ##   las cejas, las pecas, la sombra de la barba, la cicatriz y la marca del micelio las pinta
 ##   piel_adulta.gdshader.
 ## - La mirada, las manos y el alcance de los brazos los pone HeroGestures encima de los clips.
+## - Recoger cosas del suelo lo hace HeroPickup, antes de los gestos.
 ## - La cara la mueve HeroFace, y el faldón y el pelo recogido, HeroSprings.
 ## - Los clips de Mixamo se pasan a este esqueleto (_adapt_clip), que tiene todos los dedos.
 
@@ -133,6 +134,7 @@ var _gear := {}
 var _gear_nodes: Array[Node] = []
 var _combat: HeroCombat
 var _react: HeroReact
+var _pickup: HeroPickup
 ## El arma a la vista, el hueso que la lleva y, si es el arco, su cuerda.
 var _weapon: Node3D
 var _weapon_hold: BoneAttachment3D
@@ -142,7 +144,6 @@ var _scale := 1.0
 
 func _build(scene: Node3D) -> void:
 	scene.free()
-	add_child(Props.disc(0.4, Color(0, 0, 0, 0.35), 0.015, 0.0, true))
 	_body = Node3D.new()
 	add_child(_body)
 	_hair_name = DEFAULT_HAIR
@@ -193,11 +194,18 @@ func _use_body(style: String, build: String) -> bool:
 	_skeleton.add_child(_combat)
 	_combat.grabbed.connect(_carry)
 	_combat.modification_processed.connect(_roll_sword)
+	_pickup = HeroPickup.new()
+	_pickup.name = "Recoger"
+	_pickup.style = HeroPickup.STYLES[_body_style]
+	_skeleton.add_child(_pickup)
+	_pickup.took.connect(func(): loot_taken.emit())
+	_pickup.stashed.connect(func(): loot_stashed.emit())
 	_gestures = HeroGestures.new()
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
 	_gestures.look(_look)
 	_combat.setup(_gestures)
+	_pickup.setup(_gestures, _combat)
 	_combat.wand = WandMoves.STYLES[_body_style]
 	_react = HeroReact.new()
 	_react.name = "Golpes"
@@ -409,7 +417,9 @@ func animate(delta: float, speed01: float) -> void:
 	if is_jumping() or speed01 >= RUN_FROM:
 		hand = "punio"
 	for side in ["Left", "Right"]:
-		var held := _combat.hand_pose(side)
+		var held := _pickup.hand_pose(side)
+		if held == "":
+			held = _combat.hand_pose(side)
 		_gestures.set_hand(side, held if held != "" else hand)
 
 
@@ -444,6 +454,54 @@ func head_shift() -> Vector3:
 
 func reach_for(point: Vector3) -> bool:
 	return _gestures.reach(point)
+
+
+## Con la derecha, salvo que lleve la varita.
+func pick_up(point: Vector3) -> bool:
+	if is_picking() or is_lying() or is_jumping():
+		return false
+	_combat.let_go()
+	_pickup.start(point, "Left" if _combat.drawn and HeroCombat.MAIN.get(_combat.kind, "") == "Right" else "Right")
+	_hang_hand()
+	return true
+
+
+func cancel_pick_up() -> void:
+	_pickup.cancel()
+
+
+func hurry_pick_up() -> void:
+	_pickup.hurry = true
+
+
+func is_picking() -> bool:
+	return _pickup.is_on()
+
+
+func is_planted() -> bool:
+	return _pickup.is_planted()
+
+
+func pickup_distance() -> float:
+	return HeroPickup.STANCE * _skeleton.global_basis.get_scale().z
+
+
+func pickup_hand() -> Node3D:
+	var hold := _skeleton.get_node_or_null("ManoBotin")
+	return hold.get_child(0) if hold else null
+
+
+## Pone el hueco de la mano en la que va a coger. Al empezar y no al coger: al cambiarle el hueso, el enganche no está en
+## su sitio hasta el fotograma siguiente.
+func _hang_hand() -> void:
+	var hold := _skeleton.get_node_or_null("ManoBotin") as BoneAttachment3D
+	if hold == null:
+		hold = BoneAttachment3D.new()
+		hold.name = "ManoBotin"
+		_skeleton.add_child(hold)
+		hold.add_child(Node3D.new())
+	hold.bone_name = "mixamorig_%sHand" % _pickup.side
+	(hold.get_child(0) as Node3D).transform = _grip(_pickup.side, GRIP_TILT)
 
 
 ## Las puntas se quedan un poco atrás cuando la cabeza acelera, gira o para.
@@ -772,6 +830,7 @@ func flinch(way: Vector3, force := 1.0) -> void:
 
 func fall() -> void:
 	_combat.let_go()
+	_pickup.cancel()
 	_gestures.look(null)
 	_react.down = true
 

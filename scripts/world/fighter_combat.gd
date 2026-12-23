@@ -56,6 +56,8 @@ var _struck: Array[Node3D] = []
 var rank := 1
 var _power := 0.0
 var _trail: CombatFx.Trail
+## Lo que falta por dibujar de la estela este fotograma: [segundos, si la deja, base y punta en el arma].
+var _streak := []
 ## Cargando la varita: destello, luz y descargas alrededor del cristal.
 var _glow: Node3D
 var _arcs: MagicBolt.Strips
@@ -90,6 +92,7 @@ func _combat() -> HeroCombat:
 		# Al cambiar de cuerpo hay otro esqueleto.
 		_linked = c
 		c.fired.connect(_on_fired)
+		c.get_skeleton().skeleton_updated.connect(_draw_streak)
 	if c != null and body is Rival:
 		c.windup = GameData.RIVAL["windup"]
 		c.tempo = GameData.RIVAL["tempo"]
@@ -105,6 +108,12 @@ static func body_nearest(who: Node3D, a: Vector3, b: Vector3) -> Array:
 func is_attacking() -> bool:
 	var c := _combat()
 	return c != null and c.is_busy()
+
+
+## Atacando con el arco o la varita.
+func is_shooting() -> bool:
+	var c := _combat()
+	return c != null and c.kind != "espada" and c.is_busy()
 
 
 func is_drawn() -> bool:
@@ -183,6 +192,9 @@ func _process(delta: float) -> void:
 		c.grab("sacar")
 	elif wants and c.drawn and c.can_chain():
 		_begin(c)
+	elif c.move() in SWINGS and c.can_chain() and body is Player and (body as Player).move_input.length() > 0.1:
+		# Ya ha golpeado y quiere andar: no hace falta acabar de recogerse.
+		c.play("guardia")
 	if c.kind == "arco" and c.move() == "tensar":
 		_power = c.pull
 		if not _held and c.pull >= float(GameData.ATTACKS["arco"]["min_pull"]):
@@ -211,7 +223,8 @@ func _begin(c: HeroCombat) -> void:
 	_wanted = false
 	match c.kind:
 		"espada":
-			_next = _next % SWINGS.size()
+			# Corriendo lleva la espada sobre el hombro derecho, que es donde se carga el primero.
+			_next = 0 if c.is_running() else _next % SWINGS.size()
 			c.play(SWINGS[_next])
 			_swing = GameData.ATTACKS["espada"]["swings"][_next]
 			_next = (_next + 1) % SWINGS.size()
@@ -283,7 +296,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	_trail.life = WAND_TRAIL.y if wand else CombatFx.Trail.LIFE
 	_trail.tint = Color(_magic(), 0.85) if wand else Color(0.85, 0.93, 1.0, 0.42)
 	if wand and weapon != null and weapon.is_inside_tree():
-		_trail.step(delta, c.is_casting(), weapon.global_transform * Vector3(0, WAND_TIP - WAND_TRAIL.x, 0), weapon.global_transform * Vector3(0, WAND_TIP, 0))
+		_streak = [delta, c.is_casting(), Vector3(0, WAND_TIP - WAND_TRAIL.x, 0), Vector3(0, WAND_TIP, 0)]
 		return
 	if c.kind != "espada" or weapon == null or not weapon.is_inside_tree():
 		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
@@ -291,7 +304,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	var place := weapon.global_transform
 	var base := place * Vector3(0, BLADE.x, 0)
 	var tip := place * Vector3(0, BLADE.y, 0)
-	_trail.step(delta, c.cutting, base, tip)
+	_streak = [delta, c.cutting, Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
 	if not c.cutting:
 		return
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
@@ -303,6 +316,19 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var way: Vector3 = _flat(target.global_position - body.global_position)
 			var side: Vector3 = way.cross(Vector3.UP) * float(_swing["side"])
 			_damage(target, float(_swing["mult"]), way + side, near[2], float(_swing["force"]))
+
+
+## La estela se dibuja con el esqueleto ya puesto; antes, el arma aún está donde el fotograma anterior y la estela iría suelta.
+func _draw_streak() -> void:
+	var weapon := _hero.weapon_node() if _hero else null
+	if _streak.is_empty() or weapon == null or not weapon.is_inside_tree():
+		return
+	# El arma va en un BoneAttachment3D, que puede no haberse movido todavía: se mira el hueso.
+	var skeleton := _linked.get_skeleton()
+	var hand := (weapon.get_parent() as BoneAttachment3D).bone_idx
+	var place := skeleton.global_transform * skeleton.get_bone_global_pose(hand) * weapon.transform
+	_trail.step(_streak[0], _streak[1], place * (_streak[2] as Vector3), place * (_streak[3] as Vector3))
+	_streak = []
 
 
 # --- Disparos -----------------------------------------------------------------------

@@ -279,6 +279,10 @@ const ANIM_NAMES := {
 	"celebrate": ["celebrate", "celebrar", "cheer", "dance"],
 }
 
+## La mano se ha cerrado sobre lo que recoge, y ya se lo ha guardado (pick_up).
+signal loot_taken
+signal loot_stashed
+
 var _body: Node3D
 var _model: Node3D
 var _anim: AnimationPlayer
@@ -1276,6 +1280,40 @@ func head_shift() -> Vector3:
 ## Lleva una mano a un punto del mundo, si lo alcanza. Solo sabe el adulto.
 func reach_for(_point: Vector3) -> bool:
 	return false
+
+
+## Recoge algo del suelo que está delante, en ese punto del mundo: se agacha, lo coge (`loot_taken`) y se lo guarda
+## (`loot_stashed`). Devuelve false si no sabe o no puede. Solo sabe el adulto.
+func pick_up(_point: Vector3) -> bool:
+	return false
+
+
+## Lo deja a medias, o se levanta más deprisa.
+func cancel_pick_up() -> void:
+	pass
+
+
+func hurry_pick_up() -> void:
+	pass
+
+
+func is_picking() -> bool:
+	return false
+
+
+## Recogiendo y todavía agachado: no puede andar.
+func is_planted() -> bool:
+	return false
+
+
+## A qué distancia tiene que quedar lo que va a coger (m).
+func pickup_distance() -> float:
+	return 0.5
+
+
+## Hueco de la mano que recoge, para colgar de él lo que lleve.
+func pickup_hand() -> Node3D:
+	return null
 
 
 func play_deliver() -> void:

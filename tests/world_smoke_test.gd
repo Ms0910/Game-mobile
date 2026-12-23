@@ -41,6 +41,137 @@ func screen(fx: float, fy: float) -> Vector2:
 	return Vector2(root.size) * Vector2(fx, fy)
 
 
+## El mapa: claro llano, camino que se recorre entero, montañas que cierran el paso y zonas cada vez más difíciles.
+func test_map() -> void:
+	var c := GameData.CLEARING
+	var bump := 0.0
+	for i in 200:
+		bump = maxf(bump, absf(Terrain.height(c.position.x + fposmod(i * 0.37, 1.0) * c.size.x, c.position.y + i / 200.0 * c.size.y)))
+	check(bump < 0.001, "el claro es llano (%.3f)" % bump)
+	# Se anda por el camino a pasos de un cuarto de metro.
+	var end: float = GameData.PLACES[1]["at"].y
+	var p := Vector3.ZERO
+	var steps := 0
+	var seen: Array[int] = []
+	while p.z > end and steps < 12000:
+		var goal := Vector3(Terrain.road_x(p.z - 3.0), 0, p.z - 3.0)
+		p = Terrain.walk(p, p + Vector3(goal.x - p.x, 0, goal.z - p.z).normalized() * 0.25)
+		# Con el mismo margen que Atmosphere en las fronteras.
+		var zone := Terrain.zone_at(p)
+		if seen.is_empty() or absf(zone - seen.back()) > 0.6:
+			seen.append(roundi(zone))
+		steps += 1
+	check(p.z <= end, "el camino se recorre entero (z %.0f)" % p.z)
+	check(seen == ([0, 1, 2, 3, 4] as Array[int]), "el camino pasa por las cinco zonas en orden %s" % [seen])
+	for i in range(1, GameData.ZONES.size()):
+		check(GameData.ZONES[i]["levels"].x > GameData.ZONES[i - 1]["levels"].y, "cada zona es más difícil que la anterior (%s)" % GameData.ZONES[i]["name"])
+	var out := 0.0
+	for i in 15:
+		for side: float in [-1.0, 1.0]:
+			var q := Vector3(0, 0, -i * 100.0)
+			for f in 1200:
+				q = Terrain.walk(q, q + Vector3(side * 0.25, 0, 0))
+			out = maxf(out, absf(q.x))
+	check(out < GameData.BOUNDS.end.x - 5.0, "las montañas cierran los lados del mapa (%.0f m)" % out)
+	check(absf(Terrain.hit(Vector3(0, 2, 0), Vector3(0, -1, 0), 10.0) - 2.0) < 0.01, "un rayo hacia abajo da en el suelo")
+
+
+## Los árboles secos solo salen en las zonas oscuras; los troncos cortan el paso y al cambiar de zona cambia el ambiente.
+func test_zones() -> void:
+	var dry := 0
+	var early := 0
+	for cell: Array in world.scenery.things.values():
+		for thing: Array in cell:
+			if (thing[2] as String).begins_with("seco"):
+				dry += 1
+				early += int(thing[0].z > GameData.ZONES[1]["to"] + 60.0)
+	check(dry > 200 and early == 0, "los árboles secos están en las zonas oscuras (%d, %d antes de la ciénaga)" % [dry, early])
+	world.visit(3)
+	await wait(0.2)
+	check(world.atmosphere.zone == 3 and absf(world.player.global_position.y - Terrain.height(world.player.global_position.x, world.player.global_position.z)) < 0.01,
+		"se aparece en el Bosque de los Muertos, sobre el suelo")
+	var bodies: Array = world.scenery.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D)
+	check(bodies.size() == 9, "solo se choca con lo de alrededor (%d casillas)" % bodies.size())
+	var trunk: CollisionShape3D = null
+	for body: Node in bodies:
+		for shape: Node in body.get_child(0).get_children():
+			if (shape as CollisionShape3D).shape.radius > 0.8 and Terrain.slope(shape.global_position.x, shape.global_position.z).length() < 0.3:
+				trunk = shape
+	check(trunk != null, "hay árboles secos cerca")
+	if trunk:
+		var at := trunk.global_position
+		world.player.global_position = Terrain.on_ground(at + Vector3(0, 0, 2.6))
+		await physics_frame
+		await physics_frame
+		var hit: KinematicCollision3D = world.player.move_and_collide(Vector3(0, 0, -4.0), true)
+		check(hit != null, "el tronco de un árbol seco corta el paso")
+	world.visit(0)
+	await wait(0.2)
+	check(world.atmosphere.zone == 0, "se vuelve al claro")
+	await physics_frame
+
+
+## Luces y animales: faroles y setas solo donde toca, pocas luces de verdad a la vez y pájaros que huyen.
+func test_life() -> void:
+	var lamps: Lamps = world.get_children().filter(func(n: Node) -> bool: return n is Lamps)[0]
+	check(lamps.all.size() > 100, "el mapa tiene luces (%d)" % lamps.all.size())
+	check(lamps.all.all(func(lamp: Dictionary) -> bool: return lamp["at"].z < GameData.ZONES[0]["to"] + 60.0), "en el claro, de día, no hay faroles")
+	var painted: Image = world.scenery.light_map.get_image()
+	var glow := func(p: Vector3) -> float:
+		var c := painted.get_pixel(int(p.x - Terrain.ORIGIN.x), int(p.z - Terrain.ORIGIN.y))
+		return c.r + c.g + c.b
+	check(glow.call(lamps.all[0]["at"]) > 0.3 and glow.call(GameData.PLAYER_SPAWN) == 0.0, "cada luz se pinta en el suelo donde está")
+	world.visit(3)
+	world.player.global_position = Terrain.on_ground(lamps.all.filter(func(lamp: Dictionary) -> bool: return absf(Terrain.zone_at(lamp["at"]) - 3.0) < 0.1)[0]["at"] + Vector3(1.5, 0, 0))
+	await wait(1.5)
+	var lit := lamps.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D and n.visible)
+	check(lit.size() > 0 and lit.size() <= Lamps.REAL, "cerca de un farol se enciende una luz de verdad (%d)" % lit.size())
+	await wait(8.0)
+	var crows: Array = world.birds.birds.filter(func(b: Birds.Bird) -> bool: return b.data == Birds.CROW and b.flying < 0.0)
+	check(not crows.is_empty(), "hay cuervos posados en el Bosque de los Muertos (%d)" % crows.size())
+	if not crows.is_empty():
+		var crow: Birds.Bird = crows[0]
+		world.player.global_position = Terrain.on_ground(crow.at + Vector3(3, 0, 0))
+		await wait(1.5)
+		check(crow.flying > 0.5 and crow.at.distance_to(world.player.global_position) > 6.0, "el cuervo echa a volar al acercarse")
+	world.visit(0)
+	await wait(0.2)
+
+
+func test_ambience() -> void:
+	var ambience: Ambience = world.ambience
+	check(AudioServer.get_bus_index(Ambience.BUS) > 0, "hay un bus para el ambiente")
+	var sounding := func() -> Array:
+		return range(GameData.ZONES.size()).filter(func(zone: int) -> bool: return ambience._beds[zone].playing)
+	for zone in GameData.ZONES.size():
+		world.visit(zone)
+		await wait(6.0)
+		check(sounding.call() == [zone], "en la zona %d suena su fondo y ninguno más (%s)" % [zone + 1, sounding.call()])
+	# En la frontera, los dos a la vez.
+	var edge: float = GameData.ZONES[1]["to"]
+	var z := edge + 60.0
+	while z > edge - 60.0 and absf(Terrain.zone_at(Vector3(Terrain.road_x(z), 0, z)) - 1.5) > 0.15:
+		z -= 1.0
+	world.player.global_position = Terrain.on_ground(Vector3(Terrain.road_x(z), 0, z))
+	await wait(6.0)
+	check(sounding.call() == [1, 2], "en la frontera se funden los fondos de las dos zonas (%s)" % [sounding.call()])
+	for one: Dictionary in Ambience.CALLS:
+		check(range(one["many"]).all(func(n: int) -> bool: return ambience._sound(one["sound"], n + 1) != null), "hay sonido «%s»" % one["sound"])
+	# Las ranas, desde el agua.
+	world.visit(2)
+	var frog: Dictionary = Ambience.CALLS.filter(func(one: Dictionary) -> bool: return one["sound"] == "rana")[0]
+	var ponds := range(40).map(func(_n: int) -> Vector3: return ambience._place(frog, world.player.global_position)).filter(func(at: Vector3) -> bool: return at != Vector3.INF)
+	check(not ponds.is_empty() and ponds.all(func(at: Vector3) -> bool: return Terrain.height(at.x, at.z) < Terrain.WATER), "las ranas cantan desde el agua (%d)" % ponds.size())
+	# Los braseros crepitan de cerca y se callan de lejos.
+	check(not ambience._burning.is_empty(), "hay braseros que suenan (%d)" % ambience._burning.size())
+	world.player.global_position = Terrain.on_ground(ambience._burning[0] + Vector3(2, 0, 0))
+	await wait(1.0)
+	check(ambience._fires.any(func(fire: AudioStreamPlayer3D) -> bool: return fire.playing and fire.position == ambience._burning[0]), "el brasero de al lado crepita")
+	world.visit(0)
+	await wait(1.0)
+	check(ambience._fires.all(func(fire: AudioStreamPlayer3D) -> bool: return not fire.playing), "lejos de los braseros no se oye fuego")
+
+
 func test_joystick() -> void:
 	# La mitad izquierda de la pantalla es el joystick.
 	var start: Vector3 = world.player.global_position
@@ -719,6 +850,10 @@ func test_character_panel() -> void:
 func _run() -> void:
 	await wait(0.2)
 	test_model()
+	test_map()
+	await test_zones()
+	await test_life()
+	await test_ambience()
 	await test_joystick()
 	await test_keyboard()
 	await test_mouse_does_not_move()

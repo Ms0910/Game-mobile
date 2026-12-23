@@ -30,6 +30,8 @@ var _hero: HeroModel
 var _pivot: Node3D
 var _bar: HealthBar
 var _push := Vector3.ZERO
+var _walk := Vector3.ZERO
+var _shove := Vector3.ZERO
 var _rest := 0.0
 var _swinging := 0.0
 var _side := 1.0
@@ -140,7 +142,8 @@ func model() -> HeroModel:
 
 # --- Qué hace ---------------------------------------------------------------------------
 
-func _physics_process(delta: float) -> void:
+## En cada fotograma, como Player.
+func _process(delta: float) -> void:
 	var data := GameData.RIVAL
 	var walk := Vector3.ZERO
 	if is_down():
@@ -153,15 +156,20 @@ func _physics_process(delta: float) -> void:
 	elif can_fight() and foe != null:
 		walk = _think(delta)
 	var full: float = data["speed"]
-	velocity = walk * full * combat_slow + _push
+	_walk = _walk.lerp(walk * full * combat_slow, 1.0 - exp(-delta * Player.PICK_UP))
+	if walk == Vector3.ZERO and _walk.length() < 0.08:
+		_walk = Vector3.ZERO
+	_shove = _shove.lerp(_push, 1.0 - exp(-delta * Player.SHOVE_RATE))
+	velocity = _walk + _shove
 	_push = _push.move_toward(Vector3.ZERO, delta * GRAVITY_PUSH)
+	var before := position
 	move_and_slide()
-	position.y = 0.0
+	position = Terrain.walk(before, position)
 	if can_fight():
 		_face(delta, walk)
 	if _hero:
-		_hero.travel = velocity
-		_hero.animate(delta, walk.length() * combat_slow * full / GameData.PLAYER_SPEED)
+		_hero.travel = walk * full * combat_slow + _shove
+		_hero.animate(delta, _walk.length() / GameData.PLAYER_SPEED)
 	_bar.show_part(health / float(data["health"]))
 
 

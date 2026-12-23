@@ -7,14 +7,42 @@
 
 ## 1. Qué es ahora
 
-Creas a tu personaje, lo equipas y peleas. De momento es un claro del bosque donde se prueban el personaje, el equipo y el
-combate; la historia, el mapa y los objetivos están por decidir.
+Creas a tu personaje, lo equipas y peleas. Se empieza en un claro donde se prueban el personaje, el equipo y el combate, y
+desde ahí un camino cruza un mapa grande de cinco zonas. Los enemigos de cada zona, la historia y los objetivos están por
+hacer.
 
 ## 2. Cámara y controles
 
 Tercera persona, con la cámara detrás del personaje. Los controles están en el [README](README.md).
 
 ## 3. El mapa
+
+Mide 500 × 1.650 m y va de sur a norte: cuanto más se avanza, más nivel tienen los enemigos y más tenebroso es. Las zonas
+están separadas por sierras con un paso por el que cruza el camino. Recorrerlo entero andando lleva unos 6 minutos y medio.
+
+| Zona | Nivel | Cómo es |
+|---|---|---|
+| 1. Claro del Alba | 1–5 | Prado con sol, árboles sueltos |
+| 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa |
+| 3. Ciénaga de la Niebla | 11–15 | Agua estancada, niebla, primeros árboles secos |
+| 4. Bosque de los Muertos | 16–20 | Noche, árboles secos y cementerio. Aquí irán los zombis |
+| 5. Tierra Quemada | 21–25 | Cielo rojo, lava, troncos quemados. Al final, una explanada para el jefe |
+
+Cada zona tiene su vida: polen, mariposas y pájaros en el claro; hojas que caen y rayos de sol en el bosque; niebla baja,
+luciérnagas y burbujas en la ciénaga; luna, velas, cuervos y ojos que miran en el Bosque de los Muertos; ceniza, chispas y
+humo en la Tierra Quemada. El camino está alumbrado desde el final del claro: faroles cálidos, azulados entre los muertos y braseros al
+final. Al pie de los árboles crecen setas que brillan.
+
+Y su sonido: brisa, pájaros y un cuco en el claro; hojas, pájaro carpintero y troncos que crujen en el bosque; grillos, ranas y
+burbujas en la ciénaga; viento que silba, cuervos, un búho, una campana y lamentos lejanos entre los muertos; fuego, lava y
+erupciones en la Tierra Quemada. Al andar, el fondo de una zona se funde con el de la siguiente. Los braseros crepitan y los
+pájaros que huyen se oyen.
+
+Nombres, niveles, límites, luz y niebla: `ZONES` y `PLACES` en `game_data.gd`. Qué crece en cada una: `PLANTING` en
+`scenery.gd`. El relieve se hace con `art/mapa/` (ver su [README](art/mapa/README.md)). **Todavía no hay enemigos por
+zonas**: el nivel es, de momento, solo un dato y un aviso al entrar.
+
+En el claro de la salida:
 
 | Sitio | Qué hay | Dónde (`game_data.gd`) |
 |---|---|---|
@@ -47,8 +75,7 @@ Anillo y Abalorio. Al tocar un hueco, la mochila enseña solo lo que va en él.
 hoz de cristal (legendaria). Cualquier personaje empieza con la **armadura** (+5 defensa, +10 vida)
 y el **espadón a dos manos** (+5 ataque) de iniciado puestos, y en la mochila el **arco** (+3 ataque,
 +3 % crítico), la **varita** (+4 ataque) y siete comunes más. Las partidas de antes
-(guardado v4) reciben los de iniciado en la mochila al cargarse. Todavía no hay forma de conseguir más en el juego: la API ya está
-(`Game.add_gear`) para recompensas o botín.
+(guardado v4) reciben los de iniciado en la mochila al cargarse. Los demás se consiguen como botín (ver «El botín»).
 
 **Modelos 3D:** los de iniciado se ven puestos (campo `model` de cada objeto; los demás aún no
 tienen). La armadura es de cada cuerpo (`assets/models/equipo/`) y se mueve con sus huesos; el espadón
@@ -78,6 +105,15 @@ Un humano (`Rival`) con el mismo cuerpo, armadura, espadón y tajos que el jugad
 
 Sus números están en `GameData.RIVAL`. Solo usa la espada.
 
+### El botín
+
+Al morir, el rival suelta un saquito con un objeto de equipo al azar; el color de su luz es el de la rareza. A menos de 2,6 m se
+recoge con G: el personaje guarda el arma, se acerca, se agacha, lo coge y se lo guarda en el cinto. El hombre hinca una rodilla y la
+mujer se acuclilla, en los mismos tiempos; con la varita en la mano usan la otra. Un golpe lo corta y el botín sigue en el suelo.
+Dura 2 minutos, y con la mochila llena (60 objetos) no se puede coger.
+
+Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo: añadirlo ahí y llamar a `LootDrop.spawn` cuando muera.
+
 ### La vida del jugador
 
 - La Defensa rebaja cada golpe: con 25 quitan la mitad (`Game.damage_taken`).
@@ -97,7 +133,7 @@ Sus números están en `GameData.RIVAL`. Solo usa la espada.
 - El arma sale de la espalda al atacar y vuelve a los 7 s sin usarla, con X o al abrir una pantalla.
 - **Animaciones por código** (`hero_combat.gd`): cada movimiento es una lista de poses del arma y del tronco, y las
   manos la siguen. Se pueden cambiar por clips de Mixamo respetando cuándo corta (`cutting`) y cuándo dispara (`fired`).
-- Las armas sin modelo 3D (rama nudosa, bastón, hoz) todavía no atacan. Falta el sonido.
+- Las armas sin modelo 3D (rama nudosa, bastón, hoz) todavía no atacan. Suena la varita; faltan la espada y el arco.
 
 - **Golpes y caídas** (`hero_react.gd`): el tronco cede hacia donde lo empujan; la caída y el levantarse también son por código.
 
@@ -126,7 +162,8 @@ un grupo: `FighterCombat.FOES` (muñeco y rival) o `FighterCombat.HEROES` (el ju
 
 ### Resto del mundo
 
-Los árboles, las rocas y el muñeco siguen con formas simples en
+El suelo usa texturas CC0 de Poly Haven; los pinos, la hierba, las rocas y las tumbas se construyen por código (`art/mapa/`), y
+los árboles secos son de Meshy (`art/meshy/`). El muñeco y el fondo de la creación de personaje siguen con formas simples en
 `scripts/world/props.gd`. Para la versión final:
 
 - Modelos low-poly propios (Blender) o packs con licencia libre CC0
@@ -139,8 +176,8 @@ Los árboles, las rocas y el muñeco siguen con formas simples en
 1. Decidir la premisa, el nombre y los objetivos.
 2. Rivales con arco y con varita, y varios a la vez.
 3. Esquivar o bloquear.
-4. Botín: conseguir equipo al ganar.
-5. Sonido.
+4. Enemigos por zonas, cada uno con su botín.
+5. Sonido de los pasos, la espada, el arco y los golpes; música; y un ajuste de volumen.
 
 ## 9. Arquitectura técnica
 
@@ -158,11 +195,20 @@ scripts/
   equipment.gd             Equipo: mochila, objetos puestos, bonos de estadísticas y guardado
   ui_theme.gd              Tema visual de la interfaz
   world/
-    world.gd               Construye el escenario y gestiona las interacciones
+    world.gd               Junta el escenario, la cámara y las interacciones
+    terrain.gd             El suelo: a qué altura está, por dónde se puede andar y cómo se dibuja
+    scenery.gd             Árboles, rocas, tumbas y hierba, repartidos por zonas
+    atmosphere.gd          Cielo, niebla y luz de cada zona
+    lamps.gd               Faroles, velas, setas y braseros: qué luces son de verdad en cada momento
+    air.gd                 Lo que se mueve en el aire: niebla baja, rayos, partículas, mariposas, ojos, humo
+    birds.gd               Pájaros y cuervos que huyen del jugador
+    ambience.gd            Lo que se oye en cada zona: el fondo y los sonidos sueltos
     player.gd              El jugador: movimiento, vida y golpes que recibe
     hero_model.gd          Modelo de los personajes: qué se ve y qué animación toca
     adult_model.gd         El cuerpo adulto en uso: ropa, armas, cara y gestos
     hero_combat.gd         Ataques del protagonista adulto: poses, tronco, pies y manos en el arma
+    hero_pickup.gd         Agacharse a recoger algo, a la manera de cada complexión
+    loot_drop.gd           Botín en el suelo: qué toca, el saquito y su luz
     hero_react.gd          Encogerse por un golpe, caer y levantarse
     fighter_combat.gd      Qué hace el ataque con cada arma, a quién da y cuánto quita
     rival.gd               Rival humano: cuándo se acerca, ataca y se retira
@@ -185,6 +231,7 @@ assets/models/             Modelos que usa el juego (.glb)
 tests/
   run_tests.gd             Pruebas del personaje, el equipo, el daño y el guardado
   world_smoke_test.gd      Prueba del mundo 3D: movimiento, Espejo, equipo, muñeco y rival
+  loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
   character_creation_test.gd  Prueba de la pantalla de creación de personaje
 ```
 

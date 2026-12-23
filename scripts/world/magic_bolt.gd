@@ -117,11 +117,10 @@ static func cast(world: Node, wand: Node3D, tip: Vector3, aim: Vector3, far: flo
 ## Busca lo primero que hay en el camino.
 func _find(way: Vector3, far: float, foes: StringName) -> void:
 	_length = far
-	if way.y < 0.0:
-		var floor_at := maxf((0.03 - _from.y) / way.y, 0.0)
-		if floor_at < _length:
-			_length = floor_at
-			_ground = true
+	var floor_at := Terrain.hit(_from, way, far, 0.03)
+	if floor_at < far:
+		_length = floor_at
+		_ground = true
 	var end := _from + way * _length
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
 		if target.is_down():
@@ -212,21 +211,22 @@ func _arrive() -> void:
 	_end_light = _light(_to - _way * 0.25, lerpf(1.0, 2.0, power) * _glare(), maxf(3.0, reach * 2.6))
 	star(world, _to - _way * 0.12, lerpf(0.75, 1.3, power) * _spread(), 0.26, tint)
 	sparks(world, _to - _way * 0.05, Vector3.UP if _ground else (Vector3.UP * 0.6 - _way).normalized(), int(lerpf(12, 26, power) * size), lerpf(3.6, 5.2, power) * _spread(), 62.0, tint)
-	var low := Vector3(_to.x, 0.05, _to.z)
+	var low := Terrain.on_ground(_to, 0.05)
+	var flat := Terrain.normal(_to.x, _to.z)
 	if _ground:
-		wave(world, low, Vector3.UP, 0.7 * _spread(), 0.34, 9.0, tint)
+		wave(world, low, flat, 0.7 * _spread(), 0.34, 9.0, tint)
 	else:
 		wave(world, _to - _way * 0.10, _way, lerpf(0.42, 0.7, power) * _spread(), 0.28, 7.0, tint)
 	if reach > 0.0:
-		wave(world, low + Vector3(0, 0.01, 0), Vector3.UP, reach / 0.9, 0.55, 18.0, tint)
+		wave(world, low + Vector3(0, 0.01, 0), flat, reach / 0.9, 0.55, 18.0, tint)
 		sparks(world, low + Vector3(0, 0.1, 0), Vector3.UP, int(22 * size), 4.6 * _spread(), 80.0, tint)
 		if rank >= 3:
 			# Un segundo sello dentro, más lento.
-			wave(world, low + Vector3(0, 0.02, 0), Vector3.UP, reach * 0.72, 0.85, 7.0, second)
+			wave(world, low + Vector3(0, 0.02, 0), flat, reach * 0.72, 0.85, 7.0, second)
 	if _sky_count() > 0:
 		# Al pie de lo que ha dado, que es donde caen.
 		var foot := _target.global_position if _target else _to
-		star(world, Vector3(foot.x, 0.2, foot.z), 0.8 * _spread(), 0.30, second)
+		star(world, Terrain.on_ground(foot, 0.2), 0.8 * _spread(), 0.30, second)
 	struck.emit(_target, _to)
 
 

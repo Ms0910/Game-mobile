@@ -63,6 +63,8 @@ static func number(parent: Node, at: Vector3, amount: int, crit: bool, color := 
 ## Estela que deja la hoja o la punta de la varita: une dónde han estado su base y su punta en las últimas centésimas.
 class Trail extends MeshInstance3D:
 	const LIFE := 0.13
+	## Trozos en los que se parte lo que recorre la hoja en un fotograma: rápida, gira mucho y se verían las esquinas.
+	const PIECES := 5
 	## Lo que dura y de qué color es en la punta.
 	var life := LIFE
 	var tint := Color(0.85, 0.93, 1.0, 0.42)
@@ -92,10 +94,24 @@ class Trail extends MeshInstance3D:
 		if _points.size() < 2:
 			return
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in _points.size():
-			var a := clampf(1.0 - (_time - _points[i][0]) / life, 0.0, 1.0)
-			im.surface_set_color(Color(tint, a * tint.a * 0.12))
-			im.surface_add_vertex((_points[i][1] as Vector3).lerp(_points[i][2], 0.25))
-			im.surface_set_color(Color(tint, a * tint.a))
-			im.surface_add_vertex(_points[i][2])
+		var last := _points.size() - 1
+		for i in last:
+			for j in PIECES:
+				_edge(im, i, float(j) / PIECES)
+		_edge(im, last - 1, 1.0)
 		im.surface_end()
+
+	## Un corte de la cinta, entre los puntos i e i + 1, por una curva que pasa por todos.
+	func _edge(im: ImmediateMesh, i: int, k: float) -> void:
+		var a: Array = _points[maxi(i - 1, 0)]
+		var b: Array = _points[i]
+		var c: Array = _points[i + 1]
+		var d: Array = _points[mini(i + 2, _points.size() - 1)]
+		var base := (b[1] as Vector3).cubic_interpolate(c[1], a[1], d[1], k)
+		var tip := (b[2] as Vector3).cubic_interpolate(c[2], a[2], d[2], k)
+		var alpha := clampf(1.0 - (_time - lerpf(b[0], c[0], k)) / life, 0.0, 1.0)
+		# Se estrecha hacia la cola.
+		im.surface_set_color(Color(tint, alpha * tint.a * 0.12))
+		im.surface_add_vertex(base.lerp(tip, lerpf(0.75, 0.25, alpha)))
+		im.surface_set_color(Color(tint, alpha * tint.a))
+		im.surface_add_vertex(tip)

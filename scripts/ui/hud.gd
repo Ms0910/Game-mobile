@@ -4,11 +4,16 @@ extends CanvasLayer
 ## Se adapta a la forma de la pantalla: en vertical el Espejo sale abajo; en horizontal, a la derecha.
 
 signal reset_requested
+## Ha pulsado el botón de recoger el botín que tiene cerca.
+signal loot_requested
 
 ## Ancho del panel del Espejo en pantallas horizontales.
 const PANEL_WIDTH_WIDE := 600.0
 ## Vida por debajo de la cual la barra se pone roja (parte del total).
 const LOW_HEALTH := 0.3
+## Dónde va el botón de recoger (partes de la pantalla), en horizontal y en vertical.
+const LOOT_AT_WIDE := Vector2(0.70, 0.62)
+const LOOT_AT := Vector2(0.5, 0.42)
 
 var joystick: TouchJoystick
 ## Giro de la cámara con el dedo (mitad derecha), clic derecho y rueda del ratón.
@@ -23,6 +28,7 @@ var _health_fill: StyleBoxFlat
 var _hurt: ColorRect
 var _hurt_tween: Tween
 var _hint_label: Label
+var _loot_button: Button
 var _toast_label: Label
 var _toast_tween: Tween
 ## Panel del Espejo: cambia el aspecto, dividido en ventanas (ver AppearanceEditor).
@@ -92,6 +98,14 @@ func _ready() -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(spacer)
 
+	_loot_button = Button.new()
+	_loot_button.visible = false
+	_loot_button.focus_mode = Control.FOCUS_NONE
+	_loot_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_loot_button.custom_minimum_size = Vector2(0, 60)
+	_loot_button.pressed.connect(func(): loot_requested.emit())
+	_root.add_child(_loot_button)
+
 	_hint_label = _label("", UITheme.FONT_SIZE, UITheme.TEXT)
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -106,7 +120,7 @@ func _ready() -> void:
 	_build_menu()
 	_build_popup()
 
-	joystick.blockers = [_style_panel, _menu_panel, _menu_button, _character_button,
+	joystick.blockers = [_style_panel, _menu_panel, _menu_button, _character_button, _loot_button,
 		_character, _popup_overlay]
 	camera_drag.blockers = joystick.blockers
 	_apply_layout()
@@ -134,6 +148,13 @@ func _apply_layout() -> void:
 			_style_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 			_style_panel.reparent(_column, false)
 			_style_panel.custom_minimum_size = Vector2.ZERO
+	# A un lado del personaje, que va en el centro y abajo; en vertical no cabe y va por encima de él.
+	_loot_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	var at := LOOT_AT_WIDE if wide else LOOT_AT
+	_loot_button.anchor_left = at.x
+	_loot_button.anchor_right = at.x
+	_loot_button.anchor_top = at.y
+	_loot_button.anchor_bottom = at.y
 	if wide:
 		# A la derecha, bajo la barra superior.
 		_style_panel.offset_left = -PANEL_WIDTH_WIDE - 24.0
@@ -259,7 +280,7 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	if not Controls.uses_touch():
-		version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma"
+		version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger"
 		version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
 		version_text += "\nClic derecho o Q/E: girar la cámara"
 		version_text += "\nEsc: menú  ·  F11: pantalla completa"
@@ -336,6 +357,16 @@ func style_free_rect() -> Rect2:
 func set_hint(text: String) -> void:
 	_hint_label.text = text
 	_hint_label.visible = text != "" and not _style_panel.visible
+
+
+## Botón para recoger el botín que se tiene al lado ("" = no hay).
+func set_loot(title: String, color := Color.WHITE) -> void:
+	_loot_button.visible = title != "" and not _style_panel.visible
+	if not _loot_button.visible:
+		return
+	_loot_button.text = ("Recoger: %s" if Controls.uses_touch() else "[G] Recoger: %s") % title
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_loot_button.add_theme_color_override(state, color)
 
 
 func set_health(health: float, full: float) -> void:
