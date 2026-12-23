@@ -107,6 +107,24 @@ const SHRUG := Vector2(0.35, 24.0)
 const SPIN := Vector2(40.0, 100.0)
 const SPIN_STEP := 10.0
 const EASY := Vector2(30.0, 75.0)
+## La varita es redonda: la mano la coge por donde le venga mejor a la muñeca, dándole la vuelta entera si hace falta. Lo
+## que cuesta apartarse de los nudillos que pide la clave, y la rapidez con la que rueda.
+const WAND_SPIN := 180.0
+const WAND_SPIN_COST := 0.012
+const WAND_SPIN_RATE := 18.0
+## El antebrazo derecho gira mucho hacia fuera (+, palma arriba) y casi nada hacia dentro: medio y lo que se aparta de él
+## cómodo y como mucho (grados). Sin esto, la muñeca salta de un tope al otro al pasar por detrás.
+const WAND_TWIST := Vector3(42.0, 55.0, 95.0)
+## Rapidez con la que cambia de sitio el codo de la varita, y con la que el brazo deja de ir con el pecho al lanzar.
+const ELBOW_RATE := 20.0
+const RIDE_RATE := 14.0
+## Mientras el brazo va con el pecho: parte de ese giro que hace la varita (el resto lo absorbe la muñeca, que la punta
+## no barra de lado a lado con cada paso) y parte de LOOSE_STEP que queda.
+const RIDE_WAND := 0.3
+const RIDE_STEP := 0.6
+## Con la varita, lo más cerca que está una muñeca de su hombro (largos de brazo): más cerca, el codo se pliega más de lo
+## que puede y da un tirón.
+const FOLD := 0.36
 ## Con la varita el tronco va suelto: cada vértebra es un muelle que persigue el giro del movimiento, de la cintura (la más
 ## rápida) al pecho, que llega el último. Rapidez de cada una (rad/s) y freno (1 = sin pasarse).
 const LOOSE := [62.0, 44.0, 32.0]
@@ -154,6 +172,9 @@ var _free := Vector3.ZERO
 var _free_speed := Vector3.ZERO
 ## Varita: velocidad de cada vértebra de stride.chain (grados por segundo).
 var _chain_speed := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## Hacia dónde va el codo de la varita, y cuánto va el brazo con lo que el pecho se mece de más (0 a 1).
+var _elbow := Vector3.ZERO
+var _ride := 0.0
 var _raised_was := 0.0
 var _nod_was := 0.0
 var _string_was := 0.0
@@ -203,6 +224,7 @@ func play(move: String) -> void:
 	if fresh and wand["moves"].has(move):
 		_free = WandMoves.free_at(wand, move, 0.0)
 		_free_speed = Vector3.ZERO
+		_elbow = _wand_elbow(move)
 		stride.chain = []
 	_move = move
 	_time = 0.0
@@ -356,13 +378,31 @@ func _process_modification_with_delta(delta: float) -> void:
 		_archery(skeleton, _goal(skeleton, arm), arm, w, delta)
 		return
 	var goal := _goal(skeleton, arm)
-	var main: String = MAIN[kind]
 	if kind == "espada":
 		_two_hands(skeleton, goal, w)
 		return
-	_shrug(skeleton, main, goal.origin, w)
-	_hold(skeleton, main, goal, wand["elbow"], w)
+	_wand_hand(skeleton, goal, w, delta)
 	_free_hand(skeleton, arm, w, delta)
+
+
+## La mano de la varita. Mientras no lanza, el brazo va con el pecho cuando se mece o anda: si se quedara quieto en el
+## aire, el codo tendría que bombear para compensarlo.
+func _wand_hand(skeleton: Skeleton3D, goal: Transform3D, w: float, delta: float) -> void:
+	var main: String = MAIN["varita"]
+	_ride = lerpf(_ride, 0.0 if _move in WandMoves.CASTS else 1.0, 1.0 - exp(-delta * RIDE_RATE))
+	if _move != "":
+		_elbow = _elbow.lerp(_wand_elbow(_move), 1.0 - exp(-delta * ELBOW_RATE))
+	var extra := deg_to_rad((stride.chain[2] as Vector3).y - (_now[2] as Vector3).y) * _ride
+	var more := Quaternion(Vector3.UP, extra)
+	goal = Transform3D(Basis(Vector3.UP, extra * RIDE_WAND) * goal.basis, _middle + more * (goal.origin - _middle))
+	_shrug(skeleton, main, goal.origin, w)
+	var arm := _gestures._length(skeleton, main + "ForeArm") + _gestures._length(skeleton, main + "Hand")
+	goal.origin = _unfold(skeleton.get_bone_global_pose(_bones[main + "Arm"]).origin, goal.origin, arm)
+	_hold(skeleton, main, goal, more * _elbow, w, WAND_SPIN)
+
+
+func _wand_elbow(move: String) -> Vector3:
+	return (wand["elbows"] as Dictionary).get(move, wand["elbow"])
 
 
 ## La espada, con las dos manos en el mango.
@@ -383,11 +423,25 @@ func _free_hand(skeleton: Skeleton3D, arm: float, w: float, delta: float) -> voi
 		var next := _spring(_free, _free_speed, WandMoves.free_at(wand, _move, _time), float(wand["free_rate"]) * 1.6, FREE_DAMP, delta)
 		_free = next[0]
 		_free_speed = next[1]
-	var at := _middle + (_free + Vector3(0, 0, stride.split * WandMoves.FREE_SWING)) * arm
+	# «free_ride»: la mano va con el pecho y no se queda donde estaba al girar; el paso ya se lo da él.
+	var riding: float = wand["free_ride"]
+	var ride := Quaternion(Vector3.UP, deg_to_rad((stride.chain[2] as Vector3).y) * riding)
+	var at := _middle + ride * (_free + Vector3(0, 0, stride.split * WandMoves.FREE_SWING * (1.0 - riding))) * arm
 	_shrug(skeleton, "Left", at, w)
-	at = HeroStride.soften(skeleton.get_bone_global_pose(_bones["LeftArm"]).origin, at, arm)
+	var shoulder := skeleton.get_bone_global_pose(_bones["LeftArm"]).origin
+	at = HeroStride.soften(shoulder, _unfold(shoulder, at, arm), arm)
 	var hand := skeleton.get_bone_global_pose(_bones["LeftHand"]).origin
-	_gestures._two_bones(skeleton, "LeftArm", "LeftForeArm", "LeftHand", hand.lerp(at, w), wand["free_elbow"], w)
+	_gestures._two_bones(skeleton, "LeftArm", "LeftForeArm", "LeftHand", hand.lerp(at, w), ride * (wand["free_elbow"] as Vector3), w)
+	# La muñeca, recta con el antebrazo.
+	var bone: int = _bones["LeftHand"]
+	var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(rest, w))
+
+
+## Aparta la muñeca del hombro si está más cerca que FOLD.
+static func _unfold(shoulder: Vector3, at: Vector3, arm: float) -> Vector3:
+	var away := at - shoulder
+	return at if away.length() >= arm * FOLD else shoulder + away.normalized() * arm * FOLD
 
 
 ## El tronco persigue el giro del movimiento vértebra a vértebra (LOOSE), y al andar el pecho va en contra de la cadera.
@@ -396,7 +450,7 @@ func _loosen(delta: float) -> void:
 		stride.chain = [_now[2], _now[2], _now[2]]
 		_chain_speed = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 	for i in 3:
-		var want: Vector3 = _now[2] - Vector3(0, stride.split * LOOSE_STEP * i, 0)
+		var want: Vector3 = _now[2] - Vector3(0, stride.split * LOOSE_STEP * lerpf(1.0, RIDE_STEP, _ride) * i, 0)
 		var next := _spring(stride.chain[i], _chain_speed[i], want, LOOSE[i], LOOSE_DAMP, delta)
 		stride.chain[i] = next[0]
 		_chain_speed[i] = next[1]
@@ -660,12 +714,19 @@ func _hold(skeleton: Skeleton3D, side: String, goal: Transform3D, pole: Vector3,
 		var straight := skeleton.get_bone_global_pose(fore).basis.get_rotation_quaternion() * rest
 		if roll > 0.0 and i == 0:
 			var best := _easiest(straight.inverse(), goal.basis, hold.basis.inverse(), roll, rad_to_deg(_spin[side]))
-			_spin[side] = lerpf(_spin[side], best, 1.0 - exp(-_delta * 30.0))
+			if kind == "varita":
+				_spin[side] = wrapf(lerp_angle(_spin[side], best, 1.0 - exp(-_delta * WAND_SPIN_RATE)), -PI, PI)
+			else:
+				_spin[side] = lerpf(_spin[side], best, 1.0 - exp(-_delta * 30.0))
 			want = (Basis(goal.basis.y.normalized(), _spin[side]) * goal.basis * hold.basis.inverse()).get_rotation_quaternion()
-		turn = straight * _limit(straight.inverse() * want)
+		turn = straight * _limit(straight.inverse() * want, roll >= 180.0)
 	if roll > 0.0:
 		# Con la muñeca ya decidida, el brazo la lleva justo al mango.
 		_gestures._two_bones(skeleton, side + "Arm", side + "ForeArm", side + "Hand", was.origin.lerp(goal.origin - turn * hold.origin, w), pole, w)
+		if roll >= 180.0:
+			# El antebrazo se ha movido un poco: que la muñeca no se pase por ello.
+			var fixed := skeleton.get_bone_global_pose(fore).basis.get_rotation_quaternion() * rest
+			turn = fixed * _limit(fixed.inverse() * want, true)
 	_gestures._face(skeleton, hand, was_turn.slerp(turn, w))
 	var held := skeleton.get_bone_global_pose(hand).orthonormalized() * hold
 	# Lo que ha rodado la mano no lo rueda el arma.
@@ -681,9 +742,13 @@ func _easiest(from: Quaternion, grip: Basis, hold: Basis, roll: float, now: floa
 	var a := -roll
 	while a <= roll:
 		var q := from * (Basis(axis, deg_to_rad(a)) * grip * hold).get_rotation_quaternion()
-		var twist := absf(rad_to_deg(wrapf(2.0 * atan2(q.y, q.w), -PI, PI)))
+		var twist := rad_to_deg(wrapf(2.0 * atan2(q.y, q.w), -PI, PI))
 		var bend := rad_to_deg(2.0 * acos(clampf(Vector2(q.y, q.w).length(), 0.0, 1.0)))
-		var cost := pow(maxf(bend - EASY.x, 0.0), 2.0) + pow(maxf(twist - EASY.y, 0.0), 2.0) * 0.6 + bend * bend * 0.05 + a * a * 0.04 + (a - now) * (a - now) * 0.03
+		# Con la varita, lo lejos que está de `now` es dando la vuelta por donde menos.
+		var free := roll >= 180.0
+		var over := maxf(absf(wrapf(twist - WAND_TWIST.x, -180.0, 180.0)) - WAND_TWIST.y, 0.0) if free else maxf(absf(twist) - EASY.y, 0.0)
+		var far := rad_to_deg(angle_difference(deg_to_rad(now), deg_to_rad(a))) if free else a - now
+		var cost := pow(maxf(bend - EASY.x, 0.0), 2.0) + over * over * (1.5 if free else 0.6) + bend * bend * 0.05 + a * a * (WAND_SPIN_COST if free else 0.04) + far * far * 0.03
 		if cost < least:
 			least = cost
 			best = a
@@ -691,9 +756,11 @@ func _easiest(from: Quaternion, grip: Basis, hold: Basis, roll: float, now: floa
 	return deg_to_rad(best)
 
 
-## Lo que puede una muñeca: girar con el antebrazo (su eje es Y) y doblarse.
-static func _limit(q: Quaternion) -> Quaternion:
-	var angle := wrapf(2.0 * atan2(q.y, q.w), -PI, PI)
+## Lo que puede una muñeca: girar con el antebrazo (su eje es Y) y doblarse. Con `wand`, los topes de WAND_TWIST.
+static func _limit(q: Quaternion, wand_hand := false) -> Quaternion:
+	var middle := deg_to_rad(WAND_TWIST.x) if wand_hand else 0.0
+	var most_twist := deg_to_rad(WAND_TWIST.z if wand_hand else WRIST_TWIST)
+	var angle := middle + wrapf(2.0 * atan2(q.y, q.w) - middle, -PI, PI)
 	var twist := Quaternion(Vector3.UP, angle)
 	var swing := q * twist.inverse()
 	if swing.w < 0.0:
@@ -702,7 +769,7 @@ static func _limit(q: Quaternion) -> Quaternion:
 	var most := deg_to_rad(WRIST_SWING)
 	if bend > most:
 		swing = Quaternion.IDENTITY.slerp(swing, most / bend)
-	return swing * Quaternion(Vector3.UP, clampf(angle, -deg_to_rad(WRIST_TWIST), deg_to_rad(WRIST_TWIST)))
+	return swing * Quaternion(Vector3.UP, clampf(angle, middle - most_twist, middle + most_twist))
 
 
 ## La mano va al arma que está a la espalda, o la lleva allí.

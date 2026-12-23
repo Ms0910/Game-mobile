@@ -1,7 +1,8 @@
 extends SceneTree
 ## Prueba del cuerpo al atacar (HeroStride). Con el arco y la varita: apuntando y andando hacia cualquier lado, los pies que pisan no
 ## resbalan, siempre hay uno en el suelo y se sigue apuntando; al girar en el sitio, los pies se recolocan.
-## Con la varita, además, los toques encadenan los cuatro hechizos, cada uno sale apuntando al blanco y luego se queda en guardia.
+## Con la varita, además, los toques encadenan los cuatro hechizos, cada uno sale apuntando al blanco y luego se queda en guardia; ni la
+## muñeca ni los codos dan saltos, parado o andando.
 ## Con la espada, encadenando tajos hacia cualquier lado y embistiendo, los pies tampoco resbalan.
 ## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
 ## Cada complexión hace los hechizos a su manera, pero en los mismos tiempos.
@@ -18,6 +19,10 @@ const LIFTED := 0.09
 ## esqueleto): no se llevan a la cintura.
 const HEAD_OFF := 25.0
 const WAIST := 0.38
+## Con la varita, lo más que cambian los brazos en un fotograma, parado y andando: cargando, la varita (grados) y los codos
+## (m, en el esqueleto); lanzando, el giro de la muñeca (grados) y los codos. Más es que algo se ha volteado.
+const CHARGE_JUMP := Vector2(10.0, 0.07)
+const CAST_JUMP := Vector2(90.0, 0.19)
 
 var _failures := 0
 var _checks := 0
@@ -84,6 +89,7 @@ func _run() -> void:
 			if arm in ["", "varita"]:
 				check(hero.combat().wand == WandMoves.STYLES[body], "%s %s lleva la varita a su manera" % [body, build])
 				await _check_spells("%s %s" % [body, build])
+				await _check_arms("%s %s" % [body, build])
 			if arm in ["", "espada"]:
 				wear("espada_iniciado")
 				await _check_sword("%s %s con espada" % [body, build])
@@ -228,6 +234,57 @@ func _check_spells(who: String) -> void:
 	check(seen["head"] < HEAD_OFF, "%s no pierde de vista el blanco al girar el cuerpo (%.0f°)" % [who, seen["head"]])
 	check(seen["waist"] > WAIST, "%s no se lleva las manos a la cintura (%.2f m)" % [who, seen["waist"]])
 	player.model().get("_gestures").restless = true
+	for part: Node in parts.values():
+		part.queue_free()
+	await frames(40)
+
+
+## Los brazos no dan saltos al cargar y lanzar, parado y andando hacia cualquier lado.
+func _check_arms(who: String) -> void:
+	player.global_position = Vector3.ZERO
+	await frames(5)
+	var combat: HeroCombat = player.model().combat()
+	var skeleton: Skeleton3D = player.model().get("_skeleton")
+	var parts := {}
+	for part in ["RightForeArm", "RightHand", "LeftForeArm"]:
+		parts[part] = hook(part)
+	var rest := skeleton.get_bone_rest(skeleton.find_bone("mixamorig_RightHand")).basis.get_rotation_quaternion()
+	# [dirección de la varita, codo derecho, codo izquierdo, giro de la muñeca], en el esqueleto.
+	var read := func() -> Array:
+		var here := skeleton.global_transform.affine_inverse()
+		var fore: Transform3D = here * parts["RightForeArm"].global_transform
+		var hand: Transform3D = here * parts["RightHand"].global_transform
+		var q := (fore.basis.get_rotation_quaternion() * rest).inverse() * hand.basis.get_rotation_quaternion()
+		return [(here.basis * player.model().weapon_node().global_basis.y).normalized(), fore.origin, (here * parts["LeftForeArm"].global_transform).origin,
+				2.0 * atan2(q.y, q.w)]
+	var ways := {"parado": Vector2.ZERO}
+	ways.merge(WAYS)
+	for way: String in ways:
+		var charge := Vector2.ZERO
+		var cast := Vector2.ZERO
+		player.combat.aim = player.global_position + Vector3(0, 1.5, -40)
+		player.move_input = ways[way]
+		# Primero lo cargado, que se queda andando con la varita en alto, y luego los cuatro toques.
+		for shot in 1 + WandMoves.SPELLS.size():
+			player.combat.press()
+			if shot > 0:
+				player.combat.release()
+			var last := []
+			for i in 130 if shot == 0 else 32:
+				if shot == 0 and i == 95:
+					player.combat.release()
+				await frames(1)
+				var now: Array = read.call()
+				if not last.is_empty() and combat.is_busy():
+					var elbows := maxf(now[1].distance_to(last[1]), now[2].distance_to(last[2]))
+					if combat.move() == "cargar" and combat.time() > 0.5:
+						charge = charge.max(Vector2(rad_to_deg(now[0].angle_to(last[0])), elbows))
+					elif combat.move() in WandMoves.CASTS:
+						cast = cast.max(Vector2(absf(rad_to_deg(angle_difference(last[3], now[3]))), elbows))
+				last = now
+		check(charge.x < CHARGE_JUMP.x and charge.y < CHARGE_JUMP.y, "%s, cargando %s, lleva el brazo sin saltos (varita %.0f°, codo %.2f m)" % [who, way, charge.x, charge.y])
+		check(cast.x < CAST_JUMP.x and cast.y < CAST_JUMP.y, "%s, lanzando %s, no se le voltean la muñeca ni los codos (%.0f°, %.2f m)" % [who, way, cast.x, cast.y])
+	player.move_input = Vector2.ZERO
 	for part: Node in parts.values():
 		part.queue_free()
 	await frames(40)
