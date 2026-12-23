@@ -96,18 +96,11 @@ const GRAB := 0.17
 ## Rapidez con la que los brazos dejan los clips y vuelven a ellos.
 const FADE_IN := 9.0
 const FADE_OUT := 5.0
-## Pies en guardia (m): separación hacia delante y hacia los lados, y lo que baja la cadera.
-const STANCE := Vector2(0.17, 0.035)
-const CROUCH := 0.035
-const STEP := 0.13
-## Con la espada, más abiertos y más abajo; y lo que se levanta el pie al dar el paso.
-const SWORD_STANCE := Vector2(0.23, 0.10)
-const SWORD_CROUCH := 0.095
-const STEP_LIFT := 0.06
-## Con la espada: parte del giro del tronco que deshace la cabeza, para no perder de vista al enemigo, y la que se
-## lleva la cadera. Lo que acompaña la clavícula al brazo, y como mucho (grados).
+## En guardia con la espada, se anda con pasos y no con los clips hasta esta velocidad (m/s), si no es de frente (grados).
+const STRAFE := Vector2(2.6, 35.0)
+## Con la espada: parte del giro del tronco que deshace la cabeza, para no perder de vista al enemigo. Lo que
+## acompaña la clavícula al brazo, y como mucho (grados).
 const HEAD_STAY := Vector2(0.55, 0.80)
-const HIPS_SHARE := 0.5
 const SHRUG := Vector2(0.35, 24.0)
 ## Lo que puede rodar cada mano alrededor del mango para no forzar la muñeca (grados): la derecha, poco, que lleva el
 ## filo; la izquierda, mucho más. Y desde cuánto cuesta doblar la muñeca y girar el antebrazo.
@@ -136,7 +129,7 @@ var windup := 1.0
 var pull := 0.0
 var nock := Vector3(-STRING, REST, 0)
 var _loosed := 0.0
-## Piernas, cadera y tronco al disparar con el arco o la varita.
+## Piernas, cadera y tronco al atacar.
 var stride := HeroStride.new()
 ## Arco: lo que está en alto, lo que cabecea y lo que lleva la mano a la cuerda (cuánto, dónde respecto a _middle y
 ## cuánto se echa atrás su hombro). Los «_was» son los de cuando empezó el movimiento, para seguir desde ahí.
@@ -165,7 +158,6 @@ var _from := []
 ## "": nada; "sacar" o "guardar", con su tiempo.
 var _grab := ""
 var _grab_time := 0.0
-var _stance := 0.0
 ## Lo que ha rodado cada mano alrededor del mango (radianes).
 var _spin := {"Left": 0.0, "Right": 0.0}
 var _delta := 0.0
@@ -225,9 +217,17 @@ func is_casting() -> bool:
 	return _move in WandMoves.CASTS and _time < float(_data(_move)["fire"]) + 0.12
 
 
-## Disparando: las piernas las lleva HeroStride y no los clips.
+## Atacando: las piernas las lleva HeroStride y no los clips. En guardia con la espada, también si está quieto o anda de
+## lado o hacia atrás; corriendo, los clips.
 func is_striding() -> bool:
-	return _move in ["tensar", "soltar"] or WandMoves.MOVES.has(_move)
+	if _move == "guardia":
+		var speed := stride.travel.length()
+		if speed < 0.3:
+			return true
+		var ahead := get_skeleton().global_basis.z
+		var off := Vector2(ahead.x, ahead.z).angle_to(Vector2(stride.travel.x, stride.travel.z))
+		return speed < STRAFE.x and absf(rad_to_deg(off)) > STRAFE.y
+	return MOVES.has(_move) or WandMoves.MOVES.has(_move)
 
 
 ## Se puede empezar otro ataque.
@@ -309,7 +309,6 @@ func _process_modification_with_delta(delta: float) -> void:
 	_weight = move_toward(_weight, 1.0 if _move != "" or _grab != "" else 0.0, delta * (FADE_IN if _move != "" or _grab != "" else FADE_OUT))
 	if _weight <= 0.0 or (_now.is_empty() and _grab == ""):
 		pull = 0.0
-		_stance = 0.0
 		if stride.weight > 0.0:
 			stride.update(skeleton, delta, false, Vector3.ZERO, 0.0, 0.0)
 		return
@@ -321,15 +320,16 @@ func _process_modification_with_delta(delta: float) -> void:
 			stride.update(skeleton, delta, false, Vector3.ZERO, 0.0, 0.0)
 		_reach_back(skeleton, arm, w)
 		return
+	_middle = _shoulders(skeleton)
+	stride.kind = kind
+	stride.lunge = _now[3] if kind == "espada" or _move in WandMoves.CASTS else 0.0
+	stride.carry = (_now[4] as Vector3) * w
+	# Al cargar la varita el peso también se va atrás.
+	stride.update(skeleton, delta, is_striding(), _now[2], w, smoothstep(0.1, 0.6, _time) if _move == "cargar" else pull)
+	# Las manos van con el cuerpo: si baja o avanza, el arma también.
+	_middle += stride.moved
 	if kind == "espada":
-		_body(skeleton, delta, w)
-	else:
-		_middle = _shoulders(skeleton)
-		stride.kind = kind
-		stride.lunge = _now[3] if _move in WandMoves.CASTS else 0.0
-		# Al cargar la varita el peso también se va atrás.
-		stride.update(skeleton, delta, is_striding(), _now[2], w, smoothstep(0.1, 0.6, _time) if _move == "cargar" else pull)
-		_middle += stride.moved
+		_keep_watch(skeleton, w)
 	if kind == "arco":
 		_archery(skeleton, _goal(skeleton, arm), arm, w, delta)
 		return
@@ -489,7 +489,7 @@ func _ready_sway() -> void:
 	_now[1] = Quaternion(Vector3.RIGHT, 0.035 * late) * (_now[1] as Quaternion)
 	_now[4] += Vector3(0, SWAY.y * wave, 0)
 	var run := _key(GUARD_RUN)
-	var k := (1.0 - idle) * smoothstep(0.0, 0.25, _time)
+	var k := (1.0 - maxf(idle, stride.weight)) * smoothstep(0.0, 0.25, _time)
 	_now = [(_now[0] as Vector3).lerp(run[0], k), (_now[1] as Quaternion).slerp(run[1], k), (_now[2] as Vector3).lerp(run[2], k),
 			lerpf(_now[3], run[3], k), (_now[4] as Vector3).lerp(run[4], k)]
 
@@ -551,51 +551,12 @@ func _aiming() -> float:
 	return smoothstep(0.0, 1.0, _aimed)
 
 
-## Tronco y piernas: gira, se inclina y, quieto, planta los pies.
-func _body(skeleton: Skeleton3D, delta: float, w: float) -> void:
-	_middle = _shoulders(skeleton)
-	var sword := kind == "espada"
+## Con la espada, la cabeza deshace parte del giro del tronco.
+func _keep_watch(skeleton: Skeleton3D, w: float) -> void:
 	var turn: Vector3 = _now[2]
-	var still := idle * w
-	_stance = lerpf(_stance, 1.0, 1.0 - exp(-delta * 9.0))
-	var hips: int = _bones["Hips"]
-	var hips_yaw := deg_to_rad(turn.y) * (HIPS_SHARE if sword else 0.4) * still
-	if still > 0.01:
-		var feet := {}
-		for side in ["Left", "Right"]:
-			feet[side] = skeleton.get_bone_global_pose(_bones[side + "Foot"])
-		var step: float = _now[3]
-		var place := (SWORD_STANCE if sword else STANCE) * _stance * still
-		var move := Vector3(0, -(SWORD_CROUCH if sword else CROUCH + absf(step) * 0.03), step * STEP * 0.6) + (_now[4] as Vector3)
-		skeleton.set_bone_pose_position(hips, skeleton.get_bone_pose_position(hips) + move * still)
-		# Las manos van con el cuerpo: si baja o avanza, el arma también.
-		if sword:
-			_middle += move * still
-		HeroPose._apply(skeleton, hips, Quaternion(Vector3.UP, hips_yaw))
-		for side: String in feet:
-			var out := 1.0 if side == "Left" else -1.0
-			var foot: Transform3D = feet[side]
-			var to := foot.origin + Vector3(out * place.y, 0, out * place.x)
-			var heel := 0.0
-			if side == "Left":
-				to.z += (step if sword else maxf(step, 0.0)) * STEP * still
-				# El paso adelante levanta un poco el pie.
-				to.y += sin(clampf(step, 0.0, 1.0) * PI) * (STEP_LIFT if sword else 0.03) * still
-			elif sword:
-				# Con el peso delante, el pie de atrás se queda de puntillas.
-				heel = smoothstep(0.3, 1.5, step) * still
-				to += Vector3(0, 0.055, 0.03) * heel
-			_gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", to, Vector3(out * (0.45 if sword else 0.25), 0, 1), still)
-			var yaw := Quaternion(Vector3.UP, hips_yaw * (0.35 if side == "Left" else 1.1) - (0.35 * still if sword and side == "Right" else 0.0))
-			_gestures._face(skeleton, _bones[side + "Foot"], yaw * Quaternion(Vector3.RIGHT, 0.5 * heel) * foot.basis.get_rotation_quaternion())
-	var left := deg_to_rad(turn.y) * w - hips_yaw
-	for key in ["Spine", "Spine1", "Spine2"]:
-		HeroPose._apply(skeleton, _bones[key], Quaternion(Vector3.UP, left / 3.0)
-				* Quaternion(Vector3.RIGHT, deg_to_rad(turn.x) * w / 3.0) * Quaternion(Vector3.BACK, deg_to_rad(turn.z) * w / 3.0))
-	if sword:
-		var back := Quaternion(Vector3.UP, -deg_to_rad(turn.y) * HEAD_STAY.y * w / 2.0) * Quaternion(Vector3.RIGHT, -deg_to_rad(turn.x) * HEAD_STAY.x * w / 2.0)
-		for key in ["Neck", "Head"]:
-			HeroPose._apply(skeleton, _bones[key], back)
+	var back := Quaternion(Vector3.UP, -deg_to_rad(turn.y) * HEAD_STAY.y * w / 2.0) * Quaternion(Vector3.RIGHT, -deg_to_rad(turn.x) * HEAD_STAY.x * w / 2.0)
+	for key in ["Neck", "Head"]:
+		HeroPose._apply(skeleton, _bones[key], back)
 
 
 func _shoulders(skeleton: Skeleton3D) -> Vector3:

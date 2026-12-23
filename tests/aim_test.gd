@@ -1,7 +1,8 @@
 extends SceneTree
-## Prueba del cuerpo al disparar con el arco y la varita (HeroStride): apuntando y andando hacia cualquier lado, los pies que pisan no
+## Prueba del cuerpo al atacar (HeroStride). Con el arco y la varita: apuntando y andando hacia cualquier lado, los pies que pisan no
 ## resbalan, siempre hay uno en el suelo y se sigue apuntando; al girar en el sitio, los pies se recolocan.
 ## Con la varita, además, los toques encadenan los cuatro hechizos, cada uno sale apuntando al blanco y luego se queda en guardia.
+## Con la espada, encadenando tajos hacia cualquier lado y embistiendo, los pies tampoco resbalan.
 ## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
 ## Al final se puede pedir solo un cuerpo, para correr varios a la vez: «-- masculino» o «-- femenino grande».
 
@@ -72,6 +73,8 @@ func _run() -> void:
 				wear(weapon)
 				await _check_body("%s %s con %s" % [body, build, weapon.get_slice("_", 0)])
 			await _check_spells("%s %s" % [body, build])
+			wear("espada_iniciado")
+			await _check_sword("%s %s con espada" % [body, build])
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -175,3 +178,71 @@ func _check_spells(who: String) -> void:
 	player.move_input = Vector2.ZERO
 	combat.fired.disconnect(note)
 	await frames(40)
+
+
+func _check_sword(who: String) -> void:
+	player.global_position = Vector3.ZERO
+	player.combat.aim = Vector3(0, 1.5, -40)
+	await frames(5)
+	var combat: HeroCombat = player.model().combat()
+	# El primer toque la saca.
+	player.combat.press()
+	player.combat.release()
+	await frames(110)
+	check(combat.move() == "guardia" and combat.stride.weight == 1.0, "%s: en guardia, los pies están plantados" % who)
+	player.combat.press()
+	for way: String in WAYS:
+		player.move_input = WAYS[way]
+		await frames(20)
+		var feet := await _watch(70)
+		check(feet[0] < SLIP, "%s, atacando %s, no resbala (%.2f m/s)" % [who, way, feet[0]])
+		check(feet[1] == 0, "%s, atacando %s, tiene siempre un pie en el suelo (%d fotogramas sin él)" % [who, way, feet[1]])
+	player.combat.release()
+	player.move_input = Vector2.ZERO
+	await frames(90)
+	player.combat.press()
+	player.combat.release()
+	await frames(2)
+	var toe := hook("LeftToeBase")
+	await frames(1)
+	var ahead := toe.global_position
+	player.push(Vector3(0, 0, -7))
+	var feet := await _watch(50)
+	check(feet[0] < SLIP, "%s, al embestir, no resbala (%.2f m/s)" % [who, feet[0]])
+	check(ahead.z - toe.global_position.z > 0.6, "%s, al embestir, adelanta el pie" % who)
+	await frames(40)
+	player.move_input = Vector2(0, -1)
+	await frames(40)
+	check(combat.stride.weight == 0.0, "%s, al correr en guardia, vuelve a los clips" % who)
+	player.move_input = Vector2.ZERO
+	await frames(20)
+	toe.queue_free()
+
+
+## Mira los pies tantos fotogramas: lo que resbalan de media los apoyados (m/s) y cuántos pasa sin ninguno en el suelo.
+## Los mira con el esqueleto recién calculado, como se dibuja: en una embestida la velocidad cambia de golpe, y un fotograma
+## antes el cuerpo ya se ha movido y los pies aún no.
+func _watch(count: int) -> Array:
+	var slip := 0.0
+	var steps := 0
+	var floating := 0
+	var skeleton: Skeleton3D = player.model().get("_skeleton")
+	var last := []
+	for i in count:
+		await physics_frame
+		await skeleton.skeleton_updated
+		var now := []
+		for side in ["Left", "Right"]:
+			now.append(skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("mixamorig_%sToeBase" % side)).origin)
+		if last.is_empty():
+			last = now
+		var low := INF
+		for foot in 2:
+			var at: Vector3 = now[foot]
+			low = minf(low, at.y)
+			if at.y < DOWN and last[foot].y < DOWN:
+				slip += Vector2(at.x - last[foot].x, at.z - last[foot].z).length() * 60.0
+				steps += 1
+		last = now
+		floating += 1 if low > LIFTED else 0
+	return [slip / steps if steps > 0 else INF, floating]

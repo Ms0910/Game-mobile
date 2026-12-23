@@ -45,7 +45,7 @@ godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
 # y paso al bosque
 godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.gd
 
-# El cuerpo al disparar con el arco y la varita: pasos hacia cualquier lado sin resbalar y sin dejar de apuntar
+# El cuerpo al atacar con la espada, el arco y la varita: pasos hacia cualquier lado sin resbalar y sin dejar de apuntar
 godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
 
 # Espada: con los cuatro cuerpos, las dos manos siguen en el mango durante todo el combo
@@ -93,7 +93,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
   Los modelos sin esqueleto se animan por código moviendo el cuerpo entero. El modelo
   anterior de Blender sigue en `art/amanita/`; ver [docs/arte/README.md](docs/arte/README.md)
-- **Cuerpo al disparar (arco y varita):** pasos, cadera e inclinación del tronco, por código, en
+- **Cuerpo al atacar (espada, arco y varita):** pasos, cadera e inclinación del tronco, por código, en
   `scripts/world/hero_stride.gd` (constantes al principio). Los brazos y el arma, en `scripts/world/hero_combat.gd`;
   los hechizos de la varita (guardia de duelo, cuatro toques encadenados, cargar y lanzar), en `scripts/world/wand_moves.gd`.
 - **Creación de personaje:** la primera vez (o tras «Reiniciar partida») el juego empieza
