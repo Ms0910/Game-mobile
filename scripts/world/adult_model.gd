@@ -84,6 +84,14 @@ const BARE_BACK := {"masculino": -0.10, "femenino": -0.10}
 ## lo que se inclina hacia delante.
 const GRIP := Vector2(0.032, 0.004)
 const GRIP_TILT := 0.35
+## Dónde se coge cada arma respecto a su origen, con los nudillos hacia +X: la espada, con la derecha junto a la
+## guarda; el arco, con la cuerda hacia quien tira. Y lo que se cruza en la palma, si no es GRIP_TILT.
+const HANDLE := {
+	"espada": Transform3D(Basis.IDENTITY, Vector3(0, -0.07, 0)),
+	"arco": Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO),
+	"varita": Transform3D.IDENTITY,
+}
+const HANDLE_TILT := {"espada": 0.7, "arco": 0.12}
 
 static var _libraries := {}
 
@@ -118,8 +126,12 @@ var _hair_tint := DEFAULT_HAIR_COLOR
 ## Lo que lleva puesto (hueco → modelo) y sus nodos.
 var _gear := {}
 var _gear_nodes: Array[Node] = []
-## La mano que lleva un arma ("": ninguna).
-var _armed := ""
+var _combat: HeroCombat
+var _react: HeroReact
+## El arma a la vista, el hueso que la lleva y, si es el arco, su cuerda.
+var _weapon: Node3D
+var _weapon_hold: BoneAttachment3D
+var _bow: Bow
 var _scale := 1.0
 
 
@@ -171,10 +183,19 @@ func _use_body(style: String, build: String) -> bool:
 	_pose.wrist_rest = WRIST_REST
 	_pose.posture = POSTURE
 	_skeleton.add_child(_pose)
+	_combat = HeroCombat.new()
+	_combat.name = "Combate"
+	_skeleton.add_child(_combat)
+	_combat.grabbed.connect(_carry)
 	_gestures = HeroGestures.new()
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
 	_gestures.look(_look)
+	_combat.setup(_gestures)
+	_react = HeroReact.new()
+	_react.name = "Golpes"
+	_skeleton.add_child(_react)
+	_react.setup(_gestures, _combat)
 	_springs = HeroSprings.new()
 	_springs.name = "Muelles"
 	_skeleton.add_child(_springs)
@@ -295,10 +316,6 @@ func body_height() -> float:
 	return HEIGHT * float(BODY_HEIGHT[_body_style]) * float(BUILD_HEIGHT[_body_build])
 
 
-func stack_height() -> float:
-	return body_height() * STACK_HEIGHT / HEIGHT
-
-
 func face_center() -> Vector3:
 	return _head.global_transform * _face_point if _head else global_position + Vector3(0, HEIGHT * 0.9, 0)
 
@@ -364,6 +381,9 @@ func animate(delta: float, speed01: float) -> void:
 	super(delta, speed01)
 	_swing_hair(delta)
 	_gestures.idle = _pose.idle
+	_combat.idle = _pose.idle
+	if _bow:
+		_bow.draw_string((HANDLE["arco"] as Transform3D).affine_inverse() * _combat.nock, _combat.move() == "tensar" and _combat.time() > 0.14)
 	_effort = move_toward(_effort, 1.0 if speed01 >= RUN_FROM else 0.0, delta * (0.25 if speed01 >= RUN_FROM else 0.5))
 	expression.rest("esfuerzo" if is_jumping() else ("jadeo" if _effort > 0.6 else _calm))
 	expression.update(delta)
@@ -379,7 +399,8 @@ func animate(delta: float, speed01: float) -> void:
 	if is_jumping() or speed01 >= RUN_FROM:
 		hand = "punio"
 	for side in ["Left", "Right"]:
-		_gestures.set_hand(side, "agarre" if side == _armed else hand)
+		var held := _combat.hand_pose(side)
+		_gestures.set_hand(side, held if held != "" else hand)
 
 
 ## Pone una expresión (HeroFace.MOODS) unos segundos.
@@ -678,18 +699,72 @@ func _dress() -> void:
 	# Las botas tienen suela: el cuerpo sube lo que miden.
 	_model.position.y = rise * _scale
 	var weapon: String = _gear.get("arma", "")
-	_armed = ""
-	if CARRY.has(weapon):
-		_armed = CARRY[weapon]["hand"]
-		var hold := BoneAttachment3D.new()
-		hold.name = "Arma"
-		hold.bone_name = "mixamorig_" + (_armed + "Hand" if _armed != "" else "Spine2")
-		_skeleton.add_child(hold)
-		_gear_nodes.append(hold)
-		var model := (load(WEAPON_PATH % weapon) as PackedScene).instantiate() as Node3D
-		var rest := _skeleton.get_bone_global_rest(_skeleton.find_bone(hold.bone_name))
-		model.transform = rest.affine_inverse() * (_grip(_armed) if _armed != "" else _on_back(CARRY[weapon], back))
-		hold.add_child(model)
+	_combat.reset()
+	_combat.kind = weapon if CARRY.has(weapon) else ""
+	_combat.drawn = false
+	_weapon = null
+	_weapon_hold = null
+	_bow = null
+	if not CARRY.has(weapon):
+		return
+	for side in ["Left", "Right"]:
+		_combat.holds[side] = _grip(side, HANDLE_TILT.get(weapon, GRIP_TILT))
+	# La varita va siempre en la mano.
+	_combat.drawn = CARRY[weapon]["hand"] != ""
+	if not _combat.drawn:
+		_combat.back_place = _on_back(CARRY[weapon], back) * (HANDLE[weapon] as Transform3D).affine_inverse()
+	_weapon = (load(WEAPON_PATH % weapon) as PackedScene).instantiate() as Node3D
+	if weapon == "arco":
+		_bow = Bow.wrap(_weapon)
+		_weapon = _bow
+	_weapon_hold = BoneAttachment3D.new()
+	_weapon_hold.name = "Arma"
+	_skeleton.add_child(_weapon_hold)
+	_gear_nodes.append(_weapon_hold)
+	_weapon_hold.add_child(_weapon)
+	_carry()
+
+
+## Engancha el arma a la mano o a la espalda, según la lleve sacada o guardada.
+func _carry() -> void:
+	if _weapon == null:
+		return
+	var handle: Transform3D = HANDLE[_combat.kind]
+	if _combat.drawn:
+		var side: String = HeroCombat.MAIN[_combat.kind]
+		_weapon_hold.bone_name = "mixamorig_%sHand" % side
+		_weapon.transform = _combat.holds[side] * handle
+	else:
+		_weapon_hold.bone_name = "mixamorig_Spine2"
+		var rest := _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_Spine2"))
+		_weapon.transform = rest.affine_inverse() * _combat.back_place * handle
+
+
+func combat() -> HeroCombat:
+	return _combat if _combat and _combat.kind != "" else null
+
+
+func weapon_node() -> Node3D:
+	return _weapon
+
+
+func flinch(way: Vector3, force := 1.0) -> void:
+	_react.hit(_skeleton.global_basis.orthonormalized().inverse() * way, force)
+	show_mood("esfuerzo", 0.35)
+
+
+func fall() -> void:
+	_combat.let_go()
+	_gestures.look(null)
+	_react.down = true
+
+
+func get_up() -> void:
+	_react.down = false
+
+
+func is_lying() -> bool:
+	return _react.down or _react.amount > 0.02
 
 
 ## Dónde va un arma a la espalda, en el espacio del esqueleto en reposo.
@@ -699,19 +774,21 @@ func _on_back(how: Dictionary, back: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.BACK, deg_to_rad(how["turn"])), Vector3(at.x, shoulder.y + at.y, back - at.z))
 
 
-## Dónde va lo que se coge con esa mano: a lo largo de los nudillos, en el hueco de los dedos cerrados.
-func _grip(side: String) -> Transform3D:
+## Lo que se coge con esa mano, en su hueso: X hacia los nudillos, Y a lo largo (sale por el pulgar) y el origen en el
+## hueco de los dedos cerrados. `tilt` es lo que se cruza en la palma.
+func _grip(side: String, tilt: float) -> Transform3D:
 	var bone := func(key: String) -> Vector3:
 		return _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_%sHand%s" % [side, key])).origin
 	var knuckles: Vector3 = (bone.call("Index1") + bone.call("Pinky1")) / 2.0
 	var along: Vector3 = (bone.call("Index1") - bone.call("Pinky1")).normalized()
 	var fingers: Vector3 = (knuckles - bone.call("")).normalized()
-	var palm := along.cross(fingers).normalized() * (1.0 if side == "Left" else -1.0)
+	var palm := along.cross(fingers).normalized()
 	if palm.dot(bone.call("Thumb3") - knuckles) < 0.0:
 		palm = -palm
-	along = (along * cos(GRIP_TILT) + fingers * sin(GRIP_TILT)).normalized()
-	palm = (palm - along * palm.dot(along)).normalized()
-	return Transform3D(Basis(along.cross(palm), along, palm), knuckles + palm * GRIP.x + fingers * GRIP.y)
+	var y := (along * cos(tilt) + fingers * sin(tilt)).normalized()
+	var x := (fingers - y * fingers.dot(y)).normalized()
+	var here := Transform3D(Basis(x, y, x.cross(y)), knuckles + palm * GRIP.x + fingers * GRIP.y)
+	return _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_%sHand" % side)).affine_inverse() * here
 
 
 # --- Animación --------------------------------------------------------------------

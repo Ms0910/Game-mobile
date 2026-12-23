@@ -116,22 +116,6 @@ static func mushroom(cap_color: Color, scale := 1.0) -> Node3D:
 	return root
 
 
-## Espora que se carga en la pila.
-static func spore(item_type: int) -> MeshInstance3D:
-	var color: Color = GameData.ITEM_TYPES[item_type]["color"]
-	var node := sphere(0.17, color, Vector3.ZERO, 0.9)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return node
-
-
-## Cristal de esencia (rombo violeta).
-static func crystal() -> MeshInstance3D:
-	var node := box(Vector3(0.22, 0.22, 0.22), Color("e9a8ff"), Vector3.ZERO, 0.8)
-	node.rotation = Vector3(deg_to_rad(45), 0, deg_to_rad(45))
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return node
-
-
 ## Árbol del bosque: tronco + conos apilados. dead = árbol marchito y gris.
 static func tree(rng: RandomNumberGenerator, dead := false) -> Node3D:
 	# Verdes azulados con algo de variación.
@@ -156,22 +140,3 @@ static func rock(rng: RandomNumberGenerator) -> MeshInstance3D:
 	var node := sphere(s, Color("5f5a70").lerp(Color("7a7590"), rng.randf()), Vector3(0, s * 0.3, 0))
 	node.scale = Vector3(1.0, 0.6, rng.randf_range(0.8, 1.2))
 	return node
-
-
-## Casita de la Herbolaria.
-static func herbolaria() -> Node3D:
-	var root := Node3D.new()
-	root.add_child(box(Vector3(2.6, 1.8, 2.2), Color("8a6a4f"), Vector3(0, 0.9, 0)))
-	var roof := PrismMesh.new()
-	roof.size = Vector3(3.2, 1.3, 2.6)
-	root.add_child(mesh_node(roof, mat(Color("6b3f8f")), Vector3(0, 2.45, 0)))
-	root.add_child(box(Vector3(0.7, 1.1, 0.1), Color("3d2a20"), Vector3(0.4, 0.55, 1.11)))
-	root.add_child(box(Vector3(0.5, 0.45, 0.1), Color("ffd27a"), Vector3(-0.65, 1.1, 1.11), 1.5))
-	# Hongos decorativos en el tejado y un caldero.
-	var m := mushroom(Color("d84f8a"), 1.4)
-	m.position = Vector3(-0.9, 2.2, 0.4)
-	root.add_child(m)
-	root.add_child(cylinder(0.35, 0.28, 0.4, Color("2b2b33"), Vector3(1.6, 0.2, 0.9), 12))
-	root.add_child(cylinder(0.3, 0.3, 0.05, Color("8dffb0"), Vector3(1.6, 0.41, 0.9), 12, 1.5))
-	root.add_child(label("Herbolaria", Vector3(0, 3.6, 0), 72, Color("f3d9ff")))
-	return root

@@ -1,9 +1,7 @@
-# Reino Micelial 🍄
+# Reino Micelial
 
-Juego **idle arcade 3D** de fantasía para **Android**, **iOS** y **PC** (Windows, macOS y
-Linux), hecho con **Godot 4.7**.
-Cosecha hongos mágicos, conviértelos en esencia, invoca gólems ayudantes y purifica
-el bosque de la Marchitez.
+Juego de **aventura y combate en tercera persona** para **PC**, hecho con **Godot 4.7**.
+Crea tu personaje, equípalo y pelea con espada, arco o varita contra un muñeco de práctica o un rival humano.
 
 El diseño completo está en [DISEÑO.md](DISEÑO.md).
 
@@ -21,6 +19,8 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Girar la cámara | Arrastrar el dedo en la mitad derecha | Clic derecho y arrastrar, stick derecho, o Q/E (la cámara rodea al personaje; R/F para inclinar) |
 | Acercar / alejar | — | Rueda del ratón |
 | Saltar | — | **Espacio** o botón **A** del mando |
+| Atacar | — | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
+| Sacar / guardar el arma | — | **X** o botón **Y** del mando |
 | Menú | Botón ≡ | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | — | **F11** o **Alt+Intro** |
 
@@ -34,11 +34,11 @@ ventana: si la estrechas hasta que quede vertical, se ve la disposición de móv
 Se ejecutan sin pantalla:
 
 ```bash
-# Economía: costes, altar, círculos, mejoras, offline y guardado
+# Personaje, equipo, daño y guardado
 godot --headless --path . -s res://tests/run_tests.gd
 
-# Bucle completo en el mundo 3D: joystick, cosechar, entregar, recoger,
-# construir, tienda, gólems y purificar
+# Mundo 3D: movimiento, cámara, Espejo, equipo, muñeco y rival
+# (al final, «-- aspecto» o «-- combate» hace solo esa mitad)
 godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
 
 # Creación de personaje: nombre, aspecto, vista previa, encuadre en PC y móvil
@@ -70,7 +70,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
 ## Dónde cambiar cosas
 
-- **Números, costes y posiciones del mapa:** `scripts/game_data.gd`
+- **Números y posiciones del mapa:** `scripts/game_data.gd`
+- **Rival:** vida, daño, ritmo y distancias en `RIVAL`, en `scripts/game_data.gd`; cómo se comporta, en `scripts/world/rival.gd`
 - **Protagonista:** modelos de Meshy AI optimizados para móvil (~30k triángulos,
   texturas de 1024 px), en `scripts/world/hero_model.gd`. Cuál se usa lo elige
   `CURRENT` en ese archivo:
@@ -112,6 +113,6 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `HANDS`); qué mira en el bosque, `_update_look` en `scripts/world/world.gd`
 - **Expresiones del protagonista:** `MOODS` en `scripts/world/hero_face.gd`. **Rebote del faldón, las coletas y la
   trenza:** `SKIRT` y `HAIR` en `scripts/world/hero_springs.gd`
-- **Aspecto de las demás piezas 3D** (hongos, árboles, casa…): `scripts/world/props.gd`
+- **Aspecto de las demás piezas 3D** (árboles, rocas…): `scripts/world/props.gd`
 - **Cámara (tercera persona), cielo y luz:** constantes al principio de `scripts/world/world.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

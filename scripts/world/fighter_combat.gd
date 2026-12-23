@@ -1,0 +1,343 @@
+class_name FighterCombat
+extends Node
+## Cómo pelea alguien con el cuerpo del protagonista: qué pasa al pulsar, mantener y soltar el ataque según el arma.
+## Lo usan el jugador (Player) y el rival (Rival). Las animaciones son de HeroCombat; aquí se decide cuál toca, a
+## quién da y cuánto quita (GameData.ATTACKS y roll_damage del que pelea).
+## - Espada: tres tajos encadenados. Quitan vida cuando la hoja toca.
+## - Arco: se tensa al mantener y dispara al soltar; cuanto más tensado, más fuerte.
+## - Varita: un toque lanza una chispa; manteniendo se carga un orbe que explota.
+
+## Ha dado a algo: cuánto y si ha sido crítico.
+signal landed(amount: int, crit: bool)
+## Pide un aviso en pantalla.
+signal notice(text: String)
+
+## Grupos de a quién se ataca: contra los que lucha el jugador, y el jugador.
+const FOES := &"blancos"
+const HEROES := &"jugador"
+## Eje del cuerpo de cualquiera de ellos (m) y su radio, para saber qué le da.
+const BODY_FROM := Vector3(0, 0.35, 0)
+const BODY_TO := Vector3(0, 1.75, 0)
+const RADIUS := 0.32
+
+const SWINGS := ["tajo1", "tajo2", "tajo3"]
+## Segundos sin atacar para guardar el arma, y para volver al primer tajo.
+const STOW_AFTER := 7.0
+const COMBO_TIME := 0.9
+## Hoja de la espada (m desde la empuñadura) y punta de la varita.
+const BLADE := Vector2(0.18, 1.10)
+const WAND_TIP := 0.34
+## Espada: hasta dónde busca a quién pegar, y a qué distancia quiere quedar.
+const MELEE_RANGE := 3.6
+const MELEE_GAP := 1.35
+
+## Quién pelea: Player o Rival. Tienen can_fight, roll_damage, push, combat_face y combat_slow.
+var body: CharacterBody3D
+## Grupo al que ataca.
+var foes := FOES
+## A dónde apunta (lo pone el mundo mientras se ataca).
+var aim := Vector3.ZERO
+
+var _hero: HeroModel
+var _held := false
+var _wanted := false
+var _next := 0
+var _since := 0.0
+var _swing := {}
+var _struck: Array[Node3D] = []
+var _power := 0.0
+var _trail: CombatFx.Trail
+var _glow: Node3D
+var _linked: HeroCombat
+
+
+func setup(fighter: CharacterBody3D, hero: HeroModel, against := FOES) -> void:
+	body = fighter
+	foes = against
+	_hero = hero
+	_trail = CombatFx.Trail.new()
+	add_child(_trail)
+	_glow = Node3D.new()
+	_glow.top_level = true
+	_glow.add_child(Props.sphere(1.0, CombatFx.MAGIC, Vector3.ZERO, 0.9))
+	(_glow.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := OmniLight3D.new()
+	light.light_color = CombatFx.MAGIC
+	light.omni_range = 3.0
+	_glow.add_child(light)
+	_glow.visible = false
+	add_child(_glow)
+
+
+func _combat() -> HeroCombat:
+	var c := _hero.combat() if _hero else null
+	if c != null and c != _linked:
+		# Al cambiar de cuerpo hay otro esqueleto.
+		_linked = c
+		c.fired.connect(_on_fired)
+	if c != null and body is Rival:
+		c.windup = GameData.RIVAL["windup"]
+		c.tempo = GameData.RIVAL["tempo"]
+	return c
+
+
+## Lo cerca que pasa el segmento a-b del cuerpo de `who`: [punto del cuerpo, distancia, punto del segmento].
+static func body_nearest(who: Node3D, a: Vector3, b: Vector3) -> Array:
+	var points := Geometry3D.get_closest_points_between_segments(a, b, who.global_transform * BODY_FROM, who.global_transform * BODY_TO)
+	return [points[1], points[0].distance_to(points[1]), points[0]]
+
+
+func is_attacking() -> bool:
+	var c := _combat()
+	return c != null and c.is_busy()
+
+
+func is_drawn() -> bool:
+	var c := _combat()
+	return c != null and c.drawn
+
+
+## Pulsa atacar.
+func press() -> void:
+	var c := _combat()
+	if c == null:
+		notice.emit("Ponte la espada, el arco o la varita de iniciado para atacar")
+		return
+	if not body.can_fight():
+		return
+	_held = true
+	_wanted = true
+	_since = 0.0
+
+
+func release() -> void:
+	_held = false
+
+
+## Un golpe le corta el ataque (o se cae): baja los brazos sin guardar el arma.
+func interrupt() -> void:
+	_held = false
+	_wanted = false
+	_next = 0
+	var c := _combat()
+	if c != null:
+		c.let_go()
+
+
+## Guarda el arma, o la saca.
+func toggle() -> void:
+	var c := _combat()
+	if c == null or c.is_busy() or c.kind == "varita" or not body.can_fight():
+		return
+	_since = 0.0
+	_wanted = false
+	c.grab("guardar" if c.drawn else "sacar")
+
+
+## Deja de atacar y guarda el arma (al abrir una pantalla).
+func stop() -> void:
+	_held = false
+	_wanted = false
+	var c := _combat()
+	if c == null:
+		return
+	if c.move() == "tensar" or c.move() == "cargar":
+		c.reset()
+	if c.drawn and c.kind != "varita" and not c.is_busy():
+		c.grab("guardar")
+
+
+func _process(delta: float) -> void:
+	var c := _combat()
+	if c == null:
+		_calm()
+		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
+		return
+	_since += delta
+	if not body.can_fight():
+		_calm()
+		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
+		body.combat_face = null
+		body.combat_slow = 1.0
+		return
+	# Con el botón mantenido, la espada sigue encadenando tajos.
+	var wants := _wanted or (_held and c.kind == "espada")
+	if wants and not c.drawn and not c.is_busy():
+		c.grab("sacar")
+	elif wants and c.drawn and c.can_chain():
+		_begin(c)
+	if c.kind == "arco" and c.move() == "tensar":
+		_power = c.pull
+		if not _held and c.pull >= float(GameData.ATTACKS["arco"]["min_pull"]):
+			c.play("soltar")
+	elif c.kind == "varita" and c.move() == "cargar":
+		var full: float = GameData.ATTACKS["varita"]["charge"]
+		_power = clampf((c.time() - 0.2) / full, 0.0, 1.0)
+		if not _held and c.time() >= 0.14:
+			c.play("lanzar")
+	if c.is_busy():
+		_since = 0.0
+	elif c.drawn and c.kind != "varita" and _since > STOW_AFTER:
+		c.grab("guardar")
+	if _since > COMBO_TIME:
+		_next = 0
+	_steer(c)
+	_blade(c, delta)
+	_charge_glow(c)
+
+
+func _begin(c: HeroCombat) -> void:
+	_wanted = false
+	match c.kind:
+		"espada":
+			c.play(SWINGS[_next])
+			_swing = GameData.ATTACKS["espada"]["swings"][_next]
+			_next = (_next + 1) % SWINGS.size()
+			_struck.clear()
+			_lunge()
+		"arco":
+			c.play("tensar")
+		"varita":
+			_power = 0.0
+			c.play("cargar")
+
+
+## Un paso hacia el blanco si queda algo lejos.
+func _lunge() -> void:
+	var target := _near()
+	if target == null:
+		return
+	var gap := _flat_length(target.global_position - body.global_position) - MELEE_GAP
+	if gap > 0.05:
+		body.push(_flat(target.global_position - body.global_position) * minf(gap * 6.0, 9.0))
+
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z).normalized()
+
+
+static func _flat_length(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
+
+
+## A quién se pega con la espada: el más cercano, si no queda detrás de donde se apunta.
+func _near() -> Node3D:
+	var best: Node3D = null
+	var best_distance := MELEE_RANGE
+	for target: Node3D in get_tree().get_nodes_in_group(foes):
+		var to := target.global_position - body.global_position
+		var distance := _flat_length(to)
+		if target.is_down() or distance >= best_distance:
+			continue
+		if _flat(to).dot(_flat(aim - body.global_position)) < -0.2 and distance > 1.8:
+			continue
+		best = target
+		best_distance = distance
+	return best
+
+
+## Gira al jugador hacia lo que ataca y lo frena mientras lo hace.
+func _steer(c: HeroCombat) -> void:
+	if not c.is_busy() or not c.drawn:
+		body.combat_face = null
+		body.combat_slow = 1.0
+		return
+	var to := aim
+	if c.kind == "espada":
+		var target := _near()
+		if target:
+			to = target.global_position
+	body.combat_face = to
+	body.combat_slow = GameData.ATTACKS[c.kind]["slow"]
+	var from := body.global_position + Vector3(0, 1.75, 0)
+	c.aim_pitch = clampf(atan2(to.y - from.y, maxf(_flat_length(to - from), 0.5)), -0.7, 0.8)
+
+
+# --- Espada -------------------------------------------------------------------------
+
+func _blade(c: HeroCombat, delta: float) -> void:
+	var weapon := _hero.weapon_node()
+	if c.kind != "espada" or weapon == null or not weapon.is_inside_tree():
+		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
+		return
+	var place := weapon.global_transform
+	var base := place * Vector3(0, BLADE.x, 0)
+	var tip := place * Vector3(0, BLADE.y, 0)
+	_trail.step(delta, c.cutting, base, tip)
+	if not c.cutting:
+		return
+	for target: Node3D in get_tree().get_nodes_in_group(foes):
+		if target in _struck or target.is_down():
+			continue
+		var near: Array = target.nearest(base, tip)
+		if near[1] <= RADIUS + 0.12:
+			_struck.append(target)
+			var way: Vector3 = _flat(target.global_position - body.global_position)
+			var side: Vector3 = way.cross(Vector3.UP) * float(_swing["side"])
+			_damage(target, float(_swing["mult"]), way + side, near[2], float(_swing["force"]))
+
+
+# --- Disparos -----------------------------------------------------------------------
+
+func _on_fired() -> void:
+	var c := _combat()
+	var weapon := _hero.weapon_node()
+	if c == null or weapon == null or not weapon.is_inside_tree():
+		return
+	var world := body.get_parent()
+	var size := weapon.global_basis.get_scale().x
+	var data: Dictionary = GameData.ATTACKS[c.kind]
+	var power := _power
+	var shot: Projectile
+	var from: Vector3
+	if c.kind == "arco":
+		from = weapon.global_position
+		var way := (aim - from).normalized()
+		var speed := lerpf(data["speed"].x, data["speed"].y, power)
+		# Apunta algo más alto lo que va a caer por el camino.
+		var flight := from.distance_to(aim) / speed
+		way = (aim + Vector3(0, 0.5 * Projectile.ARROW_FALL * flight * flight, 0) - from).normalized()
+		shot = Projectile.arrow(way * speed, size)
+		var mult := lerpf(data["mult"].x, data["mult"].y, power)
+		shot.struck.connect(func(target: Node3D, at: Vector3):
+			if target:
+				_damage(target, mult, way, at, 0.5 + power * 0.7))
+	else:
+		from = weapon.global_transform * Vector3(0, WAND_TIP, 0)
+		var full := power >= 1.0
+		var way := (aim - from).normalized()
+		var reach: float = data["reach"] if full else 0.0
+		shot = Projectile.spell(way * float(data["speed"]), power, maxf(reach, 0.01))
+		var mult := lerpf(data["mult"].x, data["mult"].y, power)
+		shot.struck.connect(func(target: Node3D, at: Vector3):
+			for other: Node3D in get_tree().get_nodes_in_group(foes):
+				if other == target or (reach > 0.0 and other.nearest(at, at)[1] <= reach + RADIUS):
+					_damage(other, mult, way, at, 0.7 + power * 1.1))
+		CombatFx.burst(world, from, CombatFx.MAGIC, 8, 1.6, 2.0, 0.03)
+	shot.foes = foes
+	world.add_child(shot)
+	shot.global_position = from
+	shot._face()
+
+
+func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: float) -> void:
+	var hit: Dictionary = body.roll_damage(mult)
+	if target.take_hit(hit["amount"], hit["crit"], way, at, force):
+		landed.emit(hit["amount"], hit["crit"])
+
+
+# --- Varita: luz que crece en el cristal --------------------------------------------
+
+func _charge_glow(c: HeroCombat) -> void:
+	var weapon := _hero.weapon_node()
+	if c.kind != "varita" or c.move() != "cargar" or weapon == null:
+		_calm()
+		return
+	_glow.visible = true
+	var size := lerpf(0.04, 0.13, _power) * (1.0 + 0.08 * sin(Time.get_ticks_msec() * 0.02))
+	_glow.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * size), weapon.global_transform * Vector3(0, WAND_TIP + size * 0.4, 0))
+	(_glow.get_child(1) as OmniLight3D).light_energy = 0.6 + _power * 2.0
+
+
+func _calm() -> void:
+	_glow.visible = false

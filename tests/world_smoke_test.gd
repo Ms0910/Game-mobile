@@ -1,6 +1,7 @@
 extends SceneTree
-## Prueba de humo del mundo 3D: juega el bucle completo moviendo al jugador por el mapa.
+## Prueba de humo del mundo 3D: mueve al jugador, usa el Espejo y el equipo, y pelea con el muñeco y el rival.
 ## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
+## Al final se puede pedir solo una parte, para correr las dos a la vez: «-- aspecto» o «-- combate».
 
 var _failures := 0
 var _checks := 0
@@ -306,6 +307,245 @@ func test_mirror_camera(editor: AppearanceEditor) -> void:
 
 
 ## La armadura y las armas de iniciado se ven puestas en los cuatro cuerpos, y al quitarlas vuelven a la mochila.
+func attack_key(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_J
+	event.keycode = KEY_J
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func mouse(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	await wait(0.05)
+
+
+func equip_button() -> Button:
+	for button: Button in world.hud.find_children("*", "Button", true, false):
+		if button.text == "Equipo":
+			return button
+	return null
+
+
+func wear(id: String) -> void:
+	for item in game.equipment.bag("arma"):
+		if item["id"] == id:
+			game.equip_item(item["uid"])
+			return
+
+
+## Muñeco de práctica: se saca el arma, se pega con las tres y se guarda.
+func test_combat() -> void:
+	var dummy = world.dummy
+	check(dummy != null, "hay un muñeco de práctica")
+	var fight = world.player.combat
+	var landed := []
+	var note := func(amount: int, crit: bool): landed.append([amount, crit])
+	fight.landed.connect(note)
+	var way := Vector3(1, 0, -0.35).normalized()
+	world.camera_yaw = atan2(way.x, way.z)
+
+	wear("espada_iniciado")
+	await go(GameData.DUMMY_POS + way * 2.4, 0.4)
+	var hero: HeroModel = world.player.model()
+	var skeleton: Skeleton3D = hero.get("_skeleton")
+	if fight.is_drawn():
+		# Un clic de las pruebas de antes la pudo sacar.
+		fight.toggle()
+		await wait(0.6)
+	check(not fight.is_drawn(), "la espada empieza a la espalda")
+	attack_key(true)
+	await wait(0.3)
+	check(fight.is_drawn() and (skeleton.get_node("Arma") as BoneAttachment3D).bone_name == "mixamorig_RightHand", "al atacar, la espada pasa a la mano")
+	await wait(1.6)
+	attack_key(false)
+	check(landed.size() >= 3 and landed.size() <= 5, "manteniendo, la espada encadena tajos y cada uno da una vez (%d)" % landed.size())
+	check(dummy.health < dummy.HEALTH, "los tajos quitan vida al muñeco")
+	await wait(1.2)
+	check(not fight.is_attacking(), "al soltar deja de atacar")
+	# Las dos manos están en la empuñadura.
+	var right := final_bone(skeleton, "RightHand")
+	var left := final_bone(skeleton, "LeftHand")
+	await wait(0.1)
+	check(right.global_position.distance_to(left.global_position) < 0.42, "en guardia coge la espada con las dos manos (%.2f)" % right.global_position.distance_to(left.global_position))
+	right.queue_free()
+	left.queue_free()
+	world.player.combat.toggle()
+	await wait(0.4)
+	check(not fight.is_drawn() and (skeleton.get_node("Arma") as BoneAttachment3D).bone_name == "mixamorig_Spine2", "la espada vuelve a la espalda")
+
+	# De lejos la espada no llega.
+	landed.clear()
+	await go(GameData.DUMMY_POS + way * 5.0, 0.3)
+	attack_key(true)
+	attack_key(false)
+	await wait(1.2)
+	check(landed.is_empty(), "de lejos la espada no da")
+
+	wear("arco_iniciado")
+	await wait(0.2)
+	attack_key(true)
+	await wait(1.2)
+	check(landed.is_empty() and fight.is_attacking(), "el arco se queda tensado mientras se mantiene")
+	attack_key(false)
+	await wait(0.8)
+	check(landed.size() == 1, "al soltar, la flecha da en el muñeco (%d)" % landed.size())
+	check((dummy.get("_arrows") as Array).size() == 1, "la flecha se queda clavada")
+
+	landed.clear()
+	wear("varita_iniciado")
+	await wait(0.2)
+	attack_key(true)
+	attack_key(false)
+	await wait(1.0)
+	check(landed.size() == 1, "un toque de varita lanza una chispa (%d)" % landed.size())
+	attack_key(true)
+	await wait(1.4)
+	attack_key(false)
+	await wait(1.0)
+	check(landed.size() == 2, "manteniendo, la varita lanza un orbe (%d)" % landed.size())
+	if landed.size() == 2 and not landed[0][1] and not landed[1][1]:
+		check(landed[1][0] > landed[0][0], "el orbe quita más que la chispa")
+
+	# Derribado se cae, no recibe golpes y se vuelve a levantar.
+	dummy.take_hit(9999, false, Vector3.LEFT, dummy.center())
+	check(dummy.is_down() and not dummy.take_hit(5, false, Vector3.LEFT, dummy.center()), "sin vida, el muñeco cae")
+	await wait(dummy.DOWN_TIME + 1.0)
+	check(not dummy.is_down() and dummy.health == dummy.HEALTH, "el muñeco se levanta con toda la vida")
+
+	# Con el ratón: se apunta donde está el puntero.
+	landed.clear()
+	wear("arco_iniciado")
+	await wait(0.2)
+	var at: Vector2 = root.get_final_transform() * world.camera.unproject_position(dummy.center())
+	await mouse(at, true)
+	check(world.player.combat.aim.distance_to(dummy.center()) < 0.5, "el clic apunta al muñeco")
+	await wait(1.0)
+	await mouse(at, false)
+	await wait(0.8)
+	check(landed.size() == 1, "con el clic izquierdo la flecha da en el muñeco (%d)" % landed.size())
+	landed.clear()
+	at = root.get_final_transform() * world.camera.unproject_position(world.player.global_position + way.cross(Vector3.UP) * 5.0)
+	await mouse(at, true)
+	await wait(1.0)
+	await mouse(at, false)
+	await wait(0.8)
+	check(landed.is_empty(), "apuntando a otro lado, la flecha no da")
+
+	# Un clic sobre un botón no ataca, y con una pantalla abierta tampoco.
+	wear("espada_iniciado")
+	await wait(0.2)
+	await click(equip_button())
+	await wait(0.1)
+	check(world.hud.is_character_open() and not fight.is_attacking(), "el clic en «Equipo» abre la pantalla y no ataca")
+	attack_key(true)
+	attack_key(false)
+	await wait(0.4)
+	check(not fight.is_drawn(), "con la pantalla del personaje abierta no se ataca")
+	world.hud.close_character()
+	await wait(0.2)
+	game.unequip_slot("arma")
+	await wait(0.1)
+	attack_key(true)
+	attack_key(false)
+	await wait(0.4)
+	check(not fight.is_attacking(), "sin arma no se ataca")
+	wear("espada_iniciado")
+	fight.landed.disconnect(note)
+	await wait(0.2)
+
+
+## Espera a que se cumpla algo, como mucho `most` segundos. Devuelve si se cumplió.
+func until(condition: Callable, most: float) -> bool:
+	for i in int(most * 60.0):
+		if condition.call():
+			return true
+		await process_frame
+	return condition.call()
+
+
+## El rival: espera, ataca si te acercas, te derriba, recibe golpes, cae y se levanta.
+func test_rival() -> void:
+	var player = world.player
+	var rival = world.rival
+	var data: Dictionary = GameData.RIVAL
+	check(rival.model() is AdultModel and rival.model().weapon_node() != null, "el rival es un humano con espada")
+	await go(GameData.PLAYER_SPAWN, 1.0)
+	check(rival.global_position.distance_to(GameData.RIVAL_POS) < 0.1, "de lejos, el rival espera en su sitio")
+
+	var full: float = player.max_health()
+	player.health = full
+	await go(GameData.RIVAL_POS + Vector3(0, 0, 4.5), 0.0)
+	check(await until(func(): return player.health < full, 6.0), "si te acercas, va a por ti y te da")
+	check(player.model().get("_react").get("_bend") != Vector2.ZERO or player.model().get("_react").get("_speed") != Vector2.ZERO,
+		"el golpe sacude al personaje")
+	check(full - player.health < float(data["attack"]) * 4.0, "la Defensa cuenta en los golpes del rival (%.0f)" % (full - player.health))
+
+	# Con una pantalla abierta no ataca.
+	world.hud.open_character()
+	await wait(1.5)
+	var before: float = player.health
+	await wait(2.5)
+	check(player.health >= before, "con la pantalla del personaje abierta el rival no pega")
+	world.hud.close_character()
+
+	# Un golpe fuerte le corta el ataque.
+	check(await until(func(): return rival.combat.is_attacking(), 6.0), "vuelve a atacar al cerrarla")
+	rival.take_hit(10, true, Vector3.BACK, rival.center(), 1.6)
+	check(not rival.combat.is_attacking() and rival.health == float(data["health"]) - 10.0, "un crítico le corta el ataque")
+
+	# Sin vida, el jugador cae, no puede moverse y se levanta con toda la vida.
+	player.take_hit(9999, false, Vector3.BACK, player.center())
+	check(player.is_down() and player.health == 0.0, "sin vida, el jugador cae")
+	check(not player.take_hit(5, false, Vector3.BACK, player.center()), "en el suelo no le pueden pegar")
+	await wait(1.2)
+	var hips := final_bone(player.model().get("_skeleton"), "Hips")
+	await wait(0.1)
+	check(hips.global_position.y < 0.45, "cae hasta el suelo (cadera a %.2f m)" % hips.global_position.y)
+	var there: Vector3 = player.global_position
+	Input.action_press(Controls.MOVE_UP)
+	attack_key(true)
+	await wait(0.4)
+	Input.action_release(Controls.MOVE_UP)
+	attack_key(false)
+	check(player.global_position.distance_to(there) < 0.05 and not player.combat.is_attacking(), "en el suelo ni anda ni ataca")
+	check(await until(func(): return not player.is_stunned(), 6.0), "se levanta")
+	check(player.health == player.max_health() and hips.global_position.y > 0.9, "de pie y con toda la vida (%.2f m)" % hips.global_position.y)
+	hips.queue_free()
+	await wait(3.0)
+	check(player.health == player.max_health(), "tras derribarte, te deja en paz")
+
+	# El jugador le pega con su espada y lo derriba.
+	var wins: int = game.victories
+	await go(rival.global_position + Vector3(0, 0, 1.6), 0.1)
+	var life: float = rival.health
+	attack_key(true)
+	await wait(0.8)
+	attack_key(false)
+	check(rival.health < life, "la espada del jugador le quita vida")
+	rival.take_hit(9999, false, Vector3.FORWARD, rival.center())
+	check(rival.is_down() and game.victories == wins + 1, "al derribarlo se cuenta la victoria")
+	check(not rival.take_hit(5, false, Vector3.FORWARD, rival.center()), "en el suelo no recibe golpes")
+	check(await until(func(): return rival.can_fight(), float(data["down_time"]) + 2.0) and rival.health == float(data["health"]),
+		"el rival se levanta con toda la vida")
+
+	# Si te vas lejos, vuelve a su sitio.
+	rival.take_hit(5, false, Vector3.FORWARD, rival.center())
+	await go(GameData.RIVAL_POS + Vector3(0, 0, 9.0), 0.0)
+	check(await until(func(): return rival.global_position.distance_to(GameData.RIVAL_POS) > 1.5, 3.0), "herido, persigue al jugador")
+	await go(GameData.PLAYER_SPAWN + Vector3(0, 0, 4), 0.0)
+	check(await until(func(): return rival.global_position.distance_to(GameData.RIVAL_POS) < 0.4, 8.0), "si te alejas, vuelve a su sitio")
+	await wait(0.3)
+	check(rival.health == float(data["health"]), "y recupera la vida")
+	player.health = player.max_health() * 0.5
+	await wait(GameData.PLAYER_HEAL_AFTER + 1.0)
+	check(player.health > player.max_health() * 0.5, "sin recibir golpes, el jugador se cura poco a poco")
+
+
 func _check_gear_models(panel) -> void:
 	var hero: HeroModel = world.player.model()
 	var skeleton: Skeleton3D = hero.get("_skeleton")
@@ -412,31 +652,19 @@ func _run() -> void:
 	await test_mouse_does_not_move()
 	await test_camera()
 	await test_jump()
-	var patch_claro: Vector3 = GameData.PATCHES["claro"]["center"]
-	var altar: Node3D = world.altar
+	var part: String = "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
+	if part != "combate":
+		await test_look()
+	if HeroModel.ADULT and part != "aspecto":
+		await test_combat()
+		await test_rival()
 
-	await go(patch_claro, 3.0)
-	check(game.carried.size() == game.carry_capacity(), "se llena la carga cosechando (%d)" % game.carried.size())
+	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
 
-	await go(altar.deposit_point(), 1.5)
-	check(game.carried.is_empty(), "se entregan todas las esporas en el altar")
-	await wait(GameData.ALTAR_PROCESS_TIME * game.carry_capacity() + 0.5)
-	check(game.altar_pile >= 8.0, "el altar convierte las esporas en esencia (%s)" % game.altar_pile)
 
-	await go(altar.pile_point(), 0.5)
-	check(game.esencia >= 8.0, "se recoge la esencia del montón (%s)" % game.esencia)
-
-	game.esencia += 20.0
-	await go(GameData.PADS["herbolaria"]["pos"], 2.0)
-	check(game.pads_done["herbolaria"] == 1, "se construye la Herbolaria pagando en el círculo")
-	check(world.get("_herbolaria") != null, "aparece el edificio de la Herbolaria")
-
-	await go(GameData.HERBOLARIA_POS + GameData.SHOP_ZONE_OFFSET, 0.3)
-	var shop: Control = world.hud.get("_shop_panel")
-	check(shop.visible, "la tienda se abre al entrar en su círculo")
-	await go(GameData.PLAYER_SPAWN, 0.3)
-	check(not shop.visible, "la tienda se cierra al salir")
-
+## El Espejo y la pantalla del personaje.
+func test_look() -> void:
 	# Espejo: se abre al entrar, cambia el aspecto al momento y se cierra al salir.
 	await go(GameData.MIRROR_POS, 0.4)
 	check(world.hud.is_style_open(), "el Espejo se abre al entrar en su círculo")
@@ -460,27 +688,6 @@ func _run() -> void:
 
 	await test_character_panel()
 
-	game.esencia += 40.0
-	await go(GameData.PADS["invocacion"]["pos"], 2.0)
-	check(game.golem_count() == 1, "se invoca un gólem")
-	check(world.golems.size() == 1, "el gólem aparece en el mundo")
-
-	var pile_before: float = game.altar_pile + game.esencia
-	await go(GameData.PLAYER_SPAWN + Vector3(-3, 0, 4), 25.0)
-	check(game.altar_pile + game.esencia > pile_before, "el gólem cosecha y entrega solo")
-
-	game.esencia += 150.0
-	await go(GameData.PADS["purificar"]["pos"], 2.0)
-	check(game.pads_done["purificar"] == 1, "se purifica el bosquecillo")
-	await wait(1.5)
-	check(world.get("_fog_root") == null and world.get("_fog_wall") == null, "desaparecen la niebla y el muro")
-	game.carried.clear()
-	await go(GameData.PATCHES["bosquecillo"]["center"], 2.0)
-	check(game.carried.has(1), "se cosechan hongos de rocío en el bosquecillo")
-
-	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
-	quit(1 if _failures > 0 else 0)
-
 
 ## Dónde queda un hueso después de los gestos. El esqueleto recupera la pose del clip al acabar, así
 ## que se mide con un enganche.
@@ -488,6 +695,7 @@ func final_bone(skeleton: Skeleton3D, bone: String) -> BoneAttachment3D:
 	var at := BoneAttachment3D.new()
 	at.bone_name = "mixamorig_" + bone
 	skeleton.add_child(at)
+	check(at.bone_idx >= 0, "existe el hueso %s" % bone)
 	return at
 
 
@@ -799,13 +1007,11 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 	game.cycle_appearance("cuerpo", 1)
 	await wait(0.5)
 	var face_height: float = hero.face_center().y - hero.global_position.y
-	var stack: float = world.player.carry_stack.position.y
 	game.cycle_appearance("constitucion", 1)
 	await wait(0.5)
 	var taller: float = (hero.face_center().y - hero.global_position.y) / face_height
 	check(hero.get_build() == "grande" and hero.get_body() == "masculino", "el Espejo pone la constitución grande")
 	check(taller > 1.05 and taller < 1.13, "el cuerpo grande es más alto (la cara, ×%.3f)" % taller)
-	check(world.player.carry_stack.position.y > stack, "y la pila de esporas va más arriba")
 	game.cycle_appearance("constitucion", 1)
 	check(hero.get_build() == "normal", "el Espejo vuelve a la constitución normal")
 	await wait(0.5)

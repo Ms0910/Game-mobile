@@ -1,7 +1,8 @@
 class_name Controls
 extends RefCounted
 ## Controles de PC: movimiento con WASD, flechas y mando; saltar con Espacio o el
-## botón A; cámara con Q/E y el stick derecho. En móvil se juega con el dedo: la mitad izquierda de la pantalla es el
+## botón A; cámara con Q/E y el stick derecho; atacar con el clic izquierdo, J o el botón X, y sacar o guardar el arma con
+## X o el botón Y. En móvil se juega con el dedo: la mitad izquierda de la pantalla es el
 ## joystick (scripts/ui/joystick.gd) y la derecha gira la cámara
 ## (scripts/ui/camera_drag.gd). En PC el clic izquierdo no mueve: el proyecto solo
 ## emula toques con el ratón fuera de PC (pointing/emulate_touch_from_mouse.pc=false).
@@ -15,6 +16,8 @@ const CAMERA_RIGHT := &"camera_right"
 const CAMERA_UP := &"camera_up"
 const CAMERA_DOWN := &"camera_down"
 const JUMP := &"jump"
+const ATTACK := &"attack"
+const STOW := &"stow"
 const DEADZONE := 0.2
 
 ## Teclas físicas (misma posición en cualquier distribución de teclado) por acción.
@@ -31,6 +34,8 @@ const KEYS := {
 	CAMERA_UP: [KEY_R],
 	CAMERA_DOWN: [KEY_F],
 	JUMP: [KEY_SPACE],
+	ATTACK: [KEY_J],
+	STOW: [KEY_X],
 }
 ## Botones del mando por acción (la cruceta mueve, como el stick izquierdo).
 const PAD_BUTTONS := {
@@ -39,7 +44,11 @@ const PAD_BUTTONS := {
 	MOVE_UP: JOY_BUTTON_DPAD_UP,
 	MOVE_DOWN: JOY_BUTTON_DPAD_DOWN,
 	JUMP: JOY_BUTTON_A,
+	ATTACK: JOY_BUTTON_X,
+	STOW: JOY_BUTTON_Y,
 }
+## Botones del ratón por acción.
+const MOUSE_BUTTONS := {ATTACK: MOUSE_BUTTON_LEFT}
 ## Eje del mando y su signo por acción.
 const PAD_AXES := {
 	MOVE_LEFT: [JOY_AXIS_LEFT_X, -1.0],
@@ -67,6 +76,10 @@ static func setup() -> void:
 			var button := InputEventJoypadButton.new()
 			button.button_index = PAD_BUTTONS[action]
 			InputMap.action_add_event(action, button)
+		if MOUSE_BUTTONS.has(action):
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTONS[action]
+			InputMap.action_add_event(action, click)
 		if PAD_AXES.has(action):
 			var motion := InputEventJoypadMotion.new()
 			motion.axis = PAD_AXES[action][0]

@@ -4,7 +4,7 @@ extends Node3D
 ## texturas de 1024 px). Cuál se usa lo dice CURRENT; los demás de MODELS se quedan
 ## en el proyecto para poder volver a ellos cambiando esa línea.
 ##
-## Animación, con la misma interfaz que SpiritModel (set_level, animate, play_pickup,
+## Animación, con la misma interfaz que SpiritModel (animate, play_pickup,
 ## play_deliver, play_celebrate) más play_jump:
 ## - Si el modelo tiene esqueleto y animaciones (las de ANIMATIONS, o clips dentro del
 ##   archivo cuyos nombres encajan con ANIM_NAMES), se reproducen esas: reposo,
@@ -212,7 +212,7 @@ const DEFAULT_FACE := {
 const BLINK_TIME := 0.14
 const BLINK_EVERY := Vector2(2.2, 5.0)
 ## Papeles que se repiten en bucle (el resto se reproduce una vez).
-const LOOPING := ["idle", "walk", "run", "carry"]
+const LOOPING := ["idle", "walk", "run"]
 ## Hueso de la cadera: se le quita el avance horizontal de las animaciones, porque
 ## quien mueve al personaje es el juego (si no, avanzaría y volvería a saltos).
 const HIP_BONES := ["mixamorig_Hips", "Hips"]
@@ -273,14 +273,11 @@ const ANIM_NAMES := {
 	"idle": ["idle", "reposo"],
 	"walk": ["walk", "caminar"],
 	"run": ["run", "correr"],
-	"carry": ["carry", "transportar"],
 	"jump": ["jump", "saltar"],
 	"pickup": ["pickup", "harvest", "cosechar"],
 	"deliver": ["deliver", "entregar"],
 	"celebrate": ["celebrate", "celebrar", "cheer", "dance"],
 }
-
-var carrying := false
 
 var _body: Node3D
 var _model: Node3D
@@ -297,7 +294,6 @@ var _lean := 0.0
 var _celebrate := 0.0
 ## Salto por código: de 1 (despega) a 0 (ha caído).
 var _hop := 0.0
-var _level := 1
 ## Punto del hueso de la cabeza del que cuelgan el pelo y la cara.
 var _head: BoneAttachment3D
 ## Paso de las coordenadas del OBJ en T-pose (las del pelo y la cara) a la cabeza.
@@ -793,11 +789,6 @@ func set_build(build: String) -> bool:
 	return true
 
 
-## Altura de la pila de esporas (encima de la cabeza), según su constitución.
-func stack_height() -> float:
-	return STACK_HEIGHT * float(BUILD_HEIGHT[_body_build])
-
-
 ## Constitución puesta.
 func get_build() -> String:
 	return _body_build
@@ -1089,6 +1080,34 @@ func wear_gear(_models: Dictionary) -> void:
 	pass
 
 
+## Se encoge por un golpe que lo empuja hacia ese lado del mundo; cae de espaldas; se levanta. Solo el adulto.
+func flinch(_way: Vector3, _force := 1.0) -> void:
+	pass
+
+
+func fall() -> void:
+	pass
+
+
+func get_up() -> void:
+	pass
+
+
+## Está en el suelo, cayendo o levantándose.
+func is_lying() -> bool:
+	return false
+
+
+## Los ataques (null si el modelo no sabe pelear). Solo el adulto.
+func combat() -> HeroCombat:
+	return null
+
+
+## El arma que lleva, o null; su origen está en la empuñadura.
+func weapon_node() -> Node3D:
+	return null
+
+
 func apply_profile(profile: CharacterProfile) -> void:
 	var look := profile.appearance
 	var hair: String = look.get("pelo", DEFAULT_HAIR)
@@ -1224,18 +1243,6 @@ func _xform_to(root: Node3D, node: Node3D) -> Transform3D:
 	return xform
 
 
-# --- Progresión -----------------------------------------------------------------
-
-## 1 = Inicial, 2 = Mejorado, 3 = Avanzado. Se guarda, pero este modelo no cambia
-## de aspecto con el nivel.
-func set_level(level: int) -> void:
-	_level = clampi(level, 1, 3)
-
-
-func get_level() -> int:
-	return _level
-
-
 # --- Animación ------------------------------------------------------------------
 
 func play_pickup() -> void:
@@ -1257,7 +1264,7 @@ func set_calm_mood(_mood: String) -> void:
 	pass
 
 
-## Cuánto se aparta la cabeza de su sitio al agacharse, en el mundo. La sigue la pila de esporas.
+## Cuánto se aparta la cabeza de su sitio al agacharse, en el mundo.
 func head_shift() -> Vector3:
 	return Vector3.ZERO
 
@@ -1303,7 +1310,7 @@ func is_jumping() -> bool:
 
 
 ## Altura a la que va el cuerpo sobre los pies (salto y rebote al andar), antes de
-## la escala del jugador. La usa el jugador para que la pila de esporas lo siga.
+## la escala del jugador.
 func body_lift() -> float:
 	return _body.position.y * scale.y
 
@@ -1352,7 +1359,7 @@ func animate(delta: float, speed01: float) -> void:
 	# El cuerpo gira sobre los pies (y = 0). Delante es -Z: inclinarse hacia delante
 	# es girar en -X.
 	_body.position.y = absf(step) * 0.06 * walk + jump
-	var lean_x := -0.1 * walk - 0.35 * bow + (0.05 if carrying else 0.0) * walk + 0.08 * cheer
+	var lean_x := -0.1 * walk - 0.35 * bow + 0.08 * cheer
 	var sway := 0.0 if clips else sin(_time * 1.6) * 0.015 * (1.0 - walk)
 	var waddle := step * 0.09 * walk + sway
 	_body.rotation = Vector3(lean_x, spin + step * 0.06 * walk, waddle)
@@ -1402,9 +1409,7 @@ func _animate_clips(speed01: float) -> void:
 	_anim_one_shot = ""
 	var wanted := "idle"
 	if moving:
-		if carrying and _find_clip("carry") != "":
-			wanted = "carry"
-		elif speed01 >= RUN_FROM and _find_clip("run") != "":
+		if speed01 >= RUN_FROM and _find_clip("run") != "":
 			wanted = "run"
 		else:
 			wanted = "walk"

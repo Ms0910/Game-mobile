@@ -1,11 +1,11 @@
 extends Node3D
-## Mundo 3D: construye el bosque, conecta jugador, gólems, parcelas, altar y círculos,
-## y gestiona las interacciones (cosechar, entregar, recoger y pagar).
+## Mundo 3D: construye el bosque con el Espejo, el muñeco de práctica y el rival, y lleva la cámara, el ataque y los
+## avisos.
 
 # --- Cámara en tercera persona -------------------------------------------------
 # Va detrás del personaje, mirándolo desde algo más arriba. Nunca sale del mapa (ni
-# se mete entre los árboles o en la niebla): si detrás no hay sitio, sube en vez de
-# acercarse, así no acaba dentro del sombrero.
+# se mete entre los árboles): si detrás no hay sitio, sube en vez de
+# acercarse.
 # Se gira con clic derecho, Q/E o el stick derecho (PC) o arrastrando el dedo por la
 # mitad derecha de la pantalla (móvil); la rueda del ratón acerca y aleja.
 
@@ -47,7 +47,6 @@ const FACE_FRAME_ABOVE := HeroModel.FACE_VIEW_ABOVE
 ## Rapidez con la que la cámara va y vuelve de la pantalla del personaje.
 const CHARACTER_CAMERA_SMOOTH := 7.0
 const CHARACTER_RETURN_TIME := 0.6
-const FLY_TIME := 0.28
 ## El personaje mira lo que tiene cerca: hasta qué distancia, y cada cuánto elige otra cosa.
 const LOOK_RANGE := 5.0
 const LOOK_EVERY := 0.6
@@ -55,10 +54,8 @@ const LOOK_EVERY := 0.6
 const FOG_COLOR := Color("40506f")
 
 var player: Player
-var altar: Altar
-var patches: Array[MushroomPatch] = []
-var pads: Dictionary = {}
-var golems: Array[Golem] = []
+var dummy: TrainingDummy
+var rival: Rival
 var hud: Hud
 var camera: Camera3D
 ## Giro de la cámara alrededor del eje Y; «adelante» en el joystick es hacia donde mira.
@@ -75,18 +72,15 @@ var _character_camera_dir := Vector3.ZERO
 ## pantalla del personaje.
 var _camera_return := 0.0
 
-var _fog_root: Node3D
-var _fog_wall: StaticBody3D
-var _dead_trees: Array[Node3D] = []
-var _herbolaria: Node3D
-var _shop_zone: Node3D
 var _mirror_label: Label3D
-var _harvest_timer := 0.0
-var _deposit_timer := 0.0
-var _pay_fx_timer := 0.0
-var _incoming := 0
 var _look_timer := 0.0
 var _has_moved := false
+## Se ataca con el ratón (se apunta donde esté el puntero) o con teclado o mando (hacia donde mira la cámara).
+var _aim_by_mouse := false
+var _pointer := Vector2.ZERO
+var _has_attacked := false
+var _has_fought := false
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -94,15 +88,6 @@ func _ready() -> void:
 	_build_ground()
 	_build_bounds()
 	_build_forest()
-
-	altar = Altar.new()
-	add_child(altar)
-	for id in GameData.PATCHES:
-		var patch := MushroomPatch.new()
-		add_child(patch)
-		patch.setup(id)
-		patches.append(patch)
-	_build_fog()
 
 	_build_mirror()
 
@@ -114,22 +99,28 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_requested.connect(_on_reset_requested)
+	dummy = TrainingDummy.new()
+	add_child(dummy)
+	dummy.position = GameData.DUMMY_POS
+	# De cara al claro.
+	dummy.rotation.y = deg_to_rad(70)
+	rival = Rival.new()
+	rival.position = GameData.RIVAL_POS
+	rival.foe = player
+	add_child(rival)
+	rival.defeated.connect(_on_rival_defeated)
+	player.hurt.connect(_on_player_hurt)
+	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
+	if player.combat:
+		player.combat.notice.connect(hud.toast)
+		player.combat.landed.connect(func(_amount: int, crit: bool): _shake = maxf(_shake, 0.05 if crit else 0.022))
 
 	camera = Camera3D.new()
 	add_child(camera)
 	_update_camera(1.0)
 
-	Game.pad_completed.connect(_on_pad_completed)
-	_sync_world(false)
-
 	if Game.take_welcome():
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
-	var report: Dictionary = Game.take_offline_report()
-	if not report.is_empty() and report["esencia"] >= 1.0:
-		var title := "¡Hola de nuevo, %s!" % Game.character.name if Game.has_character() else "Mientras no estabas…"
-		hud.show_popup(title,
-			"Tus gólems trabajaron durante %s y dejaron %s de esencia en el altar." % [
-				NumberFormat.format_duration(report["seconds"]), NumberFormat.format(report["esencia"])])
 
 
 func _process(delta: float) -> void:
@@ -141,26 +132,25 @@ func _process(delta: float) -> void:
 	if hud.is_blocking_input():
 		input = Vector2.ZERO
 	player.move_input = input
-	if Controls.jump_pressed() and not hud.is_blocking_input():
+	if Controls.jump_pressed() and not hud.is_blocking_input() and not (player.combat and player.combat.is_attacking()):
 		player.jump()
+	_handle_combat()
 	if player.is_moving():
 		_has_moved = true
 	_update_camera(delta)
-	_handle_harvest(delta)
-	_handle_altar(delta)
-	_handle_pads(delta)
+	_shake = move_toward(_shake, 0.0, delta * 0.25)
+	camera.h_offset = randf_range(-_shake, _shake)
+	camera.v_offset = randf_range(-_shake, _shake)
 	if hud.is_character_open():
-		# La tienda y el Espejo se quedan cerrados; el personaje mira a la cámara.
+		# El Espejo se queda cerrado; el personaje mira a la cámara.
 		player.face_target = camera.global_position
 	else:
-		_handle_shop()
 		_handle_mirror()
 	_update_look(delta)
 	_update_hint()
-	# Si el juego volvió de segundo plano con progreso offline, avisamos.
-	var report: Dictionary = Game.take_offline_report()
-	if not report.is_empty() and report["esencia"] >= 1.0:
-		hud.toast("Tus gólems dejaron %s de esencia en el altar" % NumberFormat.format(report["esencia"]))
+	hud.set_health(player.health, player.max_health())
+	# Con una pantalla abierta no se puede uno defender.
+	rival.calm = hud.is_blocking_input() or hud.is_style_open()
 
 
 func _update_camera(delta: float) -> void:
@@ -261,7 +251,7 @@ func _frame_player(delta: float, view: Vector2, free: Rect2, dir: Vector3, focus
 	camera.global_basis = camera.global_basis.slerp(Basis.looking_at(forward, Vector3.UP), k).orthonormalized()
 
 
-## Del lado en que está la cámara si ahí cabe; si no (pegado a los árboles o a la niebla),
+## Del lado en que está la cámara si ahí cabe; si no (pegado a los árboles),
 ## hacia el centro del mapa.
 func _pick_character_camera_dir(focus: Vector3, distance: float) -> Vector3:
 	var back := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
@@ -278,12 +268,9 @@ func _pick_character_camera_dir(focus: Vector3, distance: float) -> Vector3:
 
 
 ## Distancia en planta que cabe desde `from` en la dirección `dir` sin salir del
-## mapa: dentro del borde de árboles y, mientras no se purifique, fuera de la niebla.
+## mapa: dentro del borde de árboles.
 func _camera_room(from: Vector3, dir: Vector3) -> float:
 	var area := GameData.BOUNDS.grow(-CAMERA_EDGE_MARGIN)
-	if _fog_wall != null:
-		var fog_edge := GameData.FOG_RECT.end.y + CAMERA_EDGE_MARGIN + 0.3
-		area = Rect2(area.position.x, fog_edge, area.size.x, area.end.y - fog_edge)
 	var room := INF
 	if dir.x > 0.001:
 		room = minf(room, (area.end.x - from.x) / dir.x)
@@ -298,69 +285,73 @@ func _camera_room(from: Vector3, dir: Vector3) -> float:
 
 # --- Interacciones ------------------------------------------------------------
 
-func _handle_harvest(delta: float) -> void:
-	_harvest_timer -= delta
-	if _harvest_timer > 0.0:
+## Ratón, tecla o botón de atacar. Lo que cae en la interfaz no llega aquí.
+func _unhandled_input(event: InputEvent) -> void:
+	Controls.setup()
+	# Un toque del móvil también llega como clic: no ataca.
+	if player.combat == null or event.device == InputEvent.DEVICE_ID_EMULATION or hud.is_blocking_input():
 		return
-	if Game.carried.size() + _incoming >= Game.carry_capacity():
+	if event.is_action_pressed(Controls.ATTACK):
+		_aim_by_mouse = event is InputEventMouseButton
+		player.combat.aim = _aim_point()
+		player.combat.press()
+		_has_attacked = _has_attacked or player.combat.is_drawn()
+	elif event.is_action_pressed(Controls.STOW):
+		player.combat.toggle()
+
+
+## Sigue al puntero para apuntar. Soltar cuenta aunque esté ya encima de un botón.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer = (event as InputEventMouse).position
+	if player and player.combat and InputMap.has_action(Controls.ATTACK) and event.is_action_released(Controls.ATTACK):
+		player.combat.release()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and player and player.combat:
+		player.combat.release()
+
+
+func _handle_combat() -> void:
+	if player.combat == null:
 		return
-	for patch in patches:
-		if not patch.is_unlocked() or not patch.contains_point(player.global_position, 0.6):
+	if hud.is_blocking_input() or hud.is_style_open():
+		player.combat.stop()
+	else:
+		player.combat.aim = _aim_point()
+
+
+## A dónde se apunta: el blanco que quede cerca de la mira y, si no hay, el suelo a la altura del pecho.
+func _aim_point() -> Vector3:
+	var point := _pointer
+	if not _aim_by_mouse:
+		point = get_viewport().get_visible_rect().size * Vector2(0.5, 0.42)
+	var from := camera.project_ray_origin(point)
+	var way := camera.project_ray_normal(point)
+	var chest := Vector3(0, 1.2, 0)
+	var best: Variant = null
+	# Con teclado o mando ayuda más.
+	var best_angle := 0.05 if _aim_by_mouse else 0.45
+	for target: Node3D in get_tree().get_nodes_in_group(FighterCombat.FOES):
+		var to: Vector3 = target.center() - from
+		if to.dot(way) <= 0.0 or target.is_down():
 			continue
-		var from: Variant = patch.harvest_near(player.global_position)
-		if from == null:
-			continue
-		_harvest_timer = GameData.PLAYER_HARVEST_INTERVAL
-		_incoming += 1
-		player.react_harvest(from)
-		var item_type := patch.item_type
-		fly_item(Props.spore(item_type), from, player.carry_stack.top_global_position(), func():
-			_incoming -= 1
-			Game.add_carried(item_type)
-			player.react_pickup()
-		)
-		return
-
-
-func _handle_altar(delta: float) -> void:
-	var pos := player.global_position
-	_deposit_timer -= delta
-	if altar.is_in_deposit(pos) and not Game.carried.is_empty() and _deposit_timer <= 0.0:
-		_deposit_timer = GameData.DEPOSIT_INTERVAL
-		var from := player.carry_stack.top_global_position() - Vector3(0, CarryStack.SPACING, 0)
-		var item_type := Game.pop_carried()
-		Game.deposit_at_altar(item_type)
-		fly_item(Props.spore(item_type), from, altar.crystal_point())
-		if Game.carried.is_empty():
-			player.react_deliver()
-	if altar.is_in_pile(pos) and Game.altar_pile >= 0.5:
-		var amount := Game.collect_pile()
-		var crystals := clampi(int(amount / 2.0), 1, 8)
-		for i in crystals:
-			var start := altar.pile_point() + Vector3(randf_range(-0.3, 0.3), 0.3 + i * 0.1, randf_range(-0.3, 0.3))
-			fly_item(Props.crystal(), start, player.global_position + Vector3(0, 1.0, 0), Callable(), FLY_TIME + i * 0.03)
-
-
-func _handle_pads(delta: float) -> void:
-	_pay_fx_timer -= delta
-	for id in pads.keys():
-		var pad: UnlockPad = pads[id]
-		if not pad.contains_point(player.global_position):
-			continue
-		var paying := Game.esencia > 0.0 and Game.pad_remaining(id) > 0.0
-		if paying and _pay_fx_timer <= 0.0 and not GameData.PADS[id].get("coming_soon", false):
-			_pay_fx_timer = 0.08
-			fly_item(Props.crystal(), player.global_position + Vector3(0, 1.0, 0), pad.global_position + Vector3(0, 0.1, 0))
-		Game.pay_into_pad(id, delta)
-
-
-func _handle_shop() -> void:
-	if _shop_zone == null:
-		hud.set_shop_open(false)
-		return
-	var p := player.global_position
-	var z := _shop_zone.global_position
-	hud.set_shop_open(Vector2(p.x - z.x, p.z - z.z).length() <= GameData.SHOP_ZONE_RADIUS)
+		var near: Array = target.nearest(from, from + way * 40.0)
+		var angle := maxf(float(near[1]) - FighterCombat.RADIUS, 0.0) / to.length()
+		if angle < best_angle:
+			best = near[0] if _aim_by_mouse else target.center()
+			best_angle = angle
+	if best != null:
+		return best
+	var me := player.global_position
+	var ground := from + way * 30.0
+	if way.y < -0.02:
+		ground = from - way * (from.y / way.y)
+	var out := Vector3(ground.x - me.x, 0, ground.z - me.z)
+	if out.length() < 1.2:
+		out = Vector3(way.x, 0, way.z).normalized() * 6.0
+	return me + out.limit_length(22.0) + chest
 
 
 ## Espejo: dentro del círculo se abre el panel para cambiar el aspecto, la cámara se
@@ -391,27 +382,24 @@ func _update_mirror_camera(delta: float, view: Vector2) -> void:
 		_frame_player(delta, view, free, dir, player.face_position() + Vector3(0, FACE_FRAME_ABOVE, 0), FACE_FRAME)
 
 
-## Qué mira el personaje: a la cámara en su pantalla y en el Espejo; en el bosque, lo más cercano
-## de lo que le interesa (hongos si puede cargar más, el altar si lleva esporas, y los gólems).
+## Qué mira el personaje: a la cámara en su pantalla y en el Espejo; en el bosque, al rival o al muñeco si están cerca.
 func _update_look(delta: float) -> void:
 	if hud.is_character_open() or hud.is_style_open():
 		player.look_at_point(camera.global_position)
 		_look_timer = 0.0
+		return
+	if player.combat and player.combat.is_attacking():
+		player.look_at_point(player.combat.aim)
+		_look_timer = 0.3
 		return
 	_look_timer -= delta
 	if _look_timer > 0.0:
 		return
 	_look_timer = LOOK_EVERY
 	var points: Array[Vector3] = []
-	if Game.can_carry_more():
-		for patch in patches:
-			var mushroom: Variant = patch.nearest_mushroom(player.global_position)
-			if mushroom != null:
-				points.append(mushroom)
-	if not Game.carried.is_empty():
-		points.append(altar.crystal_point())
-	for golem in golems:
-		points.append(golem.global_position + Vector3(0, 1.25, 0))
+	for target: Node3D in get_tree().get_nodes_in_group(FighterCombat.FOES):
+		if not target.is_down():
+			points.append(target.center() + Vector3(0, 0.35, 0))
 	var best: Variant = null
 	var best_distance := LOOK_RANGE
 	for point in points:
@@ -429,128 +417,28 @@ func _update_hint() -> void:
 			text = "Arrastra a la izquierda para moverte y a la derecha para girar la cámara"
 		else:
 			text = "Muévete con WASD o las flechas · gira la cámara con clic derecho o Q/E"
-	elif Game.pads_done["herbolaria"] == 0:
-		if Game.altar_pile >= 1.0:
-			text = "Recoge la esencia del círculo violeta junto al altar"
-		elif not Game.carried.is_empty() and (not Game.can_carry_more() or Game.esencia < 1.0):
-			text = "Lleva las esporas al círculo azul del altar"
-		elif Game.esencia >= 1.0 and Game.carried.is_empty():
-			text = "Párate en el círculo rúnico para construir la Herbolaria"
-		elif Game.carried.is_empty() and Game.altar_queue.is_empty():
-			text = "Camina hasta los hongos lunares para cosecharlos"
-	elif Game.golem_count() == 0 and Game.esencia >= 10.0:
-		text = "Invoca un gólem: te ayudará a cosechar"
-	elif Game.pads_done["purificar"] == 0 and Game.golem_count() > 0 and Game.esencia >= 60.0:
-		text = "Purifica el bosquecillo al norte"
+	elif not _has_attacked:
+		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
+	elif not _has_fought:
+		text = "El rival del norte te atacará si te acercas"
 	hud.set_hint(text)
 
 
-## Anima un objeto volando en arco de «from» a «to»; luego lo borra y llama a «on_done».
-func fly_item(node: Node3D, from: Vector3, to: Vector3, on_done := Callable(), duration := FLY_TIME) -> void:
-	add_child(node)
-	node.global_position = from
-	var tween := node.create_tween()
-	tween.tween_method(func(t: float):
-		node.global_position = from.lerp(to, t) + Vector3(0, sin(t * PI) * 1.2, 0)
-		node.scale = Vector3.ONE * lerpf(1.0, 0.7, t)
-	, 0.0, 1.0, duration)
-	tween.tween_callback(func():
-		if on_done.is_valid():
-			on_done.call()
-		node.queue_free()
-	)
+# --- Combate con el rival -------------------------------------------------------
+
+func _on_player_hurt(_amount: int) -> void:
+	_has_fought = true
+	_shake = maxf(_shake, 0.06)
+	hud.flash_hurt()
 
 
-# --- Desbloqueos ----------------------------------------------------------------
-
-func _on_pad_completed(pad_id: String) -> void:
-	var def: Dictionary = GameData.PADS[pad_id]
-	if def.has("message"):
-		hud.toast(def["message"])
-	player.react_celebrate()
-	_sync_world(true)
-	Game.save_game()
+func _on_rival_defeated() -> void:
+	_has_fought = true
+	Game.add_victory()
+	hud.toast("¡Has derribado al rival! Victorias: %d" % Game.victories)
+	player.celebrate()
 
 
-## Pone el mundo de acuerdo con el estado guardado: círculos, edificios, gólems y niebla.
-func _sync_world(animate: bool) -> void:
-	for id in GameData.PADS:
-		var should_show := Game.is_pad_visible(id)
-		if should_show and not pads.has(id):
-			var pad := UnlockPad.new()
-			add_child(pad)
-			pad.setup(id)
-			pads[id] = pad
-		elif not should_show and pads.has(id):
-			var old: UnlockPad = pads[id]
-			pads.erase(id)
-			_pop_out(old)
-
-	if Game.pads_done["herbolaria"] > 0 and _herbolaria == null:
-		_herbolaria = Props.herbolaria()
-		_herbolaria.position = GameData.HERBOLARIA_POS
-		add_child(_herbolaria)
-		_shop_zone = Node3D.new()
-		_shop_zone.position = GameData.HERBOLARIA_POS + GameData.SHOP_ZONE_OFFSET
-		add_child(_shop_zone)
-		_shop_zone.add_child(Props.disc(GameData.SHOP_ZONE_RADIUS, Color("2a1d40")))
-		_shop_zone.add_child(Props.ring(GameData.SHOP_ZONE_RADIUS, 0.1, Color("ffd27a")))
-		_shop_zone.add_child(Props.label("Tienda", Vector3(0, 0.6, 0), 52, Color("ffe7b0")))
-		if animate:
-			_pop_in(_herbolaria)
-
-	while golems.size() < Game.golem_count():
-		var golem := Golem.new()
-		golem.world = self
-		add_child(golem)
-		golem.global_position = GameData.SUMMON_SPAWN + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.4, 0.4))
-		golems.append(golem)
-		if animate:
-			_pop_in(golem)
-
-	if Game.pads_done[GameData.FOG_PAD] > 0 and _fog_root != null:
-		_clear_fog(animate)
-
-
-func _clear_fog(animate: bool) -> void:
-	_fog_wall.queue_free()
-	_fog_wall = null
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 99
-	for dead in _dead_trees:
-		var alive := Props.tree(rng)
-		alive.position = dead.position
-		add_child(alive)
-		if animate:
-			_pop_in(alive, randf_range(0.2, 0.8))
-		dead.queue_free()
-	_dead_trees.clear()
-	if animate:
-		for puff in _fog_root.get_children():
-			var tween := puff.create_tween()
-			tween.tween_interval(randf_range(0.0, 0.5))
-			tween.tween_property(puff, "scale", Vector3.ONE * 0.01, 0.6).set_ease(Tween.EASE_IN)
-		var root := _fog_root
-		get_tree().create_timer(1.3).timeout.connect(root.queue_free)
-	else:
-		_fog_root.queue_free()
-	_fog_root = null
-
-
-func _pop_in(node: Node3D, delay := 0.0) -> void:
-	var target_scale := node.scale
-	node.scale = Vector3.ONE * 0.01
-	var tween := node.create_tween()
-	if delay > 0.0:
-		tween.tween_interval(delay)
-	tween.tween_property(node, "scale", target_scale, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func _pop_out(node: Node3D) -> void:
-	node.set_process(false)
-	var tween := node.create_tween()
-	tween.tween_property(node, "scale", Vector3.ONE * 0.01, 0.25).set_ease(Tween.EASE_IN)
-	tween.tween_callback(node.queue_free)
 
 
 ## Partida nueva: se borra todo y se vuelve a crear el personaje.
@@ -614,7 +502,11 @@ func _build_ground() -> void:
 	clearing.scale = Vector3(1.0, 1.0, 1.2)
 	add_child(clearing)
 	# Camino de tierra hacia el norte.
-	add_child(Props.box(Vector3(2.2, 0.02, 13.0), Color("6b5a45"), Vector3(0, 0.01, -9.0)))
+	add_child(Props.box(Vector3(2.2, 0.02, 5.0), Color("6b5a45"), Vector3(0, 0.0, -4.2)))
+	# Tierra pisada donde espera el rival.
+	var ring := Props.disc(3.4, Color("6b5a45"), 0.012)
+	ring.position += Vector3(GameData.RIVAL_POS.x, 0, GameData.RIVAL_POS.z)
+	add_child(ring)
 
 
 func _build_bounds() -> void:
@@ -654,37 +546,20 @@ func _build_forest() -> void:
 		var t := Props.tree(rng)
 		t.position = Vector3(x, 0, z)
 		add_child(t)
-	# Rocas y hongos sueltos de decoración.
-	for i in 18:
+	# Rocas sueltas de decoración.
+	for i in 30:
 		var r := Props.rock(rng)
-		r.position = Vector3(rng.randf_range(b.position.x + 0.5, b.end.x - 0.5), 0, rng.randf_range(-8.0, b.end.y - 0.5))
+		r.position = Vector3(rng.randf_range(b.position.x + 0.5, b.end.x - 0.5), 0, rng.randf_range(b.position.y + 0.5, b.end.y - 0.5))
 		if _is_clear_spot(r.position):
 			add_child(r)
 		else:
 			r.queue_free()
-	for i in 16:
-		var m := Props.mushroom(Color("d84f8a") if rng.randf() < 0.5 else Color("f0b44f"), rng.randf_range(0.6, 1.0))
-		m.position = Vector3(rng.randf_range(b.position.x + 0.5, b.end.x - 0.5), 0, rng.randf_range(-8.5, b.end.y - 0.5))
-		if _is_clear_spot(m.position):
-			add_child(m)
-		else:
-			m.queue_free()
 
 
-## Evita poner decoración encima de parcelas, altar, círculos o la Herbolaria.
+## Evita poner decoración encima de la salida, el Espejo, el muñeco o el rival.
 func _is_clear_spot(p: Vector3) -> bool:
-	var points: Array[Vector3] = [GameData.ALTAR_POS, GameData.ALTAR_POS + GameData.ALTAR_PILE_OFFSET,
-		GameData.ALTAR_POS + GameData.ALTAR_DEPOSIT_OFFSET, GameData.HERBOLARIA_POS, GameData.PLAYER_SPAWN,
-		GameData.SUMMON_SPAWN, GameData.MIRROR_POS]
-	for id in GameData.PADS:
-		points.append(GameData.PADS[id]["pos"])
-	for q in points:
-		if Vector2(p.x - q.x, p.z - q.z).length() < 2.2:
-			return false
-	for id in GameData.PATCHES:
-		var c: Vector3 = GameData.PATCHES[id]["center"]
-		var s := GameData.patch_size(id)
-		if absf(p.x - c.x) < s.x * 0.5 + 1.2 and absf(p.z - c.z) < s.y * 0.5 + 1.2:
+	for q: Vector3 in [GameData.PLAYER_SPAWN, GameData.MIRROR_POS, GameData.DUMMY_POS, GameData.RIVAL_POS]:
+		if Vector2(p.x - q.x, p.z - q.z).length() < (4.0 if q == GameData.RIVAL_POS else 2.2):
 			return false
 	return absf(p.x) > 1.4  # el camino central
 
@@ -698,37 +573,3 @@ func _build_mirror() -> void:
 	spot.add_child(Props.ring(GameData.MIRROR_RADIUS, 0.1, Color("8fd8ff")))
 	_mirror_label = Props.label("Espejo", Vector3(0, 0.6, 0), 52, Color("c9eeff"))
 	spot.add_child(_mirror_label)
-
-
-func _build_fog() -> void:
-	if Game.pads_done[GameData.FOG_PAD] > 0:
-		return
-	var rect := GameData.FOG_RECT
-	_fog_root = Node3D.new()
-	add_child(_fog_root)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var fog_mat := Props.mat(Color(0.55, 0.53, 0.6, 0.55), 0.0, true)
-	for i in 46:
-		var m := SphereMesh.new()
-		var r := rng.randf_range(1.6, 2.8)
-		m.radius = r
-		m.height = r * 1.4
-		m.radial_segments = 12
-		m.rings = 6
-		var puff := Props.mesh_node(m, fog_mat, Vector3(
-			rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(0.2, 1.4),
-			rng.randf_range(rect.position.y, rect.end.y - r * 0.9)), false)
-		_fog_root.add_child(puff)
-	# Árboles marchitos dentro de la niebla.
-	for i in 12:
-		var t := Props.tree(rng, true)
-		t.position = Vector3(rng.randf_range(rect.position.x + 0.5, rect.end.x - 0.5), 0, rng.randf_range(rect.position.y + 0.5, rect.end.y - 1.5))
-		if _is_clear_spot(t.position):
-			add_child(t)
-			_dead_trees.append(t)
-		else:
-			t.queue_free()
-	# Muro invisible: no se puede entrar hasta purificar.
-	_fog_wall = _wall(Vector3(rect.get_center().x, 1, rect.end.y + 0.3), Vector3(rect.size.x, 2, 0.6))
-	add_child(_fog_wall)

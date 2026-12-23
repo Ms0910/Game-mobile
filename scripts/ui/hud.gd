@@ -1,16 +1,14 @@
 class_name Hud
 extends CanvasLayer
-## Interfaz sobre el mundo 3D: esencia, carga, consejos, tienda, menú y avisos.
-## Se adapta a la forma de la pantalla: en vertical (móvil) la tienda sale abajo; en
-## horizontal (PC) la barra superior se centra y la tienda sale a la derecha.
+## Interfaz sobre el mundo 3D: vida, consejos, Espejo, menú y avisos.
+## Se adapta a la forma de la pantalla: en vertical el Espejo sale abajo; en horizontal, a la derecha.
 
 signal reset_requested
 
-## Ancho y alto máximo de la tienda en pantallas horizontales.
-const SHOP_WIDTH_WIDE := 600.0
-const SHOP_HEIGHT_WIDE := 660.0
-## Alto de la tienda en pantallas verticales.
-const SHOP_HEIGHT_TALL := 560.0
+## Ancho del panel del Espejo en pantallas horizontales.
+const PANEL_WIDTH_WIDE := 600.0
+## Vida por debajo de la cual la barra se pone roja (parte del total).
+const LOW_HEALTH := 0.3
 
 var joystick: TouchJoystick
 ## Giro de la cámara con el dedo (mitad derecha), clic derecho y rueda del ratón.
@@ -18,16 +16,15 @@ var camera_drag: CameraDrag
 
 var _root: Control
 var _margin: MarginContainer
-var _esencia_label: Label
-var _esencia_panel: Control
-var _carry_label: Label
+var _health_bar: ProgressBar
+var _health_label: Label
+var _health_fill: StyleBoxFlat
+## Destello rojo al recibir un golpe.
+var _hurt: ColorRect
+var _hurt_tween: Tween
 var _hint_label: Label
 var _toast_label: Label
 var _toast_tween: Tween
-var _shop_panel: PanelContainer
-var _shop_list: VBoxContainer
-var _shop_rows: Array[Callable] = []
-var _shop_key := ""
 ## Panel del Espejo: cambia el aspecto, dividido en ventanas (ver AppearanceEditor).
 var _style_panel: PanelContainer
 var _style_editor: AppearanceEditor
@@ -42,10 +39,8 @@ var _menu_button: Button
 ## Pantalla del personaje (equipo y estadísticas) y el botón que la abre.
 var _character: CharacterPanel
 var _character_button: Button
-var _last_esencia := -1.0
 var _refresh_timer := 0.0
 var _column: VBoxContainer
-var _bar_spacers: Array[Control] = []
 var _menu_close: Button
 var _popup_ok: Button
 ## true con la disposición de pantalla ancha.
@@ -58,6 +53,12 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = UITheme.build()
 	add_child(_root)
+
+	_hurt = ColorRect.new()
+	_hurt.color = Color(0.8, 0.08, 0.05, 0.0)
+	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_hurt)
 
 	joystick = TouchJoystick.new()
 	_root.add_child(joystick)
@@ -98,7 +99,6 @@ func _ready() -> void:
 	_hint_label.add_theme_constant_override("outline_size", 10)
 	column.add_child(_hint_label)
 
-	_build_shop(column)
 	_build_style(column)
 	_character = CharacterPanel.new()
 	_root.add_child(_character)
@@ -106,7 +106,7 @@ func _ready() -> void:
 	_build_menu()
 	_build_popup()
 
-	joystick.blockers = [_shop_panel, _style_panel, _menu_panel, _menu_button, _character_button,
+	joystick.blockers = [_style_panel, _menu_panel, _menu_button, _character_button,
 		_character, _popup_overlay]
 	camera_drag.blockers = joystick.blockers
 	_apply_layout()
@@ -118,35 +118,28 @@ func _on_resized() -> void:
 	_apply_layout()
 
 
-## Coloca la barra superior y la tienda según la forma de la pantalla.
+## Coloca el panel del Espejo según la forma de la pantalla.
 func _apply_layout() -> void:
 	var view := _root.get_viewport_rect().size
 	var wide := view.x > view.y * 1.1
 	if wide != _wide:
 		_wide = wide
-		for spacer in _bar_spacers:
-			spacer.visible = wide
-		_esencia_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_EXPAND_FILL
-		_esencia_panel.custom_minimum_size.x = 360.0 if wide else 0.0
-		for panel: PanelContainer in [_shop_panel, _style_panel]:
-			if wide:
-				panel.reparent(_root, false)
-				# Debajo del menú y del aviso, que se dibujan encima.
-				_root.move_child(panel, _margin.get_index() + 1)
-				panel.custom_minimum_size = Vector2(SHOP_WIDTH_WIDE, 0)
-				panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-			else:
-				panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-				panel.reparent(_column, false)
-				panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL if panel == _shop_panel else 0.0)
+		if wide:
+			_style_panel.reparent(_root, false)
+			# Debajo del menú y del aviso, que se dibujan encima.
+			_root.move_child(_style_panel, _margin.get_index() + 1)
+			_style_panel.custom_minimum_size = Vector2(PANEL_WIDTH_WIDE, 0)
+			_style_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		else:
+			_style_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+			_style_panel.reparent(_column, false)
+			_style_panel.custom_minimum_size = Vector2.ZERO
 	if wide:
-		# A la derecha, bajo la barra superior; más baja si la ventana es pequeña.
-		for panel: PanelContainer in [_shop_panel, _style_panel]:
-			panel.offset_left = -SHOP_WIDTH_WIDE - 24.0
-			panel.offset_right = -24.0
-			panel.offset_top = 120.0
-			panel.offset_bottom = 120.0
-		_shop_panel.offset_bottom += minf(SHOP_HEIGHT_WIDE, view.y - 144.0)
+		# A la derecha, bajo la barra superior.
+		_style_panel.offset_left = -PANEL_WIDTH_WIDE - 24.0
+		_style_panel.offset_right = -24.0
+		_style_panel.offset_top = 120.0
+		_style_panel.offset_bottom = 120.0
 
 
 func _apply_safe_area() -> void:
@@ -165,39 +158,33 @@ func _build_top_bar(parent: Control) -> void:
 	bar.add_theme_constant_override("separation", 10)
 	parent.add_child(bar)
 
-	var carry_panel := PanelContainer.new()
-	carry_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	carry_panel.custom_minimum_size = Vector2(170, 0)
-	bar.add_child(carry_panel)
-	var carry_box := VBoxContainer.new()
-	carry_box.add_theme_constant_override("separation", 0)
-	carry_panel.add_child(carry_box)
-	carry_box.add_child(_label("Carga", UITheme.FONT_SIZE_SMALL - 2, GameData.ITEM_TYPES[0]["color"]))
-	_carry_label = _label("0/8", UITheme.FONT_SIZE + 2)
-	carry_box.add_child(_carry_label)
+	var life := PanelContainer.new()
+	life.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	life.custom_minimum_size = Vector2(330, 0)
+	bar.add_child(life)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	life.add_child(box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var title := _label("Vida", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	_health_label = _label("", UITheme.FONT_SIZE_SMALL)
+	row.add_child(_health_label)
+	_health_bar = ProgressBar.new()
+	_health_bar.show_percentage = false
+	_health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_health_bar.custom_minimum_size = Vector2(0, 16)
+	_health_bar.add_theme_stylebox_override("background", UITheme.box(Color(0.05, 0.04, 0.1, 0.9), 8, Color.TRANSPARENT, 0, 0))
+	_health_fill = UITheme.box(HealthBar.FULL, 8, Color.TRANSPARENT, 0, 0)
+	_health_bar.add_theme_stylebox_override("fill", _health_fill)
+	box.add_child(_health_bar)
 
-	var left_spacer := _bar_spacer()
-	bar.add_child(left_spacer)
-
-	var esencia_panel := PanelContainer.new()
-	esencia_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	esencia_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(esencia_panel)
-	_esencia_panel = esencia_panel
-	var esencia_box := HBoxContainer.new()
-	esencia_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	esencia_box.add_theme_constant_override("separation", 14)
-	esencia_panel.add_child(esencia_box)
-	var gem := Panel.new()
-	gem.custom_minimum_size = Vector2(26, 26)
-	gem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	gem.add_theme_stylebox_override("panel", UITheme.box(Color("e9a8ff"), 4, Color("ffffff"), 2, 0))
-	gem.rotation = deg_to_rad(45)
-	gem.pivot_offset = Vector2(13, 13)
-	esencia_box.add_child(gem)
-	_esencia_label = _label("0", UITheme.FONT_SIZE_BIG + 6, Color("f3d9ff"))
-	esencia_box.add_child(_esencia_label)
-	bar.add_child(_bar_spacer())
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(gap)
 
 	_character_button = Button.new()
 	_character_button.text = "Equipo"
@@ -213,33 +200,6 @@ func _build_top_bar(parent: Control) -> void:
 	_menu_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_BIG)
 	_menu_button.pressed.connect(_toggle_menu)
 	bar.add_child(_menu_button)
-
-
-func _build_shop(parent: Control) -> void:
-	_shop_panel = PanelContainer.new()
-	_shop_panel.visible = false
-	_shop_panel.custom_minimum_size = Vector2(0, SHOP_HEIGHT_TALL)
-	parent.add_child(_shop_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	_shop_panel.add_child(box)
-	var title := _label("Herbolaria", UITheme.FONT_SIZE_BIG, UITheme.ACCENT_LIGHT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var subtitle := _label("«Hierbas, runas y remedios para tu micelio»", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(subtitle)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	_shop_list = VBoxContainer.new()
-	_shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shop_list.add_theme_constant_override("separation", 8)
-	scroll.add_child(_shop_list)
-	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
-	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(leave)
 
 
 ## Panel del Espejo: las ventanas del editor de aspecto. Su alto es el del contenido.
@@ -267,62 +227,6 @@ func _build_style(parent: Control) -> void:
 	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
 	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(leave)
-
-
-## Hueco que centra la esencia en pantallas anchas (oculto en vertical).
-func _bar_spacer() -> Control:
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.visible = false
-	_bar_spacers.append(spacer)
-	return spacer
-
-
-func _rebuild_shop() -> void:
-	_shop_rows.clear()
-	for child in _shop_list.get_children():
-		child.queue_free()
-	for id in GameData.UPGRADES:
-		if not Game.is_upgrade_available(id):
-			continue
-		var def: Dictionary = GameData.UPGRADES[id]
-		var card := PanelContainer.new()
-		_shop_list.add_child(card)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		card.add_child(row)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation", 2)
-		row.add_child(info)
-		var name_label := _label(def["name"], UITheme.FONT_SIZE, UITheme.ACCENT_LIGHT)
-		info.add_child(name_label)
-		var desc := _label(def["desc"], UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.add_child(desc)
-		var level := _label("", UITheme.FONT_SIZE_SMALL, UITheme.GLOW)
-		info.add_child(level)
-		var buy := Button.new()
-		# Sin foco: si no, Espacio (saltar) volvería a pulsar el último botón comprado.
-		buy.focus_mode = Control.FOCUS_NONE
-		buy.custom_minimum_size = Vector2(190, 84)
-		buy.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL + 1)
-		UITheme.style_buy_button(buy)
-		buy.pressed.connect(func():
-			if Game.buy_upgrade(id):
-				_pop(card)
-		)
-		row.add_child(buy)
-		_shop_rows.append(func():
-			level.text = "Nivel %d/%d" % [Game.upgrade_levels[id], def["max"]]
-			if Game.is_upgrade_maxed(id):
-				buy.text = "Máximo"
-				buy.disabled = true
-			else:
-				buy.text = "Mejorar\n%s esencia" % NumberFormat.format(Game.upgrade_cost(id))
-				buy.disabled = not Game.can_buy_upgrade(id)
-		)
 
 
 func _build_menu() -> void:
@@ -355,6 +259,7 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	if not Controls.uses_touch():
+		version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma"
 		version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
 		version_text += "\nClic derecho o Q/E: girar la cámara"
 		version_text += "\nEsc: menú  ·  F11: pantalla completa"
@@ -388,7 +293,7 @@ func _build_popup() -> void:
 	box.add_child(_popup_body)
 	var ok := Button.new()
 	_popup_ok = ok
-	ok.text = "¡A trabajar!"
+	ok.text = "Continuar"
 	ok.custom_minimum_size = Vector2(0, 72)
 	UITheme.style_buy_button(ok)
 	ok.pressed.connect(func(): _popup_overlay.visible = false)
@@ -396,15 +301,6 @@ func _build_popup() -> void:
 
 
 # --- API para el mundo --------------------------------------------------------
-
-func set_shop_open(open: bool) -> void:
-	if open == _shop_panel.visible:
-		return
-	_shop_panel.visible = open
-	if open:
-		_shop_key = ""
-		_refresh_shop()
-
 
 func set_style_open(open: bool) -> void:
 	if open == _style_panel.visible:
@@ -439,7 +335,22 @@ func style_free_rect() -> Rect2:
 
 func set_hint(text: String) -> void:
 	_hint_label.text = text
-	_hint_label.visible = text != "" and not _shop_panel.visible and not _style_panel.visible
+	_hint_label.visible = text != "" and not _style_panel.visible
+
+
+func set_health(health: float, full: float) -> void:
+	_health_bar.max_value = full
+	_health_bar.value = health
+	_health_label.text = "%d / %d" % [ceili(health), roundi(full)]
+	_health_fill.bg_color = HealthBar.EMPTY if health < full * LOW_HEALTH else HealthBar.FULL
+
+
+func flash_hurt() -> void:
+	if _hurt_tween:
+		_hurt_tween.kill()
+	_hurt.color.a = 0.22
+	_hurt_tween = create_tween()
+	_hurt_tween.tween_property(_hurt, "color:a", 0.0, 0.35)
 
 
 func toast(text: String) -> void:
@@ -463,12 +374,11 @@ func is_blocking_input() -> bool:
 	return _popup_overlay.visible or _menu_panel.visible or _character.visible
 
 
-## Abre la pantalla del personaje. Tapa la barra de arriba y cierra la tienda y el Espejo
-## (el mundo los deja cerrados mientras esté abierta).
+## Abre la pantalla del personaje. Tapa la barra de arriba y cierra el Espejo (el mundo lo
+## deja cerrado mientras esté abierta).
 func open_character() -> void:
 	if _character.visible:
 		return
-	set_shop_open(false)
 	set_style_open(false)
 	_margin.visible = false
 	_character.open()
@@ -498,27 +408,8 @@ func _process(delta: float) -> void:
 	if _refresh_timer < 0.1:
 		return
 	_refresh_timer = 0.0
-	if Game.esencia > _last_esencia + 0.5 and _last_esencia >= 0.0:
-		_pop(_esencia_panel)
-	_last_esencia = Game.esencia
-	_esencia_label.text = NumberFormat.format(Game.esencia)
-	var full := not Game.can_carry_more()
-	_carry_label.text = "%d/%d" % [Game.carried.size(), Game.carry_capacity()] + ("  ¡Lleno!" if full else "")
-	_carry_label.add_theme_color_override("font_color", Color("ffb36b") if full else UITheme.TEXT)
-	if _shop_panel.visible:
-		_refresh_shop()
 	if _menu_panel.visible:
-		_menu_stats.text = "Personaje: %s\nEsporas cosechadas: %d\nEsencia total: %s\nGólems: %d" % [
-			Game.character.name, Game.total_harvested, NumberFormat.format(Game.total_esencia), Game.golem_count()]
-
-
-func _refresh_shop() -> void:
-	var key := str(Game.golem_count() > 0)
-	if key != _shop_key:
-		_shop_key = key
-		_rebuild_shop()
-	for row in _shop_rows:
-		row.call()
+		_menu_stats.text = "Personaje: %s\nVictorias contra el rival: %d" % [Game.character.name, Game.victories]
 
 
 func _toggle_menu() -> void:
@@ -575,13 +466,6 @@ func _toggle_fullscreen() -> void:
 func _focus_for_keys(button: Button) -> void:
 	if not Controls.uses_touch():
 		button.grab_focus()
-
-
-func _pop(node: Control) -> void:
-	node.pivot_offset = node.size * 0.5
-	var tween := node.create_tween()
-	tween.tween_property(node, "scale", Vector2.ONE * 1.08, 0.07)
-	tween.tween_property(node, "scale", Vector2.ONE, 0.12)
 
 
 func _label(text: String, font_size: int, color := UITheme.TEXT) -> Label:

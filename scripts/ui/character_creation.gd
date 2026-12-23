@@ -193,15 +193,14 @@ func _build_stage() -> void:
 	add_child(Props.disc(2.6, Color("3f7a3e"), 0.005))
 	add_child(Props.ring(0.95, 0.06, Color("8fd8ff"), 0.02, 1.2))
 
-	# Bosque de fondo, siempre igual (semilla fija): unos hongos cerca y árboles detrás.
+	# Bosque de fondo, siempre igual (semilla fija): unas rocas cerca y árboles detrás.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for i in 7:
 		var angle := rng.randf_range(-1.1, 1.1)
 		var radius := rng.randf_range(1.5, 3.0)
-		var cap := Color("d84f8a") if i % 2 == 0 else Color("f0b44f")
-		var m := Props.mushroom(cap, rng.randf_range(0.7, 1.1))
-		m.position = Vector3(sin(angle) * radius * 1.4, 0, cos(angle) * radius)
+		var m := Props.rock(rng)
+		m.position += Vector3(sin(angle) * radius * 1.4, 0, cos(angle) * radius)
 		add_child(m)
 	for i in 22:
 		var t := Props.tree(rng)
@@ -322,11 +321,7 @@ func _build_ui() -> void:
 	_root.add_child(_title_box)
 	var title := _label("Crea tu personaje", UITheme.FONT_SIZE_BIG + 4, UITheme.ACCENT_LIGHT)
 	_title_box.add_child(title)
-	# Partida de antes de que existiera esta pantalla: el progreso se conserva.
-	var returning := Game.total_harvested > 0
-	var subtitle := "Tu progreso se conserva: solo falta darle un nombre." if returning \
-		else "Así te verán en el Reino Micelial."
-	_title_box.add_child(_label(subtitle, UITheme.FONT_SIZE_SMALL, UITheme.TEXT))
+	_title_box.add_child(_label("Así te verán en el Reino Micelial.", UITheme.FONT_SIZE_SMALL, UITheme.TEXT))
 	var help := "Arrastra para girarlo" if Controls.uses_touch() \
 		else "Arrastra o usa Q/E para girarlo · rueda para acercar"
 	_title_box.add_child(_label(help, UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM))

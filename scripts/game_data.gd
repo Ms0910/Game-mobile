@@ -7,97 +7,11 @@ extends RefCounted
 
 const PLAYER_SPAWN := Vector3(0.5, 0, 1.5)
 const PLAYER_SPEED := 5.0
-const PLAYER_CAPACITY := 8
-const PLAYER_HARVEST_INTERVAL := 0.2
-const DEPOSIT_INTERVAL := 0.07
-
-# --- Tipos de espora que se cargan ------------------------------------------
-
-const ITEM_TYPES := [
-	{"name": "Espora verde", "value": 1.0, "color": Color("3ee07a")},
-	{"name": "Espora azul", "value": 3.0, "color": Color("3a9cff")},
-]
-
-# --- Parcelas de hongos -------------------------------------------------------
-## "requires": círculo rúnico que hay que completar para poder cosecharla.
-
-const PATCHES := {
-	"claro": {
-		"name": "Hongos lunares",
-		"center": Vector3(-4.5, 0, -2.5),
-		"cols": 3,
-		"rows": 4,
-		"spacing": 1.0,
-		"regrow": 6.0,
-		"item": 0,
-		"cap_color": Color("b04fd8"),
-	},
-	"bosquecillo": {
-		"name": "Hongos de rocío",
-		"center": Vector3(0, 0, -14.5),
-		"cols": 4,
-		"rows": 3,
-		"spacing": 1.0,
-		"regrow": 8.0,
-		"item": 1,
-		"cap_color": Color("3f7fd8"),
-		"requires": "purificar",
-	},
-}
-
-# --- Altar de esporas -------------------------------------------------------
-## Recibe esporas, las transforma en esencia y la deja en un montón para recoger.
-
-const ALTAR_POS := Vector3(3.2, 0, -4.2)
-const ALTAR_DEPOSIT_OFFSET := Vector3(0, 0, 2.2)
-const ALTAR_PILE_OFFSET := Vector3(2.4, 0, 0.6)
-const ALTAR_PROCESS_TIME := 0.35
-
-# --- Círculos rúnicos ---------------------------------------------------------
-## Te paras encima y vas pagando esencia. Al completarlo se desbloquea algo.
-## "requires": círculos que deben estar completos para que aparezca.
-## "repeatable": se puede completar varias veces (el coste crece con "growth").
-
-const PADS := {
-	"herbolaria": {
-		"name": "Herbolaria",
-		"pos": Vector3(-1.5, 0, 5.0),
-		"cost": 20.0,
-		"requires": [],
-		"message": "¡La Herbolaria abre sus puertas! Entra para comprar mejoras.",
-	},
-	"invocacion": {
-		"name": "Invocar gólem",
-		"pos": Vector3(3.5, 0, 5.0),
-		"cost": 40.0,
-		"growth": 1.7,
-		"repeatable": true,
-		"max": 6,
-		"requires": ["herbolaria"],
-		"message": "¡Un gólem de musgo despierta! Cosechará y llevará esporas por ti.",
-	},
-	"purificar": {
-		"name": "Purificar el bosquecillo",
-		"pos": Vector3(0, 0, -8.0),
-		"cost": 150.0,
-		"requires": ["herbolaria"],
-		"message": "¡La Marchitez retrocede! Los hongos de rocío valen el triple.",
-	},
-	"gruta": {
-		"name": "Gruta de Cristal",
-		"pos": Vector3(0, 0, -19.5),
-		"cost": 0.0,
-		"coming_soon": true,
-		"requires": ["purificar"],
-	},
-}
-
-# --- Edificios y zonas -------------------------------------------------------
-
-const HERBOLARIA_POS := Vector3(-5.0, 0, 6.0)
-const SHOP_ZONE_OFFSET := Vector3(1.6, 0, -1.6)
-const SHOP_ZONE_RADIUS := 1.1
-const SUMMON_SPAWN := Vector3(3.5, 0, 6.5)
+## Segundos sin recibir golpes para empezar a curarse, parte de la vida que recupera por segundo, y lo que tarda en
+## levantarse cuando lo derriban.
+const PLAYER_HEAL_AFTER := 5.0
+const PLAYER_HEAL_RATE := 0.08
+const PLAYER_DOWN_TIME := 3.0
 
 # --- Espejo: personalizar el aspecto ----------------------------------------------
 ## Te paras en el círculo y se abre el panel para cambiar pelo, piel, cejas, ojos, nariz,
@@ -155,60 +69,11 @@ const MARK_COLORS := [
 	{"name": "Hueso", "color": Color(0.86, 0.84, 0.74)},
 ]
 
-## Zona cubierta por la Marchitez hasta completar FOG_PAD (rectángulo en x/z).
-const FOG_RECT := Rect2(-9.5, -21.5, 19.0, 12.3)
-const FOG_PAD := "purificar"
-
 ## Límites del mapa.
 const BOUNDS := Rect2(-9.5, -21.5, 19.0, 31.0)
 
-# --- Gólems -----------------------------------------------------------------
-
-const GOLEM_SPEED := 2.6
-const GOLEM_CAPACITY := 4
-const GOLEM_HARVEST_INTERVAL := 0.6
-const GOLEM_DEPOSIT_INTERVAL := 0.15
-
-# --- Mejoras de la Herbolaria (por niveles) -----------------------------------
-
-const UPGRADES := {
-	"capacidad": {
-		"name": "Cesta de mimbre",
-		"desc": "Llevas +2 esporas a la vez.",
-		"cost": 15.0, "growth": 1.75, "max": 10,
-	},
-	"velocidad": {
-		"name": "Botas de musgo",
-		"desc": "Te mueves un 10 % más rápido.",
-		"cost": 25.0, "growth": 1.7, "max": 8,
-	},
-	"crecimiento": {
-		"name": "Abono de luciérnaga",
-		"desc": "Los hongos vuelven a crecer un 12 % antes.",
-		"cost": 35.0, "growth": 1.8, "max": 8,
-	},
-	"valor": {
-		"name": "Runas del altar",
-		"desc": "Cada espora da un 25 % más de esencia.",
-		"cost": 60.0, "growth": 2.0, "max": 10,
-	},
-	"golem_capacidad": {
-		"name": "Brazos de piedra",
-		"desc": "Los gólems llevan +2 esporas.",
-		"cost": 80.0, "growth": 1.8, "max": 8,
-		"requires_golems": true,
-	},
-	"golem_velocidad": {
-		"name": "Savia vigorizante",
-		"desc": "Los gólems caminan un 15 % más rápido.",
-		"cost": 80.0, "growth": 1.8, "max": 8,
-		"requires_golems": true,
-	},
-}
-
-
 # --- Equipo del personaje -----------------------------------------------------------
-## Lo que se pone el personaje (no confundir con ITEM_TYPES, las esporas que se cargan).
+## Lo que se pone el personaje.
 ## La lógica (mochila, equipar, guardado) está en scripts/equipment.gd.
 
 ## Huecos de equipo, en el orden en que salen en la pantalla del personaje. «side» dice en
@@ -233,17 +98,43 @@ const RARITIES := {
 }
 
 ## Estadísticas del personaje. «base»: valor sin equipo ni mejoras. «percent»: se enseña
-## con %. Las de «Bosque» ya cambian el juego (Game.carry_capacity, player_speed y
-## value_mult); las de «Combate» se ven en la pantalla del personaje, listas para cuando
-## haya combate.
+## con %. Ataque y Crítico deciden el daño que se hace (Game.attack_damage); Defensa, el que se recibe
+## (Game.damage_taken).
 const STATS := {
 	"vida": {"name": "Vida", "group": "Combate", "base": 100},
 	"ataque": {"name": "Ataque", "group": "Combate", "base": 5},
 	"defensa": {"name": "Defensa", "group": "Combate", "base": 0},
 	"critico": {"name": "Crítico", "group": "Combate", "base": 5, "percent": true},
-	"carga": {"name": "Carga", "group": "Bosque", "base": PLAYER_CAPACITY},
-	"velocidad": {"name": "Velocidad", "group": "Bosque", "base": 0, "percent": true},
-	"esencia": {"name": "Esencia por espora", "group": "Bosque", "base": 0, "percent": true},
+	"velocidad": {"name": "Velocidad", "group": "Movimiento", "base": 0, "percent": true},
+}
+
+## Ataques por arma (campo «model» del objeto). «mult»: parte del Ataque que quitan; «slow»: a qué velocidad se anda
+## mientras tanto. Espada: un valor por tajo, con el lado al que empuja. Arco: de poco tensado a tensado del todo.
+## Varita: de la chispa al orbe cargado, que explota con ese alcance (m); «charge», segundos hasta cargarlo.
+const ATTACKS := {
+	"espada": {"slow": 0.3, "swings": [
+		{"mult": 1.0, "side": -1.0, "force": 1.0}, {"mult": 1.0, "side": 1.0, "force": 1.0}, {"mult": 1.8, "side": 0.0, "force": 1.9}]},
+	"arco": {"slow": 0.45, "mult": Vector2(0.7, 1.8), "speed": Vector2(15.0, 30.0), "min_pull": 0.35},
+	"varita": {"slow": 0.45, "mult": Vector2(1.0, 2.6), "speed": 15.0, "charge": 0.9, "reach": 1.7},
+}
+## Lo que multiplican los críticos, y lo que varía cada golpe hacia arriba y hacia abajo.
+const CRIT_MULT := 2.0
+const DAMAGE_SPREAD := 0.15
+## Cada punto de Defensa cuenta como un 4 % más de vida: con 25, los golpes quitan la mitad.
+const DEFENSE_SCALE := 4.0
+
+# --- Contra quién se practica --------------------------------------------------------
+
+## Muñeco de práctica: no se mueve ni ataca.
+const DUMMY_POS := Vector3(-5.6, 0, 2.0)
+## Rival humano, con espada: ataca al que se le acerca. «see»: a qué distancia empieza; «leash»: hasta dónde persigue,
+## desde su sitio; «rest»: segundos entre ataques; «swings»: tajos seguidos; «windup»: a qué ritmo prepara el golpe
+## (1 = como el jugador; menos da más tiempo para apartarse).
+const RIVAL_POS := Vector3(0, 0, -9.0)
+const RIVAL := {
+	"health": 140, "attack": 9, "crit": 5.0, "speed": 3.3,
+	"see": 5.5, "leash": 11.0, "rest": Vector2(0.7, 1.6), "swings": Vector2i(1, 3), "windup": 0.38, "tempo": 0.85,
+	"down_time": 4.0,
 }
 
 ## Objetos de equipo. «stats»: lo que suma cada uno (en % las que tienen «percent»).
@@ -255,9 +146,9 @@ const GEAR := {
 	"yelmo_corteza": {"name": "Yelmo de corteza", "slot": "cabeza", "rarity": "rara",
 		"stats": {"defensa": 6, "vida": 30}, "desc": "Tallado en la corteza de un roble milenario.", "model": ""},
 	"colgante_bellota": {"name": "Colgante de bellota", "slot": "collar", "rarity": "comun",
-		"stats": {"esencia": 5}, "desc": "Huele a otoño y a buena suerte.", "model": ""},
+		"stats": {"vida": 10}, "desc": "Huele a otoño y a buena suerte.", "model": ""},
 	"amuleto_lunar": {"name": "Amuleto lunar", "slot": "collar", "rarity": "rara",
-		"stats": {"esencia": 12, "vida": 10}, "desc": "Brilla más cuanto más llena está la luna.", "model": ""},
+		"stats": {"vida": 25, "critico": 2}, "desc": "Brilla más cuanto más llena está la luna.", "model": ""},
 	"capa_hojas": {"name": "Capa de hojas", "slot": "espalda", "rarity": "comun",
 		"stats": {"velocidad": 4, "defensa": 1}, "desc": "Hojas cosidas con hilo de araña.", "model": ""},
 	"alas_polilla": {"name": "Alas de polilla", "slot": "espalda", "rarity": "epica",
@@ -272,16 +163,16 @@ const GEAR := {
 		"stats": {"critico": 3}, "desc": "Una raíz fina que se enrosca en el dedo.", "model": ""},
 	"anillo_ambar": {"name": "Anillo de ámbar", "slot": "anillo", "rarity": "epica",
 		"stats": {"critico": 6, "ataque": 3}, "desc": "Guarda dentro una espora de otra era.", "model": ""},
-	"saquito_esporas": {"name": "Saquito de esporas", "slot": "abalorio", "rarity": "comun",
-		"stats": {"carga": 1}, "desc": "Cabe una espora más. Solo una.", "model": ""},
+	"saquito_esporas": {"name": "Saquito de hierbas", "slot": "abalorio", "rarity": "comun",
+		"stats": {"vida": 8}, "desc": "Hierbas secas para las heridas.", "model": ""},
 	"farolillo_luciernaga": {"name": "Farolillo de luciérnaga", "slot": "abalorio", "rarity": "rara",
-		"stats": {"carga": 2, "esencia": 5}, "desc": "Su luz hace que las esporas rindan más.", "model": ""},
+		"stats": {"critico": 3, "vida": 15}, "desc": "Su luz descubre los puntos débiles.", "model": ""},
 	"espada_iniciado": {"name": "Espadón de iniciado", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 5}, "desc": "A dos manos. Mellado, pero corta.", "model": "espada"},
 	"arco_iniciado": {"name": "Arco de iniciado", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 3, "critico": 3}, "desc": "Madera oscura y una cuerda recién encerada.", "model": "arco"},
 	"varita_iniciado": {"name": "Varita de iniciado", "slot": "arma", "rarity": "comun",
-		"stats": {"ataque": 3, "esencia": 3}, "desc": "Raíz trenzada alrededor de un cristal verde.", "model": "varita"},
+		"stats": {"ataque": 4}, "desc": "Raíz trenzada alrededor de un cristal verde.", "model": "varita"},
 	"rama_nudosa": {"name": "Rama nudosa", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": ""},
 	"baston_micelio": {"name": "Bastón de micelio", "slot": "arma", "rarity": "rara",
@@ -296,12 +187,3 @@ const STARTER_GEAR := {
 	"bag": ["arco_iniciado", "varita_iniciado", "rama_nudosa", "tunica_musgo",
 		"gorro_hongo", "colgante_bellota", "capa_hojas", "anillo_raiz", "saquito_esporas"],
 }
-
-
-static func item_value(item_type: int) -> float:
-	return ITEM_TYPES[item_type]["value"]
-
-
-static func patch_size(patch_id: String) -> Vector2:
-	var def: Dictionary = PATCHES[patch_id]
-	return Vector2(def["cols"] * def["spacing"], def["rows"] * def["spacing"])
