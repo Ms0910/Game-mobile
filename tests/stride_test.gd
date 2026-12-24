@@ -1,6 +1,6 @@
 extends SceneTree
 ## La carrera (HeroRun) de los cuatro cuerpos: el pie que pisa no patina ni se hunde, corra lo que corra; el tronco va
-## derecho; cada uno corre a su manera; y arrancar, girar y parar no dan tirones.
+## derecho y suelto; cada uno corre a su manera; y arrancar, girar y parar no dan tirones.
 ## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/stride_test.gd
 
 const SPEEDS := [3.4, 5.0, 6.5]
@@ -9,6 +9,9 @@ const SLIP := 0.06
 const SINK := 0.012
 ## Inclinación del tronco respecto a estar de pie (grados).
 const LEAN := Vector2(3.0, 18.0)
+## Soltura: lo menos que se mueven, en un ciclo, el codo y la muñeca, y lo más que se mueve la cabeza (grados).
+const LOOSE := {"LeftForeArm": 28.0, "LeftHand": 14.0}
+const HEAD_MOST := 16.0
 ## Lo más que cambia en un fotograma lo que se mueven manos y rodillas (m, en el esqueleto).
 const JUMP := {"manos": 0.08, "rodillas": 0.07}
 
@@ -66,6 +69,7 @@ func _pace(who: String, hero: Node3D, speed: float) -> float:
 	var slip := 0.0
 	var low := 1.0
 	var lean := Vector2(90, -90)
+	var bends := {"LeftForeArm": [], "LeftHand": [], "Head": []}
 	var last := {}
 	var cycles := 0
 	var first := -1
@@ -96,12 +100,29 @@ func _pace(who: String, hero: Node3D, speed: float) -> float:
 				last[side] = toe
 			else:
 				last.erase(side)
+		for key: String in bends:
+			var bone := skeleton.find_bone("mixamorig_" + key)
+			# La cabeza, respecto al frente; el codo y la muñeca, respecto al hueso del que salen.
+			bends[key].append(skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion() if key == "Head" else skeleton.get_bone_pose_rotation(bone))
 		var now := _lean(skeleton, false) - rest
 		lean = Vector2(minf(lean.x, now), maxf(lean.y, now))
 	check(slip < SLIP, "%s a %.1f m/s: el pie que pisa no patina (%.1f %% de la velocidad)" % [who, speed, slip * 100.0])
 	check(low > -SINK, "%s a %.1f m/s: los pies no se hunden (%.1f cm)" % [who, speed, low * 100.0])
 	check(lean.x > LEAN.x and lean.y < LEAN.y, "%s a %.1f m/s: tronco derecho (%.0f° a %.0f°)" % [who, speed, lean.x, lean.y])
+	for key: String in LOOSE:
+		var most := _range(bends[key])
+		check(most > LOOSE[key], "%s a %.1f m/s: %s va suelto (%.0f°)" % [who, speed, key, most])
+	check(_range(bends["Head"]) < HEAD_MOST, "%s a %.1f m/s: la cabeza no se bambolea (%.0f°)" % [who, speed, _range(bends["Head"])])
 	return float(latest - first) / 60.0 / maxi(cycles, 1)
+
+
+## Lo más que se separan dos de esos giros, en grados.
+func _range(turns: Array) -> float:
+	var most := 0.0
+	for i in turns.size():
+		for j in range(i + 1, turns.size()):
+			most = maxf(most, rad_to_deg((turns[i] as Quaternion).angle_to(turns[j])))
+	return most
 
 
 ## De la cadera al cuello, en grados hacia delante.

@@ -151,7 +151,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   traía la hoja; lo que se mueve al correr está en `RUN_*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
   Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
-  zancada, inclinación, bote, balanceo de la cadera, brazos). El pie que pisa va siempre a la velocidad del cuerpo. Tras
+  zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
+  llegar a cada parte) y `UNEVEN`. El pie que pisa va siempre a la velocidad del cuerpo. Tras
   cambiarlo, pasa `tests/stride_test.gd`
 - **Recoger el botín:** cómo se agacha cada complexión y los tiempos, en `STYLES` y las constantes de
   `scripts/world/hero_pickup.gd`; qué suelta cada enemigo y con qué probabilidad, `LOOT` en `scripts/game_data.gd`; el

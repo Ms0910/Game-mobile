@@ -5,7 +5,9 @@ extends SkeletonModifier3D
 ## - El pie que pisa va hacia atrás justo a la velocidad del cuerpo: no patina, corra lo que corra. El ritmo y lo que
 ##   dura cada apoyo salen de la velocidad y del largo de la pierna.
 ## - La cadera baja al pisar y sube en el aire, se carga sobre el pie que pisa, y gira y cae con la pierna.
-## - El pecho y los brazos van al revés que las piernas, y la cabeza se queda quieta mirando al frente.
+## - El pecho y los brazos van al revés que las piernas. El movimiento nace en la cadera y llega con retraso a cada
+##   vértebra, la cabeza, los codos y las muñecas (LATE): si todo llega a la vez, el cuerpo parece de una pieza.
+## - Ninguna zancada es igual que la anterior (UNEVEN).
 ## - El tronco se echa hacia delante al arrancar y hacia atrás al frenar, y el cuerpo se inclina hacia dentro al girar.
 ## - Cada complexión y constitución corre a su manera (STYLES).
 ##
@@ -19,22 +21,24 @@ extends SkeletonModifier3D
 ## lean: inclinación del tronco. hips: lo que la cadera gira y cae con cada paso. chest: lo que gira y se ladea el pecho.
 ## arm: brazo, en medio de su recorrido (+ hacia delante) y lo que va a cada lado. out: lo que se separa. elbow: codo, en
 ## medio y lo que cambia. cross: lo que el antebrazo se mete hacia el centro delante. shrug: lo que el hombro va con el brazo.
+## wrist: lo que la mano se queda atrás. bounce: lo que el tronco cede al pisar. surge: lo que la cadera se adelanta en
+## cada impulso.
 const STYLES := {
 	"masculino": {
-		"normal": {"period": 0.68, "front": 0.43, "back": 0.44, "low": 0.900, "bob": 0.036, "sway": 0.022, "width": 0.080,
-			"toe_out": 6.0, "strike": 9.0, "lean": 13.0, "hips": Vector2(8, 3), "chest": Vector2(14, 2.5), "arm": Vector2(-16, 41),
-			"out": 15.0, "elbow": Vector2(90, 14), "cross": 20.0, "shrug": 6.0, "hand": "punio"},
-		"grande": {"period": 0.73, "front": 0.43, "back": 0.44, "low": 0.895, "bob": 0.040, "sway": 0.032, "width": 0.105,
-			"toe_out": 9.0, "strike": 11.0, "lean": 15.0, "hips": Vector2(7, 2.5), "chest": Vector2(17, 4), "arm": Vector2(-12, 34),
-			"out": 23.0, "elbow": Vector2(84, 12), "cross": 24.0, "shrug": 8.0, "hand": "punio"},
+		"normal": {"period": 0.68, "front": 0.43, "back": 0.44, "low": 0.892, "bob": 0.041, "sway": 0.028, "width": 0.080,
+			"toe_out": 6.0, "strike": 9.0, "lean": 13.0, "hips": Vector2(10, 4), "chest": Vector2(17, 4), "arm": Vector2(-15, 43),
+			"out": 15.0, "elbow": Vector2(86, 25), "cross": 21.0, "shrug": 9.0, "wrist": 15.0, "bounce": 2.8, "surge": 0.016, "hand": "carrera"},
+		"grande": {"period": 0.73, "front": 0.43, "back": 0.44, "low": 0.888, "bob": 0.044, "sway": 0.038, "width": 0.105,
+			"toe_out": 9.0, "strike": 11.0, "lean": 15.0, "hips": Vector2(9, 3.5), "chest": Vector2(19, 5.5), "arm": Vector2(-11, 37),
+			"out": 23.0, "elbow": Vector2(80, 22), "cross": 25.0, "shrug": 11.0, "wrist": 11.0, "bounce": 3.4, "surge": 0.018, "hand": "punio"},
 	},
 	"femenino": {
-		"normal": {"period": 0.635, "front": 0.40, "back": 0.42, "low": 0.898, "bob": 0.031, "sway": 0.024, "width": 0.045,
-			"toe_out": 2.0, "strike": 4.0, "lean": 9.0, "hips": Vector2(11, 5.5), "chest": Vector2(12, 2.0), "arm": Vector2(-17, 31),
-			"out": 11.0, "elbow": Vector2(103, 11), "cross": 26.0, "shrug": 4.0, "hand": "carrera"},
-		"grande": {"period": 0.665, "front": 0.41, "back": 0.42, "low": 0.892, "bob": 0.034, "sway": 0.028, "width": 0.062,
-			"toe_out": 4.0, "strike": 6.0, "lean": 11.0, "hips": Vector2(10, 4.5), "chest": Vector2(14, 2.5), "arm": Vector2(-15, 34),
-			"out": 16.0, "elbow": Vector2(96, 12), "cross": 24.0, "shrug": 5.0, "hand": "punio"},
+		"normal": {"period": 0.635, "front": 0.40, "back": 0.42, "low": 0.890, "bob": 0.037, "sway": 0.030, "width": 0.045,
+			"toe_out": 2.0, "strike": 4.0, "lean": 9.0, "hips": Vector2(13, 6.5), "chest": Vector2(15, 3.5), "arm": Vector2(-16, 35),
+			"out": 14.0, "elbow": Vector2(96, 23), "cross": 27.0, "shrug": 7.0, "wrist": 14.0, "bounce": 2.4, "surge": 0.014, "hand": "carrera"},
+		"grande": {"period": 0.665, "front": 0.41, "back": 0.42, "low": 0.885, "bob": 0.040, "sway": 0.034, "width": 0.062,
+			"toe_out": 4.0, "strike": 6.0, "lean": 11.0, "hips": Vector2(12, 5.5), "chest": Vector2(16, 4.0), "arm": Vector2(-14, 36),
+			"out": 16.0, "elbow": Vector2(91, 23), "cross": 25.0, "shrug": 8.0, "wrist": 13.0, "bounce": 2.8, "surge": 0.016, "hand": "carrera"},
 	},
 }
 ## Velocidad a la que valen los STYLES (m/s), y cuánto cambia el ritmo con ella (0: solo la zancada; 1: solo el ritmo).
@@ -55,6 +59,17 @@ const SWING := [[0.20, -0.57, 0.56], [0.40, -0.40, 0.49], [0.60, -0.08, 0.60], [
 const STRAIGHT := 0.988
 ## Lo que la palma, que mira hacia dentro, se vuelve hacia el suelo (grados).
 const PALM_DOWN := 18.0
+## Lo que tarda en llegar el movimiento, en partes del ciclo, desde la cadera (o, en el brazo, desde el hombro).
+const LATE := {"Spine": 0.02, "Spine1": 0.045, "Spine2": 0.075, "Neck": 0.105, "Head": 0.14, "elbow": 0.055, "wrist": 0.27}
+## Cabeza: parte del giro y del ladeo del pecho que se queda, y lo que cabecea con cada paso (grados).
+const HEAD := Vector3(0.2, 0.35, 1.5)
+## Lo que los hombros suben y caen con cada paso, y lo que los brazos se despegan al caer (grados).
+const SHOULDER_DROP := 3.5
+const ARM_FLOAT := 3.0
+## Lo que cambian de una zancada a otra los brazos y el tronco, en partes de su recorrido.
+const UNEVEN := 0.10
+## Al girar, la cabeza y el pecho van por delante: grados por cada grado que se inclina el cuerpo.
+const INTO_TURN := Vector2(1.5, 0.6)
 ## Rapidez con la que entra y sale (por segundo).
 const FADE_IN := 6.5
 const FADE_OUT := 5.0
@@ -65,7 +80,7 @@ const BANK := 0.42
 const BANK_MOST := 11.0
 ## Muelle de esas dos cosas.
 const STIFF := 110.0
-const DAMP := 15.0
+const DAMP := 11.5
 ## De la inclinación al girar, lo que la cadera se va hacia dentro (m por grado).
 const BANK_SHIFT := 0.0045
 
@@ -93,6 +108,8 @@ var _facing := 0.0
 var _tilt := Vector2.ZERO
 var _tilt_speed := Vector2.ZERO
 var _leg := 1.0
+## Segundos corriendo, para que no todas las zancadas sean iguales.
+var _time := 0.0
 ## Lo que las piernas del cuerpo grande han crecido (HeroPose.LEGS).
 var _grown := 1.0
 
@@ -191,6 +208,7 @@ func _advance(skeleton: Skeleton3D, delta: float) -> void:
 	_pace = lerpf(goal, _pace, exp(-delta * PACE_RATE)) if _pace > 0.0 else goal
 	var pace := maxf(_pace, SLOWEST)
 	var period: float = style["period"] * pow(PACE / pace, TEMPO)
+	_time += delta
 	phase = fposmod(phase + delta / period, 1.0)
 	_stance = minf((float(style["front"]) + float(style["back"])) * _leg / (pace * period), STANCE_MOST)
 
@@ -208,6 +226,16 @@ func _wave(top: float) -> float:
 	return cos(TAU * (phase - top))
 
 
+## Lo mismo, para lo que va y viene en cada paso: dos veces por ciclo.
+func _beat(top: float) -> float:
+	return cos(2.0 * TAU * (phase - top))
+
+
+## Alrededor de 1, y cambia despacio: ondas que no casan entre sí ni con el paso. `seed` separa unas de otras.
+func _uneven(seed: float) -> float:
+	return 1.0 + UNEVEN * (0.6 * sin(_time * 2.3 + seed) + 0.4 * sin(_time * 3.7 + seed * 2.1))
+
+
 ## Alto del centro de las caderas en la fase `p` (de cualquiera de las dos piernas).
 func _height(skeleton: Skeleton3D, p: float) -> float:
 	var ankle := skeleton.get_bone_global_rest(_bones["LeftFoot"]).origin.y * _grown
@@ -221,24 +249,31 @@ static func _turned(pitch: float, left: float, roll: float) -> Quaternion:
 func _body(skeleton: Skeleton3D) -> void:
 	var hips: Vector2 = style["hips"]
 	var chest: Vector2 = style["chest"]
-	var over := _wave(_stance * 0.5)
-	# Al encajar cada pisada el tronco cede un poco hacia delante.
-	var give := cos(2.0 * TAU * (phase - _stance * 0.6)) * 1.3
 	var lean: float = style["lean"] + _tilt.x
-	var low := _turned(lean * 0.45, -hips.x * _wave(0.95), hips.y * over - _tilt.y * 0.5)
-	var high := _turned(lean + give, chest.x * _wave(0.92), -chest.y * over - _tilt.y)
+	var mid := _stance * 0.5
+	var turn := _uneven(0.0)
+	_face(skeleton, "Hips", _turned(lean * 0.45 + _beat(mid) * 1.2, -hips.x * _wave(0.95), hips.y * _wave(mid) - _tilt.y * 0.5))
 	var bone: int = _bones["Hips"]
-	_face(skeleton, "Hips", low)
 	var center := (_at(skeleton, "LeftUpLeg") + _at(skeleton, "RightUpLeg")) / 2.0
-	var want := Vector3(float(style["sway"]) * _leg * over + _tilt.y * BANK_SHIFT, _height(skeleton, phase), 0.0)
+	var want := Vector3(float(style["sway"]) * _leg * _wave(mid) + _tilt.y * BANK_SHIFT, _height(skeleton, phase),
+			float(style["surge"]) * _leg * _beat(_stance + 0.03))
 	skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) + want - center)
-	_face(skeleton, "Spine", low.slerp(high, 0.34))
-	_face(skeleton, "Spine1", low.slerp(high, 0.68))
-	_face(skeleton, "Spine2", high)
-	# La cabeza, al frente y nivelada.
-	var head := _turned(lean * 0.18, chest.x * _wave(0.92) * 0.08, -_tilt.y * 0.35)
-	_face(skeleton, "Neck", high.slerp(head, 0.45))
-	_face(skeleton, "Head", head)
+	# De la cadera al pecho cada vértebra se parece menos a la cadera, y llega más tarde.
+	for part: Array in [["Spine", 0.30], ["Spine1", 0.65], ["Spine2", 1.0]]:
+		var late: float = LATE[part[0]]
+		var up: float = part[1]
+		_face(skeleton, part[0], _turned(
+				lean * lerpf(0.45, 1.0, up) + _beat(mid + late) * float(style["bounce"]) * up,
+				lerpf(-hips.x * _wave(0.95 + late), chest.x * _wave(0.90 + late) * turn, up) + _tilt.y * INTO_TURN.y * up,
+				lerpf(hips.y * _wave(mid + late), -chest.y * _wave(mid + late), up) - _tilt.y * lerpf(0.5, 1.0, up)))
+	# La cabeza mira al frente, pero la lleva el cuello: cabecea y se ladea un poco, y entra la primera en los giros.
+	for part: Array in [["Neck", 0.45], ["Head", 1.0]]:
+		var late: float = LATE[part[0]]
+		var own: float = part[1]
+		_face(skeleton, part[0], _turned(
+				lean * lerpf(1.0, 0.18, own) + _beat(mid + late) * lerpf(float(style["bounce"]), HEAD.z, own),
+				chest.x * _wave(0.90 + late) * lerpf(1.0, HEAD.x, own) * turn + _tilt.y * lerpf(INTO_TURN.y, INTO_TURN.x, own),
+				-chest.y * _wave(mid + late) * lerpf(1.0, HEAD.y, own) - _tilt.y * lerpf(1.0, 0.35, own)))
 
 
 # --- Piernas ----------------------------------------------------------------------
@@ -338,7 +373,8 @@ func _step(skeleton: Skeleton3D, side: String) -> void:
 func _arm(skeleton: Skeleton3D, side: String) -> void:
 	var out := 1.0 if side == "Left" else -1.0
 	var other := 0.5 if side == "Left" else 0.0
-	var swing := _wave(0.90 - other)
+	var mine := _uneven(1.7 if side == "Left" else 4.4)
+	var swing := _wave(0.90 - other) * mine
 	var arm: Vector2 = style["arm"]
 	var elbow: Vector2 = style["elbow"]
 	var chest := skeleton.get_bone_global_pose(_bones["Spine2"]).basis.orthonormalized() \
@@ -347,13 +383,14 @@ func _arm(skeleton: Skeleton3D, side: String) -> void:
 	var trunk := Quaternion.IDENTITY.slerp(chest.get_rotation_quaternion(), 0.7)
 	var shoulder: int = _bones[side + "Shoulder"]
 	skeleton.set_bone_pose_rotation(shoulder, shoulders.get(side, skeleton.get_bone_rest(shoulder).basis.get_rotation_quaternion()))
-	HeroPose._apply(skeleton, shoulder, Quaternion(Vector3.UP, -out * deg_to_rad(float(style["shrug"]) * swing)))
+	HeroPose._apply(skeleton, shoulder, Quaternion(Vector3.UP, -out * deg_to_rad(float(style["shrug"]) * swing))
+			* Quaternion(Vector3.BACK, out * deg_to_rad(SHOULDER_DROP) * -_beat(_stance * 0.5 + 0.05)))
 	var forward := deg_to_rad(arm.x + arm.y * swing)
 	# Atrás se abre un poco más, para no rozar el costado.
-	var wide := deg_to_rad(float(style["out"]) * (1.0 - 0.25 * swing))
+	var wide := deg_to_rad(float(style["out"]) * (1.0 - 0.55 * swing) - ARM_FLOAT * _beat(_stance * 0.5 + 0.08))
 	var down := Quaternion(Vector3.RIGHT, -forward) * (Quaternion(Vector3.BACK, out * wide) * Vector3.DOWN)
 	# El eje del codo: de lado a lado, y girado para que la mano vaya hacia el centro.
-	var cross := deg_to_rad(float(style["cross"]) * (0.65 + 0.35 * swing))
+	var cross := deg_to_rad(float(style["cross"]) * (0.6 + 0.4 * swing))
 	var front := Quaternion(Vector3.UP, -out * cross) * Quaternion(Vector3.RIGHT, -forward) * Vector3.BACK
 	front = (front - down * front.dot(down)).normalized()
 	var bone: int = _bones[side + "Arm"]
@@ -363,14 +400,20 @@ func _arm(skeleton: Skeleton3D, side: String) -> void:
 	var turn := trunk * (Basis(down, front, down.cross(front)) * Basis(rest, ahead, rest.cross(ahead)).inverse()).get_rotation_quaternion()
 	_face(skeleton, side + "Arm", turn)
 	# Con el brazo a medio camino el codo se abre; delante y detrás se cierra.
-	var bend := deg_to_rad(elbow.x + elbow.y * (0.55 * swing + 0.45 * (2.0 * swing * swing - 1.0)))
+	var follow := _wave(0.90 - other + LATE["elbow"])
+	var bend := deg_to_rad(elbow.x + elbow.y * mine * (0.55 * follow + 0.45 * (2.0 * follow * follow - 1.0)))
 	var hinge := trunk * down.cross(front)
 	var fore := Quaternion(hinge, bend) * turn
 	# La palma mira hacia dentro y un poco al suelo: la mitad la pone el antebrazo y la otra la muñeca.
 	var along := Quaternion(hinge, bend) * (trunk * down)
 	var palm := out * deg_to_rad(PALM_DOWN)
 	_face(skeleton, side + "ForeArm", Quaternion(along, palm * 0.5) * fore)
-	_face(skeleton, side + "Hand", Quaternion(along, palm) * Quaternion(hinge, deg_to_rad(6.0)) * fore)
+	# La mano se queda atrás cuando el brazo va hacia delante, y al revés; y se sacude un poco con cada paso.
+	var drag := float(style["wrist"]) * _wave(0.90 - other + LATE["wrist"])
+	var shake := float(style["wrist"]) * 0.35 * _beat(_stance * 0.5 + 0.12)
+	var inward := along.cross(hinge * out)
+	_face(skeleton, side + "Hand", Quaternion(inward, deg_to_rad(8.0 + drag * 0.7)) * Quaternion(along, palm)
+			* Quaternion(hinge, deg_to_rad(4.0 + drag * 0.6 - shake)) * fore)
 
 
 # --- Cuentas ----------------------------------------------------------------------
