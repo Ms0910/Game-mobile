@@ -182,7 +182,10 @@ const XP := {"next": Vector2(80.0, 40.0), "kill": Vector2(15.0, 5.0), "fair": 4,
 ## Cada cuántos niveles sube de rango el rayo de la varita.
 const LEVELS_PER_BOLT := 5
 ## Lo que crecen la vida y el ataque de un enemigo por cada nivel, contando desde el 1.
-const FOE_GROWTH := Vector2(0.15, 0.12)
+const FOE_GROWTH := Vector2(0.2, 0.25)
+## Lo que crecen la vida y el ataque que da un objeto por cada nivel suyo (el del enemigo que lo suelta). Lo demás no cambia.
+const GEAR_GROWTH := 0.04
+const GEAR_GROWS := ["vida", "ataque"]
 
 # --- Contra quién se practica --------------------------------------------------------
 
@@ -206,7 +209,8 @@ const RIVAL := {
 ## el número del color en HAIR_COLORS y SKIN_COLORS); «size», su tamaño; «might», lo que multiplica la fuerza de sus golpes (con
 ## 1.5 o más, un bloqueo solo para la mitad); y «weight», lo que cuesta moverlo con un tajo normal. «name» y «fallen»: cómo se
 ## llama, y a quién se ha derribado, para el aviso. «level»: de qué nivel son esos números (con otro, crecen: FOE_GROWTH); y
-## «worth», las veces que vale su experiencia. Su botín va en LOOT con el mismo nombre.
+## «worth», las veces que vale su experiencia. «cloth»: de qué color se le tiñe la armadura. Su botín va en LOOT con el mismo
+## nombre.
 const ENEMIES := {
 	"rival": RIVAL,
 	# Rápida y débil: encadena tajos flojos, casi sin aviso, y se aparta mucho.
@@ -216,7 +220,7 @@ const ENEMIES := {
 		"see": 7.0, "leash": 13.0, "rest": Vector2(0.45, 1.0), "swings": Vector2i(2, 4), "windup": 0.55, "tempo": 1.2,
 		"down_time": 12.0, "stagger": 0.75,
 		"wits": {"block": 0.06, "dodge": 0.42, "react": Vector2(0.02, 0.08), "hold": 0.3},
-		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "coleta", "pelo_n": 4, "piel_n": 0},
+		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "amazona", "pelo_n": 4, "piel_n": 0},
 		"size": 0.94, "might": 0.7,
 	},
 	# Lento y fuerte: un solo golpe, que se ve venir, y que conviene esquivar o parar a tiempo.
@@ -226,12 +230,66 @@ const ENEMIES := {
 		"see": 6.0, "leash": 11.0, "rest": Vector2(1.1, 2.0), "swings": Vector2i(1, 1), "windup": 0.24, "tempo": 0.72,
 		"down_time": 12.0, "stagger": 0.45,
 		"wits": {"block": 0.12, "dodge": 0.0, "react": Vector2(0.08, 0.16), "hold": 0.5},
-		"look": {"cuerpo": "masculino", "constitucion": "grande", "pelo": "rapado", "barba": "larga", "pelo_n": 7, "piel_n": 5},
+		"look": {"cuerpo": "masculino", "constitucion": "grande", "pelo": "degradado", "barba": "larga", "pelo_n": 7, "piel_n": 5},
 		"size": 1.17, "might": 1.7, "weight": 2.5,
 	},
+	# Bosque Viejo. Se cubre casi siempre: hay que romperle la guardia con el tajo fuerte, o pegarle cuando ataca.
+	"vigia": {
+		"name": "Vigía", "fallen": "al vigía", "level": 1, "worth": 1.1,
+		"health": 135, "attack": 9, "crit": 5.0, "speed": 3.0,
+		"see": 6.5, "leash": 12.0, "rest": Vector2(0.8, 1.5), "swings": Vector2i(1, 2), "windup": 0.38, "tempo": 0.9,
+		"down_time": 25.0, "stagger": 0.9,
+		"wits": {"block": 0.72, "dodge": 0.04, "react": Vector2(0.02, 0.08), "hold": 0.7},
+		"look": {"cuerpo": "masculino", "constitucion": "normal", "pelo": "vikingo", "barba": "completa", "pelo_n": 1, "piel_n": 2},
+		"cloth": Color(0.72, 0.80, 0.50),
+	},
+	# Ciénaga. Corre tanto como tú, te ve de lejos y es difícil acertarle; pero aguanta poco.
+	"acechadora": {
+		"name": "Acechadora", "fallen": "a la acechadora", "level": 1, "worth": 1.0,
+		"health": 90, "attack": 7, "crit": 14.0, "speed": 4.9,
+		"see": 9.0, "leash": 16.0, "rest": Vector2(0.4, 0.9), "swings": Vector2i(2, 3), "windup": 0.52, "tempo": 1.2,
+		"down_time": 25.0, "stagger": 0.8,
+		"wits": {"block": 0.0, "dodge": 0.5, "react": Vector2(0.02, 0.08), "hold": 0.3},
+		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "trenza_lateral", "pelo_n": 2, "piel_n": 7, "orejas": "elfo",
+			"cejas": "elfo", "marca": "leve", "marca_n": 0},
+		"size": 0.97, "cloth": Color(0.45, 0.75, 0.68),
+	},
+	# Bosque de los Muertos. No se cubre ni se cansa: encadena tajos y casi no se tambalea.
+	"caido": {
+		"name": "Caído", "fallen": "al caído", "level": 1, "worth": 1.2,
+		"health": 175, "attack": 9, "crit": 5.0, "speed": 2.7,
+		"see": 6.5, "leash": 13.0, "rest": Vector2(0.3, 0.7), "swings": Vector2i(3, 5), "windup": 0.3, "tempo": 0.8,
+		"down_time": 25.0, "stagger": 0.35,
+		"wits": {"block": 0.0, "dodge": 0.0, "react": Vector2(0.08, 0.16), "hold": 0.3},
+		"look": {"cuerpo": "masculino", "constitucion": "normal", "pelo": "calvo", "barba": "ninguna", "pelo_n": 8, "piel_n": 9,
+			"ojos": "caidos", "marca": "extendida", "marca_n": 2},
+		"weight": 1.6, "cloth": Color(0.55, 0.55, 0.95),
+	},
+	# Tierra Quemada. Fuerte y rápido a la vez: sus golpes atraviesan medio bloqueo.
+	"quemado": {
+		"name": "Quemado", "fallen": "al quemado", "level": 1, "worth": 1.5,
+		"health": 160, "attack": 10, "crit": 8.0, "speed": 3.9,
+		"see": 8.0, "leash": 15.0, "rest": Vector2(0.5, 1.0), "swings": Vector2i(2, 4), "windup": 0.4, "tempo": 0.95,
+		"down_time": 25.0, "stagger": 0.5,
+		"wits": {"block": 0.12, "dodge": 0.18, "react": Vector2(0.03, 0.1), "hold": 0.4},
+		"look": {"cuerpo": "masculino", "constitucion": "grande", "pelo": "mohicano", "barba": "corta", "pelo_n": 4, "piel_n": 6,
+			"cicatriz": "ceja", "marca": "extendida", "marca_n": 3},
+		"size": 1.07, "might": 1.5, "weight": 1.7, "cloth": Color(0.75, 0.28, 0.22),
+	},
 }
-## Dónde está cada uno, por el camino: quién, a qué z y a cuántos metros del centro.
-const ENEMY_SPOTS := [["salteadora", -52.0, 1.0], ["bruto", -92.0, -1.0]]
+## Dónde está cada uno, por el camino: quién, a qué z, a cuántos metros del centro y de qué nivel. Los que van a menos de
+## unos 8 m atacan juntos. Al entrar en una zona hay un rato sin nadie.
+const ENEMY_SPOTS := [
+	["salteadora", -52.0, 1.0, 2], ["bruto", -92.0, -1.0, 3], ["salteadora", -140.0, 1.0, 3], ["vigia", -188.0, 0.0, 4],
+	["bruto", -240.0, 1.0, 5],
+	["vigia", -350.0, -1.0, 6], ["salteadora", -388.0, 1.0, 7], ["vigia", -425.0, 0.0, 7], ["bruto", -464.0, 1.0, 8],
+	["vigia", -500.0, -1.0, 9], ["salteadora", -548.0, 1.5, 10], ["salteadora", -552.0, -1.5, 9],
+	["acechadora", -672.0, 1.0, 11], ["bruto", -708.0, 0.0, 12], ["acechadora", -744.0, -1.0, 12], ["vigia", -782.0, 1.0, 13],
+	["acechadora", -820.0, 1.5, 14], ["acechadora", -824.0, -1.5, 13], ["bruto", -872.0, 0.0, 15],
+	["caido", -990.0, 1.0, 16], ["acechadora", -1024.0, -1.0, 17], ["caido", -1058.0, 0.0, 17], ["caido", -1090.0, 1.5, 18],
+	["caido", -1094.0, -1.5, 18], ["bruto", -1140.0, 0.0, 19], ["caido", -1190.0, 1.0, 20],
+	["quemado", -1312.0, 1.0, 21], ["caido", -1343.0, -1.0, 22], ["quemado", -1374.0, 0.0, 23], ["bruto", -1408.0, 1.0, 24],
+]
 
 ## Botín que suelta cada enemigo al morir (LootDrop.spawn). «chance»: probabilidad de que suelte algo; «count»: cuántos
 ## objetos, de mínimo a máximo; «items»: qué puede tocar y con cuántas papeletas (los raros, con pocas).
@@ -247,9 +305,20 @@ const LOOT := {
 	"bruto": {"chance": 1.0, "count": Vector2i(1, 2), "items": {
 		"yelmo_corteza": 14, "coraza_quitina": 14, "baston_micelio": 10, "amuleto_lunar": 8, "alas_polilla": 5, "anillo_ambar": 5,
 		"hoz_cristal": 5}},
+	"vigia": {"chance": 0.8, "count": Vector2i(1, 1), "items": {
+		"espadon_vigia": 14, "arco_vigia": 14, "yelmo_corteza": 12, "coraza_quitina": 12, "capa_cuervo": 12, "anillo_ambar": 5}},
+	"acechadora": {"chance": 0.8, "count": Vector2i(1, 1), "items": {
+		"arco_vigia": 10, "baston_micelio": 10, "capa_cuervo": 14, "farolillo_luciernaga": 12, "arco_sombra": 6, "varita_tormenta": 6,
+		"alas_polilla": 8, "collar_colmillos": 6}},
+	"caido": {"chance": 0.85, "count": Vector2i(1, 1), "items": {
+		"espadon_vigia": 10, "amuleto_lunar": 12, "coraza_quitina": 10, "collar_colmillos": 8, "yelmo_ceniza": 8, "arco_sombra": 6,
+		"varita_tormenta": 6, "espadon_ceniza": 6, "anillo_ambar": 8}},
+	"quemado": {"chance": 1.0, "count": Vector2i(1, 1), "items": {
+		"espadon_ceniza": 12, "yelmo_ceniza": 12, "coraza_ceniza": 12, "arco_sombra": 10, "varita_tormenta": 10, "collar_colmillos": 10,
+		"anillo_ambar": 8, "hoz_cristal": 4}},
 }
 
-## Objetos de equipo. «stats»: lo que suma cada uno (en % las que tienen «percent»).
+## Objetos de equipo. «stats»: lo que suma cada uno a nivel 1 (en % las que tienen «percent»); con más nivel, más (GEAR_GROWTH).
 ## «model»: .glb que se le pondrá al personaje cuando exista ("" = solo se ve en la
 ## pantalla del personaje).
 const GEAR := {
@@ -268,9 +337,9 @@ const GEAR := {
 	"armadura_iniciado": {"name": "Armadura de iniciado", "slot": "armadura", "rarity": "comun",
 		"stats": {"defensa": 5, "vida": 10}, "desc": "Cuero curtido, rodilleras y buenas botas. Con esto se empieza.", "model": "armadura"},
 	"tunica_musgo": {"name": "Túnica de musgo", "slot": "armadura", "rarity": "comun",
-		"stats": {"defensa": 4, "vida": 20}, "desc": "Abriga y se arregla sola con la lluvia.", "model": ""},
+		"stats": {"defensa": 4, "vida": 20}, "desc": "Abriga y se arregla sola con la lluvia.", "model": "armadura"},
 	"coraza_quitina": {"name": "Coraza de quitina", "slot": "armadura", "rarity": "rara",
-		"stats": {"defensa": 10, "vida": 50}, "desc": "Hecha con caparazones de escarabajo.", "model": ""},
+		"stats": {"defensa": 10, "vida": 50}, "desc": "Hecha con caparazones de escarabajo.", "model": "armadura"},
 	"anillo_raiz": {"name": "Anillo de raíz", "slot": "anillo", "rarity": "comun",
 		"stats": {"critico": 3}, "desc": "Una raíz fina que se enrosca en el dedo.", "model": ""},
 	"anillo_ambar": {"name": "Anillo de ámbar", "slot": "anillo", "rarity": "epica",
@@ -288,9 +357,27 @@ const GEAR := {
 	"rama_nudosa": {"name": "Rama nudosa", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": ""},
 	"baston_micelio": {"name": "Bastón de micelio", "slot": "arma", "rarity": "rara",
-		"stats": {"ataque": 9, "critico": 2}, "desc": "Hilos de hongo trenzados y endurecidos.", "model": ""},
-	"hoz_cristal": {"name": "Hoz de cristal", "slot": "arma", "rarity": "legendaria",
-		"stats": {"ataque": 16, "critico": 5, "velocidad": 5}, "desc": "Forjada en la Gruta de Cristal.", "model": ""},
+		"stats": {"ataque": 9, "critico": 2}, "desc": "Hilos de hongo trenzados y endurecidos. Lanza rayos como una varita.", "model": "varita"},
+	"hoz_cristal": {"name": "Hoja de cristal", "slot": "arma", "rarity": "legendaria",
+		"stats": {"ataque": 16, "critico": 5, "velocidad": 5}, "desc": "Forjada en la Gruta de Cristal.", "model": "espada"},
+	"espadon_vigia": {"name": "Espadón del vigía", "slot": "arma", "rarity": "rara",
+		"stats": {"ataque": 9, "vida": 10}, "desc": "Lleva una muesca por cada noche de guardia.", "model": "espada"},
+	"espadon_ceniza": {"name": "Espadón de ceniza", "slot": "arma", "rarity": "epica",
+		"stats": {"ataque": 13, "critico": 3}, "desc": "Todavía está tibio.", "model": "espada"},
+	"arco_vigia": {"name": "Arco del vigía", "slot": "arma", "rarity": "rara",
+		"stats": {"ataque": 7, "critico": 5}, "desc": "Tejo viejo. No falla quien sabe esperar.", "model": "arco"},
+	"arco_sombra": {"name": "Arco de sombra", "slot": "arma", "rarity": "epica",
+		"stats": {"ataque": 11, "critico": 8}, "desc": "La cuerda no hace ruido.", "model": "arco"},
+	"varita_tormenta": {"name": "Varita de tormenta", "slot": "arma", "rarity": "epica",
+		"stats": {"ataque": 13, "critico": 3}, "desc": "Huele a lluvia antes de cada rayo.", "model": "varita"},
+	"capa_cuervo": {"name": "Capa de cuervo", "slot": "espalda", "rarity": "rara",
+		"stats": {"velocidad": 8, "defensa": 3}, "desc": "Plumas negras que no se mojan.", "model": ""},
+	"collar_colmillos": {"name": "Collar de colmillos", "slot": "collar", "rarity": "epica",
+		"stats": {"vida": 40, "critico": 4}, "desc": "Mejor no preguntar de quién son.", "model": ""},
+	"yelmo_ceniza": {"name": "Yelmo de ceniza", "slot": "cabeza", "rarity": "epica",
+		"stats": {"defensa": 10, "vida": 50}, "desc": "El fuego ya no puede con él.", "model": ""},
+	"coraza_ceniza": {"name": "Coraza de ceniza", "slot": "armadura", "rarity": "epica",
+		"stats": {"defensa": 16, "vida": 80}, "desc": "Negra por fuera, caliente por dentro.", "model": "armadura"},
 }
 
 ## Con lo que empieza una partida nueva: «equipped» ya puesto, «bag» en la mochila.

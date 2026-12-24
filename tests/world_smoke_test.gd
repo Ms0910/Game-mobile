@@ -1015,7 +1015,8 @@ func test_enemies() -> void:
 	check(world.enemies.size() == 1 + GameData.ENEMY_SPOTS.size(), "están todos los enemigos")
 	var found := {}
 	for enemy in world.enemies:
-		found[enemy.kind] = enemy
+		if not found.has(enemy.kind):
+			found[enemy.kind] = enemy
 		check(GameData.LOOT.has(enemy.kind), "%s suelta botín" % enemy.kind)
 	var pace := {}
 	var blow := {}
@@ -1046,8 +1047,51 @@ func test_enemies() -> void:
 		enemy.take_hit(9999, false, Vector3.FORWARD, enemy.center())
 		check(enemy.is_down() and game.victories == wins + 1 and enemy.health == 0.0, "%s se puede derribar" % kind)
 	check(pace["salteadora"] > pace["bruto"] * 1.4, "la salteadora es más rápida (%.1f y %.1f m)" % [pace["salteadora"], pace["bruto"]])
-	check(blow["bruto"] > blow["salteadora"] * 2, "el bruto pega más fuerte (%d y %d)" % [blow["bruto"], blow["salteadora"]])
+	# De media: un golpe suelto puede ser crítico.
+	for kind: String in blow:
+		var total := 0
+		for i in 400:
+			total += found[kind].roll_damage(1.0)["amount"]
+		blow[kind] = total / 400.0
+	check(blow["bruto"] > blow["salteadora"] * 2.0, "el bruto pega más fuerte (%.1f y %.1f)" % [blow["bruto"], blow["salteadora"]])
 	check(float(GameData.ENEMIES["bruto"]["health"]) > float(GameData.ENEMIES["salteadora"]["health"]) * 2.0, "y aguanta más")
+
+	# Los de más lejos no tienen cuerpo hasta que te acercas, y lo pierden al irte.
+	for spot: Array in GameData.ENEMY_SPOTS:
+		check(Terrain.normal(Terrain.road_x(spot[1]), spot[1]).y > 0.85, "a z %d hay suelo llano" % spot[1])
+	game.level = GameData.MAX_LEVEL
+	for kind: String in ["vigia", "acechadora", "caido", "quemado"]:
+		var enemy = found[kind]
+		await go(GameData.PLAYER_SPAWN, 0.2)
+		check(enemy.combat == null and not enemy.visible, "%s, de lejos, no gasta" % kind)
+		player.global_position = Terrain.on_ground(enemy.home + Vector3(0, 0, 1.7))
+		player.health = player.max_health()
+		await wait(0.3)
+		check(enemy.combat != null and enemy.visible, "%s aparece al acercarse" % kind)
+		var hurt := [0]
+		var note := func(amount: int): hurt[0] = amount
+		player.hurt.connect(note)
+		check(await until(func():
+			player.health = player.max_health()
+			return hurt[0] > 0, 9.0), "%s ataca y da" % kind)
+		player.hurt.disconnect(note)
+		var before: float = enemy.health
+		enemy.wits = {"block": 0.0, "dodge": 0.0, "react": Vector2.ZERO, "hold": 0.4}
+		enemy._uncover()
+		check(enemy.take_hit(10, false, Vector3.FORWARD, enemy.center()) and enemy.health < before, "a %s se le puede dar" % kind)
+		enemy.take_hit(99999, false, Vector3.FORWARD, enemy.center())
+		check(enemy.is_down(), "y derribar")
+		enemy._down = 0.1
+		player.health = player.max_health()
+	game.level = 1
+	game.experience = 0
+	await go(GameData.PLAYER_SPAWN, 3.0)
+	var bodies := 0
+	for enemy in world.enemies:
+		bodies += int(enemy.combat != null)
+	check(bodies <= 4, "solo tienen cuerpo los de cerca (%d de %d)" % [bodies, world.enemies.size()])
+	for drop in get_nodes_in_group(LootDrop.GROUP):
+		drop.queue_free()
 
 	# Un golpe suyo atraviesa la mitad del bloqueo.
 	var full: float = game.damage_taken(40)

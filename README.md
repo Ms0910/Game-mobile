@@ -118,7 +118,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Rayo de la varita (poder básico de los hechiceros):** a qué da y cómo se ve, en `scripts/world/magic_bolt.gd` (constantes al
   principio) con los shaders `rayo`, `destello` y `onda` de `assets/shaders/`. Alcance, daño y carga, en
   `GameData.ATTACKS`. Tiene cinco rangos (`GameData.BOLT_RANKS`), cada uno con su color y su forma (`MagicBolt.RANKS`): al
-  probar el juego, las teclas **1 a 5** cambian de rango (no en el exportado). Aún no se sube jugando ni se guarda.
+  probar el juego, las teclas **1 a 5** cambian de rango (no en el exportado). Jugando, sube con el nivel.
   Cómo suena cada rango, en `scripts/world/magic_sound.gd` (volúmenes) y `art/sonidos/` (el script que hace los sonidos).
 - **Sonido ambiente:** qué suena en cada zona, cada cuánto, desde dónde y a qué volumen, en `scripts/world/ambience.gd`
   (`BEDS` y `CALLS`, al principio). Los sonidos se hacen con `art/sonidos/ambiente.js`. Sale por el bus «Ambiente»
@@ -160,8 +160,12 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `stagger` en `RIVAL` (`scripts/game_data.gd`)
 - **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la
   postura, «bloqueo» en `sword_moves.gd`; los botones del móvil, `scripts/ui/fight_buttons.gd`
-- **Los enemigos:** quiénes son, su aspecto y sus números, `ENEMIES` en `scripts/game_data.gd`; dónde está cada uno,
-  `ENEMY_SPOTS`; lo que sueltan, `LOOT`
+- **Los enemigos:** quiénes son, su aspecto y sus números, `ENEMIES` en `scripts/game_data.gd`; dónde está cada uno y de qué
+  nivel, `ENEMY_SPOTS`; lo que sueltan, `LOOT` (el objeto sale con el nivel del que lo suelta). Solo tienen cuerpo los que están
+  cerca del jugador (`FAR` y `GONE` en `scripts/world/rival.gd`)
+- **Niveles:** lo que cuesta subir y lo que da cada enemigo, `XP`; lo que se gana, `LEVEL_GROWTH`; lo que crecen los enemigos,
+  `FOE_GROWTH`; y los objetos, `GEAR_GROWTH` (todo en `scripts/game_data.gd`). Cada `LEVELS_PER_BOLT` niveles sube la varita de rango
+- **Avisos sonoros** (subir de nivel, misión, jefe): `scripts/world/chime.gd` y `art/sonidos/avisos.js`
 - **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`
   (`scripts/game_data.gd`); qué hace en cada momento, `scripts/world/rival.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,

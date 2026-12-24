@@ -5,9 +5,8 @@ extends RefCounted
 ## (scripts/game_state.gd) dentro de la partida; los objetos y huecos se definen en
 ## GameData.GEAR y GameData.GEAR_SLOTS.
 ##
-## Cada objeto que se tiene es un diccionario {"uid": 7, "id": "rama_nudosa"}. El uid
-## distingue dos objetos iguales y deja sitio para que en el futuro cada uno tenga lo
-## suyo (nivel, mejoras…). Lo puesto no sale de la lista: «equipped» solo dice qué uid
+## Cada objeto que se tiene es un diccionario {"uid": 7, "id": "rama_nudosa", "level": 1}. El uid
+## distingue dos objetos iguales. Con más nivel, el mismo objeto da más (stats_at). Lo puesto no sale de la lista: «equipped» solo dice qué uid
 ## lleva cada hueco.
 ##
 ## En disco va como un diccionario JSON (to_dict / from_dict):
@@ -38,8 +37,8 @@ static func starter() -> Equipment:
 ## Mete en la mochila lo del equipo inicial que falte (las partidas de antes de que existiera).
 func add_missing_starters() -> void:
 	var have := items.map(func(item: Dictionary) -> String: return item["id"])
-	for id in GameData.STARTER_GEAR["equipped"] + GameData.STARTER_GEAR["bag"]:
-		if GameData.GEAR[id]["model"] != "" and not have.has(id):
+	for id: String in GameData.STARTER_GEAR["equipped"] + GameData.STARTER_GEAR["bag"]:
+		if id.ends_with("_iniciado") and not have.has(id):
 			add(id)
 
 
@@ -50,12 +49,12 @@ static func definition(id: String) -> Dictionary:
 # --- Objetos ----------------------------------------------------------------------
 
 ## Añade un objeto. Devuelve su uid, o 0 si no existe o no caben más.
-func add(id: String) -> int:
+func add(id: String, level := 1) -> int:
 	if not GameData.GEAR.has(id) or is_full():
 		return 0
 	var uid := _next_uid
 	_next_uid += 1
-	items.append({"uid": uid, "id": id})
+	items.append({"uid": uid, "id": id, "level": clampi(level, 1, GameData.MAX_LEVEL)})
 	return uid
 
 
@@ -124,8 +123,28 @@ func bag(slot := "") -> Array[Dictionary]:
 		var rb := rarities.find(db["rarity"])
 		if ra != rb:
 			return ra > rb
+		if a["level"] != b["level"]:
+			return a["level"] > b["level"]
 		return a["uid"] < b["uid"])
 	return result
+
+
+func level_of(uid: int) -> int:
+	return int(find(uid).get("level", 1))
+
+
+## Lo que da un objeto de ese nivel: la vida y el ataque crecen; lo demás no.
+static func stats_at(id: String, level: int) -> Dictionary:
+	var result := {}
+	var stats: Dictionary = definition(id).get("stats", {})
+	for stat: String in stats:
+		var grown := 1.0 + GameData.GEAR_GROWTH * (level - 1) if stat in GameData.GEAR_GROWS else 1.0
+		result[stat] = roundi(float(stats[stat]) * grown)
+	return result
+
+
+func stats_of(uid: int) -> Dictionary:
+	return stats_at(id_of(uid), level_of(uid))
 
 
 # --- Equipar ----------------------------------------------------------------------
@@ -166,7 +185,7 @@ func equipped_def(slot: String) -> Dictionary:
 func bonus(stat: String) -> float:
 	var total := 0.0
 	for slot in equipped:
-		total += float(equipped_def(slot)["stats"].get(stat, 0))
+		total += float(stats_of(equipped[slot]).get(stat, 0))
 	return total
 
 
@@ -178,8 +197,8 @@ func compare(uid: int) -> Dictionary:
 		return {}
 	var worn := is_equipped(uid)
 	# Puesto: se compara quitárselo (nada en vez de él). Si no: él en vez de lo que hay.
-	var after: Dictionary = {} if worn else def["stats"]
-	var before: Dictionary = def["stats"] if worn else equipped_def(def["slot"]).get("stats", {})
+	var after: Dictionary = {} if worn else stats_of(uid)
+	var before: Dictionary = stats_of(uid) if worn else stats_of(equipped_uid(def["slot"]))
 	var result := {}
 	for stat in GameData.STATS:
 		var delta := float(after.get(stat, 0)) - float(before.get(stat, 0))
@@ -210,7 +229,7 @@ static func from_dict(data: Variant) -> Equipment:
 			var id := str(value.get("id", ""))
 			if uid <= 0 or not GameData.GEAR.has(id) or gear.has_item(uid):
 				continue
-			gear.items.append({"uid": uid, "id": id})
+			gear.items.append({"uid": uid, "id": id, "level": clampi(int(value.get("level", 1)), 1, GameData.MAX_LEVEL)})
 			max_uid = maxi(max_uid, uid)
 	gear._next_uid = maxi(int(data.get("next_uid", 1)), max_uid + 1)
 	var slots: Variant = data.get("equipped", {})

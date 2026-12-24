@@ -42,6 +42,9 @@ var _detail_title: Label
 var _detail_sub: Label
 var _detail_body: RichTextLabel
 var _detail_button: Button
+## Tira el objeto elegido; pide tocarlo dos veces. `_drop_armed`: el objeto que ya se ha tocado una.
+var _drop_button: Button
+var _drop_armed := -1
 var _tabs: TabContainer
 var _stats_box: VBoxContainer
 var _bag_title: Label
@@ -111,6 +114,7 @@ func free_rect() -> Rect2:
 
 ## Elige un hueco: se ve lo que lleva y la mochila enseña lo que se puede poner ahí.
 func select_slot(slot: String) -> void:
+	_drop_armed = -1
 	_selected_uid = Game.equipment.equipped_uid(slot)
 	_selected_slot = slot
 	_filter = slot
@@ -119,6 +123,7 @@ func select_slot(slot: String) -> void:
 
 
 func select_item(uid: int) -> void:
+	_drop_armed = -1
 	_selected_uid = uid
 	_selected_slot = Game.equipment.slot_of(uid)
 	refresh()
@@ -131,6 +136,16 @@ func toggle_selected() -> bool:
 	if Game.equipment.is_equipped(_selected_uid):
 		return Game.unequip_slot(_selected_slot)
 	return Game.equip_item(_selected_uid)
+
+
+## Tira el objeto elegido: la primera vez solo pregunta.
+func drop_selected() -> void:
+	if _drop_armed != _selected_uid:
+		_drop_armed = _selected_uid
+		refresh()
+		return
+	_drop_armed = -1
+	Game.drop_item(_selected_uid)
 
 
 func show_all() -> void:
@@ -208,6 +223,13 @@ func _build_sheet() -> void:
 	_detail_button.custom_minimum_size = Vector2(150, 68)
 	_detail_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_detail_button.pressed.connect(toggle_selected)
+	_drop_button = Button.new()
+	_drop_button.focus_mode = Control.FOCUS_NONE
+	_drop_button.custom_minimum_size = Vector2(110, 68)
+	_drop_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_drop_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL)
+	_drop_button.pressed.connect(drop_selected)
+	title_row.add_child(_drop_button)
 	title_row.add_child(_detail_button)
 	_detail_body = RichTextLabel.new()
 	_detail_body.bbcode_enabled = true
@@ -315,7 +337,7 @@ func _bag_button(item: Dictionary) -> Button:
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(name_label)
-	var slot_label := _label(GameData.GEAR_SLOTS[def["slot"]]["name"], UITheme.FONT_SIZE_SMALL - 5, UITheme.TEXT_DIM)
+	var slot_label := _label("%s · Nv %d" % [GameData.GEAR_SLOTS[def["slot"]]["name"], item["level"]], UITheme.FONT_SIZE_SMALL - 5, UITheme.TEXT_DIM)
 	slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(slot_label)
 	return button
@@ -350,6 +372,8 @@ func _refresh_slot(slot: String) -> void:
 
 func _refresh_detail() -> void:
 	var gear: Equipment = Game.equipment
+	_drop_button.visible = _selected_uid != 0 and not gear.is_equipped(_selected_uid)
+	_drop_button.text = "¿Seguro?" if _drop_armed == _selected_uid else "Tirar"
 	if _selected_uid == 0:
 		_detail_button.visible = false
 		_detail_title.add_theme_color_override("font_color", UITheme.TEXT)
@@ -369,11 +393,12 @@ func _refresh_detail() -> void:
 	var rarity: Dictionary = GameData.RARITIES[def["rarity"]]
 	_detail_title.text = def["name"]
 	_detail_title.add_theme_color_override("font_color", rarity["color"])
-	_detail_sub.text = "%s · %s%s" % [rarity["name"], GameData.GEAR_SLOTS[def["slot"]]["name"], " · Puesto" if worn else ""]
+	_detail_sub.text = "%s · %s · Nivel %d%s" % [rarity["name"], GameData.GEAR_SLOTS[def["slot"]]["name"], gear.level_of(_selected_uid), " · Puesto" if worn else ""]
 	var lines: Array[String] = []
 	var own: Array[String] = []
-	for stat in def["stats"]:
-		own.append(_stat_change(stat, float(def["stats"][stat])))
+	var stats := gear.stats_of(_selected_uid)
+	for stat: String in stats:
+		own.append(_stat_change(stat, float(stats[stat])))
 	lines.append(", ".join(own))
 	if not worn:
 		var diff := gear.compare(_selected_uid)

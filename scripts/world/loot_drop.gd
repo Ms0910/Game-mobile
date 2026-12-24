@@ -27,6 +27,8 @@ const SIDES := 18
 
 ## Objetos que lleva (GameData.GEAR).
 var items: Array[String] = []
+## Y de qué nivel son: el del que lo ha soltado.
+var level := 1
 
 var _pouch: Node3D
 var _light: Node3D
@@ -41,7 +43,7 @@ static var _mesh: ArrayMesh
 
 
 ## Suelta el botín de `table` (GameData.LOOT) del que ha caído en `at`, hacia `toward`. Devuelve null si no ha tocado nada.
-static func spawn(parent: Node, at: Vector3, toward: Vector3, table: String) -> LootDrop:
+static func spawn(parent: Node, at: Vector3, toward: Vector3, table: String, from_level := 1) -> LootDrop:
 	var found := roll(table)
 	if found.is_empty():
 		return null
@@ -49,6 +51,7 @@ static func spawn(parent: Node, at: Vector3, toward: Vector3, table: String) -> 
 	way = way.normalized() if way.length() > 0.05 else Vector3.BACK
 	var drop := LootDrop.new()
 	drop.items = found
+	drop.level = from_level
 	drop._from = at + Vector3(0, POP_FROM, 0)
 	# A un lado: si cayera entre los dos, el jugador lo taparía.
 	var aside := randf_range(POP_SIDE.x, POP_SIDE.y) * (1.0 if randf() < 0.5 else -1.0)

@@ -228,11 +228,19 @@ func unequip_slot(slot: String) -> bool:
 
 ## Da un objeto al jugador (tienda, recompensa…). Devuelve su uid, o 0 si no existe o la
 ## mochila está llena.
-func add_gear(id: String) -> int:
-	var uid := equipment.add(id)
+func add_gear(id: String, item_level := 1) -> int:
+	var uid := equipment.add(id, item_level)
 	if uid > 0:
 		equipment_changed.emit()
 	return uid
+
+
+## Tira un objeto de la mochila, para siempre. Lo que se lleva puesto no se puede.
+func drop_item(uid: int) -> bool:
+	if equipment.is_equipped(uid) or not equipment.remove(uid):
+		return false
+	equipment_changed.emit()
+	return true
 
 
 # --- Guardado ---------------------------------------------------------------

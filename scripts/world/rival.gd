@@ -16,8 +16,9 @@ const GAP := 1.5
 const STRIKE := 2.1
 const GRAVITY_PUSH := 26.0
 
-## Más lejos de esto (m) y en su sitio, ni se ve ni gasta.
-const FAR := 90.0
+## Más lejos de esto (m) y en su sitio, ni se ve ni gasta; y aún más lejos, se le quita el cuerpo.
+const FAR := 65.0
+const GONE := 80.0
 ## Desde dónde se lee su nombre (m), y de qué color según lo que saca de nivel al jugador: más, parecido o mucho menos.
 const PLATE_FROM := 13.0
 const PLATE := {"hard": Color("ff8a70"), "even": Color("f4ecd8"), "easy": Color("9aa39a")}
@@ -107,15 +108,33 @@ func _ready() -> void:
 	# De cara al claro (el modelo mira a -Z).
 	_pivot.rotation.y = PI
 	add_child(_pivot)
+	if foe == null or foe.global_position.distance_to(home) < FAR:
+		_wake()
+	_bar = HealthBar.new()
+	_bar.position.y = 2.25 * size
+	add_child(_bar)
+	_plate = Props.label("%s  ·  Nv %d" % [data["name"], level], Vector3(0, 2.48 * size, 0), 34)
+	_plate.visible = false
+	add_child(_plate)
+
+
+## Le pone el cuerpo. Pesa (unos 10 MB cada uno), así que solo lo tienen los que están cerca del jugador.
+func _wake() -> void:
+	if combat != null:
+		return
 	_hero = HeroModel.create()
 	if _hero:
 		_pivot.add_child(_hero)
 		var traits: Dictionary = data.get("look", LOOK)
 		var look := CharacterProfile.from_dict({"appearance": traits})
 		look.appearance["color_pelo"] = CharacterProfile._color_key(GameData.HAIR_COLORS[traits["pelo_n"]]["color"])
+		if traits.has("marca_n"):
+			look.appearance["color_marca"] = CharacterProfile._color_key(GameData.MARK_COLORS[traits["marca_n"]]["color"])
 		look.appearance["color_piel"] = CharacterProfile._color_key(GameData.SKIN_COLORS[traits["piel_n"]]["color"])
 		_hero.apply_profile(look)
 		_hero.wear_gear({"armadura": "armadura", "arma": "espada"})
+		if data.has("cloth"):
+			_dye(data["cloth"])
 		_hero.set_calm_mood("esfuerzo")
 		combat = FighterCombat.new()
 		add_child(combat)
@@ -124,12 +143,26 @@ func _ready() -> void:
 		combat.might = data.get("might", 1.0)
 		combat.windup = data["windup"]
 		combat.tempo = data["tempo"]
-	_bar = HealthBar.new()
-	_bar.position.y = 2.25 * size
-	add_child(_bar)
-	_plate = Props.label("%s  ·  Nv %d" % [data["name"], level], Vector3(0, 2.48 * size, 0), 34)
-	_plate.visible = false
-	add_child(_plate)
+
+
+func _sleep() -> void:
+	if combat == null:
+		return
+	combat.queue_free()
+	combat = null
+	_hero.queue_free()
+	_hero = null
+
+
+## Tiñe la armadura, solo la suya.
+func _dye(color: Color) -> void:
+	var armor := _hero.find_child("Armadura", true, false) as MeshInstance3D
+	if armor == null:
+		return
+	for i in armor.mesh.get_surface_count():
+		var material := armor.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+		material.albedo_color = color
+		armor.set_surface_override_material(i, material)
 
 
 # --- Como blanco (igual que TrainingDummy y Player) -----------------------------------
@@ -239,10 +272,15 @@ func model() -> HeroModel:
 
 ## En cada fotograma, como Player.
 func _process(delta: float) -> void:
-	if mood == Mood.WAIT and not is_down() and foe != null and foe.global_position.distance_to(global_position) > FAR:
-		visible = false
-		return
+	if mood == Mood.WAIT and not is_down() and foe != null:
+		var away := foe.global_position.distance_to(global_position)
+		if away > FAR:
+			visible = false
+			if away > GONE:
+				_sleep()
+			return
 	visible = true
+	_wake()
 	var walk := Vector3.ZERO
 	_dodging = maxf(_dodging - delta, 0.0)
 	if is_down():

@@ -19,6 +19,7 @@ func _init() -> void:
 	test_equipment_stats()
 	test_equipment_save()
 	test_levels()
+	test_foes_and_gear_levels()
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -527,6 +528,57 @@ func test_levels() -> void:
 		g.gain_experience(g.kill_experience(g.level))
 		kills += 1
 	check(kills > 100 and kills < 220, "llegar al final lleva un rato razonable (%d enemigos)" % kills)
+	g.free()
+	loaded.free()
+
+
+## Los enemigos del camino: cada uno en su zona y de su nivel, con aspecto y botín que existen; y los objetos con nivel.
+func test_foes_and_gear_levels() -> void:
+	var before := 0.0
+	var zones := {}
+	for spot: Array in GameData.ENEMY_SPOTS:
+		var kind: String = spot[0]
+		check(GameData.ENEMIES.has(kind) and GameData.LOOT.has(kind), "%s existe y suelta algo" % kind)
+		var zone := 0
+		while spot[1] < GameData.ZONES[zone]["to"]:
+			zone += 1
+		zones[zone] = zones.get(zone, 0) + 1
+		var levels: Vector2i = GameData.ZONES[zone]["levels"]
+		check(spot[3] >= levels.x and spot[3] <= levels.y, "%s de nivel %d va con su zona" % [kind, spot[3]])
+		check(spot[1] < before, "van en orden por el camino")
+		before = spot[1]
+	check(zones.size() == GameData.ZONES.size() and zones.values().min() >= 4, "hay enemigos en todas las zonas")
+	for kind: String in GameData.ENEMIES:
+		var look: Dictionary = GameData.ENEMIES[kind].get("look", {})
+		var profile := CharacterProfile.new()
+		for key: String in ["cuerpo", "constitucion", "pelo", "barba", "ojos", "cejas", "orejas", "marca", "cicatriz"]:
+			if look.has(key):
+				check(profile.set_trait(key, look[key]), "%s: %s «%s» existe" % [kind, key, look[key]])
+	for table: String in GameData.LOOT:
+		for id: String in GameData.LOOT[table]["items"]:
+			var def: Dictionary = GameData.GEAR.get(id, {})
+			check(not def.is_empty(), "%s suelta %s, que existe" % [table, id])
+			check(not def.get("slot", "") in ["arma", "armadura"] or def["model"] != "", "%s se puede usar" % id)
+
+	var g := new_game()
+	var gear: Equipment = g.equipment
+	var low: int = g.add_gear("espadon_ceniza")
+	var high: int = g.add_gear("espadon_ceniza", 21)
+	check(gear.stats_of(low)["ataque"] == 13, "a nivel 1, lo que dice el objeto")
+	check(gear.stats_of(high)["ataque"] == roundi(13 * (1.0 + 20 * GameData.GEAR_GROWTH)), "con más nivel, más ataque")
+	check(gear.stats_of(high)["critico"] == 3, "pero el mismo crítico")
+	g.equip_item(low)
+	check(gear.compare(high).get("ataque", 0.0) > 5.0 and not gear.compare(high).has("critico"), "se compara con el nivel de cada uno")
+	var attack: float = g.stat_value("ataque")
+	g.equip_item(high)
+	check(g.stat_value("ataque") > attack, "y al ponérselo se nota")
+	var loaded := new_game()
+	loaded.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))
+	check(loaded.equipment.level_of(high) == 21 and loaded.stat_value("ataque") == g.stat_value("ataque"), "el nivel del objeto se guarda")
+	loaded.from_save_dict({"version": 6, "equipment": {"next_uid": 3, "items": [{"uid": 1, "id": "anillo_raiz"}, {"uid": 2, "id": "anillo_raiz", "level": 999}]}})
+	check(loaded.equipment.level_of(1) == 1 and loaded.equipment.level_of(2) == GameData.MAX_LEVEL, "uno de antes es de nivel 1, y uno imposible se recorta")
+	check(not g.drop_item(high) and gear.has_item(high), "lo puesto no se tira")
+	check(g.drop_item(low) and not gear.has_item(low), "lo de la mochila, sí")
 	g.free()
 	loaded.free()
 

@@ -371,7 +371,7 @@ func _on_loot_taken() -> void:
 	if hand:
 		_loot.hold(hand)
 	for id in _loot.items:
-		Game.add_gear(id)
+		Game.add_gear(id, _loot.level)
 	Game.save_game()
 	looted.emit(_loot.items)
 

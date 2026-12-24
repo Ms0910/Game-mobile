@@ -112,7 +112,7 @@ func _ready() -> void:
 	dummy.rotation.y = deg_to_rad(70)
 	rival = _add_enemy("rival", GameData.RIVAL_POS)
 	for spot: Array in GameData.ENEMY_SPOTS:
-		_add_enemy(spot[0], Terrain.on_ground(Vector3(Terrain.road_x(spot[1]) + float(spot[2]), 0, spot[1])))
+		_add_enemy(spot[0], Terrain.on_ground(Vector3(Terrain.road_x(spot[1]) + float(spot[2]), 0, spot[1])), spot[3])
 	player.hurt.connect(_on_player_hurt)
 	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
 	player.looted.connect(_on_looted)
@@ -132,7 +132,7 @@ func _ready() -> void:
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
 
 
-## Solo al probar el juego, no en el exportado: 1 a 5 cambian el rango del rayo, mientras no se gane jugando, y 6 a 0 llevan
+## Solo al probar el juego, no en el exportado: 1 a 5 cambian el rango del rayo, y 6 a 0 llevan
 ## al principio de cada zona del mapa.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
@@ -519,8 +519,8 @@ func _on_player_hurt(_amount: int) -> void:
 	hud.flash_hurt()
 
 
-func _add_enemy(kind: String, at: Vector3) -> Rival:
-	var enemy := Rival.create(kind, at, player)
+func _add_enemy(kind: String, at: Vector3, level := 0) -> Rival:
+	var enemy := Rival.create(kind, at, player, level)
 	enemies.append(enemy)
 	add_child(enemy)
 	enemy.defeated.connect(_on_enemy_defeated.bind(enemy))
@@ -545,7 +545,7 @@ func _on_enemy_defeated(enemy: Rival) -> void:
 	hud.toast("¡Has derribado %s! +%d de experiencia" % [enemy.data["fallen"], gained] if Game.level < GameData.MAX_LEVEL else "¡Has derribado %s!" % enemy.data["fallen"])
 	player.celebrate()
 	Game.gain_experience(gained)
-	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind)
+	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind, enemy.level)
 
 
 func _on_looted(items: Array[String]) -> void:
