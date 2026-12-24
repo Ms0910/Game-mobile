@@ -396,7 +396,7 @@ const GEAR := {
 	"varita_iniciado": {"name": "Varita de iniciado", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 4}, "desc": "Raíz trenzada alrededor de un cristal verde.", "model": "varita"},
 	"rama_nudosa": {"name": "Rama nudosa", "slot": "arma", "rarity": "comun",
-		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": ""},
+		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": "espada"},
 	"baston_micelio": {"name": "Bastón de micelio", "slot": "arma", "rarity": "rara",
 		"stats": {"ataque": 9, "critico": 2}, "desc": "Hilos de hongo trenzados y endurecidos. Lanza rayos como una varita.", "model": "varita"},
 	"hoz_cristal": {"name": "Hoja de cristal", "slot": "arma", "rarity": "legendaria",

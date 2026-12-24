@@ -426,12 +426,14 @@ func _apply_appearance() -> void:
 	_hero.apply_profile(Game.character)
 
 
-## Le pone encima lo que lleva equipado (lo que tenga modelo).
+## Le pone encima lo que lleva equipado.
 func _apply_gear() -> void:
 	var models := {}
-	for slot in GameData.GEAR_SLOTS:
+	var looks := {}
+	for slot: String in GameData.GEAR_SLOTS:
 		models[slot] = Game.equipment.equipped_def(slot).get("model", "")
-	_hero.wear_gear(models)
+		looks[slot] = Game.equipment.id_of(Game.equipment.equipped_uid(slot))
+	_hero.wear_gear(models, looks)
 
 
 ## Centro de la cara en el mundo (para que la cámara del Espejo la encuadre).

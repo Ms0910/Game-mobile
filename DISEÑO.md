@@ -70,16 +70,19 @@ Anillo y Abalorio. Al elegir un hueco, la mochila enseña solo lo que va en él.
 | Combate | Vida, Ataque, Defensa, Crítico (%) | 100, 5, 0, 5 % | Ataque y Crítico deciden el daño que se hace; Defensa rebaja el que se recibe; Vida es lo que se aguanta (ver «Combate») |
 | Movimiento | Velocidad (%) | +0 % | Más rápido al andar |
 
-**Objetos (19, de dos a seis por hueco):** del gorro de hongo y la rama nudosa (comunes) a la
-hoz de cristal (legendaria). Cualquier personaje empieza con la **armadura** (+5 defensa, +10 vida)
-y el **espadón a dos manos** (+5 ataque) de iniciado puestos, y en la mochila el **arco** (+3 ataque,
-+3 % crítico), la **varita** (+4 ataque) y siete comunes más. Las partidas de antes
-(guardado v4) reciben los de iniciado en la mochila al cargarse. Los demás se consiguen como botín (ver «El botín»).
+**Objetos (30):** del gorro de hongo y la rama nudosa (comunes) al espadón y la corona del rey (legendarios). Cualquier
+personaje empieza con la **armadura** y el **espadón a dos manos** de iniciado puestos, y en la mochila el **arco**, la
+**varita** y siete comunes más. Los demás se consiguen como botín (ver «El botín») o en misiones.
 
-**Modelos 3D:** los de iniciado se ven puestos (campo `model` de cada objeto; los demás aún no
-tienen). La armadura es de cada cuerpo (`assets/models/equipo/`) y se mueve con sus huesos; el espadón
-y el arco van a la espalda y la varita, en la mano derecha (`AdultModel.CARRY`). Cómo se hacen:
-`art/meshy/README.md`.
+**Se ve todo lo que se lleva**, en los cuatro cuerpos:
+
+- La armadura y las tres armas de iniciado son modelos de Meshy (`art/meshy/README.md`). Las demás armaduras y armas parten
+  de ellos: otro color, otra hoja, guarda, setas o cristales (`scripts/world/gear_look.gd`). El mango no cambia nunca, porque
+  las manos están ajustadas a él.
+- Cascos, colgantes, capas, alas, hombreras, anillos y lo que cuelga del cinto se construyen por código
+  (`scripts/world/hero_gear.gd`). El casco recorta el pelo que quedaría dentro.
+- Las capas son tela simulada (`scripts/world/hero_cape.gd`): vuelan al correr y al girar, y el arma guardada las sujeta.
+- Las piezas épicas y legendarias tienen brillo en el borde, y las mejores sueltan motas de luz.
 
 Todo el contenido (huecos, rarezas, estadísticas, objetos y equipo inicial) está en
 `scripts/game_data.gd`; la lógica, en `scripts/equipment.gd`.
@@ -132,7 +135,6 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
 - El arma sale de la espalda al atacar y vuelve a los 7 s sin usarla, con X o al abrir una pantalla.
 - **Animaciones por código** (`hero_combat.gd`): cada movimiento es una lista de poses del arma y del tronco, y las
   manos la siguen. Se pueden cambiar por clips de Mixamo respetando cuándo corta (`cutting`) y cuándo dispara (`fired`).
-- Las armas sin modelo 3D (rama nudosa, bastón, hoz) todavía no atacan. Suena la varita; faltan la espada y el arco.
 
 - **Golpes y caídas** (`hero_react.gd`): el tronco cede hacia donde lo empujan; la caída y el levantarse también son por código.
 
@@ -205,6 +207,10 @@ scripts/
     player.gd              El jugador: movimiento, vida y golpes que recibe
     hero_model.gd          Modelo de los personajes: qué se ve y qué animación toca
     adult_model.gd         El cuerpo adulto en uso: ropa, armas, cara y gestos
+    gear_look.gd           Aspecto de cada armadura y cada arma
+    hero_gear.gd           Cascos, colgantes, capas, alas, hombreras, anillos y lo del cinto
+    hero_cape.gd           La tela de las capas
+    forge.gd               Las formas con las que se construyen esas piezas
     hero_combat.gd         Ataques del protagonista adulto: poses, tronco, pies y manos en el arma
     hero_pickup.gd         Agacharse a recoger algo, a la manera de cada complexión
     loot_drop.gd           Botín en el suelo: qué toca, el saquito y su luz
@@ -231,6 +237,7 @@ tests/
   run_tests.gd             Pruebas del personaje, el equipo, el daño y el guardado
   world_smoke_test.gd      Prueba del mundo 3D: movimiento, Espejo, equipo, muñeco y rival
   loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
+  gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje
 ```
 

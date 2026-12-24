@@ -1,6 +1,6 @@
 class_name HeroModel
 extends Node3D
-## Modelo del protagonista (Meshy AI, optimizado para móvil: ~30k triángulos y
+## Modelo del protagonista (Meshy AI, aligerado: ~30k triángulos y
 ## texturas de 1024 px). Cuál se usa lo dice CURRENT; los demás de MODELS se quedan
 ## en el proyecto para poder volver a ellos cambiando esa línea.
 ##
@@ -1084,7 +1084,7 @@ func face_center() -> Vector3:
 ## Pone el aspecto de un personaje (nombre aparte): peinado, colores y cara. Lo usan el
 ## jugador del mundo y la vista previa de la pantalla de creación.
 ## Enseña el equipo puesto: hueco → campo «model» de GameData.GEAR. Solo lo hace el adulto (AdultModel).
-func wear_gear(_models: Dictionary) -> void:
+func wear_gear(_models: Dictionary, _looks := {}) -> void:
 	pass
 
 

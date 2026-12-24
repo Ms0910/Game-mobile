@@ -54,6 +54,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/sword_test.gd
 # Botín: el rival lo suelta al morir y los cuatro cuerpos lo recogen (al final, «-- gesto» o «-- mundo» hace solo esa mitad)
 godot --headless --path . --fixed-fps 60 -s res://tests/loot_test.gd
 
+# Equipo: cada objeto se ve puesto con los cuatro cuerpos, y la capa no atraviesa la espalda
+godot --headless --path . --fixed-fps 60 -s res://tests/gear_test.gd
+
 # Fluidez con la espada: corriendo, atacando y volviendo a correr, nada da tirones (a 74 fotogramas a propósito)
 godot --headless --path . --fixed-fps 74 -s res://tests/fluid_test.gd
 
@@ -85,7 +88,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/world/birds.gd`. Al probar desde el editor, las teclas
   6, 7, 8, 9 y 0 llevan al principio de cada zona
 - **Rival:** vida, daño, ritmo y distancias en `RIVAL`, en `scripts/game_data.gd`; cómo se comporta, en `scripts/world/rival.gd`
-- **Protagonista:** modelos de Meshy AI optimizados para móvil (~30k triángulos,
+- **Protagonista:** modelos de Meshy AI aligerados (~30k triángulos,
   texturas de 1024 px), en `scripts/world/hero_model.gd`. Cuál se usa lo elige
   `CURRENT` en ese archivo:
   - `"adulto"` (el actual): hombre y mujer adultos, vestidos y con animaciones, hechos con los datos
@@ -148,6 +151,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Cómo se nota un golpe:** el sonido de la espada, en `scripts/world/sword_sound.gd`; cómo cede el cuerpo, en
   `scripts/world/hero_react.gd`; hacia dónde empuja cada tajo, `ways` en `sword_moves.gd`; y cuánto se tambalea el rival,
   `stagger` en `RIVAL` (`scripts/game_data.gd`)
+- **Cómo se ve el equipo:** colores y hojas de armas y armaduras, `scripts/world/gear_look.gd`; cascos, colgantes, capas, alas
+  y demás, `scripts/world/hero_gear.gd`; el peso y el vuelo de las capas, `scripts/world/hero_cape.gd`
 - **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la
   postura, «bloqueo» en `sword_moves.gd`
 - **Los enemigos:** quiénes son, su aspecto y sus números, `ENEMIES` en `scripts/game_data.gd`; dónde está cada uno y de qué

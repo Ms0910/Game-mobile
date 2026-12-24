@@ -223,7 +223,7 @@ func _build_stage() -> void:
 
 
 ## Esporas que flotan despacio alrededor del personaje (partículas por CPU: pocas y
-## baratas, y funcionan igual en el renderizador Compatibility de móvil).
+## baratas, y funcionan igual en el renderizador Compatibility).
 func _add_motes() -> void:
 	var motes := CPUParticles3D.new()
 	motes.amount = 28

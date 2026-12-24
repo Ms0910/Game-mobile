@@ -135,6 +135,11 @@ var _face_point := Vector3.ZERO
 var _hair_tint := DEFAULT_HAIR_COLOR
 ## Lo que lleva puesto (hueco → modelo) y sus nodos.
 var _gear := {}
+var _looks := {}
+## Casco, capa, colgante… (null si no lleva nada de eso) y el pelo entero, por si lo tapa un casco.
+var _extras: HeroGear
+var _strands: MeshInstance3D
+var _full_hair: ArrayMesh
 var _gear_nodes: Array[Node] = []
 var _run: HeroRun
 ## Alguien lo mueve por el mundo (travel), y segundos que lleva queriendo andar sin avanzar.
@@ -391,10 +396,23 @@ func set_hair(hair_name: String) -> bool:
 	_hair.add_child(strands)
 	strands.skin = _springs.wear(_skeleton, _part("Cuerpo").skin if own else _head_skin(), mesh.get_meta("cadenas", []))
 	strands.skeleton = NodePath("../..")
+	_strands = strands
+	_full_hair = mesh
+	_cover_hair()
 	# Con los lados rapados, solo una sombra.
 	_skin_material.set_shader_parameter("scalp", mesh.get_meta("cuero", SCALP))
 	_skin_material.set_shader_parameter("scalp_z", float(mesh.get_meta("centro_z")) + (0.0 if own else _head_move.z))
 	return true
+
+
+## Quita el pelo que quedaría dentro del casco.
+func _cover_hair() -> void:
+	if _hair == null or not is_instance_valid(_strands):
+		return
+	var covered := _extras != null and _extras.brim.is_valid()
+	var own := ResourceLoader.exists(HAIR_PATH % [BODIES[_body_style][_body_build], _hair_name])
+	var move := Vector3.ZERO if own else _head_move
+	_strands.mesh = Forge.cut(_full_hair, func(v: Vector3) -> bool: return _extras.hides(v + move)) if covered else _full_hair
 
 
 ## La piel del cuerpo para lo que está hecho sobre la cabeza del cuerpo normal, que en el grande está
@@ -767,10 +785,12 @@ func apply_profile(profile: CharacterProfile) -> void:
 
 # --- Equipo ---------------------------------------------------------------------
 
-func wear_gear(models: Dictionary) -> void:
-	if models == _gear:
+## `looks`: qué objeto lleva en cada hueco (hueco → id de GameData.GEAR), que decide el aspecto (GearLook, HeroGear).
+func wear_gear(models: Dictionary, looks := {}) -> void:
+	if models == _gear and looks == _looks:
 		return
 	_gear = models.duplicate()
+	_looks = looks.duplicate()
 	_dress()
 
 
@@ -785,6 +805,7 @@ func _dress() -> void:
 	var rise := 0.0
 	var back: float = BARE_BACK[_body_style]
 	var cover: Texture2D = null
+	var skin: Array[MeshInstance3D] = [_part("Cuerpo")]
 	var suit := ARMOR_PATH % [_gear.get("armadura", ""), BODIES[_body_style][_body_build]]
 	if _gear.get("armadura", "") != "" and ResourceLoader.exists(suit):
 		var mesh := load(suit) as ArrayMesh
@@ -794,6 +815,8 @@ func _dress() -> void:
 		_skeleton.add_child(armor)
 		armor.skin = _part("Cuerpo").skin
 		armor.skeleton = NodePath("..")
+		GearLook.armor(_looks.get("armadura", ""), armor)
+		skin.append(armor)
 		_gear_nodes.append(armor)
 		rise = mesh.get_meta("suela")
 		back = mesh.get_meta("espalda")
@@ -801,6 +824,14 @@ func _dress() -> void:
 	_skin_material.set_shader_parameter("cover_tex", cover)
 	# Las botas tienen suela: el cuerpo sube lo que miden.
 	_model.position.y = rise * _scale
+	_extras = null
+	if _looks.values().any(func(id: String) -> bool: return id != ""):
+		_extras = HeroGear.new()
+		_skeleton.add_child(_extras)
+		_extras.setup(_skeleton, _sizes, skin, back, _looks)
+		_gear_nodes.append(_extras)
+		back -= _extras.back_room()
+	_cover_hair()
 	var weapon: String = _gear.get("arma", "")
 	_combat.reset()
 	_combat.kind = weapon if CARRY.has(weapon) else ""
@@ -817,7 +848,11 @@ func _dress() -> void:
 	_combat.drawn = CARRY[weapon]["hand"] != ""
 	if not _combat.drawn:
 		_combat.back_place = _on_back(CARRY[weapon], back) * (HANDLE[weapon] as Transform3D).affine_inverse()
-	_weapon = (load(WEAPON_PATH % weapon) as PackedScene).instantiate() as Node3D
+	if _looks.get("arma", "") == "rama_nudosa":
+		_weapon = GearLook.branch()
+	else:
+		_weapon = (load(WEAPON_PATH % weapon) as PackedScene).instantiate() as Node3D
+		GearLook.weapon(_looks.get("arma", ""), _weapon)
 	if weapon == "arco":
 		_bow = Bow.wrap(_weapon)
 		_weapon = _bow
@@ -834,6 +869,8 @@ func _carry() -> void:
 	if _weapon == null:
 		return
 	var handle: Transform3D = HANDLE[_combat.kind]
+	if _extras:
+		_extras.hold_cape(not _combat.drawn)
 	if _combat.drawn:
 		var side: String = HeroCombat.MAIN[_combat.kind]
 		_weapon_hold.bone_name = "mixamorig_%sHand" % side

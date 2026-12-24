@@ -325,7 +325,7 @@ func test_model() -> void:
 			triangles += mi.mesh.surface_get_array_index_len(s) / 3
 		var mbox := model.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
 		box = mbox if box.size == Vector3.ZERO else box.merge(mbox)
-	check(triangles > 5000 and triangles < 60000, "el modelo cabe en el presupuesto de móvil (%d triángulos)" % triangles)
+	check(triangles > 5000 and triangles < 60000, "el modelo cabe en el presupuesto (%d triángulos)" % triangles)
 	check(absf(box.position.y) < 0.05, "los pies del modelo están en el suelo (y = %s)" % box.position.y)
 	check(absf(box.size.y - HeroModel.HEIGHT) < 0.05, "el modelo mide HEIGHT (%s)" % box.size.y)
 	var anim: AnimationPlayer = model.get("_anim")
@@ -1204,7 +1204,7 @@ func _check_gear_models(panel) -> void:
 
 
 ## Pantalla del personaje: se abre con el botón «Equipo», cierra la tienda y el Espejo,
-## para al jugador, encuadra al personaje entre los huecos (en PC y en el móvil) y
+## para al jugador, encuadra al personaje entre los huecos y
 ## permite ponerse y quitarse objetos.
 func test_character_panel() -> void:
 	var hud = world.hud
