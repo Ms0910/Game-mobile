@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/follaje.gdshader" id="1_2fkmu"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/pino_alto_hojas.webp" id="2_08yri"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_2fkmu")
+shader_parameter/leaf = ExtResource("2_08yri")
+shader_parameter/cut = 0.35
+shader_parameter/sway = 0.1
+shader_parameter/through = 0.35
+shader_parameter/bright = 1.85
+shader_parameter/near_only = 0.0
+shader_parameter/shade = null
+shader_parameter/origin = null
+shader_parameter/melt = null

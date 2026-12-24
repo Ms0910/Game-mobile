@@ -23,8 +23,8 @@ están separadas por sierras con un paso por el que cruza el camino. Recorrerlo 
 | Zona | Nivel | Cómo es |
 |---|---|---|
 | 1. Claro del Alba | 1–5 | Prado con sol, árboles sueltos |
-| 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa |
-| 3. Ciénaga de la Niebla | 11–15 | Agua estancada, niebla, primeros árboles secos |
+| 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa. Al final, un arroyo y un puente de piedra |
+| 3. Ciénaga de la Niebla | 11–15 | Agua estancada, niebla, sauces, primeros árboles secos |
 | 4. Bosque de los Muertos | 16–20 | Noche, árboles secos y cementerio. |
 | 5. Tierra Quemada | 21–25 | Cielo rojo, lava, troncos quemados. Al final, una explanada para el jefe |
 
@@ -215,8 +215,9 @@ un grupo: `FighterCombat.FOES` (muñeco y rival) o `FighterCombat.HEROES` (el ju
 
 ### Resto del mundo
 
-El suelo usa texturas CC0 de Poly Haven; los pinos, la hierba, las rocas y las tumbas se construyen por código (`art/mapa/`), y
-los árboles secos son de Meshy (`art/meshy/`). El muñeco y el fondo de la creación de personaje siguen con formas simples en
+El suelo usa texturas CC0 de Poly Haven; la hierba menuda y las tumbas se construyen por código (`art/mapa/`), y
+los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puente son de Meshy, casi todos de su comunidad y CC0
+(`art/meshy/`). El muñeco y el fondo de la creación de personaje siguen con formas simples en
 `scripts/world/props.gd`. Para la versión final:
 
 - Modelos low-poly propios (Blender) o packs con licencia libre CC0
@@ -258,6 +259,7 @@ scripts/
     footsteps.gd           Las pisadas, según el suelo
     voice.gd               La voz de quien pelea
     music.gd               La música de cada zona y la del jefe
+    stream.gd              El arroyo y el puente: cauce, agua y tablero
     ambience.gd            Lo que se oye en cada zona: el fondo y los sonidos sueltos
     player.gd              El jugador: movimiento, vida y golpes que recibe
     hero_model.gd          Modelo de los personajes: qué se ve y qué animación toca
@@ -305,3 +307,4 @@ tests/
 
 Lo que se guarda vive en `game_state.gd`, separado del mundo 3D, para poder probarlo
 sin pantalla y equilibrar números editando solo `game_data.gd`.
+  scenery_test.gd          Prueba de los modelos del entorno, el arroyo y el puente

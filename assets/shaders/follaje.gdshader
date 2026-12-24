@@ -8,6 +8,8 @@ uniform float cut = 0.4;
 uniform float sway = 0.12;
 // Cuánta luz pasa a través.
 uniform float through = 0.35;
+// Las hojas fotografiadas de un modelo ya traen su sombra: se aclaran.
+uniform float bright = 1.0;
 // Si no es 0, encoge hasta desaparecer a esa distancia (la hierba).
 uniform float near_only = 0.0;
 #include "res://assets/shaders/nubes.gdshaderinc"
@@ -42,6 +44,7 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(leaf, UV);
+	t.rgb *= bright;
 	if (melt.y > 0.0) {
 		float seen = smoothstep(melt.x, melt.y, -VERTEX.z);
 		// Trama de puntos.

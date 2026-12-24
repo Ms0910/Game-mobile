@@ -12,30 +12,26 @@ var lit := false
 var _fire: Node3D
 var _light: OmniLight3D
 var _embers: ShaderMaterial
+## Las piedras y el carbón.
+var _coals: ShaderMaterial
 var _strength := 0.0
-
-static var _stone: ArrayMesh
 
 
 func _ready() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(position)
-	if _stone == null:
-		_stone = Forge.lathe([Vector2(0.0, -0.10), Vector2(0.13, -0.08), Vector2(0.17, 0.02), Vector2(0.12, 0.11), Vector2(0.0, 0.14)], 9)
-	var rock := Forge.material({"base": Color("6b665f"), "second": Color("3a3632"), "pattern": 7, "size": 9.0, "rough": 0.95, "depth": 0.8})
-	for i in 11:
-		var a := TAU * i / 11.0 + rng.randf_range(-0.1, 0.1)
-		var stone := Forge.node(_stone, rock, Vector3(cos(a) * 0.62, 0.05, sin(a) * 0.62), Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)))
-		stone.scale = Vector3(rng.randf_range(0.8, 1.2), rng.randf_range(0.7, 1.15), rng.randf_range(0.8, 1.1))
-		add_child(stone)
-	var ash := Forge.material({"base": Color("2b2624"), "second": Color("4a4340"), "pattern": 7, "size": 7.0, "rough": 1.0})
-	add_child(Forge.node(Forge.lathe([Vector2(0.60, 0.0), Vector2(0.42, 0.05), Vector2(0.0, 0.09)], 20), ash))
 	_embers = Forge.material({"base": Color("3b2a20"), "second": Color("17100c"), "pattern": 1, "size": 16.0, "rough": 0.95, "glow": Color("ff5a1c"), "glow_power": 0.0})
 	for i in 6:
 		var a := TAU * i / 6.0 + 0.2
 		var out := Vector3(cos(a), 0, sin(a))
 		add_child(Forge.node(Forge.tube(PackedVector3Array([out * 0.46 + Vector3(0, 0.04, 0), out * 0.02 + Vector3(0, 0.46 + 0.05 * (i % 2), 0)]), PackedFloat32Array([0.062, 0.045]), 7), _embers))
 	Forge.fuse(self, SEEN * 2.0)
+	var ring := MeshInstance3D.new()
+	ring.mesh = load("res://assets/models/entorno/hoguera.res")
+	_coals = ring.mesh.surface_get_material(0).duplicate()
+	ring.material_override = _coals
+	# Cada una, girada a su manera.
+	ring.rotation.y = position.x
+	ring.visibility_range_end = SEEN * 2.0
+	add_child(ring)
 	_fire = Node3D.new()
 	_fire.visible = false
 	add_child(_fire)
@@ -68,7 +64,7 @@ func _ready() -> void:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var round := CylinderShape3D.new()
-	round.radius = 0.62
+	round.radius = 0.75
 	round.height = 2.0
 	shape.shape = round
 	body.add_child(shape)
@@ -94,6 +90,7 @@ func _grow(part: float) -> void:
 	_strength = part
 	_fire.scale = Vector3.ONE * maxf(part, 0.05)
 	_embers.set_shader_parameter("glow_power", 2.4 * part)
+	_coals.set_shader_parameter("power", 3.0 * part)
 
 
 func _process(_delta: float) -> void:

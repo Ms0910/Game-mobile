@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/entorno.gdshader" id="1_cyajd"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/frondoso_tronco_color.jpg" id="2_x7ebc"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/frondoso_tronco_orm.jpg" id="3_ueh3e"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/frondoso_tronco_relieve.jpg" id="4_5o05c"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_cyajd")
+shader_parameter/color = ExtResource("2_x7ebc")
+shader_parameter/relief = ExtResource("4_5o05c")
+shader_parameter/orm = ExtResource("3_ueh3e")
+shader_parameter/bright = 1.0
+shader_parameter/metal = 0.0
+shader_parameter/glow = 0
+shader_parameter/power = 1.0
+shader_parameter/melt = Vector2(1.5, 3.5)

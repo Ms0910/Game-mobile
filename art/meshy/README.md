@@ -111,3 +111,38 @@ se puede usar y cambiar sin condiciones. Se baja a mano, con la sesión iniciada
 
 De la comunidad conviene elegir modelos en postura de T o de A y sin nada en las manos: se ahorra el paso 2 casi entero. Y mirar la
 licencia de cada uno, que sale debajo del modelo.
+
+# Entorno, de la comunidad de Meshy
+
+Trece modelos de otras personas, todos **CC0**, bajados a mano en glb sin gastar créditos. Cada uno se guarda como
+`20261224_<nombre>/modelo.glb` (no están en git).
+
+| Nombre | Publicación (`https://www.meshy.ai/posts/…`) | De | En el juego | Medidas |
+|---|---|---|---|---|
+| hoguera | [019dd585-7114-7420-8944-ca7cefa6508f](https://www.meshy.ai/posts/019dd585-7114-7420-8944-ca7cefa6508f) | JJPSTUDIO | Las piedras y las brasas de las hogueras | `hoguera 0 1024` |
+| farola | [lamppost-01a19f7e-7238-77c4-a0d1-8f0241119355](https://www.meshy.ai/posts/lamppost-01a19f7e-7238-77c4-a0d1-8f0241119355) | klaf | Los faroles del camino | `farola 5000 2048` |
+| roca | [rock-01a20f07-dfce-7464-b577-9895d1ddd9b6](https://www.meshy.ai/posts/rock-01a20f07-dfce-7464-b577-9895d1ddd9b6) | ctclark49 | Las rocas | `roca 6000 2048` |
+| setas | [019cb013-9606-7475-b489-6156e8065f5f](https://www.meshy.ai/posts/019cb013-9606-7475-b489-6156e8065f5f) | verenysleben | Las setas que brillan | `setas 6000 2048 0.012` |
+| puente | [stone-bridge-01a0acbe-bb78-7506-a7fc-2bddb29dc678](https://www.meshy.ai/posts/stone-bridge-01a0acbe-bb78-7506-a7fc-2bddb29dc678) | chadbarrett42 | El puente del arroyo | `puente 14000 2048` |
+| arbol-viejo | [gnarled-ancient-tree-asset-01a17ed0-3275-7409-87eb-f156e566ad97](https://www.meshy.ai/posts/gnarled-ancient-tree-asset-01a17ed0-3275-7409-87eb-f156e566ad97) | lzandona | Árbol seco grande | `arbol-viejo 16000 2048` |
+| abeto | [01a074ba-c9c1-720e-a6af-59137924ec81](https://www.meshy.ai/posts/01a074ba-c9c1-720e-a6af-59137924ec81) | ae86kuwno | Pino | láminas; tronco 1600 |
+| pino-alto | [kiefer-01a1eab1-a75f-7072-864c-797528d840bd](https://www.meshy.ai/posts/kiefer-01a1eab1-a75f-7072-864c-797528d840bd) | fxoswald | Pino alto | láminas; tronco 4500 |
+| frondoso | [tree-01a1a6e5-7cd7-77db-9917-3e957a9e8cd1](https://www.meshy.ai/posts/tree-01a1a6e5-7cd7-77db-9917-3e957a9e8cd1) | maruankhalile | Árbol de hoja | láminas; tronco 5000 |
+| sauce | [01a1cc7b-f5a1-73f9-b82d-bfca0a453c70](https://www.meshy.ai/posts/01a1cc7b-f5a1-73f9-b82d-bfca0a453c70) | vospn24 | Sauce de la ciénaga | láminas; tronco 8000 |
+| mata-hojas | [Emerald-Grass-Cluster-01a08d4b-3c63-7170-a476-4ceabd1ac906](https://www.meshy.ai/posts/Emerald-Grass-Cluster-01a08d4b-3c63-7170-a476-4ceabd1ac906) | arda2001bahcesehir | Mata suelta | láminas |
+| mata-espigas | [019cb51a-b453-7cc2-a189-3f41175ec542](https://www.meshy.ai/posts/019cb51a-b453-7cc2-a189-3f41175ec542) | verenysleben | Mata suelta | láminas |
+| hierba-alta | [01a24e74-55cb-7063-affb-b24efadb702a](https://www.meshy.ai/posts/01a24e74-55cb-7063-affb-b24efadb702a) | jonathanlanguilla | Mata suelta | láminas |
+
+1. **Lo macizo.** `blender -b --factory-startup -P art/meshy/aligerar.py -- …` quita triángulos y pasa a las texturas el color y el
+   relieve del original. Medidas: triángulos, tamaño de la textura y, si hace falta, el grano (m) con el que se funde lo que son miles de
+   hebras sueltas (el musgo de las setas). Los troncos usan lo mismo, con texturas de 1024.
+2. **Lo que tiene hojas.** Aligerarlas las rompe, así que `laminas.py` (con `nube.py`) junta las hojas en grupos, fotografía cada uno y lo
+   cambia por láminas cruzadas con esa foto. El tronco sale aparte y pasa por el paso 1.
+3. **Al juego.** Color, relieve y orm van a `assets/textures/entorno/` (con `_` en vez de `-`) y
+   `godot --headless --path . -s res://art/meshy/crear_entorno.gd` deja `assets/models/entorno/`, con las versiones de lejos. La altura, el
+   brillo y cuánto se hunde cada uno están en su `LIST`.
+4. **Materiales.** `assets/shaders/entorno.gdshader` (lo macizo: también el cristal del farol, las setas y las brasas) y
+   `follaje.gdshader` (las hojas).
+
+Cómo se colocan: `KINDS`, `PLANTING` y `LOOSE` en `scripts/world/scenery.gd`; la hoguera, en `campfire.gd`; el puente, en `stream.gd`.
+Los pinos y rocas de antes siguen en `assets/models/plantas/`: el pino lo usa la ficha del personaje.

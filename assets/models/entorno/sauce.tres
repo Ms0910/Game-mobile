@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/entorno.gdshader" id="1_tbtse"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/sauce_tronco_color.jpg" id="2_rdwyn"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/sauce_tronco_relieve.jpg" id="3_f0yay"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_tbtse")
+shader_parameter/color = ExtResource("2_rdwyn")
+shader_parameter/relief = ExtResource("3_f0yay")
+shader_parameter/bright = 1.0
+shader_parameter/metal = 0.0
+shader_parameter/glow = 0
+shader_parameter/power = 1.0
+shader_parameter/melt = Vector2(1.5, 3.5)

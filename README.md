@@ -82,6 +82,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/draw_test.gd
 godot --headless --path . --fixed-fps 60 -s res://tests/archer_test.gd
 
 # Preparación del mundo: el maniquí se prueba todo el equipo, y el juego sigue al acabar
+# Entorno: los modelos cargan, se cruza el puente sin escalones ni mojarse y del arroyo se sale por cualquier orilla
+godot --headless --path . -s res://tests/scenery_test.gd
+
 godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
 ```
 
@@ -200,6 +203,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`
   (`scripts/game_data.gd`); qué hace en cada momento, `scripts/world/rival.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
+- **Árboles, rocas y matas:** cuáles salen en cada zona y cuántos, `PLANTING` y `LOOSE` en `scripts/world/scenery.gd`; de dónde salen
+  los modelos y cómo se cambian, `art/meshy/README.md`. **Arroyo y puente:** `COURSE` y `BRIDGE` en `scripts/world/stream.gd`. Tras
+  cambiarlos, pasa `tests/scenery_test.gd`
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
   llegar a cada parte) y `UNEVEN`. El pie que pisa va siempre a la velocidad del cuerpo. Tras
   cambiarlo, pasa `tests/stride_test.gd`

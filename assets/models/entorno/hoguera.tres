@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/entorno.gdshader" id="1_h30p6"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/hoguera_color.jpg" id="2_3p7ly"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/hoguera_orm.jpg" id="3_rckk2"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/hoguera_relieve.jpg" id="4_pfcww"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_h30p6")
+shader_parameter/color = ExtResource("2_3p7ly")
+shader_parameter/relief = ExtResource("4_pfcww")
+shader_parameter/orm = ExtResource("3_rckk2")
+shader_parameter/bright = 1.0
+shader_parameter/metal = 0.0
+shader_parameter/glow = 3
+shader_parameter/power = 0.0
+shader_parameter/melt = null

@@ -886,8 +886,7 @@ func _build_map() -> void:
 	add_child(lamps)
 	atmosphere = Atmosphere.new()
 	atmosphere.shaded = [terrain.ground] as Array[ShaderMaterial]
-	for id: String in ["pino", "hojas", "hierba"]:
-		var leaves: ShaderMaterial = load("res://assets/models/plantas/%s.tres" % id)
+	for leaves in Scenery.leaves():
 		Terrain.dress(leaves)
 		atmosphere.shaded.append(leaves)
 	atmosphere.follow = player

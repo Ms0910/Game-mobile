@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/entorno.gdshader" id="1_cb11b"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/arbol_viejo_color.jpg" id="2_8kru3"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/arbol_viejo_orm.jpg" id="3_874jg"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/arbol_viejo_relieve.jpg" id="4_tyc6l"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_cb11b")
+shader_parameter/color = ExtResource("2_8kru3")
+shader_parameter/relief = ExtResource("4_tyc6l")
+shader_parameter/orm = ExtResource("3_874jg")
+shader_parameter/bright = 0.55
+shader_parameter/metal = 0.0
+shader_parameter/glow = 0
+shader_parameter/power = 1.0
+shader_parameter/melt = Vector2(1.5, 3.5)

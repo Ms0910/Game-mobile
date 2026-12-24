@@ -31,6 +31,7 @@ static func _load() -> void:
 	_zones = (load("res://assets/mapa/zonas.res") as Image).duplicate()
 	for fire: Dictionary in GameData.CAMPFIRES:
 		_tread(fire["at"], fire["clear"])
+	Stream.carve(_heights, _zones)
 
 
 ## Tierra pisada alrededor de una hoguera, y la senda que la une al camino.
@@ -59,8 +60,13 @@ static func row(z: float) -> int:
 	return clampi(roundi((z - ORIGIN.y) / CELL), 0, SIZE.y - 1)
 
 
-## Altura del suelo. Sigue los mismos triángulos que se dibujan, así que los pies tocan.
+## Altura a la que se pisa: el suelo, o el tablero del puente.
 static func height(x: float, z: float) -> float:
+	return maxf(_ground(x, z), Stream.deck(x, z))
+
+
+## Sigue los mismos triángulos que se dibujan, así que los pies tocan.
+static func _ground(x: float, z: float) -> float:
 	if _heights.is_empty():
 		_load()
 	var u := clampf((x - ORIGIN.x) / CELL, 0.0, SIZE.x - 1.001)
@@ -145,7 +151,7 @@ static func dress(material: ShaderMaterial) -> void:
 	if _maps.is_empty():
 		if _heights.is_empty():
 			_load()
-		_maps = {"heights": ImageTexture.create_from_image(load("res://assets/mapa/alturas.res")), "zones": ImageTexture.create_from_image(_zones),
+		_maps = {"heights": ImageTexture.create_from_image(Image.create_from_data(SIZE.x, SIZE.y, false, Image.FORMAT_RF, _heights.to_byte_array())), "zones": ImageTexture.create_from_image(_zones),
 			"grain": ImageTexture.create_from_image(load("res://assets/mapa/ruido.res")), "origin": ORIGIN, "cell": CELL, "water": WATER}
 		_maps["cloud_map"] = _maps["grain"]
 	for id: String in _maps:
@@ -160,6 +166,7 @@ func _ready() -> void:
 	ground.shader = load("res://assets/shaders/suelo.gdshader")
 	dress(ground)
 	dress(_build_water())
+	add_child(Stream.new())
 	ground.set_shader_parameter("colors", load("res://assets/textures/suelo/suelo_color.webp"))
 	ground.set_shader_parameter("reliefs", load("res://assets/textures/suelo/suelo_relieve.webp"))
 	var mesh := _grid()

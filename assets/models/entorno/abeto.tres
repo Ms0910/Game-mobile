@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/entorno.gdshader" id="1_na1dw"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/abeto_tronco_color.jpg" id="2_hv67e"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/abeto_tronco_orm.jpg" id="3_3pqu6"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/abeto_tronco_relieve.jpg" id="4_bjw7r"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_na1dw")
+shader_parameter/color = ExtResource("2_hv67e")
+shader_parameter/relief = ExtResource("4_bjw7r")
+shader_parameter/orm = ExtResource("3_3pqu6")
+shader_parameter/bright = 1.0
+shader_parameter/metal = 0.0
+shader_parameter/glow = 0
+shader_parameter/power = 1.0
+shader_parameter/melt = Vector2(1.5, 3.5)

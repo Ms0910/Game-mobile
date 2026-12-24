@@ -9,28 +9,41 @@ var follow: Node3D
 const DIR := "res://assets/models/"
 ## Modelos: «solid», radio con el que se choca; «crown», radio de la copa; «size», entre qué tamaños sale.
 const KINDS := {
-	"pino": {"path": "plantas/pino", "solid": 0.35, "crown": 3.0, "size": Vector2(0.75, 1.35)},
-	"hojas": {"path": "plantas/arbol_hojas", "solid": 0.4, "crown": 4.0, "size": Vector2(0.8, 1.3)},
+	"pino": {"path": "entorno/abeto", "solid": 0.4, "crown": 2.9, "size": Vector2(0.75, 1.35)},
+	"pino_alto": {"path": "entorno/pino_alto", "solid": 0.5, "crown": 4.4, "size": Vector2(0.8, 1.2)},
+	"hojas": {"path": "entorno/frondoso", "solid": 0.5, "crown": 3.9, "size": Vector2(0.8, 1.3)},
+	"sauce": {"path": "entorno/sauce", "solid": 0.7, "crown": 5.0, "size": Vector2(0.75, 1.1)},
 	"seco": {"path": "arboles/arbol_seco", "solid": 1.0, "size": Vector2(0.75, 1.1)},
 	"seco_alto": {"path": "arboles/arbol_seco_alto", "solid": 0.9, "size": Vector2(0.75, 1.15)},
 	"seco_inclinado": {"path": "arboles/arbol_seco_inclinado", "solid": 0.9, "size": Vector2(0.75, 1.1)},
 	"seco_roto": {"path": "arboles/arbol_seco_roto", "solid": 1.0, "size": Vector2(0.7, 1.1)},
-	"roca": {"path": "plantas/roca", "solid": 0.8, "size": Vector2(0.35, 1.9)},
+	"seco_viejo": {"path": "entorno/arbol_viejo", "solid": 1.25, "size": Vector2(0.75, 1.1)},
+	"roca": {"path": "entorno/roca", "solid": 0.95, "size": Vector2(0.35, 1.7)},
 	"lapida": {"path": "plantas/lapida", "solid": 0.35, "size": Vector2(0.9, 1.25)},
 	"cruz": {"path": "plantas/cruz", "solid": 0.25, "size": Vector2(0.9, 1.3)},
-	"farol": {"path": "luces/farol", "solid": 0.15, "size": Vector2(1.0, 1.0)},
+	"farol": {"path": "entorno/farola", "solid": 0.25, "size": Vector2(1.0, 1.0)},
 	"velas": {"path": "luces/velas", "solid": 0.0, "size": Vector2(1.0, 1.0)},
-	"setas": {"path": "luces/setas", "solid": 0.0, "size": Vector2(0.7, 2.0)},
+	"setas": {"path": "entorno/setas", "solid": 0.0, "size": Vector2(0.7, 2.0)},
 	"brasero": {"path": "luces/brasero", "solid": 0.4, "size": Vector2(1.0, 1.0)},
 }
+## Los que tienen copa y dan sombra al suelo de debajo.
+const LEAFY := ["pino", "pino_alto", "hojas", "sauce"]
+## Dónde cuelga el farolillo de la farola, visto desde su pie: hacia el camino y hacia arriba.
+const LANTERN := Vector2(0.85, 2.52)
 ## Por zona: cuántas casillas de SPACING tienen algo, qué puede ser (y cuánto de cada cosa), y el tono de las plantas.
 const PLANTING := [
-	{"fill": 0.13, "kinds": {"pino": 3.0, "hojas": 4.0, "roca": 0.7}, "tone": Color(0.92, 0.88, 0.62), "grass": 1.0, "tall": 0.9, "blade": Color(0.86, 0.90, 0.50)},
-	{"fill": 0.40, "kinds": {"pino": 6.0, "hojas": 2.0, "roca": 0.5}, "tone": Color(0.76, 0.72, 0.62), "grass": 0.6, "tall": 1.1, "blade": Color(0.60, 0.60, 0.40)},
-	{"fill": 0.17, "kinds": {"hojas": 1.6, "pino": 0.8, "seco_inclinado": 0.7, "seco_roto": 0.4, "roca": 0.5}, "tone": Color(0.62, 0.50, 0.40), "grass": 0.7, "tall": 1.9, "blade": Color(0.56, 0.48, 0.30)},
-	{"fill": 0.15, "kinds": {"seco": 2.0, "seco_alto": 2.0, "seco_inclinado": 1.6, "seco_roto": 1.4, "roca": 0.5, "lapida": 0.7, "cruz": 0.4}, "tone": Color(0.85, 0.85, 0.95), "grass": 0.32, "tall": 1.0, "blade": Color(0.40, 0.36, 0.40)},
+	{"fill": 0.13, "kinds": {"pino": 2.0, "pino_alto": 1.0, "hojas": 4.0, "roca": 0.7}, "tone": Color(0.92, 0.88, 0.62), "grass": 1.0, "tall": 0.9, "blade": Color(0.86, 0.90, 0.50)},
+	{"fill": 0.40, "kinds": {"pino": 4.0, "pino_alto": 2.0, "hojas": 2.0, "roca": 0.5}, "tone": Color(0.76, 0.72, 0.62), "grass": 0.6, "tall": 1.1, "blade": Color(0.60, 0.60, 0.40)},
+	{"fill": 0.17, "kinds": {"hojas": 0.8, "pino": 0.6, "sauce": 1.4, "seco_inclinado": 0.5, "seco_roto": 0.3, "roca": 0.5}, "tone": Color(0.62, 0.50, 0.40), "grass": 0.7, "tall": 1.9, "blade": Color(0.56, 0.48, 0.30)},
+	{"fill": 0.15, "kinds": {"seco": 1.6, "seco_alto": 1.6, "seco_viejo": 1.5, "seco_inclinado": 1.3, "seco_roto": 1.2, "roca": 0.5, "lapida": 0.7, "cruz": 0.4}, "tone": Color(0.85, 0.85, 0.95), "grass": 0.32, "tall": 1.0, "blade": Color(0.40, 0.36, 0.40)},
 	{"fill": 0.08, "kinds": {"seco_alto": 1.5, "seco_inclinado": 1.0, "seco_roto": 2.0, "roca": 2.5}, "tone": Color(0.32, 0.29, 0.30), "grass": 0.05, "tall": 0.8, "blade": Color(0.16, 0.13, 0.13)},
 ]
+## Matas sueltas entre la hierba: el modelo, y por zona cuántas caben en cada parcela (de media) y su tono.
+const LOOSE := {
+	"mata_hojas": [[0.8, Color(0.80, 0.85, 0.55)], [0.9, Color(0.55, 0.62, 0.42)], [0.7, Color(0.50, 0.50, 0.34)], [0.0, Color.WHITE], [0.0, Color.WHITE]],
+	"mata_espigas": [[1.2, Color(0.85, 0.82, 0.55)], [0.4, Color(0.60, 0.60, 0.42)], [0.8, Color(0.58, 0.50, 0.34)], [0.0, Color.WHITE], [0.0, Color.WHITE]],
+	"hierba_alta": [[0.5, Color(0.90, 0.88, 0.62)], [0.8, Color(0.66, 0.66, 0.46)], [2.6, Color(0.66, 0.56, 0.38)], [0.9, Color(0.52, 0.48, 0.50)], [0.0, Color.WHITE]],
+}
 ## Faroles del camino: cada cuántos metros, a qué distancia del centro, y su luz en el mundo de los vivos y en el de los muertos.
 const LANTERN_EVERY := 38.0
 const LANTERN_OFF := 3.7
@@ -89,6 +102,7 @@ func _ready() -> void:
 			var dice := [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()]
 			_plant(groups, x, z, dice)
 	_graveyard(groups, rng)
+	_banks(groups)
 	_light_up(groups)
 	_paint_light()
 	for key: Array in groups:
@@ -114,12 +128,17 @@ func _plant(groups: Dictionary, x: float, z: float, dice: Array) -> void:
 	if absf(x - Terrain.road_x(z)) < 5.0 + float(kind.get("crown", kind["solid"])) * size:
 		return
 	var h := Terrain.height(x, z)
-	if zone == 2 and h < Terrain.WATER - 0.25:
+	if zone == 2 and h < Terrain.WATER - 0.25 or Stream.at(x, z).x < 1.2 + float(kind["solid"]) * size:
 		return
 	var tone: Color = plan["tone"]
 	if id == "roca":
-		tone = Color(0.75, 0.75, 0.78).lerp(Color(0.3, 0.28, 0.29), zone / 4.0)
-	_add(groups, id, Vector3(x, h, z), dice[3] * TAU, size, tone * lerpf(0.82, 1.12, dice[4]))
+		tone = Color(1.0, 1.0, 1.0).lerp(Color(0.80, 0.70, 0.68), zone / 4.0)
+	elif id == "sauce":
+		tone = Color(0.50, 0.44, 0.36)
+	tone *= lerpf(0.82, 1.12, dice[4])
+	# El alfa es el color que conserva: el musgo se pierde camino de la Tierra Quemada.
+	tone.a = 1.0 - clampf((zone - 1) / 3.0, 0.0, 1.0) if id == "roca" else 1.0
+	_add(groups, id, Vector3(x, h, z), dice[3] * TAU, size, tone)
 
 
 func _pick(kinds: Dictionary, dice: float) -> String:
@@ -168,6 +187,22 @@ func _graveyard(groups: Dictionary, rng: RandomNumberGenerator) -> void:
 			_add(groups, ["seco", "seco_inclinado", "seco_roto", "seco_alto"][i % 4], Terrain.on_ground(Vector3(at.x, 0, at.y)), a * 5.0, rng.randf_range(0.8, 1.0), PLANTING[3]["tone"])
 
 
+## Piedras a la orilla del arroyo, más grandes donde nace.
+func _banks(groups: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for i in Stream.COURSE.size() - 1:
+		var a: Array = Stream.COURSE[i]
+		var b: Array = Stream.COURSE[i + 1]
+		var way: Vector2 = (b[0] - a[0]).normalized()
+		for side: float in [-1.0, 1.0]:
+			for t: float in [0.1, 0.45, 0.8]:
+				var size := rng.randf_range(0.22, 0.5) * (1.7 if i == 0 else 1.0)
+				var at: Vector2 = a[0].lerp(b[0], t + rng.randf_range(-0.1, 0.1)) + way.orthogonal() * side * (lerpf(a[2], b[2], t) + rng.randf_range(-0.1, 0.9))
+				if absf(at.x - Terrain.road_x(at.y)) > 6.5:
+					_add(groups, "roca", Terrain.on_ground(Vector3(at.x, 0, at.y), -0.12 * size), rng.randf() * TAU, size, Color(0.8, 0.8, 0.8) * rng.randf_range(0.85, 1.1))
+
+
 ## Faroles junto al camino, velas en las tumbas, setas al pie de los árboles y braseros en la Tierra Quemada.
 func _light_up(groups: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -186,8 +221,8 @@ func _light_up(groups: Dictionary) -> void:
 			var to_road := Vector3(x - at.x, 0, z - at.z).normalized()
 			var turn := atan2(-to_road.z, to_road.x)
 			var tone := GHOST if zone == 3 else WARM
-			_add(groups, "farol", at, turn, 1.0, Color.WHITE)
-			_shine(at + to_road * 0.62 + Vector3(0, 2.05, 0), tone, 8.0, 1.3, 1.5)
+			_add(groups, "farol", at, turn, 1.0, tone)
+			_shine(at + to_road * LANTERN.x + Vector3(0, LANTERN.y, 0), tone, 8.0, 1.3, 1.5)
 		z -= LANTERN_EVERY
 		side = -side
 	var graves: Array[Vector3] = []
@@ -241,7 +276,7 @@ func _paint_light() -> void:
 	var dots := image.get_data()
 	for cell: Array in things.values():
 		for thing: Array in cell:
-			var crown: bool = thing[2] in ["pino", "hojas"]
+			var crown: bool = thing[2] in LEAFY
 			var reach: float = 3.6 if crown else thing[1] * 2.4 + 0.4
 			_dab(dots, size, thing[0], reach, func(at: int, k: float) -> void:
 				dots[at + 3] = int(dots[at + 3] * (1.0 - k * (0.5 if crown else 0.6))))
@@ -253,7 +288,18 @@ func _paint_light() -> void:
 			dots[at + 2] = mini(255, dots[at + 2] + int(tone.b * k)))
 	image.set_data(size.x, size.y, false, Image.FORMAT_RGBA8, dots)
 	light_map = ImageTexture.create_from_image(image)
-	(_grass.surface_get_material(0) as ShaderMaterial).set_shader_parameter("painted", light_map)
+	for look: ShaderMaterial in leaves():
+		look.set_shader_parameter("painted", light_map)
+
+
+## Los materiales de todo lo que tiene hojas, para darles el mapa y la sombra de las nubes.
+static func leaves() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = [load(DIR + "plantas/hierba.tres")]
+	for id: String in LEAFY:
+		out.append(load(DIR + KINDS[id]["path"] + "_hojas.tres"))
+	for id: String in LOOSE:
+		out.append(load(DIR + "entorno/%s_hojas.tres" % id))
+	return out
 
 
 ## Una copia diminuta de cada cosa delante del jugador durante los primeros fotogramas: así la gráfica la prepara al cargar y
@@ -261,11 +307,12 @@ func _paint_light() -> void:
 func _warm_up() -> void:
 	_samples = Node3D.new()
 	add_child(_samples)
-	for id: String in KINDS:
+	var paths := KINDS.values().map(func(kind: Dictionary) -> String: return kind["path"]) + LOOSE.keys().map(func(id: String) -> String: return "entorno/" + id)
+	for path: String in paths:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.use_colors = true
-		many.mesh = load(DIR + KINDS[id]["path"] + ".res")
+		many.mesh = load(DIR + path + ".res")
 		many.instance_count = 1
 		many.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
 		many.set_instance_color(0, Color.WHITE)
@@ -394,7 +441,7 @@ func _sow(key: Vector2i) -> void:
 		var size := rng.randf_range(0.65, 1.25)
 		var paint := Terrain.paint(x, z)
 		var plan: Dictionary = PLANTING[clampi(roundi(paint.b * 4.0 + dice * 0.5 - 0.25), 0, 4)]
-		if dice > plan["grass"] or paint.r > 0.25 or (paint.g > 0.5 and dice > 0.12):
+		if dice > plan["grass"] or paint.r > 0.25 or (paint.g > 0.5 and dice > 0.12) or Stream.at(x, z).x < 0.3:
 			continue
 		var h := Terrain.height(x, z)
 		if Terrain.slope(x, z).length() > 0.75 or (h < Terrain.WATER - 0.2 and paint.b > 0.3 and paint.b < 0.7) or _bare(x, z):
@@ -410,6 +457,44 @@ func _sow(key: Vector2i) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	_patches[key] = node
+	for id: String in LOOSE:
+		_sow_loose(node, key, id)
+
+
+## Las matas de esa clase que tocan en la parcela, colgadas de su hierba.
+func _sow_loose(patch: Node3D, key: Vector2i, id: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([key, id])
+	var spots := []
+	for i in 5:
+		var x := (key.x + rng.randf()) * PATCH
+		var z := (key.y + rng.randf()) * PATCH
+		var dice := rng.randf()
+		var turn := rng.randf() * TAU
+		var size := rng.randf_range(0.7, 1.2)
+		var paint := Terrain.paint(x, z)
+		var plan: Array = LOOSE[id][clampi(roundi(paint.b * 4.0), 0, 4)]
+		if dice * 5.0 > plan[0] or paint.r > 0.15 or paint.g > 0.5 or Stream.at(x, z).x < 0.2 or Terrain.slope(x, z).length() > 0.7 or _bare(x, z):
+			continue
+		var h := Terrain.height(x, z)
+		if h < Terrain.WATER - 0.2 and paint.b > 0.3 and paint.b < 0.7:
+			continue
+		spots.append([Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(x, h, z)), (plan[1] as Color) * rng.randf_range(0.8, 1.15)])
+	if spots.is_empty():
+		return
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = load(DIR + "entorno/%s.res" % id)
+	many.instance_count = spots.size()
+	for i in spots.size():
+		many.set_instance_transform(i, spots[i][0])
+		many.set_instance_color(i, spots[i][1])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.layers = Lamps.PAINTED_LAYER
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.add_child(node)
 
 
 ## Donde no crece hierba: el Espejo, el muñeco, la tierra pisada del rival y el campamento.

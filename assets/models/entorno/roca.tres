@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/entorno.gdshader" id="1_37w2t"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/roca_color.jpg" id="2_5m8qt"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/roca_orm.jpg" id="3_pno2t"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/roca_relieve.jpg" id="4_vetba"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_37w2t")
+shader_parameter/color = ExtResource("2_5m8qt")
+shader_parameter/relief = ExtResource("4_vetba")
+shader_parameter/orm = ExtResource("3_pno2t")
+shader_parameter/bright = 0.8
+shader_parameter/metal = 0.0
+shader_parameter/glow = 0
+shader_parameter/power = 1.0
+shader_parameter/melt = null
