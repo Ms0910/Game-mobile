@@ -100,6 +100,8 @@ const KICK := 0.85
 const WEIGHT_BACK := 0.035
 ## Al lanzar parado, lo que se adelantan el pie de delante y la cadera (m).
 const LUNGE := Vector2(0.13, 0.078)
+## Con la espada, más: el pie de delante se recoge al cargar y pisa delante con el tajo.
+const SWORD_LUNGE := Vector2(0.24, 0.115)
 
 
 class Foot:
@@ -290,7 +292,7 @@ func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, fac
 		var place: Vector2 = SWORD_STANCE if sword else manner.get("stance", STANCE)
 		var still := Vector3(rest.x + out * place.x, 0, center.z + (place.y if side == _front else -place.y))
 		if side == _front:
-			still.z += lunge * (manner.get("lunge", LUNGE) as Vector2).x
+			still.z += lunge * (manner.get("lunge", SWORD_LUNGE if kind == "espada" else LUNGE) as Vector2).x
 		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * (SWORD_WIDTH if sword else float(manner.get("width", WIDTH))), 0, 0)
 		var look := deg_to_rad(turn.y) * HIPS_STILL * (FEET_STILL.x if side == _front else FEET_STILL.y)
 		var foot: Foot = _feet[side]
@@ -372,7 +374,7 @@ func _carry(skeleton: Skeleton3D, delta: float, k: float, center: Vector3, hips:
 	_forward = lerpf(_forward, lunge * (1.0 - going), 1.0 - exp(-delta * 16.0))
 	_heel = lerpf(_heel, smoothstep(SWORD_HEEL_FROM.x, SWORD_HEEL_FROM.y, lunge) * (1.0 - going), 1.0 - exp(-delta * 14.0))
 	split = lerpf(split, (ahead["Right"] - ahead["Left"]) * going, 1.0 - exp(-delta * 14.0))
-	var shift := spin * Vector3(_sway * float(manner.get("sway", SWAY)), 0, 0) + Vector3(carry.x, 0, _forward * (manner.get("lunge", LUNGE) as Vector2).y - WEIGHT_BACK * _back + carry.z)
+	var shift := spin * Vector3(_sway * float(manner.get("sway", SWAY)), 0, 0) + Vector3(carry.x, 0, _forward * (manner.get("lunge", SWORD_LUNGE if kind == "espada" else LUNGE) as Vector2).y - WEIGHT_BACK * _back + carry.z)
 	var leg := (gestures._length(skeleton, "LeftLeg") + gestures._length(skeleton, "LeftFoot")) * float(manner.get("stretch", STRETCH))
 	var crouch: Vector2 = SWORD_CROUCH if kind == "espada" else manner.get("crouch", CROUCH)
 	var drop := lerpf(crouch.x, crouch.y, going)
