@@ -50,7 +50,7 @@ godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.
 # (al final, «-- femenino grande varita» hace solo ese cuerpo y esa arma)
 godot --headless --path . --fixed-fps 60 -s res://tests/aim_test.gd
 
-# Espada: con los cuatro cuerpos, las dos manos siguen en el mango durante todo el combo
+# Espada: con los cuatro cuerpos, las dos manos siguen en el mango durante todo el combo y el tronco no va rígido
 godot --headless --path . --fixed-fps 60 -s res://tests/sword_test.gd
 
 # Botín: el rival lo suelta al morir y los cuatro cuerpos lo recogen (al final, «-- gesto» o «-- mundo» hace solo esa mitad)
@@ -148,7 +148,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Movimientos de la espada y el arco:** `MOVES` en `scripts/world/hero_combat.gd` (por dónde pasa el arma,
   cómo acompaña el cuerpo y cuándo corta). Cómo se cierra la mano en la espada: `SWORD_GRIP` en
   `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Cada tajo empieza con la velocidad que ya
-  traía la hoja; lo que se mueve al correr está en `RUN_*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
+  traía la hoja; lo que se mueve al correr está en `RUN_*`.
+  La soltura del tronco está en `COIL_*` (cadera, cintura, pecho y hoja llegan una detrás de otra) y el balanceo en guardia,
+  en `SWAY*` y `SHIFT*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
   Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en

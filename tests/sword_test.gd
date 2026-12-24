@@ -9,6 +9,11 @@ const BLADE := 16.0
 const OFF := 0.03
 const TURN := 30.0
 const SLIP := 5
+## El tronco no es una tabla: en guardia el pecho se mueve al menos esto (grados), en cada tajo la espalda se arquea o se
+## ladea entre la cadera y el pecho al menos esto, y la cintura llega al golpe antes que la hoja (s).
+const ALIVE := 8.0
+const CURVE := 30.0
+const FIRST := 0.012
 ## Distancia mínima de la hoja al centro de la cabeza (m).
 const HEAD := 0.13
 
@@ -76,7 +81,53 @@ func _body(hero: HeroModel, who: String) -> void:
 	check(worst["hoja"] < BLADE, "%s: la hoja va por donde debe (%.0f° como mucho)" % [who, worst["hoja"]])
 	check(worst["mano"] < OFF, "%s: la izquierda no suelta el mango (%.1f cm como mucho)" % [who, worst["mano"] * 100.0])
 	check(worst["resbala"] <= SLIP, "%s: la izquierda no se tuerce (%d fotogramas como mucho)" % [who, worst["resbala"]])
+	await _loose(hero, skeleton, combat, who)
 	check(worst["cabeza"] > HEAD, "%s: la hoja no toca la cabeza (%.0f cm)" % [who, worst["cabeza"] * 100.0])
 	for key in hands:
 		hands[key].queue_free()
 	combat.reset()
+
+
+## Lo que ha girado ese hueso desde su postura de reposo, en el esqueleto.
+func _turned(skeleton: Skeleton3D, key: String) -> Basis:
+	var bone := skeleton.find_bone("mixamorig_" + key)
+	return skeleton.get_bone_global_pose(bone).basis.orthonormalized() * skeleton.get_bone_global_rest(bone).basis.orthonormalized().inverse()
+
+
+## La fuerza sube por el cuerpo: la espalda hace curva, la cintura va delante de la hoja y en guardia no está quieto.
+func _loose(hero: HeroModel, skeleton: Skeleton3D, combat: HeroCombat, who: String) -> void:
+	combat.play("guardia")
+	var seen: Array[Quaternion] = []
+	for i in 270:
+		hero.animate(1.0 / 60.0, 0.0)
+		await skeleton.skeleton_updated
+		if i > 60 and i % 6 == 0:
+			seen.append(_turned(skeleton, "Spine2").get_rotation_quaternion())
+	var alive := 0.0
+	for a in seen:
+		for b in seen:
+			alive = maxf(alive, rad_to_deg(a.angle_to(b)))
+	check(alive > ALIVE, "%s: en guardia el pecho no está quieto (%.0f°)" % [who, alive])
+	for move in ["tajo1", "tajo2", "tajo3"]:
+		combat.play(move)
+		var data: Dictionary = HeroCombat.MOVES[move]
+		var curve := 0.0
+		# Cuándo va cada parte por la mitad del giro del tajo: se compara la cintura con lo que marca la clave de la hoja.
+		var fastest := {"cintura": 0.0, "hoja": 0.0}
+		var when := {"cintura": 0.0, "hoja": 0.0}
+		var was := {}
+		for i in ceili(float(data["chain"]) * 120.0):
+			hero.animate(1.0 / 120.0, 0.0)
+			await skeleton.skeleton_updated
+			var up_hips := _turned(skeleton, "Hips").y
+			curve = maxf(curve, rad_to_deg(up_hips.angle_to(_turned(skeleton, "Spine2").y)))
+			var now := {"cintura": _turned(skeleton, "Spine").get_rotation_quaternion(), "hoja": combat.get("_now")[1] as Quaternion}
+			for part: String in was:
+				var speed: float = (was[part] as Quaternion).angle_to(now[part])
+				if combat.time() > float(data["cut"][0]) - 0.06 and speed > fastest[part]:
+					fastest[part] = speed
+					when[part] = combat.time()
+			was = now
+		check(curve > CURVE, "%s: en el %s la espalda hace curva (%.0f°)" % [who, move, curve])
+		var ahead: float = when["hoja"] - when["cintura"]
+		check(ahead > FIRST, "%s: en el %s la cintura va delante de la hoja (%.0f ms)" % [who, move, ahead * 1000.0])

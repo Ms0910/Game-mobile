@@ -129,6 +129,8 @@ var lunge := 0.0
 var manner := {}
 ## Giro de cada vértebra (como `turn`), si no van todas a una: con la varita, de la cintura al pecho. Vacío, todas igual.
 var chain := []
+## Lo que se ladea la cadera (grados), aparte del paso.
+var tilt := 0.0
 ## Lo que el movimiento lleva la cadera (m: a la izquierda, arriba, adelante).
 var carry := Vector3.ZERO
 ## Distancia entre los pies a lo largo del paso (+ el derecho delante), suavizada.
@@ -388,7 +390,7 @@ func _carry(skeleton: Skeleton3D, delta: float, k: float, center: Vector3, hips:
 	var turn := Quaternion(Vector3.UP, (hips + swing) * k)
 	# Gira alrededor del centro de las piernas, no del hueso, que queda más atrás.
 	skeleton.set_bone_pose_position(bone, center + turn * (skeleton.get_bone_pose_position(bone) - center) + shift * k)
-	HeroPose._apply(skeleton, bone, Quaternion(spin * Vector3.BACK, deg_to_rad(manner.get("roll", ROLL)) * _sway * k) * turn)
+	HeroPose._apply(skeleton, bone, Quaternion(spin * Vector3.BACK, deg_to_rad(manner.get("roll", ROLL) * _sway + tilt) * k) * turn)
 	moved = shift * k
 
 
@@ -464,5 +466,5 @@ func _spine(skeleton: Skeleton3D, turn: Vector3, w: float, hips: float, k: float
 		var own: Vector3 = turn if chain.is_empty() else chain[i]
 		var left := deg_to_rad(own.y) * w - hips * k
 		HeroPose._apply(skeleton, _bones[["Spine", "Spine1", "Spine2"][i]], lean * Quaternion(Vector3.UP, left / 3.0)
-				* Quaternion(Vector3.RIGHT, deg_to_rad(own.x) * w / 3.0) * Quaternion(Vector3.BACK, deg_to_rad(own.z) * w / 3.0))
+				* Quaternion(Vector3.RIGHT, deg_to_rad(own.x) * w / 3.0) * Quaternion(Vector3.BACK, (deg_to_rad(own.z) * w - deg_to_rad(tilt) * k) / 3.0))
 	HeroPose._apply(skeleton, _bones["Neck"], Quaternion(Vector3.RIGHT, -_lean.x * k * 0.7) * Quaternion(Vector3.BACK, _lean.y * k * 0.7))
