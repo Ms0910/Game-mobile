@@ -58,6 +58,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/loot_test.gd
 
 # Fluidez con la espada: corriendo, atacando y volviendo a correr, nada da tirones (a 74 fotogramas a propósito)
 godot --headless --path . --fixed-fps 74 -s res://tests/fluid_test.gd
+
+# Carrera: el pie que pisa no patina a ninguna velocidad, y arrancar, girar y parar no da tirones
+godot --headless --path . --fixed-fps 60 -s res://tests/stride_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -147,6 +150,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Cada tajo empieza con la velocidad que ya
   traía la hoja; lo que se mueve al correr está en `RUN_*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
   Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
+- **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
+  zancada, inclinación, bote, balanceo de la cadera, brazos). El pie que pisa va siempre a la velocidad del cuerpo. Tras
+  cambiarlo, pasa `tests/stride_test.gd`
 - **Recoger el botín:** cómo se agacha cada complexión y los tiempos, en `STYLES` y las constantes de
   `scripts/world/hero_pickup.gd`; qué suelta cada enemigo y con qué probabilidad, `LOOT` en `scripts/game_data.gd`; el
   saquito y su luz, `scripts/world/loot_drop.gd`. Tras cambiarlo, pasa `tests/loot_test.gd`

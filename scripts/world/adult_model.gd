@@ -9,6 +9,7 @@ extends HeroModel
 ##   las cejas, las pecas, la sombra de la barba, la cicatriz y la marca del micelio las pinta
 ##   piel_adulta.gdshader.
 ## - La mirada, las manos y el alcance de los brazos los pone HeroGestures encima de los clips.
+## - Correr lo hace HeroRun, en lugar del clip: cada cuerpo a su manera.
 ## - Recoger cosas del suelo lo hace HeroPickup, antes de los gestos.
 ## - La cara la mueve HeroFace, y el faldón y el pelo recogido, HeroSprings.
 ## - Los clips de Mixamo se pasan a este esqueleto (_adapt_clip), que tiene todos los dedos.
@@ -40,6 +41,9 @@ const CURL := 0.5
 const ARMS_OUT := {"masculino": 2.0, "femenino": 4.0}
 ## Quieto, lo que cae la muñeca hacia la palma (HeroPose.wrist_rest), en grados.
 const WRIST_REST := 6.0
+## Fracción de la velocidad máxima hasta la que sigue corriendo al frenar, y segundos sin avanzar para darse por parado.
+const RUN_OUT := 0.3
+const HALT := 0.15
 ## Hombros: los clips giran la clavícula del rig de Mixamo, que es más corta; en el adulto los hombros
 ## caían y se iban hacia delante. Se dejan en la postura de la malla, algo más atrás y, los de la mujer,
 ## más altos (en grados; al hombre le quedarían cuadrados), con esta parte del movimiento de cada clip.
@@ -132,6 +136,10 @@ var _hair_tint := DEFAULT_HAIR_COLOR
 ## Lo que lleva puesto (hueco → modelo) y sus nodos.
 var _gear := {}
 var _gear_nodes: Array[Node] = []
+var _run: HeroRun
+## Alguien lo mueve por el mundo (travel), y segundos que lleva queriendo andar sin avanzar.
+var _driven := false
+var _halted := HALT
 var _combat: HeroCombat
 var _react: HeroReact
 var _pickup: HeroPickup
@@ -189,6 +197,10 @@ func _use_body(style: String, build: String) -> bool:
 	_pose.wrist_rest = WRIST_REST
 	_pose.posture = POSTURE
 	_skeleton.add_child(_pose)
+	_run = HeroRun.new()
+	_run.name = "Carrera"
+	_run.style = HeroRun.STYLES[_body_style][_body_build]
+	_skeleton.add_child(_run)
 	_combat = HeroCombat.new()
 	_combat.name = "Combate"
 	_skeleton.add_child(_combat)
@@ -204,6 +216,9 @@ func _use_body(style: String, build: String) -> bool:
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
 	_gestures.look(_look)
+	_run.setup(_skeleton, _gestures)
+	for side in ["Left", "Right"]:
+		_run.shoulders[side] = _shoulder(side)
 	_combat.setup(_gestures)
 	_pickup.setup(_gestures, _combat)
 	_combat.wand = WandMoves.STYLES[_body_style]
@@ -396,7 +411,11 @@ func animate(delta: float, speed01: float) -> void:
 	# Disparando con el arco o la varita, las piernas no llevan clip (HeroStride): el cuerpo parte del reposo.
 	_combat.stride.travel = travel
 	_clip_blend = 0.35 if _combat.stride.weight > 0.0 else 0.2
-	super(delta, 0.0 if _combat.is_striding() else speed01)
+	var gait := 0.0 if _combat.is_striding() else _gait(delta, speed01)
+	super(delta, gait)
+	_run.travel = travel
+	# Al soltar, aún da los pasos que le quedan mientras frena.
+	_run.on = not _combat.is_striding() and not is_jumping() and (gait >= RUN_FROM or (_run.on and speed01 > RUN_OUT))
 	_swing_hair(delta)
 	_gestures.idle = _pose.idle
 	_combat.idle = _pose.idle
@@ -415,12 +434,27 @@ func animate(delta: float, speed01: float) -> void:
 	# Corriendo o saltando, los puños; si no, la mano suelta.
 	var hand := "suelta"
 	if is_jumping() or speed01 >= RUN_FROM:
-		hand = "punio"
+		hand = _run.hand() if _run.on else "punio"
 	for side in ["Left", "Right"]:
 		var held := _pickup.hand_pose(side)
 		if held == "":
 			held = _combat.hand_pose(side)
 		_gestures.set_hand(side, held if held != "" else hand)
+
+
+## La marcha que toca (0 a 1): la de la velocidad que quiere llevar, no la que lleva. Así arranca corriendo y se para sin
+## pasar un par de fotogramas por el clip de andar, y al dar media vuelta no se detiene en medio.
+func _gait(delta: float, speed01: float) -> float:
+	var wish := travel.length() / GameData.PLAYER_SPEED
+	_driven = _driven or wish > 0.0
+	if not _driven:
+		return speed01
+	if wish < 0.1:
+		_halted = HALT
+		return 0.0
+	# Quiere andar pero no avanza (una pared): se queda quieto.
+	_halted = 0.0 if speed01 > 0.1 else _halted + delta
+	return wish if _halted < HALT else 0.0
 
 
 ## Pone una expresión (HeroFace.MOODS) unos segundos.
@@ -935,11 +969,7 @@ func _lift_shoulders(clip: Animation, slouch: Dictionary) -> void:
 			continue
 		if not slouch.has(side):
 			slouch[side] = clip.rotation_track_interpolate(shoulder, 0.0)
-		var bone := _skeleton.find_bone("mixamorig_%sShoulder" % side)
-		var chest := _skeleton.get_bone_global_rest(_skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
-		var out := 1.0 if side == "Left" else -1.0
-		var lift := Quaternion(Vector3.BACK, deg_to_rad(SHOULDER_UP[_body_style]) * out) * Quaternion(Vector3.UP, deg_to_rad(SHOULDER_BACK) * out)
-		var good: Quaternion = chest.inverse() * lift * chest * _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var good := _shoulder(side)
 		var start: Quaternion = (slouch[side] as Quaternion).inverse()
 		var place := func(q: Quaternion) -> Quaternion:
 			return good * Quaternion.IDENTITY.slerp(start * q, SHOULDER_KEEP)
@@ -950,6 +980,15 @@ func _lift_shoulders(clip: Animation, slouch: Dictionary) -> void:
 			clip.track_set_key_value(arm, k, (moved.inverse() * was * (clip.track_get_key_value(arm, k) as Quaternion)).normalized())
 		for k in clip.track_get_key_count(shoulder):
 			clip.track_set_key_value(shoulder, k, place.call(clip.track_get_key_value(shoulder, k)))
+
+
+## Giro de esa clavícula en reposo (SHOULDER_*).
+func _shoulder(side: String) -> Quaternion:
+	var bone := _skeleton.find_bone("mixamorig_%sShoulder" % side)
+	var chest := _skeleton.get_bone_global_rest(_skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
+	var out := 1.0 if side == "Left" else -1.0
+	var lift := Quaternion(Vector3.BACK, deg_to_rad(SHOULDER_UP[_body_style]) * out) * Quaternion(Vector3.UP, deg_to_rad(SHOULDER_BACK) * out)
+	return chest.inverse() * lift * chest * _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 
 
 static func _rotation_track(clip: Animation, bone: String) -> int:
