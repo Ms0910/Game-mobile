@@ -18,6 +18,7 @@ func _init() -> void:
 	test_equipment()
 	test_equipment_stats()
 	test_equipment_save()
+	test_levels()
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -488,6 +489,46 @@ func test_equipment_save() -> void:
 	g.free()
 	loaded.free()
 	old.free()
+
+
+## Experiencia y niveles: se suben, dan vida y ataque, y se guardan.
+func test_levels() -> void:
+	var g := new_game()
+	var life: float = g.stat_value("vida")
+	var attack: float = g.stat_value("ataque")
+	var ups: Array[int] = []
+	g.leveled_up.connect(func(level: int): ups.append(level))
+	g.gain_experience(g.experience_needed() - 1)
+	check(g.level == 1 and ups.is_empty(), "sin llegar a la que hace falta no se sube")
+	g.gain_experience(1)
+	check(g.level == 2 and g.experience == 0 and ups == [2], "al llegar, sí")
+	check_near(g.stat_value("vida"), life + GameData.LEVEL_GROWTH["vida"], "subir da vida")
+	check_near(g.stat_value("ataque"), attack + GameData.LEVEL_GROWTH["ataque"], "y ataque")
+	g.gain_experience(g.experience_needed() + 5)
+	check(g.level == 3 and g.experience == 5, "lo que sobra cuenta para el siguiente")
+	check(g.kill_experience(10) > g.kill_experience(2), "un enemigo de más nivel da más")
+	check(g.kill_experience(3, 1.6) > g.kill_experience(3), "y uno más duro también")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+	var loaded := new_game()
+	loaded.from_save_dict(saved)
+	check(loaded.level == 3 and loaded.experience == 5, "el nivel se guarda")
+	loaded.from_save_dict({"version": 6, "level": 900, "experience": -4})
+	check(loaded.level == GameData.MAX_LEVEL and loaded.experience == 0, "un nivel imposible se recorta")
+	check(loaded.bolt_rank == GameData.BOLT_RANKS.size(), "en el último, la varita está en su rango más alto")
+	loaded.gain_experience(100)
+	check(loaded.level == GameData.MAX_LEVEL and loaded.experience_needed() == 0, "y ya no se sube más")
+	loaded.from_save_dict({"version": 6})
+	check(loaded.level == 1 and loaded.experience == 0 and loaded.bolt_rank == 1, "una partida de antes empieza en el nivel 1")
+	g.level = 12
+	check(g.kill_experience(3) < g.kill_experience(11) * 0.2, "los de mucho menos nivel casi no dan")
+	var kills := 0
+	g.reset_state()
+	while g.level < GameData.MAX_LEVEL and kills < 1000:
+		g.gain_experience(g.kill_experience(g.level))
+		kills += 1
+	check(kills > 100 and kills < 220, "llegar al final lleva un rato razonable (%d enemigos)" % kills)
+	g.free()
+	loaded.free()
 
 
 ## Daño de los ataques: sale del Ataque, varía un poco y los críticos quitan el doble.

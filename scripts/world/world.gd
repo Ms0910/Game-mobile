@@ -116,6 +116,7 @@ func _ready() -> void:
 	player.hurt.connect(_on_player_hurt)
 	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
 	player.looted.connect(_on_looted)
+	Game.leveled_up.connect(_on_leveled_up)
 	player.bag_full.connect(func(): hud.toast("La mochila está llena"))
 	if player.combat:
 		player.combat.notice.connect(hud.toast)
@@ -526,11 +527,24 @@ func _add_enemy(kind: String, at: Vector3) -> Rival:
 	return enemy
 
 
+## Sube de nivel: se cura del todo y se nota.
+func _on_leveled_up(level: int) -> void:
+	player.health = player.max_health()
+	CombatFx.rise(player)
+	Chime.play(self, "nivel")
+	var text := "¡Nivel %d! +%d de vida y +%d de ataque" % [level, GameData.LEVEL_GROWTH["vida"], GameData.LEVEL_GROWTH["ataque"]]
+	if (level - 1) % GameData.LEVELS_PER_BOLT == 0:
+		text += "\nTu varita lanza ahora: %s" % GameData.BOLT_RANKS[Game.bolt_rank - 1]
+	hud.toast(text)
+
+
 func _on_enemy_defeated(enemy: Rival) -> void:
 	_has_fought = true
 	Game.add_victory()
-	hud.toast("¡Has derribado %s! Victorias: %d" % [enemy.data["fallen"], Game.victories])
+	var gained := Game.kill_experience(enemy.level, enemy.data.get("worth", 1.0))
+	hud.toast("¡Has derribado %s! +%d de experiencia" % [enemy.data["fallen"], gained] if Game.level < GameData.MAX_LEVEL else "¡Has derribado %s!" % enemy.data["fallen"])
 	player.celebrate()
+	Game.gain_experience(gained)
 	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind)
 
 

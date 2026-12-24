@@ -1,0 +1,17 @@
+class_name Chime
+extends RefCounted
+## Avisos que suenan igual estés donde estés: subir de nivel, cumplir una misión y la llegada del jefe. Los hace
+## art/sonidos/avisos.js.
+
+const PATH := "res://assets/sounds/avisos/%s.ogg"
+const VOLUME := -5.0
+
+
+## `what`: «nivel», «mision» o «jefe».
+static func play(world: Node, what: String) -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = load(PATH % what)
+	player.volume_db = VOLUME
+	player.finished.connect(player.queue_free)
+	world.add_child(player)
+	player.play()

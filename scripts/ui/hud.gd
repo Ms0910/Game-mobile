@@ -30,6 +30,9 @@ var _health_fill: StyleBoxFlat
 var _hurt: ColorRect
 var _hurt_tween: Tween
 var _hint_label: Label
+## Nivel y experiencia, con la vida.
+var _level_label: Label
+var _level_bar: ProgressBar
 var _loot_button: Button
 var _toast_label: Label
 var _toast_tween: Tween
@@ -195,9 +198,9 @@ func _build_top_bar(parent: Control) -> void:
 	life.add_child(box)
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	var title := _label("Vida", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title)
+	_level_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.ACCENT_LIGHT)
+	_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_level_label)
 	_health_label = _label("", UITheme.FONT_SIZE_SMALL)
 	row.add_child(_health_label)
 	_health_bar = ProgressBar.new()
@@ -208,6 +211,15 @@ func _build_top_bar(parent: Control) -> void:
 	_health_fill = UITheme.box(HealthBar.FULL, 8, Color.TRANSPARENT, 0, 0)
 	_health_bar.add_theme_stylebox_override("fill", _health_fill)
 	box.add_child(_health_bar)
+	_level_bar = ProgressBar.new()
+	_level_bar.show_percentage = false
+	_level_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_level_bar.custom_minimum_size = Vector2(0, 7)
+	_level_bar.add_theme_stylebox_override("background", UITheme.box(Color(0.05, 0.04, 0.1, 0.9), 4, Color.TRANSPARENT, 0, 0))
+	_level_bar.add_theme_stylebox_override("fill", UITheme.box(UITheme.ACCENT, 4, Color.TRANSPARENT, 0, 0))
+	box.add_child(_level_bar)
+	Game.experience_changed.connect(_refresh_level)
+	_refresh_level()
 
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -384,6 +396,13 @@ func set_health(health: float, full: float) -> void:
 	_health_fill.bg_color = HealthBar.EMPTY if health < full * LOW_HEALTH else HealthBar.FULL
 
 
+## Nivel, y la barra de lo que falta para el siguiente (llena en el último).
+func _refresh_level() -> void:
+	_level_label.text = "Nivel %d" % Game.level
+	_level_bar.max_value = maxi(Game.experience_needed(), 1)
+	_level_bar.value = Game.experience if Game.experience_needed() > 0 else 1
+
+
 func flash_hurt() -> void:
 	if _hurt_tween:
 		_hurt_tween.kill()
@@ -448,7 +467,7 @@ func _process(delta: float) -> void:
 		return
 	_refresh_timer = 0.0
 	if _menu_panel.visible:
-		_menu_stats.text = "Personaje: %s\nEnemigos derribados: %d" % [Game.character.name, Game.victories]
+		_menu_stats.text = "Personaje: %s, nivel %d\nEnemigos derribados: %d" % [Game.character.name, Game.level, Game.victories]
 
 
 func _toggle_menu() -> void:

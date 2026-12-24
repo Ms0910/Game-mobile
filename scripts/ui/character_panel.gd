@@ -34,6 +34,7 @@ var _filter := ""
 
 var _header: HBoxContainer
 var _name_label: Label
+var _level_label: Label
 var _columns := {}
 var _slot_buttons := {}
 var _sheet: PanelContainer
@@ -141,6 +142,8 @@ func refresh() -> void:
 	if not Game.equipment.has_item(_selected_uid):
 		_selected_uid = 0
 	_name_label.text = Game.character.name if Game.character.name != "" else "Tu personaje"
+	var needed := Game.experience_needed()
+	_level_label.text = "Nivel %d" % Game.level + ("  ·  faltan %d de experiencia" % (needed - Game.experience) if needed > 0 else "  ·  el más alto")
 	for slot in _slot_buttons:
 		_refresh_slot(slot)
 	_refresh_detail()
@@ -161,7 +164,8 @@ func _build_header() -> void:
 	_header.add_child(titles)
 	_name_label = _label("", UITheme.FONT_SIZE_BIG, UITheme.ACCENT_LIGHT)
 	titles.add_child(_name_label)
-	titles.add_child(_label("Equipo y estadísticas", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM))
+	_level_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
+	titles.add_child(_level_label)
 	for label: Label in titles.get_children():
 		label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
 		label.add_theme_constant_override("outline_size", 8)

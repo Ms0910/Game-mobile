@@ -8,6 +8,9 @@ signal appearance_changed
 signal equipment_changed
 ## El rayo de la varita cambió de rango.
 signal bolt_rank_changed
+## Ha ganado experiencia, y ha subido a ese nivel.
+signal experience_changed
+signal leveled_up(level: int)
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
@@ -27,7 +30,10 @@ var save_path := SAVE_PATH
 
 ## Veces que se ha derribado al rival.
 var victories := 0
-## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Aún no se gana ni se guarda: está por decidir cómo se sube.
+## Nivel (de 1 a GameData.MAX_LEVEL) y experiencia que lleva hacia el siguiente.
+var level := 1
+var experience := 0
+## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Sube con el nivel (LEVELS_PER_BOLT), así que no se guarda.
 var bolt_rank := 1
 ## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
 ## creación y su aspecto se cambia después en el Espejo.
@@ -65,7 +71,9 @@ func _notification(what: int) -> void:
 
 func reset_state() -> void:
 	victories = 0
-	set_bolt_rank(1)
+	level = 1
+	experience = 0
+	_match_bolt()
 	character = CharacterProfile.new()
 	equipment = Equipment.starter()
 
@@ -128,9 +136,55 @@ func appearance_color(key: String) -> Color:
 
 # --- Equipo y estadísticas del personaje ------------------------------------------
 
-## Valor final de una estadística (GameData.STATS): la base más lo que suma el equipo.
+## Valor final de una estadística (GameData.STATS): la base, lo que se ha ganado con los niveles y lo que suma el equipo.
 func stat_value(stat: String) -> float:
-	return float(GameData.STATS[stat]["base"]) + equipment.bonus(stat)
+	return float(GameData.STATS[stat]["base"]) + level_bonus(stat) + equipment.bonus(stat)
+
+
+func level_bonus(stat: String) -> float:
+	return float(GameData.LEVEL_GROWTH.get(stat, 0.0)) * (level - 1)
+
+
+# --- Niveles --------------------------------------------------------------------
+
+## La experiencia que hace falta para pasar al nivel siguiente (0 en el último).
+func experience_needed() -> int:
+	if level >= GameData.MAX_LEVEL:
+		return 0
+	var next: Vector2 = GameData.XP["next"]
+	return roundi(next.x + next.y * (level - 1))
+
+
+## La que da un enemigo de ese nivel, que vale `worth` veces uno normal.
+func kill_experience(foe_level: int, worth := 1.0) -> int:
+	var kill: Vector2 = GameData.XP["kill"]
+	var amount := (kill.x + kill.y * foe_level) * worth
+	if level - foe_level > int(GameData.XP["fair"]):
+		amount *= float(GameData.XP["low"])
+	return maxi(1, roundi(amount))
+
+
+func gain_experience(amount: int) -> void:
+	if level >= GameData.MAX_LEVEL or amount <= 0:
+		return
+	experience += amount
+	var before := level
+	while level < GameData.MAX_LEVEL and experience >= experience_needed():
+		experience -= experience_needed()
+		level += 1
+	if level >= GameData.MAX_LEVEL:
+		experience = 0
+	if level > before:
+		_match_bolt()
+		leveled_up.emit(level)
+	experience_changed.emit()
+	save_game()
+
+
+## El rayo de la varita, al rango que toca por el nivel.
+func _match_bolt() -> void:
+	@warning_ignore("integer_division")
+	set_bolt_rank(1 + (level - 1) / GameData.LEVELS_PER_BOLT)
 
 
 ## Lo que quita un golpe que vale `mult` veces el Ataque: {amount, crit}.
@@ -188,6 +242,8 @@ func to_save_dict() -> Dictionary:
 		"version": SAVE_VERSION,
 		"saved_at": Time.get_unix_time_from_system(),
 		"victories": victories,
+		"level": level,
+		"experience": experience,
 		"character": character.to_dict(),
 		"equipment": equipment.to_dict(),
 	}
@@ -201,6 +257,9 @@ func from_save_dict(data: Dictionary) -> void:
 	if version < 2 or version > SAVE_VERSION:
 		return  # Partida de la versión 2D (o de una más nueva que esta): se empieza de cero.
 	victories = maxi(int(data.get("victories", 0)), 0)
+	level = clampi(int(data.get("level", 1)), 1, GameData.MAX_LEVEL)
+	experience = clampi(int(data.get("experience", 0)), 0, maxi(experience_needed() - 1, 0))
+	_match_bolt()
 	# Las partidas de antes del equipo (v2 y v3) se quedan con el equipo inicial.
 	if version >= 4:
 		equipment = Equipment.from_dict(data.get("equipment", {}))

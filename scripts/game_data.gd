@@ -171,6 +171,19 @@ const DAMAGE_SPREAD := 0.15
 ## Cada punto de Defensa cuenta como un 4 % más de vida: con 25, los golpes quitan la mitad.
 const DEFENSE_SCALE := 4.0
 
+# --- Niveles ---------------------------------------------------------------------------
+
+## Nivel más alto (el de los enemigos del final) y lo que sube cada estadística con cada uno.
+const MAX_LEVEL := 25
+const LEVEL_GROWTH := {"vida": 10.0, "ataque": 1.0}
+## Experiencia. «next»: la que hace falta para pasar del 1 al 2, y lo que sube en cada nivel. «kill»: la que da un enemigo
+## de nivel 0 y lo que sube por nivel (por «worth» del enemigo). Los que están más de «fair» niveles por debajo dan «low» veces menos.
+const XP := {"next": Vector2(80.0, 40.0), "kill": Vector2(15.0, 5.0), "fair": 4, "low": 0.2}
+## Cada cuántos niveles sube de rango el rayo de la varita.
+const LEVELS_PER_BOLT := 5
+## Lo que crecen la vida y el ataque de un enemigo por cada nivel, contando desde el 1.
+const FOE_GROWTH := Vector2(0.15, 0.12)
+
 # --- Contra quién se practica --------------------------------------------------------
 
 ## Muñeco de práctica: no se mueve ni ataca.
@@ -182,7 +195,7 @@ const DUMMY_POS := Vector3(-5.6, 0, 2.0)
 ## tajo fuerte le rompe el bloqueo.
 const RIVAL_POS := Vector3(0, 0, -9.0)
 const RIVAL := {
-	"fallen": "al rival",
+	"name": "Rival", "fallen": "al rival", "level": 1,
 	"health": 140, "attack": 9, "crit": 5.0, "speed": 3.3,
 	"see": 5.5, "leash": 11.0, "rest": Vector2(0.7, 1.6), "swings": Vector2i(1, 3), "windup": 0.38, "tempo": 0.85,
 	"down_time": 4.0, "stagger": 0.6,
@@ -191,13 +204,14 @@ const RIVAL := {
 
 ## Todos los enemigos, con lo mismo que RIVAL y, si hace falta: «look», su aspecto (como el del personaje; «pelo_n» y «piel_n»,
 ## el número del color en HAIR_COLORS y SKIN_COLORS); «size», su tamaño; «might», lo que multiplica la fuerza de sus golpes (con
-## 1.5 o más, un bloqueo solo para la mitad); y «weight», lo que cuesta moverlo con un tajo normal. «fallen»: a quién se ha
-## derribado, para el aviso. Su botín va en LOOT con el mismo nombre.
+## 1.5 o más, un bloqueo solo para la mitad); y «weight», lo que cuesta moverlo con un tajo normal. «name» y «fallen»: cómo se
+## llama, y a quién se ha derribado, para el aviso. «level»: de qué nivel son esos números (con otro, crecen: FOE_GROWTH); y
+## «worth», las veces que vale su experiencia. Su botín va en LOOT con el mismo nombre.
 const ENEMIES := {
 	"rival": RIVAL,
 	# Rápida y débil: encadena tajos flojos, casi sin aviso, y se aparta mucho.
 	"salteadora": {
-		"fallen": "a la salteadora",
+		"name": "Salteadora", "fallen": "a la salteadora", "level": 2, "worth": 0.8,
 		"health": 75, "attack": 5, "crit": 10.0, "speed": 4.4,
 		"see": 7.0, "leash": 13.0, "rest": Vector2(0.45, 1.0), "swings": Vector2i(2, 4), "windup": 0.55, "tempo": 1.2,
 		"down_time": 12.0, "stagger": 0.75,
@@ -207,7 +221,7 @@ const ENEMIES := {
 	},
 	# Lento y fuerte: un solo golpe, que se ve venir, y que conviene esquivar o parar a tiempo.
 	"bruto": {
-		"fallen": "al bruto",
+		"name": "Bruto", "fallen": "al bruto", "level": 4, "worth": 1.6,
 		"health": 260, "attack": 19, "crit": 5.0, "speed": 2.2,
 		"see": 6.0, "leash": 11.0, "rest": Vector2(1.1, 2.0), "swings": Vector2i(1, 1), "windup": 0.24, "tempo": 0.72,
 		"down_time": 12.0, "stagger": 0.45,

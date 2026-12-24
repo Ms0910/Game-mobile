@@ -18,11 +18,17 @@ const GRAVITY_PUSH := 26.0
 
 ## Más lejos de esto (m) y en su sitio, ni se ve ni gasta.
 const FAR := 90.0
+## Desde dónde se lee su nombre (m), y de qué color según lo que saca de nivel al jugador: más, parecido o mucho menos.
+const PLATE_FROM := 13.0
+const PLATE := {"hard": Color("ff8a70"), "even": Color("f4ecd8"), "easy": Color("9aa39a")}
 
 ## Quién es, sus números y su sitio. Se ponen antes de añadirlo al mundo.
 var kind := "rival"
 var data: Dictionary = GameData.RIVAL
 var home := GameData.RIVAL_POS
+## Su nivel, y la vida entera que tiene con él.
+var level := 1
+var full_health := float(GameData.RIVAL["health"])
 var health := float(GameData.RIVAL["health"])
 ## De qué es, para cómo suena al darle (SwordSound).
 var stuff := "cuerpo"
@@ -41,6 +47,8 @@ var combat_slow := 1.0
 var _hero: HeroModel
 var _pivot: Node3D
 var _bar: HealthBar
+## Nombre y nivel, que se ven de cerca.
+var _plate: Label3D
 var _push := Vector3.ZERO
 var _walk := Vector3.ZERO
 var _shove := Vector3.ZERO
@@ -63,16 +71,24 @@ var _down := 0.0
 var _truce := false
 
 
-static func create(who: String, at: Vector3, against: Player) -> Rival:
+## `at_level`: 0, el suyo.
+static func create(who: String, at: Vector3, against: Player, at_level := 0) -> Rival:
 	var enemy := Rival.new()
 	enemy.kind = who
 	enemy.data = GameData.ENEMIES[who]
-	enemy.health = enemy.data["health"]
+	enemy.level = at_level if at_level > 0 else int(enemy.data["level"])
+	enemy.full_health = roundf(float(enemy.data["health"]) * enemy._grown(GameData.FOE_GROWTH.x))
+	enemy.health = enemy.full_health
 	enemy.wits = enemy.data["wits"]
 	enemy.home = at
 	enemy.position = at
 	enemy.foe = against
 	return enemy
+
+
+## Lo que ha crecido un número suyo por estar a otro nivel que el de sus datos.
+func _grown(rate: float) -> float:
+	return (1.0 + rate * (level - 1)) / (1.0 + rate * (int(data["level"]) - 1))
 
 
 func _ready() -> void:
@@ -111,6 +127,9 @@ func _ready() -> void:
 	_bar = HealthBar.new()
 	_bar.position.y = 2.25 * size
 	add_child(_bar)
+	_plate = Props.label("%s  ·  Nv %d" % [data["name"], level], Vector3(0, 2.48 * size, 0), 34)
+	_plate.visible = false
+	add_child(_plate)
 
 
 # --- Como blanco (igual que TrainingDummy y Player) -----------------------------------
@@ -205,7 +224,7 @@ func can_fight() -> bool:
 func roll_damage(mult: float) -> Dictionary:
 	var crit := randf() * 100.0 < float(data["crit"])
 	var spread := randf_range(1.0 - GameData.DAMAGE_SPREAD, 1.0 + GameData.DAMAGE_SPREAD)
-	return {"amount": maxi(1, roundi(data["attack"] * mult * spread * (GameData.CRIT_MULT if crit else 1.0))), "crit": crit}
+	return {"amount": maxi(1, roundi(data["attack"] * _grown(GameData.FOE_GROWTH.y) * mult * spread * (GameData.CRIT_MULT if crit else 1.0))), "crit": crit}
 
 
 func push(speed: Vector3) -> void:
@@ -229,7 +248,7 @@ func _process(delta: float) -> void:
 	if is_down():
 		_down -= delta
 		if _down <= 0.0:
-			health = data["health"]
+			health = full_health
 			_truce = true
 			if _hero:
 				_hero.get_up()
@@ -253,7 +272,11 @@ func _process(delta: float) -> void:
 	if _hero:
 		_hero.travel = walk * full * combat_slow + _shove + _keep
 		_hero.animate(delta, _walk.length() / GameData.PLAYER_SPEED)
-	_bar.show_part(health / float(data["health"]))
+	_plate.visible = not is_down() and foe != null and foe.global_position.distance_to(global_position) < PLATE_FROM
+	if _plate.visible:
+		var gap := level - Game.level
+		_plate.modulate = PLATE["hard" if gap >= 3 else "easy" if gap < -int(GameData.XP["fair"]) else "even"]
+	_bar.show_part(health / full_health)
 
 
 func _face(delta: float, walk: Vector3) -> void:
@@ -295,7 +318,7 @@ func _think(delta: float) -> Vector3:
 			way.y = 0.0
 			if way.length() < 0.25:
 				mood = Mood.WAIT
-				health = data["health"]
+				health = full_health
 				combat.stop()
 				return Vector3.ZERO
 			return way.normalized() * minf(1.0, way.length()) * 0.75

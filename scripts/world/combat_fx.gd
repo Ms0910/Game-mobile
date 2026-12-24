@@ -46,6 +46,19 @@ static func _forget(node: Node, seconds: float) -> void:
 	tween.tween_callback(node.queue_free)
 
 
+## Sube de nivel: un anillo de luz que se abre en el suelo y chispas que suben alrededor de `who`.
+static func rise(who: Node3D, color := Color("ffe08a")) -> void:
+	var ring := Props.ring(1.0, 0.12, color, 0.08, 2.5)
+	who.add_child(ring)
+	ring.scale = Vector3(0.2, 0.3, 0.2)
+	var tween := ring.create_tween()
+	tween.tween_property(ring, "scale", Vector3(2.4, 0.3, 2.4), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.parallel().tween_property(ring, "transparency", 1.0, 0.7).set_ease(Tween.EASE_IN)
+	tween.tween_callback(ring.queue_free)
+	for i in 3:
+		burst(who, who.global_position + Vector3(0, 0.3 + i * 0.6, 0), color, 16, 2.6, 2.5, 0.03)
+
+
 ## Destello de cuatro puntas en la hoja, para avisar de un ataque. Va con el arma (`holder`), en `at`.
 static func glint(holder: Node3D, at: Vector3, color := Color("fff0b8")) -> void:
 	var star := MeshInstance3D.new()

@@ -982,6 +982,32 @@ func test_wits() -> void:
 	await until(func(): return rival.global_position.distance_to(GameData.RIVAL_POS) < 0.4, 8.0)
 
 
+## Derribar enemigos da experiencia, y al subir de nivel se cura y se avisa.
+func test_level_up() -> void:
+	var player = world.player
+	var rival = world.rival
+	game.level = 1
+	game.experience = 0
+	await until(func(): return rival.can_fight(), 8.0)
+	rival.take_hit(9999, false, Vector3.FORWARD, rival.center())
+	check(game.experience == game.kill_experience(rival.level) and game.level == 1, "derribar al rival da experiencia (%d)" % game.experience)
+	player.health = 5.0
+	var life: float = player.max_health()
+	game.gain_experience(game.experience_needed())
+	await process_frame
+	check(game.level == 2 and player.max_health() > life and player.health == player.max_health(), "al subir de nivel se cura del todo")
+	check(world.hud.get("_level_label").text == "Nivel 2" and world.hud.get("_toast_label").text.contains("Nivel 2"), "y se ve en pantalla")
+	# Un enemigo de más nivel aguanta y pega más.
+	var strong = load("res://scripts/world/rival.gd").create("rival", GameData.RIVAL_POS, player, 10)
+	check(strong.health > float(GameData.RIVAL["health"]) * 2.0 and strong.roll_damage(1.0)["amount"] > GameData.RIVAL["attack"] * 1.5, "con más nivel, aguanta y pega más")
+	strong.free()
+	game.level = 1
+	game.experience = 0
+	for drop in get_nodes_in_group(LootDrop.GROUP):
+		drop.queue_free()
+	await until(func(): return rival.can_fight(), 8.0)
+
+
 ## Los del camino: una rápida y floja, y uno lento y fuerte.
 func test_enemies() -> void:
 	var player = world.player
@@ -1159,6 +1185,7 @@ func _run() -> void:
 		await test_rival()
 		await test_wits()
 		await test_enemies()
+		await test_level_up()
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
