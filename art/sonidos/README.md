@@ -15,6 +15,17 @@ Hechos por síntesis con un script: no hay grabaciones ni nada de terceros.
 
 Cuándo se tocan y a qué volumen, en `scripts/world/magic_sound.gd`.
 
+- `espada.js`: la espada. `node art/sonidos/espada.js` vuelve a escribir `assets/sounds/espada/`.
+
+| Archivo | Cuándo suena |
+|---|---|
+| `tajo_a`, `tajo_b`, `tajo_fuerte` | La hoja corta el aire (el fuerte, en el tercer tajo) |
+| `golpe_cuerpo_*` | Da a alguien con armadura |
+| `golpe_paja_*` | Da al muñeco |
+| `sacar`, `guardar` | Al sacarla y al guardarla |
+
+Cuándo se tocan y a qué volumen, en `scripts/world/sword_sound.gd`.
+
 - `ambiente.js`: lo que se oye en las cinco zonas del mapa. `node art/sonidos/ambiente.js` vuelve a escribir
   `assets/sounds/ambiente/`; con nombres detrás (`node art/sonidos/ambiente.js rana fondo_2`), solo esos.
 
@@ -29,4 +40,4 @@ Cuándo se tocan y a qué volumen, en `scripts/world/magic_sound.gd`.
 
 Dónde, cada cuánto y a qué volumen suenan, en `scripts/world/ambience.gd`.
 
-- `piezas.js`: lo que usan los dos (ruido, filtros, chispas, trueno, eco, escribir el archivo).
+- `piezas.js`: lo que usan todos (ruido, filtros, chispas, trueno, eco, escribir el archivo).

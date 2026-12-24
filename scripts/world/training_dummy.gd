@@ -13,6 +13,8 @@ const DAMP := 6.5
 const MAX_ARROWS := 12
 
 var health := HEALTH
+## De qué es, para cómo suena al darle (SwordSound).
+var stuff := "paja"
 var _pivot: Node3D
 var _tilt := Vector2.ZERO
 var _speed := Vector2.ZERO

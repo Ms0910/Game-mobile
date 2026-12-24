@@ -144,7 +144,7 @@ const STATS := {
 
 ## Ataques por arma (campo «model» del objeto). «mult»: parte del Ataque que quitan; «slow»: a qué velocidad se anda
 ## mientras tanto. Espada: un valor por tajo, con
-## lo fuerte que empuja (el lado, en SwordMoves) y lo que se frena la hoja al dar («bite», s). Arco: de poco tensado a tensado del todo.
+## lo fuerte que empuja (hacia dónde, en SwordMoves) y lo que se frena la hoja al dar («bite», s). Arco: de poco tensado a tensado del todo.
 ## Varita: del rayo de un toque al cargado, que estalla con ese alcance («reach», m); «range», hasta dónde llega el rayo (m);
 ## «charge», segundos hasta cargarlo.
 const ATTACKS := {
@@ -172,7 +172,7 @@ const RIVAL_POS := Vector3(0, 0, -9.0)
 const RIVAL := {
 	"health": 140, "attack": 9, "crit": 5.0, "speed": 3.3,
 	"see": 5.5, "leash": 11.0, "rest": Vector2(0.7, 1.6), "swings": Vector2i(1, 3), "windup": 0.38, "tempo": 0.85,
-	"down_time": 4.0,
+	"down_time": 4.0, "stagger": 0.6,
 }
 
 ## Botín que suelta cada enemigo al morir (LootDrop.spawn). «chance»: probabilidad de que suelte algo; «count»: cuántos

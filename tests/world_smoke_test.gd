@@ -560,6 +560,11 @@ func test_combat() -> void:
 		fight.toggle()
 		await wait(0.6)
 	check(not fight.is_drawn(), "la espada empieza a la espalda")
+	var heard := []
+	var listen := func(node: Node):
+		if node is AudioStreamPlayer3D:
+			heard.append(node.stream.resource_path.get_file().get_basename())
+	world.child_entered_tree.connect(listen)
 	attack_key(true)
 	await wait(0.3)
 	check(fight.is_drawn() and (skeleton.get_node("Arma") as BoneAttachment3D).bone_name == "mixamorig_RightHand", "al atacar, la espada pasa a la mano")
@@ -569,6 +574,11 @@ func test_combat() -> void:
 	check(dummy.health < dummy.HEALTH, "los tajos quitan vida al muñeco")
 	await wait(1.2)
 	check(not fight.is_attacking(), "al soltar deja de atacar")
+	world.child_entered_tree.disconnect(listen)
+	var said := func(what: String) -> int: return heard.filter(func(one: String) -> bool: return one.begins_with(what)).size()
+	check(said.call("sacar") == 1, "la espada suena al sacarla")
+	check(said.call("golpe_paja") == landed.size() and said.call("golpe_cuerpo") == 0, "cada golpe al muñeco suena a paja (%d de %d)" % [said.call("golpe_paja"), landed.size()])
+	check(said.call("tajo") == landed.size() and said.call("tajo_fuerte") >= 1, "cada tajo silba una vez, y el tercero más fuerte (%d)" % said.call("tajo"))
 	# Las dos manos están en la empuñadura.
 	var right := final_bone(skeleton, "RightHand")
 	var left := final_bone(skeleton, "LeftHand")
@@ -716,6 +726,20 @@ func test_rival() -> void:
 	check(await until(func(): return rival.combat.is_attacking(), 6.0), "vuelve a atacar al cerrarla")
 	rival.take_hit(10, true, Vector3.BACK, rival.center(), 1.6)
 	check(not rival.combat.is_attacking() and rival.health == float(data["health"]) - 10.0, "un crítico le corta el ataque")
+	# Se tambalea: unos pasos atrás, sin atacar.
+	var stood: Vector3 = rival.global_position
+	await wait(0.4)
+	check(rival.global_position.distance_to(stood) > 0.35 and not rival.combat.is_attacking(), "y lo echa atrás (%.2f m)" % rival.global_position.distance_to(stood))
+	# El cuerpo gira hacia donde lo empuja cada tajo.
+	var react: HeroReact = rival.model().get("_react")
+	var turned := []
+	for side: float in [-1.0, 1.0]:
+		await wait(0.6)
+		var facing: Vector3 = -rival.model().global_basis.z.normalized()
+		rival.take_hit(1, false, -facing + facing.cross(Vector3.UP) * side, rival.center(), 1.35)
+		await wait(0.1)
+		turned.append(react.get("_twist"))
+	check(turned[0] * turned[1] < 0.0 and minf(absf(turned[0]), absf(turned[1])) > 0.1, "según el lado del golpe, el tronco gira a un lado o al otro (%.2f y %.2f)" % turned)
 
 	# Sin vida, el jugador cae, no puede moverse y se levanta con toda la vida.
 	player.take_hit(9999, false, Vector3.BACK, player.center())

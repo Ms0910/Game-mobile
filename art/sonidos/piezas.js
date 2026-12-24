@@ -1,4 +1,4 @@
-// Piezas con las que rayo.js y ambiente.js hacen los sonidos: dados, filtros, chispas, trueno, eco y escribir el archivo.
+// Piezas con las que rayo.js, espada.js y ambiente.js hacen los sonidos: dados, filtros, chispas, trueno, eco y escribir el archivo.
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFile } = require('child_process');
 

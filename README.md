@@ -153,6 +153,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   en `SWAY*` y `SHIFT*`. Los tajos de cada cuerpo están en `sword_moves.gd` (la mujer pelea de perfil, con otra guardia y otro combo) y
   la distancia a la que se queda del enemigo, en `MELEE_GAP` y `KEEP*` de `fighter_combat.gd`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
   Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
+- **Cómo se nota un golpe:** el sonido de la espada, en `scripts/world/sword_sound.gd`; cómo cede el cuerpo, en
+  `scripts/world/hero_react.gd`; hacia dónde empuja cada tajo, `ways` en `sword_moves.gd`; y cuánto se tambalea el rival,
+  `stagger` en `RIVAL` (`scripts/game_data.gd`)
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
   llegar a cada parte) y `UNEVEN`. El pie que pisa va siempre a la velocidad del cuerpo. Tras

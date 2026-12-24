@@ -1,7 +1,7 @@
 class_name HeroReact
 extends SkeletonModifier3D
-## Lo que hacen los golpes al cuerpo del adulto: el tronco cede hacia donde lo empujan y, sin vida, se cae de espaldas
-## y se levanta. Va detrás de HeroGestures y manda sobre los demás.
+## Lo que hacen los golpes al cuerpo del adulto: el tronco cede hacia donde lo empujan, se gira si le dan de lado y dobla las
+## rodillas con los fuertes; sin vida, se cae de espaldas y se levanta. Va detrás de HeroGestures y manda sobre los demás.
 ##
 ## Espacio del esqueleto: arriba +Y, delante +Z, la izquierda del personaje +X.
 
@@ -9,6 +9,16 @@ extends SkeletonModifier3D
 const STIFF := 130.0
 const DAMP := 13.0
 const MOST := 0.5
+## Lo que se gira el tronco con un golpe de lado, y como mucho (radianes). Vuelve algo más despacio.
+const TWIST := 9.0
+const TWIST_MOST := 0.70
+const TWIST_SPRING := Vector2(95.0, 10.5)
+## Lo que bajan las caderas (m por segundo) con la fuerza que pasa de SINK_FROM, más si el tajo viene de arriba y menos si
+## sube; y como mucho (m).
+const SINK := 1.5
+const SINK_FROM := 0.7
+const SINK_MOST := 0.13
+const SINK_SPRING := Vector2(80.0, 11.0)
 ## Segundos que tarda en caer y en levantarse.
 const FALL_TIME := 0.8
 const RISE_TIME := 1.25
@@ -23,6 +33,12 @@ var _combat: HeroCombat
 var _bones := {}
 var _bend := Vector2.ZERO
 var _speed := Vector2.ZERO
+var _twist := 0.0
+var _twist_speed := 0.0
+var _nod := 0.0
+var _nod_speed := 0.0
+var _sink := 0.0
+var _sink_speed := 0.0
 var _breath := 0.0
 
 
@@ -33,7 +49,13 @@ func setup(gestures: HeroGestures, combat: HeroCombat) -> void:
 
 ## Golpe que empuja hacia `way`.
 func hit(way: Vector3, force: float) -> void:
-	_speed += Vector2(way.x, way.z).normalized() * 3.4 * force
+	var flat := Vector2(way.x, way.z).normalized()
+	_speed += flat * 4.6 * force
+	# Le dan por delante o por detrás: el lado al que empujan lo gira al revés.
+	_twist_speed += flat.x * (1.0 if way.z <= 0.0 else -1.0) * TWIST * force
+	_sink_speed += maxf(force - SINK_FROM, 0.0) * SINK * (1.0 - 0.6 * clampf(way.y, -1.0, 1.0))
+	# Uno que sube le echa la cabeza atrás; uno que baja, se la agacha.
+	_nod_speed += clampf(way.y, -1.0, 1.0) * 7.0 * force
 
 
 func _ready() -> void:
@@ -52,8 +74,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_speed += (-_bend * STIFF - _speed * DAMP) * delta
 	_bend = (_bend + _speed * delta).limit_length(MOST)
+	_twist_speed += (-_twist * TWIST_SPRING.x - _twist_speed * TWIST_SPRING.y) * delta
+	_twist = clampf(_twist + _twist_speed * delta, -TWIST_MOST, TWIST_MOST)
+	_nod_speed += (-_nod * STIFF - _nod_speed * DAMP) * delta
+	_nod = clampf(_nod + _nod_speed * delta, -MOST, MOST)
+	_sink_speed += (-_sink * SINK_SPRING.x - _sink_speed * SINK_SPRING.y) * delta
+	_sink = clampf(_sink + _sink_speed * delta, 0.0, SINK_MOST)
 	amount = move_toward(amount, 1.0 if down else 0.0, delta / (FALL_TIME if down else RISE_TIME))
-	if _bend.length() > 0.002 and amount <= 0.0:
+	if maxf(_bend.length(), maxf(absf(_twist), maxf(absf(_nod), _sink * 4.0))) > 0.002 and amount <= 0.0:
 		_give(skeleton)
 	if amount > 0.0:
 		_breath += delta
@@ -66,10 +94,23 @@ func _turn(skeleton: Skeleton3D, key: String, axis: Vector3, angle: float) -> vo
 
 ## El tronco cede y la cabeza se queda un poco atrás.
 func _give(skeleton: Skeleton3D) -> void:
-	var axis := Vector3(_bend.y, 0, -_bend.x).normalized()
+	if _sink > 0.001:
+		var feet := {}
+		for side in ["Left", "Right"]:
+			feet[side] = skeleton.get_bone_global_pose(_bones[side + "Foot"])
+		skeleton.set_bone_pose_position(_bones["Hips"], skeleton.get_bone_pose_position(_bones["Hips"]) + Vector3(0, -_sink, -_sink * 0.35))
+		for side: String in feet:
+			var foot: Transform3D = feet[side]
+			var knee := _at(skeleton, side + "Leg") - (_at(skeleton, side + "UpLeg") + foot.origin) * 0.5
+			_gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", foot.origin, knee + Vector3(0, 0, 0.05), 1.0)
+			_gestures._face(skeleton, _bones[side + "Foot"], foot.basis.get_rotation_quaternion())
+	var axis := Vector3(_bend.y, 0, -_bend.x).normalized() if _bend != Vector2.ZERO else Vector3.RIGHT
 	for key in ["Spine", "Spine1", "Spine2"]:
 		_turn(skeleton, key, axis, _bend.length() / 3.0)
+		_turn(skeleton, key, Vector3.UP, _twist / 3.0)
 	_turn(skeleton, "Neck", axis, -_bend.length() * 0.45)
+	_turn(skeleton, "Neck", Vector3.UP, -_twist * 0.35)
+	_turn(skeleton, "Head", Vector3.RIGHT, -_nod)
 
 
 func _at(skeleton: Skeleton3D, key: String) -> Vector3:

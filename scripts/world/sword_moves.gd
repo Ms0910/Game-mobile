@@ -85,11 +85,12 @@ const FEMININE := {
 }
 
 ## «run»: corriendo con la espada en la mano, en alto junto al hombro derecho, lista para el tajo y sin apoyarla en él.
-## «sides»: hacia dónde empuja cada tajo (-1, a la izquierda; 1, a la derecha; 0, hacia atrás). «body»: cómo se planta
+## «ways»: hacia dónde empuja cada tajo, además de hacia atrás (de lado: -1, a la izquierda, y 1, a la derecha; y hacia arriba).
+## «body»: cómo se planta
 ## (HeroStride.manner).
 const STYLES := {
-	"masculino": {"moves": MASCULINE, "sides": [-1.0, 1.0, 0.0], "body": {},
+	"masculino": {"moves": MASCULINE, "ways": [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1)], "body": {},
 		"run": [0.0, Vector3(-0.32, -0.40, 0.52), Vector3(-0.22, 0.96, 0.10), Vector3(-0.10, -0.12, 0.96), Vector3(2, -10, 0), 0.0, Vector3.ZERO]},
-	"femenino": {"moves": FEMININE, "sides": [-1.0, 1.0, -1.0], "body": {"stance": Vector2(0.075, 0.25), "lunge": Vector2(0.28, 0.13)},
+	"femenino": {"moves": FEMININE, "ways": [Vector2(-1, -0.6), Vector2(1, 0.6), Vector2(-1, 0)], "body": {"stance": Vector2(0.075, 0.25), "lunge": Vector2(0.28, 0.13)},
 		"run": [0.0, Vector3(-0.32, -0.40, 0.52), Vector3(-0.22, 0.96, 0.10), Vector3(-0.10, -0.12, 0.96), Vector3(2, -10, 0), 0.0, Vector3.ZERO]},
 }

@@ -43,6 +43,8 @@ var combat_slow := 1.0
 
 var combat: FighterCombat
 var health := 1.0
+## De qué es, para cómo suena al darle (SwordSound).
+var stuff := "cuerpo"
 ## Segundos que le quedan en el suelo, y sin curarse desde el último golpe.
 var _down := 0.0
 var _heal_wait := 0.0

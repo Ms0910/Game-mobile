@@ -16,6 +16,8 @@ const STRIKE := 2.1
 const GRAVITY_PUSH := 26.0
 
 var health := float(GameData.RIVAL["health"])
+## De qué es, para cómo suena al darle (SwordSound).
+var stuff := "cuerpo"
 var mood := Mood.WAIT
 ## A quién ataca.
 var foe: Player
@@ -33,6 +35,8 @@ var _push := Vector3.ZERO
 var _walk := Vector3.ZERO
 var _shove := Vector3.ZERO
 var _keep := Vector3.ZERO
+## Segundos que le quedan tambaleándose: ni anda ni ataca.
+var _reel := 0.0
 var _rest := 0.0
 var _swinging := 0.0
 var _side := 1.0
@@ -100,12 +104,14 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	mood = Mood.FIGHT
 	if _hero:
 		_hero.flinch(way, force * (1.4 if crit else 1.0))
-	_push = Vector3(way.x, 0, way.z).normalized() * force * 2.2
+	var hard := force >= FighterCombat.HEAVY or crit
+	_push = Vector3(way.x, 0, way.z).normalized() * force * (3.0 if hard else 2.2)
 	if health <= 0.0:
 		_fall()
-	elif force >= 1.5 or crit:
-		# Un golpe fuerte le corta lo que esté haciendo.
-		combat.interrupt()
+	elif hard:
+		# Un golpe fuerte le corta lo que esté haciendo y lo hace tambalearse unos pasos.
+		_reel = GameData.RIVAL["stagger"]
+		combat.stagger(_reel)
 		_swinging = 0.0
 		_rest = maxf(_rest, 0.7)
 	return true
@@ -154,6 +160,8 @@ func _process(delta: float) -> void:
 			_truce = true
 			if _hero:
 				_hero.get_up()
+	elif _reel > 0.0:
+		_reel -= delta
 	elif can_fight() and foe != null:
 		walk = _think(delta)
 	var full: float = data["speed"]

@@ -42,6 +42,8 @@ const MELEE_GAP := 1.45
 const KEEP_OFF := 9.0
 const KEEP_BACK := 2.6
 const KEEP_RATE := 24.0
+## Desde qué fuerza un golpe es de los que hacen tambalearse.
+const HEAVY := 1.5
 
 ## Quién pelea: Player o Rival. Tienen can_fight, roll_damage, push, combat_face y combat_slow.
 var body: CharacterBody3D
@@ -59,6 +61,8 @@ var _swing := {}
 var _struck: Array[Node3D] = []
 ## Lo que se corrige la velocidad del cuerpo para no pegarse al que ataca (m/s).
 var _keep := Vector3.ZERO
+## El tajo de ahora ya ha silbado.
+var _heard := false
 ## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
 var rank := 1
 var _power := 0.0
@@ -99,6 +103,7 @@ func _combat() -> HeroCombat:
 		# Al cambiar de cuerpo hay otro esqueleto.
 		_linked = c
 		c.fired.connect(_on_fired)
+		c.grabbed.connect(_on_grabbed)
 		c.get_skeleton().skeleton_updated.connect(_draw_streak)
 	if c != null and body is Rival:
 		c.windup = GameData.RIVAL["windup"]
@@ -234,9 +239,10 @@ func _begin(c: HeroCombat) -> void:
 			_next = 0 if c.is_running() else _next % SWINGS.size()
 			c.play(SWINGS[_next])
 			_swing = GameData.ATTACKS["espada"]["swings"][_next].duplicate()
-			_swing["side"] = c.sword["sides"][_next]
+			_swing["way"] = c.sword["ways"][_next]
 			_next = (_next + 1) % SWINGS.size()
 			_struck.clear()
+			_heard = false
 			_lunge()
 		"arco":
 			c.play("tensar")
@@ -277,6 +283,15 @@ static func _flat(v: Vector3) -> Vector3:
 
 static func _flat_length(v: Vector3) -> float:
 	return Vector2(v.x, v.z).length()
+
+
+## Un golpe fuerte le corta lo que hace y lo echa atrás: vuelve a la guardia dando pasos durante ese tiempo (s).
+func stagger(time: float) -> void:
+	interrupt()
+	var c := _combat()
+	if c != null and c.kind == "espada" and c.drawn:
+		c.play("guardia")
+		c.reeling = time
 
 
 ## A quién se pega con la espada: el más cercano, si no queda detrás de donde se apunta.
@@ -329,6 +344,9 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	var base := place * Vector3(0, BLADE.x, 0)
 	var tip := place * Vector3(0, BLADE.y, 0)
 	_streak = [delta, c.cutting, Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
+	if not _heard and c.move() in SWINGS and c.time() >= float(c._data(c.move())["cut"][0]) - SwordSound.LEAD:
+		_heard = true
+		SwordSound.swing(body.get_parent(), tip, _is_heavy())
 	if not c.cutting:
 		return
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
@@ -338,9 +356,22 @@ func _blade(c: HeroCombat, delta: float) -> void:
 		if near[1] <= RADIUS + 0.12:
 			_struck.append(target)
 			var way: Vector3 = _flat(target.global_position - body.global_position)
-			var side: Vector3 = way.cross(Vector3.UP) * float(_swing["side"])
-			_damage(target, float(_swing["mult"]), way + side, near[2], float(_swing["force"]))
+			var cut: Vector2 = _swing["way"]
+			way += way.cross(Vector3.UP) * cut.x + Vector3.UP * cut.y
+			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"])):
+				SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
 			c.bite(float(_swing["bite"]))
+
+
+## El último tajo del combo, el fuerte.
+func _is_heavy() -> bool:
+	return float(_swing["force"]) >= HEAVY
+
+
+func _on_grabbed() -> void:
+	var c := _combat()
+	if c != null and c.kind == "espada" and body.is_inside_tree():
+		SwordSound.sheath(body.get_parent(), body.global_position + Vector3(0, 1.4, 0), "sacar" if c.drawn else "guardar")
 
 
 ## La estela se dibuja con el esqueleto ya puesto; antes, el arma aún está donde el fotograma anterior y la estela iría suelta.
@@ -404,10 +435,12 @@ func _cast_bolt(weapon: Node3D, power: float) -> void:
 				_damage(other, mult, way, at, 0.7 + power * 1.1))
 
 
-func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: float) -> void:
+func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: float) -> bool:
 	var hit: Dictionary = body.roll_damage(mult)
 	if target.take_hit(hit["amount"], hit["crit"], way, at, force):
 		landed.emit(hit["amount"], hit["crit"])
+		return true
+	return false
 
 
 # --- Varita: cargando, el cristal chisporrotea ---------------------------------------

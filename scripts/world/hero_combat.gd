@@ -153,6 +153,8 @@ var idle := 1.0
 var aim_pitch := 0.0
 ## La hoja está cortando.
 var cutting := false
+## Segundos que le quedan de ir dando pasos atrás por un golpe fuerte.
+var reeling := 0.0
 ## Ritmo de los movimientos, y el de preparar un tajo antes de que corte (1 = normal).
 var tempo := 1.0
 var windup := 1.0
@@ -307,7 +309,7 @@ func is_casting() -> bool:
 func is_striding() -> bool:
 	if _move == "guardia":
 		var speed := stride.travel.length()
-		if speed < 0.3:
+		if speed < 0.3 or reeling > 0.0:
 			return true
 		var ahead := get_skeleton().global_basis.z
 		var off := Vector2(ahead.x, ahead.z).angle_to(Vector2(stride.travel.x, stride.travel.z))
@@ -641,6 +643,7 @@ func _string_hand(skeleton: Skeleton3D, held: Transform3D, at: Vector3, on: floa
 
 ## Pasa el tiempo del movimiento y calcula la pose.
 func _advance(delta: float) -> void:
+	reeling = maxf(reeling - delta, 0.0)
 	if _grab != "":
 		_grab_time += delta
 		if _grab_time >= GRAB:
