@@ -148,7 +148,7 @@ const STATS := {
 ## que no le dan, y cada cuánto se puede.
 const DEFENSE := {
 	"block": {"pass": 0.2, "front": 0.2, "slow": 0.45},
-	"parry": {"time": 0.22, "again": 0.7},
+	"parry": {"time": 0.28, "again": 0.7},
 	"dodge": {"speed": 10.0, "safe": 0.32, "every": 0.75},
 }
 
