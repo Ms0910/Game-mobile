@@ -863,6 +863,11 @@ func flinch(way: Vector3, force := 1.0) -> void:
 	show_mood("esfuerzo", 0.35)
 
 
+## Esquiva hacia `way` (en el mundo).
+func duck(way: Vector3) -> void:
+	_react.duck(_skeleton.global_basis.orthonormalized().inverse() * way)
+
+
 func fall() -> void:
 	_combat.let_go()
 	_pickup.cancel()

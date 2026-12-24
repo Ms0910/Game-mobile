@@ -697,6 +697,122 @@ func until(condition: Callable, most: float) -> bool:
 	return condition.call()
 
 
+## Defenderse: bloquear, parar justo a tiempo y esquivar.
+func test_defense() -> void:
+	var player = world.player
+	var fight = player.combat
+	wear("espada_iniciado")
+	# Lejos del Espejo, que al abrirse guarda el arma, y del rival.
+	var clear := GameData.DUMMY_POS + Vector3(0, 0, 4.0)
+	await go(clear, 0.5)
+	var key := func(code: Key, pressed: bool):
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	key.call(KEY_C, true)
+	await wait(1.0)
+	check(fight.is_guarding(), "con C saca la espada y bloquea")
+	fight.press()
+	fight.release()
+	await wait(0.2)
+	check(fight.is_attacking(), "atacar con el bloqueo puesto da el tajo entero")
+	await wait(1.4)
+	check(fight.is_guarding(), "y después vuelve a bloquear")
+	fight.press()
+	await wait(0.1)
+	fight.guard(true)
+	await wait(0.1)
+	check(fight.is_guarding(), "bloquear corta un tajo que aún se está cargando")
+	await wait(fight.STOW_AFTER + 0.5)
+	check(fight.is_guarding(), "un bloqueo largo no guarda la espada")
+	var facing: Vector3 = player.model().combat().get_skeleton().global_basis.z.normalized()
+	var hit := func(way: Vector3) -> float:
+		player.health = player.max_health()
+		player.take_hit(40, false, way, player.center(), 1.35)
+		return player.max_health() - player.health
+	var full: float = game.damage_taken(40)
+	check(hit.call(-facing) < full * 0.35 and fight.stopped == "bloqueo", "por delante, el bloqueo deja pasar poco daño")
+	check(hit.call(-facing + facing.cross(Vector3.UP)) < full * 0.35, "también si el tajo viene de lado")
+	check(is_equal_approx(hit.call(facing), full) and fight.stopped == "", "por la espalda no para nada")
+	key.call(KEY_C, false)
+	await wait(1.0)
+	check(not fight.is_guarding(), "al soltar deja de bloquear")
+	var parried := [0]
+	var note := func(): parried[0] += 1
+	player.parried.connect(note)
+	key.call(KEY_C, true)
+	await wait(0.1)
+	check(hit.call(-facing) == 0.0 and parried[0] == 1, "justo a tiempo, para el golpe del todo")
+	key.call(KEY_C, false)
+	await wait(0.1)
+	key.call(KEY_C, true)
+	await wait(0.1)
+	check(hit.call(-facing) > 0.0, "machacar el botón no vale: solo bloquea")
+	key.call(KEY_C, false)
+	player.parried.disconnect(note)
+	await wait(0.8)
+
+	# Un tajo del rival contra una parada: sale rebotado.
+	var rival = world.rival
+	rival.recoil(Vector3(0, 0, -1))
+	check(not rival.combat.is_attacking() and rival.get("_reel") > 0.3, "al que le paran el golpe se tambalea")
+	await wait(0.8)
+	rival.global_position = GameData.RIVAL_POS
+
+	var from: Vector3 = player.global_position
+	key.call(KEY_SHIFT, true)
+	key.call(KEY_SHIFT, false)
+	await wait(0.1)
+	check(player.is_dodging() and hit.call(-facing) == 0.0, "esquivando no le dan")
+	check(not player.dodge(), "no puede esquivar otra vez enseguida")
+	await wait(0.5)
+	check(player.global_position.distance_to(from) > 1.0 and player.global_position.distance_to(from) < 3.0, "da un paso rápido (%.2f m)" % player.global_position.distance_to(from))
+	check(is_equal_approx(hit.call(-facing), full), "después ya le pueden dar")
+	await wait(0.4)
+	check(player.dodge(), "y al rato puede esquivar de nuevo")
+	player.health = player.max_health()
+	await wait(0.6)
+
+	# Los botones del móvil hacen lo mismo, cada uno con su dedo.
+	var buttons: FightButtons = world.hud.fight_buttons
+	check(not buttons.visible, "en PC no se ven los botones táctiles")
+	buttons.on = true
+	await go(clear, 0.1)
+	check(buttons.visible, "en el móvil, sí")
+	var touch := func(finger: int, at: Vector2, pressed: bool):
+		var event := InputEventScreenTouch.new()
+		event.index = finger
+		event.position = at
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	# Del lienzo a la ventana, que es donde toca el dedo.
+	var to_window := root.get_final_transform()
+	var middle := func(i: int) -> Vector2: return to_window * buttons.zones[i].get_global_rect().get_center()
+	touch.call(1, middle.call(1), true)
+	await wait(0.3)
+	check(fight.is_guarding(), "el botón de bloquear bloquea")
+	touch.call(1, middle.call(1), false)
+	await wait(0.6)
+	check(not fight.is_guarding() and not world.hud.camera_drag.is_dragging(), "al levantar el dedo, deja de bloquear; y no gira la cámara")
+	touch.call(2, middle.call(0), true)
+	await wait(0.2)
+	check(fight.is_attacking(), "el botón de atacar ataca")
+	touch.call(2, middle.call(0), false)
+	await wait(1.2)
+	check(not fight.is_attacking(), "y para al soltarlo")
+	touch.call(3, middle.call(2), true)
+	await wait(0.05)
+	check(player.is_dodging(), "el botón de esquivar esquiva")
+	touch.call(3, middle.call(2), false)
+	world.hud.open_character()
+	await wait(0.1)
+	check(not buttons.visible, "con una pantalla abierta se esconden")
+	world.hud.close_character()
+	buttons.on = false
+	await wait(0.6)
+
+
 ## El rival: espera, ataca si te acercas, te derriba, recibe golpes, cae y se levanta.
 func test_rival() -> void:
 	var player = world.player
@@ -904,6 +1020,7 @@ func _run() -> void:
 		await test_look()
 	if HeroModel.ADULT and part != "aspecto":
 		await test_combat()
+		await test_defense()
 		await test_rival()
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])

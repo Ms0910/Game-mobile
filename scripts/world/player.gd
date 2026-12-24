@@ -8,6 +8,8 @@ extends CharacterBody3D
 
 ## Le han quitado vida, y lo han derribado.
 signal hurt(amount: int)
+## Ha parado un golpe justo a tiempo.
+signal parried
 signal downed
 ## Ha recogido un botín: sus objetos, y si no le caben.
 signal looted(items: Array[String])
@@ -55,6 +57,9 @@ var _walk := Vector3.ZERO
 var _shove := Vector3.ZERO
 ## Lo que se aparta del que ataca para no quedar encima (FighterCombat.keep_off).
 var _keep := Vector3.ZERO
+## Segundos que le quedan de esquivar, y hasta que pueda otra vez.
+var _dodging := 0.0
+var _dodge_wait := 0.0
 ## El botín al que va o que está cogiendo, si lo tiene ya en la mano, y lo que lleva intentándolo.
 var _loot: LootDrop
 var _loot_held := false
@@ -110,6 +115,8 @@ func _apply_bolt_rank() -> void:
 ## quedaría quieto en algunos fotogramas y se vería a tirones.
 func _process(delta: float) -> void:
 	_recover(delta)
+	_dodging = maxf(_dodging - delta, 0.0)
+	_dodge_wait = maxf(_dodge_wait - delta, 0.0)
 	var input := Vector2.ZERO if is_stunned() else move_input
 	var right := Vector3(cos(camera_yaw), 0, -sin(camera_yaw))
 	var forward := Vector3(-sin(camera_yaw), 0, -cos(camera_yaw))
@@ -202,6 +209,11 @@ func stick(arrow: Node3D) -> void:
 func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) -> bool:
 	if is_stunned():
 		return false
+	if _dodging > 0.0:
+		return false
+	var part := combat.defend(way, at) if combat else 1.0
+	if part < 1.0:
+		return _hold_off(amount, part, way, at)
 	var lost := Game.damage_taken(amount)
 	health = maxf(health - lost, 0.0)
 	_heal_wait = GameData.PLAYER_HEAL_AFTER
@@ -212,6 +224,12 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	if _hero:
 		_hero.flinch(way, force)
 	hurt.emit(lost)
+	_faint()
+	return true
+
+
+## Sin vida, se cae.
+func _faint() -> void:
 	if health <= 0.0:
 		_down = GameData.PLAYER_DOWN_TIME
 		if combat:
@@ -219,7 +237,53 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 		if _hero:
 			_hero.fall()
 		downed.emit()
+
+
+## Ha parado el golpe con la espada: le llega poco, o nada, y apenas lo mueve.
+func _hold_off(amount: int, part: float, way: Vector3, at: Vector3) -> bool:
+	var flat := Vector3(way.x, 0, way.z).normalized()
+	push(flat * (3.0 if part > 0.0 else 0.8))
+	_hero.flinch(way, 0.45 if part > 0.0 else 0.15)
+	if part > 0.0:
+		var lost := maxi(1, roundi(Game.damage_taken(amount) * part))
+		health = maxf(health - lost, 0.0)
+		_heal_wait = GameData.PLAYER_HEAL_AFTER
+		CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), lost, false, Color("c9c2d6"))
+		_faint()
+	else:
+		parried.emit()
 	return true
+
+
+## Un tajo suyo ha chocado con una parada: sale rebotado.
+func recoil(way: Vector3) -> void:
+	combat.stagger(0.4)
+	push(Vector3(way.x, 0, way.z).normalized() * 5.0)
+	_hero.flinch(way, 1.8)
+
+
+## Paso rápido hacia donde anda (o hacia atrás si está quieto): mientras dura no le dan. Devuelve false si no puede.
+func dodge() -> bool:
+	var data: Dictionary = GameData.DEFENSE["dodge"]
+	if _hero == null or not can_fight() or _dodge_wait > 0.0 or (combat and _hero.combat().cutting):
+		return false
+	var way := _going.normalized()
+	if way == Vector3.ZERO:
+		way = Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y))
+	_dodging = data["safe"]
+	_dodge_wait = data["every"]
+	_loot = null
+	if combat:
+		combat.stagger(_dodging + 0.1)
+	push(way * float(data["speed"]))
+	_hero.duck(way)
+	SwordSound.dodge(get_parent(), center())
+	CombatFx.burst(get_parent(), global_position + Vector3(0, 0.08, 0), Color("a08a68"), 10, 1.6)
+	return true
+
+
+func is_dodging() -> bool:
+	return _dodging > 0.0
 
 
 ## En el suelo espera a levantarse; de pie, se cura si hace rato que no le pegan.

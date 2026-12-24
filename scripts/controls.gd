@@ -2,9 +2,9 @@ class_name Controls
 extends RefCounted
 ## Controles de PC: movimiento con WASD, flechas y mando; saltar con Espacio o el
 ## botón A; cámara con Q/E y el stick derecho; atacar con el clic izquierdo, J o el botón X, y sacar o guardar el arma con
-## X o el botón Y; recoger el botín con G o el botón B. En móvil se juega con el dedo: la mitad izquierda de la pantalla es el
+## X o el botón Y; bloquear con C, K o LB (manteniendo) y esquivar con Mayúsculas, L o RB; recoger el botín con G o el botón B. En móvil se juega con el dedo: la mitad izquierda de la pantalla es el
 ## joystick (scripts/ui/joystick.gd) y la derecha gira la cámara
-## (scripts/ui/camera_drag.gd). En PC el clic izquierdo no mueve: el proyecto solo
+## (scripts/ui/camera_drag.gd), con los botones de pelear en la esquina (scripts/ui/fight_buttons.gd). En PC el clic izquierdo no mueve: el proyecto solo
 ## emula toques con el ratón fuera de PC (pointing/emulate_touch_from_mouse.pc=false).
 
 const MOVE_LEFT := &"move_left"
@@ -19,6 +19,8 @@ const JUMP := &"jump"
 const ATTACK := &"attack"
 const STOW := &"stow"
 const LOOT := &"loot"
+const BLOCK := &"block"
+const DODGE := &"dodge"
 const DEADZONE := 0.2
 
 ## Teclas físicas (misma posición en cualquier distribución de teclado) por acción.
@@ -38,6 +40,8 @@ const KEYS := {
 	ATTACK: [KEY_J],
 	STOW: [KEY_X],
 	LOOT: [KEY_G],
+	BLOCK: [KEY_C, KEY_K],
+	DODGE: [KEY_SHIFT, KEY_L],
 }
 ## Botones del mando por acción (la cruceta mueve, como el stick izquierdo).
 const PAD_BUTTONS := {
@@ -49,6 +53,8 @@ const PAD_BUTTONS := {
 	ATTACK: JOY_BUTTON_X,
 	STOW: JOY_BUTTON_Y,
 	LOOT: JOY_BUTTON_B,
+	BLOCK: JOY_BUTTON_LEFT_SHOULDER,
+	DODGE: JOY_BUTTON_RIGHT_SHOULDER,
 }
 ## Botones del ratón por acción.
 const MOUSE_BUTTONS := {ATTACK: MOUSE_BUTTON_LEFT}

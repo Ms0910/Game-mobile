@@ -63,6 +63,15 @@ var _struck: Array[Node3D] = []
 var _keep := Vector3.ZERO
 ## El tajo de ahora ya ha silbado.
 var _heard := false
+## Mantiene pulsado bloquear; cómo ha parado el último golpe que ha recibido («», «bloqueo» o «parada»); y segundos desde que
+## empezó a bloquear por última vez.
+var _guarding := false
+## Acaba de pulsarlo: corta el tajo que aún se está cargando. Si ataca con el bloqueo ya puesto, el tajo sale y luego vuelve.
+var _cut_in := false
+var stopped := ""
+var _since_guard := 9.0
+## Este bloqueo ha llegado a tiempo de ser una parada (no vale machacar el botón).
+var _fresh_guard := false
 ## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
 var rank := 1
 var _power := 0.0
@@ -150,6 +159,41 @@ func release() -> void:
 	_held = false
 
 
+## Empieza a bloquear con la espada, o deja de hacerlo.
+func guard(on: bool) -> void:
+	var c := _combat()
+	if on and (c == null or c.kind != "espada"):
+		notice.emit("Para bloquear hace falta la espada")
+		return
+	_guarding = on
+	_cut_in = on
+	if on:
+		_held = false
+		_wanted = false
+
+
+func is_guarding() -> bool:
+	var c := _combat()
+	return c != null and c.move() == "bloqueo"
+
+
+## Le llega un golpe que empuja hacia `way`: la parte del daño que pasa (1 si no lo para).
+func defend(way: Vector3, at: Vector3) -> float:
+	stopped = ""
+	if not is_guarding() or not body.can_fight():
+		return 1.0
+	var c := _combat()
+	var data: Dictionary = GameData.DEFENSE
+	if _flat(c.get_skeleton().global_basis.z).dot(-_flat(way)) < float(data["block"]["front"]):
+		return 1.0
+	stopped = "parada" if _fresh_guard and c.time() < float(data["parry"]["time"]) else "bloqueo"
+	var blade := _hero.weapon_node().global_transform * Vector3(0, 0.6, 0)
+	var spot := at.lerp(blade, 0.7)
+	SwordSound.clash(body.get_parent(), spot, stopped == "parada")
+	CombatFx.burst(body.get_parent(), spot, Color("fff2c4"), 26 if stopped == "parada" else 14, 4.2, 2.5, 0.022)
+	return 0.0 if stopped == "parada" else float(data["block"]["pass"])
+
+
 ## Un golpe le corta el ataque (o se cae): baja los brazos sin guardar el arma.
 func interrupt() -> void:
 	_held = false
@@ -172,6 +216,7 @@ func toggle() -> void:
 
 ## Deja de atacar y guarda el arma (al abrir una pantalla).
 func stop() -> void:
+	_guarding = false
 	_held = false
 	_wanted = false
 	var c := _combat()
@@ -192,6 +237,7 @@ func _process(delta: float) -> void:
 		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
 		return
 	_since += delta
+	_since_guard += delta
 	if not body.can_fight():
 		_calm()
 		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
@@ -204,6 +250,15 @@ func _process(delta: float) -> void:
 		c.grab("sacar")
 	elif wants and c.drawn and c.can_chain():
 		_begin(c)
+	elif _guarding and not c.drawn and not c.is_busy() and c.kind == "espada":
+		c.grab("sacar")
+	elif _guarding and c.kind == "espada" and c.drawn and c.move() != "bloqueo" and c.reeling <= 0.0 and _can_guard(c):
+		_fresh_guard = _since_guard > float(GameData.DEFENSE["parry"]["again"])
+		_since_guard = 0.0
+		_cut_in = false
+		c.play("bloqueo")
+	elif c.move() == "bloqueo" and not _guarding:
+		c.play("guardia")
 	elif c.move() in SWINGS and c.can_chain() and body is Player and (body as Player).move_input.length() > 0.1:
 		# Ya ha golpeado y quiere andar: no hace falta acabar de recogerse.
 		c.play("guardia")
@@ -220,7 +275,7 @@ func _process(delta: float) -> void:
 		elif not _held and c.time() >= TAP_LEAST:
 			c.play(WandMoves.SPELLS[_next % WandMoves.SPELLS.size()])
 			_next = (_next + 1) % WandMoves.SPELLS.size()
-	if c.is_busy():
+	if c.is_busy() or is_guarding():
 		_since = 0.0
 	elif c.drawn and c.kind != "varita" and _since > STOW_AFTER:
 		c.grab("guardar")
@@ -231,8 +286,14 @@ func _process(delta: float) -> void:
 	_charge_glow(c)
 
 
+## Se puede poner a bloquear: en guardia, acabado un tajo o si aún no ha empezado a cortar.
+func _can_guard(c: HeroCombat) -> bool:
+	return not c.is_busy() or c.can_chain() or (_cut_in and c.move() in SWINGS and c.time() < float(c._data(c.move())["cut"][0]) - 0.04)
+
+
 func _begin(c: HeroCombat) -> void:
 	_wanted = false
+	_cut_in = false
 	match c.kind:
 		"espada":
 			# Corriendo lleva la espada sobre el hombro derecho, que es donde se carga el primero.
@@ -322,7 +383,7 @@ func _steer(c: HeroCombat) -> void:
 		if target:
 			to = target.global_position
 	body.combat_face = to
-	body.combat_slow = GameData.ATTACKS[c.kind]["slow"]
+	body.combat_slow = GameData.DEFENSE["block"]["slow"] if c.move() == "bloqueo" else GameData.ATTACKS[c.kind]["slow"]
 	var from := body.global_position + Vector3(0, 1.75, 0)
 	c.aim_pitch = clampf(atan2(to.y - from.y, maxf(_flat_length(to - from), 0.5)), -0.7, 0.8)
 
@@ -359,7 +420,12 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var cut: Vector2 = _swing["way"]
 			way += way.cross(Vector3.UP) * cut.x + Vector3.UP * cut.y
 			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"])):
-				SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
+				var shield: FighterCombat = target.get("combat")
+				if shield == null or shield.stopped == "":
+					SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
+				elif shield.stopped == "parada":
+					body.recoil(-way)
+					return
 			c.bite(float(_swing["bite"]))
 
 

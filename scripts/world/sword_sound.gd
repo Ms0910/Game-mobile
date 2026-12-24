@@ -33,6 +33,16 @@ static func hit(world: Node, at: Vector3, stuff: String, heavy: bool) -> void:
 	_play(world, at, _pick("golpe_" + stuff, heavy), HIT)
 
 
+## Dos hojas que chocan: un golpe parado, o devuelto (`parry`).
+static func clash(world: Node, at: Vector3, parry: bool) -> void:
+	_play(world, at, "parada" if parry else ["choque_a", "choque_b"].pick_random(), HIT)
+
+
+## El aire al esquivar.
+static func dodge(world: Node, at: Vector3) -> void:
+	_play(world, at, "esquiva", SWING)
+
+
 ## «sacar» o «guardar».
 static func sheath(world: Node, at: Vector3, what: String) -> void:
 	_play(world, at, what, SHEATH)

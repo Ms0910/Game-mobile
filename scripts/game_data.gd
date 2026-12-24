@@ -142,6 +142,16 @@ const STATS := {
 	"velocidad": {"name": "Velocidad", "group": "Movimiento", "base": 0, "percent": true},
 }
 
+## Defenderse. Bloquear con la espada («block»): parte del daño que pasa; por delante, hasta qué lado para (coseno del ángulo);
+## y a qué velocidad se anda. «parry»: los primeros segundos del bloqueo paran el golpe del todo y hacen tambalearse al que
+## pega; y lo que hay que esperar desde el anterior para que vuelva a contar. «dodge»: rapidez del paso (m/s), segundos en los
+## que no le dan, y cada cuánto se puede.
+const DEFENSE := {
+	"block": {"pass": 0.2, "front": 0.2, "slow": 0.45},
+	"parry": {"time": 0.22, "again": 0.7},
+	"dodge": {"speed": 10.0, "safe": 0.32, "every": 0.75},
+}
+
 ## Ataques por arma (campo «model» del objeto). «mult»: parte del Ataque que quitan; «slow»: a qué velocidad se anda
 ## mientras tanto. Espada: un valor por tajo, con
 ## lo fuerte que empuja (hacia dónde, en SwordMoves) y lo que se frena la hoja al dar («bite», s). Arco: de poco tensado a tensado del todo.

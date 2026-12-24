@@ -19,6 +19,8 @@ const SINK := 1.5
 const SINK_FROM := 0.7
 const SINK_MOST := 0.13
 const SINK_SPRING := Vector2(80.0, 11.0)
+## Al esquivar: lo que se inclina (radianes por segundo) y lo que baja (m por segundo).
+const DUCK := Vector2(6.0, 3.0)
 ## Segundos que tarda en caer y en levantarse.
 const FALL_TIME := 0.8
 const RISE_TIME := 1.25
@@ -56,6 +58,13 @@ func hit(way: Vector3, force: float) -> void:
 	_sink_speed += maxf(force - SINK_FROM, 0.0) * SINK * (1.0 - 0.6 * clampf(way.y, -1.0, 1.0))
 	# Uno que sube le echa la cabeza atrás; uno que baja, se la agacha.
 	_nod_speed += clampf(way.y, -1.0, 1.0) * 7.0 * force
+
+
+## Se agacha y se inclina hacia donde esquiva.
+func duck(way: Vector3) -> void:
+	var flat := Vector2(way.x, way.z).normalized()
+	_speed += flat * DUCK.x
+	_sink_speed += DUCK.y
 
 
 func _ready() -> void:

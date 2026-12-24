@@ -19,7 +19,9 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Girar la cámara | Arrastrar el dedo en la mitad derecha | Clic derecho y arrastrar, stick derecho, o Q/E (la cámara rodea al personaje; R/F para inclinar) |
 | Acercar / alejar | — | Rueda del ratón |
 | Saltar | — | **Espacio** o botón **A** del mando |
-| Atacar | — | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
+| Atacar | Botón de la espada (mantener para encadenar, tensar o cargar) | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
+| Bloquear (con la espada) | Mantener el botón del escudo | Mantener **C** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
+| Esquivar | Botón de las flechas | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
 | Sacar / guardar el arma | — | **X** o botón **Y** del mando |
 | Recoger el botín | Botón «Recoger» | **G**, botón **B** del mando o el botón «Recoger» |
 | Menú | Botón ≡ | Botón ≡, **Esc** o **Start** del mando |
@@ -156,6 +158,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Cómo se nota un golpe:** el sonido de la espada, en `scripts/world/sword_sound.gd`; cómo cede el cuerpo, en
   `scripts/world/hero_react.gd`; hacia dónde empuja cada tajo, `ways` en `sword_moves.gd`; y cuánto se tambalea el rival,
   `stagger` en `RIVAL` (`scripts/game_data.gd`)
+- **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la
+  postura, «bloqueo» en `sword_moves.gd`; los botones del móvil, `scripts/ui/fight_buttons.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
   llegar a cada parte) y `UNEVEN`. El pie que pisa va siempre a la velocidad del cuerpo. Tras

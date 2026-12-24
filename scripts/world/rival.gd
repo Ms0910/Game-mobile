@@ -117,6 +117,16 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	return true
 
 
+## Le han parado el tajo del todo: sale rebotado.
+func recoil(way: Vector3) -> void:
+	_reel = GameData.RIVAL["stagger"]
+	combat.stagger(_reel)
+	_swinging = 0.0
+	_rest = maxf(_rest, 0.7)
+	_push = Vector3(way.x, 0, way.z).normalized() * 5.0
+	_hero.flinch(way, 1.8)
+
+
 func _fall() -> void:
 	_down = GameData.RIVAL["down_time"]
 	mood = Mood.WAIT

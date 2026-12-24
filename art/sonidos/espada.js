@@ -2,7 +2,7 @@
 //   node art/sonidos/espada.js
 // Escribe assets/sounds/espada/*.ogg (hace falta ffmpeg). Con la misma semilla salen siempre iguales.
 // tajo_a y tajo_b (el silbido de la hoja) y tajo_fuerte; golpe_cuerpo_* (contra alguien con armadura) y golpe_paja_* (contra
-// el muñeco), con las mismas tres variantes; sacar y guardar.
+// el muñeco), con las mismas tres variantes; choque_* (un golpe bloqueado) y parada (devuelto); esquiva; sacar y guardar.
 const fs = require('fs'), path = require('path');
 const { RATE, plant, dice, between, noise, track, filter, mix, spark, sub, hall, finish, save, all } = require('./piezas.js');
 
@@ -96,6 +96,27 @@ function sheath(out) {
 	return finish(hall(x, out ? 0.05 : 0.02), 260, out ? -12 : -14, 0.8, out ? 0.25 : 0.1);
 }
 
+/** Dos hojas que chocan. Devuelto (`parry`), más limpio y agudo, y se queda cantando. */
+function clash(parry, tone) {
+	const seconds = parry ? 0.95 : 0.5, k = parry ? 2.6 : 1, x = track(seconds);
+	const steel = [[1108, 0.7, 0.085], [1764, 1, 0.105], [2637, 0.9, 0.090], [3729, 0.8, 0.070], [5274, 0.55, 0.050], [7040, 0.3, 0.034]];
+	mix(x, ring(seconds, steel.map(([hz, g, tau]) => [hz * tone * between(0.99, 1.01), g, tau * k])), 0.30);
+	mix(x, ring(seconds, steel.map(([hz, g, tau]) => [hz * tone * 1.043, g * 0.6, tau * k * 0.8])), 0.22);
+	mix(x, thud(seconds, 3200, 0.007), 1.6);
+	mix(x, sub(seconds, 118 * tone, 0.04), parry ? 0.35 : 0.55);
+	mix(x, rattle(seconds, parry ? 40 : 26, 0.03, 3000, 11000), 0.6);
+	return finish(hall(x, parry ? 0.09 : 0.05), 110, parry ? -5 : -7, 0.9, 0.2);
+}
+
+/** Un paso rápido: ropa y aire, sin filo. */
+function step() {
+	const seconds = 0.34, x = track(seconds);
+	mix(x, air(seconds, 0.07, 0.055, 160, 900, 0.7), 1);
+	mix(x, thud(seconds, 260, 0.03), 1.4, 0.0);
+	mix(x, rattle(seconds, 22, 0.07, 900, 4200), 0.25);
+	return finish(x, 70, -13, 0.7, 0.1);
+}
+
 // --- Escribir -------------------------------------------------------------------------
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -109,4 +130,8 @@ for (const [name, sound] of [['tajo', slash], ['golpe_cuerpo', body], ['golpe_pa
 }
 make('sacar', () => sheath(true));
 make('guardar', () => sheath(false));
+make('choque_a', () => clash(false, 1));
+make('choque_b', () => clash(false, 0.92));
+make('parada', () => clash(true, 1.12));
+make('esquiva', step);
 all(todo).then(() => console.log('listo:', fs.readdirSync(OUT).filter(f => f.endsWith('.ogg')).length, 'sonidos'));

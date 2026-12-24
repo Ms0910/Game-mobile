@@ -18,6 +18,8 @@ const LOOT_AT := Vector2(0.5, 0.42)
 var joystick: TouchJoystick
 ## Giro de la cámara con el dedo (mitad derecha), clic derecho y rueda del ratón.
 var camera_drag: CameraDrag
+## Atacar, bloquear y esquivar con el dedo (solo en móvil).
+var fight_buttons: FightButtons
 
 var _root: Control
 var _margin: MarginContainer
@@ -71,6 +73,10 @@ func _ready() -> void:
 	camera_drag = CameraDrag.new()
 	_root.add_child(camera_drag)
 
+	fight_buttons = FightButtons.new()
+	fight_buttons.on = Controls.uses_touch()
+	_root.add_child(fight_buttons)
+
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -122,6 +128,7 @@ func _ready() -> void:
 
 	joystick.blockers = [_style_panel, _menu_panel, _menu_button, _character_button, _loot_button,
 		_character, _popup_overlay]
+	joystick.blockers.append_array(fight_buttons.zones)
 	camera_drag.blockers = joystick.blockers
 	_apply_layout()
 	_root.get_viewport().size_changed.connect(_on_resized)
@@ -281,6 +288,7 @@ func _build_menu() -> void:
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	if not Controls.uses_touch():
 		version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger"
+		version_text += "\nC (mantener): bloquear  ·  Mayús: esquivar"
 		version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
 		version_text += "\nClic derecho o Q/E: girar la cámara"
 		version_text += "\nEsc: menú  ·  F11: pantalla completa"

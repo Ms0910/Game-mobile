@@ -22,6 +22,8 @@ Cuándo se tocan y a qué volumen, en `scripts/world/magic_sound.gd`.
 | `tajo_a`, `tajo_b`, `tajo_fuerte` | La hoja corta el aire (el fuerte, en el tercer tajo) |
 | `golpe_cuerpo_*` | Da a alguien con armadura |
 | `golpe_paja_*` | Da al muñeco |
+| `choque_a`, `choque_b`, `parada` | Un golpe bloqueado, y uno devuelto justo a tiempo |
+| `esquiva` | El paso rápido |
 | `sacar`, `guardar` | Al sacarla y al guardarla |
 
 Cuándo se tocan y a qué volumen, en `scripts/world/sword_sound.gd`.

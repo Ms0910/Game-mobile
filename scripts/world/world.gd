@@ -174,6 +174,7 @@ func _process(delta: float) -> void:
 	hud.set_health(player.health, player.max_health())
 	# Con una pantalla abierta no se puede uno defender.
 	rival.calm = hud.is_blocking_input() or hud.is_style_open()
+	hud.fight_buttons.visible = hud.fight_buttons.on and not rival.calm
 
 
 func _update_camera(delta: float) -> void:
@@ -339,6 +340,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_has_attacked = _has_attacked or player.combat.is_drawn()
 	elif event.is_action_pressed(Controls.STOW):
 		player.combat.toggle()
+	elif event.is_action_pressed(Controls.BLOCK):
+		player.combat.guard(true)
+	elif event.is_action_pressed(Controls.DODGE):
+		player.dodge()
 
 
 ## Sigue al puntero para apuntar. Soltar cuenta aunque esté ya encima de un botón.
@@ -347,11 +352,14 @@ func _input(event: InputEvent) -> void:
 		_pointer = (event as InputEventMouse).position
 	if player and player.combat and InputMap.has_action(Controls.ATTACK) and event.is_action_released(Controls.ATTACK):
 		player.combat.release()
+	if player and player.combat and InputMap.has_action(Controls.BLOCK) and event.is_action_released(Controls.BLOCK):
+		player.combat.guard(false)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and player and player.combat:
 		player.combat.release()
+		player.combat.guard(false)
 
 
 func _handle_combat() -> void:
@@ -489,9 +497,14 @@ func _update_hint() -> void:
 		else:
 			text = "Muévete con WASD o las flechas · gira la cámara con clic derecho o Q/E"
 	elif not _has_attacked:
-		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
+		if Controls.uses_touch():
+			text = "Abajo a la derecha: atacar (mantén), bloquear con el escudo y esquivar con las flechas"
+		else:
+			text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
 	elif not _has_fought:
 		text = "El rival del norte te atacará si te acercas"
+		if not Controls.uses_touch():
+			text += " · C bloquea · Mayús esquiva"
 	hud.set_hint(text)
 
 
