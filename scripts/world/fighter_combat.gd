@@ -192,7 +192,7 @@ func _process(delta: float) -> void:
 		c.grab("sacar")
 	elif wants and c.drawn and c.can_chain():
 		_begin(c)
-	elif (c.move() in SWINGS or c.move() == "molinete") and c.can_chain() and body is Player and (body as Player).move_input.length() > 0.1:
+	elif c.move() in SWINGS and c.can_chain() and body is Player and (body as Player).move_input.length() > 0.1:
 		# Ya ha golpeado y quiere andar: no hace falta acabar de recogerse.
 		c.play("guardia")
 	if c.kind == "arco" and c.move() == "tensar":
@@ -304,7 +304,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	var place := weapon.global_transform
 	var base := place * Vector3(0, BLADE.x, 0)
 	var tip := place * Vector3(0, BLADE.y, 0)
-	_streak = [delta, c.cutting or c.is_whirling(), Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
+	_streak = [delta, c.cutting, Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
 	if not c.cutting:
 		return
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
@@ -316,6 +316,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var way: Vector3 = _flat(target.global_position - body.global_position)
 			var side: Vector3 = way.cross(Vector3.UP) * float(_swing["side"])
 			_damage(target, float(_swing["mult"]), way + side, near[2], float(_swing["force"]))
+			c.bite(float(_swing["bite"]))
 
 
 ## La estela se dibuja con el esqueleto ya puesto; antes, el arma aún está donde el fotograma anterior y la estela iría suelta.

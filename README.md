@@ -150,7 +150,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Cada tajo empieza con la velocidad que ya
   traía la hoja; lo que se mueve al correr está en `RUN_*`.
   La soltura del tronco está en `COIL_*` (cadera, cintura, pecho y hoja llegan una detrás de otra) y el balanceo en guardia,
-  en `SWAY*` y `SHIFT*`. Al acabar el combo sin seguir atacando hace un molinete con una mano (`WHIRL*`). Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
+  en `SWAY*` y `SHIFT*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
   Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
