@@ -562,7 +562,9 @@ func _on_mission_completed(done: Dictionary) -> void:
 			text += "\nTe dan: %s, pero la mochila está llena. Lo tienes a los pies" % gear["name"]
 	hud.toast(text)
 	if done.get("who", "") == boss.kind:
-		get_tree().create_timer(3.5, false).timeout.connect(func():
+		var wait := create_tween()
+		wait.tween_interval(3.5)
+		wait.tween_callback(func():
 			hud.show_popup("¡El Rey de Ceniza ha caído!", "%s ha recorrido el camino entero y el bosque vuelve a respirar.\n\nEl rey volverá a levantarse, y el camino siempre necesita quien lo guarde." % Game.character.name))
 
 
@@ -600,7 +602,8 @@ func _dismiss(helper: Rival) -> void:
 
 ## Sube de nivel: se cura del todo y se nota.
 func _on_leveled_up(level: int) -> void:
-	player.health = player.max_health()
+	if not player.is_down():
+		player.health = player.max_health()
 	CombatFx.rise(player)
 	Chime.play(self, "nivel")
 	var text := "¡Nivel %d! +%d de vida y +%d de ataque" % [level, GameData.LEVEL_GROWTH["vida"], GameData.LEVEL_GROWTH["ataque"]]

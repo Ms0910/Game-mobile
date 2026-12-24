@@ -232,7 +232,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	if is_down() or _dodging > 0.0:
 		return false
 	_truce = false
-	mood = Mood.FIGHT
+	_rouse()
 	var hard := force >= FighterCombat.HEAVY or crit
 	var part := combat.defend(way, at) if combat else 1.0
 	if part < 1.0 and force < FighterCombat.HEAVY:
@@ -265,6 +265,15 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 		# Un golpe fuerte le corta lo que esté haciendo y lo hace tambalearse unos pasos.
 		_stumble()
 	return true
+
+
+## Va a por el jugador.
+func _rouse() -> void:
+	if mood == Mood.FIGHT:
+		return
+	mood = Mood.FIGHT
+	_quake_wait = 4.0
+	roused.emit()
 
 
 ## Se tambalea: suelta lo que estuviera haciendo y no ataca en un rato.
@@ -397,10 +406,8 @@ func _think(delta: float) -> Vector3:
 	if _truce and distance > float(data["see"]) + 1.5:
 		_truce = false
 	if mood != Mood.FIGHT and not _truce and not calm and not foe.is_down() and distance < float(data["see"]):
-		mood = Mood.FIGHT
+		_rouse()
 		_rest = 0.5
-		_quake_wait = 4.0
-		roused.emit()
 	if mood == Mood.FIGHT and (foe.is_down() or from_post > float(data["leash"])):
 		_truce = foe.is_down()
 		_swinging = 0.0

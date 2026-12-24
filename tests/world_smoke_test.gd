@@ -1106,6 +1106,13 @@ func test_boss() -> void:
 	await wait(0.2)
 	check(not hud.get("_boss").visible, "sin su barra")
 
+	# Darle de lejos también lo despierta, con su aviso.
+	var calls := [0]
+	boss.roused.connect(func(): calls[0] += 1)
+	boss.take_hit(5, false, Vector3.FORWARD, boss.center())
+	boss.take_hit(5, false, Vector3.FORWARD, boss.center())
+	check(calls[0] == 1 and boss.mood == 1, "un golpe de lejos lo despierta y avisa una vez")
+
 	# Y se le vence.
 	game.mission = GameData.MISSIONS.size() - 1
 	player.global_position = Terrain.on_ground(boss.home + Vector3(0, 0, 3.0))
