@@ -170,6 +170,9 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
   manos la siguen. Se pueden cambiar por clips de Mixamo respetando cuándo corta (`cutting`) y cuándo dispara (`fired`).
 
 - **Golpes y caídas** (`hero_react.gd`): el tronco cede hacia donde lo empujan; la caída y el levantarse también son por código.
+- **Impacto** (`FighterCombat.freeze`): al dar con la espada, los dos se quedan clavados unas centésimas y la cámara da un tirón hacia donde va el tajo.
+- **Esquiva** (`hero_dodge.gd`): un salto bajo hacia cualquier lado, sin perder la cara al enemigo cercano. Se puede contestar
+  nada más pisar, y si se pide un poco antes de poder, sale en cuanto se puede.
 
 Números en `GameData.ATTACKS`. `FighterCombat` sirve para cualquiera con el cuerpo del protagonista; a quién puede atacar lo dice
 un grupo: `FighterCombat.FOES` (muñeco y rival) o `FighterCombat.HEROES` (el jugador).
@@ -250,6 +253,7 @@ scripts/
     hero_combat.gd         Ataques del protagonista adulto: poses, tronco, pies y manos en el arma
     hero_pickup.gd         Agacharse a recoger algo, a la manera de cada complexión
     loot_drop.gd           Botín en el suelo: qué toca, el saquito y su luz
+    hero_dodge.gd          Esquivar hacia cualquier lado
     hero_react.gd          Encogerse por un golpe, caer y levantarse
     fighter_combat.gd      Qué hace el ataque con cada arma, a quién da y cuánto quita
     rival.gd               Rival humano: cuándo se acerca, ataca y se retira

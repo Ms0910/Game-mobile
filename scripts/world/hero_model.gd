@@ -360,8 +360,9 @@ static func _load_core(path: String) -> PackedScene:
 	return _core_scenes[path]
 
 
-## Crea el modelo; devuelve null si el archivo no existe o no se puede cargar.
-static func create() -> HeroModel:
+## Crea el modelo; devuelve null si el archivo no existe o no se puede cargar. `look`: el aspecto que se le va a poner luego con
+## apply_profile, si ya se sabe.
+static func create(look := {}) -> HeroModel:
 	if not is_available():
 		return null
 	var scene := _load_core(MODEL_PATH)
@@ -369,8 +370,13 @@ static func create() -> HeroModel:
 		push_warning("No se pudo cargar %s; se usa el modelo provisional." % MODEL_PATH)
 		return null
 	var model: HeroModel = AdultModel.new() if ADULT else HeroModel.new()
+	model._start_as(look)
 	model._build(scene.instantiate() as Node3D)
 	return model
+
+
+func _start_as(_look: Dictionary) -> void:
+	pass
 
 
 func _build(glb: Node3D) -> void:
@@ -1090,6 +1096,11 @@ func wear_gear(_models: Dictionary, _looks := {}) -> void:
 
 ## Se encoge por un golpe que lo empuja hacia ese lado del mundo; cae de espaldas; se levanta. Solo el adulto.
 func flinch(_way: Vector3, _force := 1.0) -> void:
+	pass
+
+
+## Esquiva hacia `way` con un empujón de `speed` m/s que se frena a `brake` m/s². Solo el adulto.
+func dodge(_way: Vector3, _speed: float, _brake: float) -> void:
 	pass
 
 

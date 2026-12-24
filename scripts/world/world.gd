@@ -31,6 +31,16 @@ const CAMERA_EDGE_MARGIN := 0.4
 const CAMERA_TURN_SPEED := 2.6
 ## Ángulo de visión vertical.
 const CAMERA_FOV := 55.0
+## Tirón de la vista con cada golpe: velocidad (m/s) por su fuerza y como mucho, la parte de lo que empuja hacia delante que
+## la levanta, y el muelle con el que vuelve. Lo que cuenta un golpe que recibe el jugador.
+const KICK := 1.2
+const KICK_MOST := 4.0
+const KICK_AHEAD := 0.4
+const KICK_SPRING := Vector2(420.0, 24.0)
+const HURT_KICK := 1.3
+## Lo que se acerca la vista con un golpe fuerte (grados): por su fuerza y como mucho; y lo rápido que se le pasa.
+const PUNCH := Vector2(0.9, 3.0)
+const PUNCH_FADE := 9.0
 ## Con la pantalla del personaje abierta: ángulo de visión vertical, parte del hueco libre
 ## que llena el personaje, y cuánto mira la cámara desde arriba (y por x/z, hacia atrás).
 const CHARACTER_FOV := 50.0
@@ -101,6 +111,10 @@ var _pointer := Vector2.ZERO
 var _has_attacked := false
 var _has_fought := false
 var _shake := 0.0
+## Tirón de la vista con cada golpe (m, a la derecha y arriba), su velocidad, y lo que se acerca con los fuertes (grados).
+var _jolt := Vector2.ZERO
+var _jolt_speed := Vector2.ZERO
+var _punch := 0.0
 
 
 func _ready() -> void:
@@ -145,7 +159,7 @@ func _ready() -> void:
 	player.bag_full.connect(func(): hud.toast("La mochila está llena"))
 	if player.combat:
 		player.combat.notice.connect(hud.toast)
-		player.combat.landed.connect(func(_amount: int, crit: bool): _shake = maxf(_shake, 0.05 if crit else 0.022))
+		player.combat.struck.connect(_kick_view)
 		player.combat.thunder.connect(func(force: float): _shake = maxf(_shake, force))
 
 	camera = Camera3D.new()
@@ -153,6 +167,8 @@ func _ready() -> void:
 	add_child(camera)
 	_update_camera(1.0)
 
+	if WarmUp.is_needed():
+		add_child(WarmUp.new())
 	if Game.take_welcome():
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
 
@@ -181,8 +197,9 @@ func _process(delta: float) -> void:
 		_has_moved = true
 	_update_camera(delta)
 	_shake = move_toward(_shake, 0.0, delta * 0.25)
-	camera.h_offset = randf_range(-_shake, _shake)
-	camera.v_offset = randf_range(-_shake, _shake)
+	_settle_view(delta)
+	camera.h_offset = _jolt.x + randf_range(-_shake, _shake)
+	camera.v_offset = _jolt.y + randf_range(-_shake, _shake)
 	if hud.is_character_open():
 		# El Espejo se queda cerrado; el personaje mira a la cámara.
 		player.face_target = camera.global_position
@@ -223,7 +240,7 @@ func _update_camera(delta: float) -> void:
 	var want_fov := CHARACTER_FOV if hud.is_character_open() or hud.is_style_open() else CAMERA_FOV
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera_fov = want_fov if camera_fov < 0.0 else lerpf(camera_fov, want_fov, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH))
-	camera.fov = camera_fov
+	camera.fov = camera_fov - _punch
 	# Los letreros no tienen profundidad: con la pantalla del personaje se le pintarían encima.
 	camera.set_cull_mask_value(Props.LABEL_LAYER, not hud.is_character_open())
 	if hud.is_character_open():
@@ -716,9 +733,26 @@ func _on_player_downed() -> void:
 
 # --- Combate con el rival -------------------------------------------------------
 
+## Un golpe hacia `way` tira de la vista hacia ese lado, y los fuertes la acercan.
+func _kick_view(way: Vector3, force: float) -> void:
+	var view := camera.global_basis
+	_jolt_speed = (_jolt_speed + Vector2(way.dot(view.x), way.dot(view.y) - way.dot(view.z) * KICK_AHEAD) * KICK * force).limit_length(KICK_MOST)
+	if force >= FighterCombat.HEAVY:
+		_punch = minf(force * PUNCH.x, PUNCH.y)
+
+
+func _settle_view(delta: float) -> void:
+	# En pasos cortos: a pocos fotogramas por segundo el muelle se dispararía.
+	var steps := ceili(delta / 0.008)
+	for i in steps:
+		_jolt_speed += (-_jolt * KICK_SPRING.x - _jolt_speed * KICK_SPRING.y) * delta / steps
+		_jolt += _jolt_speed * delta / steps
+	_punch *= exp(-delta * PUNCH_FADE)
+
+
 func _on_player_hurt(_amount: int) -> void:
 	_has_fought = true
-	_shake = maxf(_shake, 0.06)
+	_kick_view(player.hit_way, HURT_KICK)
 	hud.flash_hurt()
 
 

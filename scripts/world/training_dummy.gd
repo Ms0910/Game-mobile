@@ -21,6 +21,9 @@ var _speed := Vector2.ZERO
 var _down := 0.0
 var _rest := 0.0
 var _bar: HealthBar
+## Segundos que le quedan clavado por un golpe.
+var _frozen := 0.0
+var _giving := 0.0
 var _arrows: Array[Node3D] = []
 
 
@@ -111,6 +114,12 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	return true
 
 
+## Se queda clavado por un golpe.
+func freeze(time: float, _shove := Vector3.ZERO) -> void:
+	_frozen = maxf(_frozen, time + FighterCombat.GIVE)
+	_giving = FighterCombat.GIVE
+
+
 ## La flecha se queda clavada y se mueve con él.
 func stick(arrow: Node3D) -> void:
 	arrow.reparent(_pivot)
@@ -120,6 +129,10 @@ func stick(arrow: Node3D) -> void:
 
 
 func _process(delta: float) -> void:
+	_frozen -= delta
+	_giving -= delta
+	if _frozen > 0.0 and _giving <= 0.0:
+		return
 	delta = minf(delta, 0.05)
 	if is_down():
 		_down -= delta

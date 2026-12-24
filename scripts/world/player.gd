@@ -22,6 +22,12 @@ const PICK_UP := 16.0
 ## Disparando con el arco o la varita, casi al instante: ahí son los pasos y el tronco (HeroStride) los que lo suavizan.
 const PICK_UP_AIMING := 60.0
 const SHOVE_RATE := 32.0
+## Lo que se frena un empujón (m/s²).
+const PUSH_BRAKE := 28.0
+## Si se pide esquivar un poco antes de poder, se hace en cuanto se puede (s).
+const DODGE_EARLY := 0.25
+## Al esquivar no pierde la cara a un enemigo que esté a menos de esto (m), durante estos segundos.
+const DODGE_WATCH := Vector2(5.0, 0.42)
 ## Lo más deprisa que se da la vuelta (radianes por segundo).
 const TURN_MOST := 11.0
 ## Al ir a por un botín: a cuánto de su sitio (m) y de cara (radianes) ya se agacha, y los segundos que lo intenta.
@@ -62,6 +68,12 @@ var _keep := Vector3.ZERO
 ## Segundos que le quedan de esquivar, y hasta que pueda otra vez.
 var _dodging := 0.0
 var _dodge_wait := 0.0
+## Lo que queda de una esquiva pedida antes de tiempo, y a quién mira mientras esquiva y cuánto le queda (s).
+var _dodge_asked := 0.0
+var _watched: Node3D
+var _watching := 0.0
+## Hacia dónde empujaba el último golpe.
+var hit_way := Vector3.ZERO
 ## El botín al que va o que está cogiendo, si lo tiene ya en la mano, y lo que lleva intentándolo.
 var _loot: LootDrop
 var _loot_held := false
@@ -117,9 +129,16 @@ func _apply_bolt_rank() -> void:
 ## Se mueve en cada fotograma y no en los pasos de física (60 por segundo): en un monitor de otra frecuencia, el cuerpo se
 ## quedaría quieto en algunos fotogramas y se vería a tirones.
 func _process(delta: float) -> void:
+	if combat and combat.is_frozen():
+		return
 	_recover(delta)
 	_dodging = maxf(_dodging - delta, 0.0)
 	_dodge_wait = maxf(_dodge_wait - delta, 0.0)
+	_watching -= delta
+	if _dodge_asked > 0.0:
+		_dodge_asked -= delta
+		if _can_dodge():
+			dodge()
 	var input := Vector2.ZERO if is_stunned() else move_input
 	var right := Vector3(cos(camera_yaw), 0, -sin(camera_yaw))
 	var forward := Vector3(-sin(camera_yaw), 0, -cos(camera_yaw))
@@ -135,7 +154,7 @@ func _process(delta: float) -> void:
 		_shove = Vector3.ZERO
 	_keep = combat.keep_off(_walk + _shove, delta) if combat else Vector3.ZERO
 	velocity = _walk + _shove + _keep
-	_push = _push.move_toward(Vector3.ZERO, delta * 28.0)
+	_push = _push.move_toward(Vector3.ZERO, delta * PUSH_BRAKE)
 	var before := position
 	move_and_slide()
 	position = Terrain.walk(before, position)
@@ -146,6 +165,9 @@ func _process(delta: float) -> void:
 		var at: Vector3 = combat_face - global_position
 		if Vector2(at.x, at.z).length() > 0.05:
 			_turn(atan2(-at.x, -at.z), 18.0, delta)
+	elif _watching > 0.0 and is_instance_valid(_watched):
+		var foe := _watched.global_position - global_position
+		_turn(atan2(-foe.x, -foe.z), 18.0, delta)
 	elif _loot != null:
 		var item := _loot_way()
 		if item.length() > 0.05:
@@ -167,6 +189,12 @@ func _turn(to: float, rate: float, delta: float) -> void:
 ## Empujón que se va frenando (el paso de cada tajo).
 func push(speed: Vector3) -> void:
 	_push = speed
+
+
+## Se queda clavado por un golpe.
+func freeze(time: float, shove := Vector3.ZERO) -> void:
+	if combat:
+		combat.freeze(time, shove)
 
 
 func is_moving() -> bool:
@@ -212,6 +240,7 @@ func stick(arrow: Node3D) -> void:
 func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) -> bool:
 	if is_stunned():
 		return false
+	hit_way = way * force
 	if _dodging > 0.0:
 		avoided.emit()
 		return false
@@ -269,16 +298,26 @@ func recoil(way: Vector3) -> void:
 	_hero.flinch(way, 1.8)
 
 
-## Paso rápido hacia donde anda (o hacia atrás si está quieto): mientras dura no le dan. Devuelve false si no puede.
+func _can_dodge() -> bool:
+	return _hero != null and combat != null and can_fight() and not combat.is_frozen() and _dodge_wait <= 0.0 \
+			and not (_hero.combat() != null and _hero.combat().cutting)
+
+
+## Paso rápido hacia donde anda (o hacia atrás si está quieto): mientras dura no le dan. Devuelve false si no puede; si le
+## falta muy poco para poder, lo hace entonces.
 func dodge() -> bool:
 	var data: Dictionary = GameData.DEFENSE["dodge"]
-	if _hero == null or not can_fight() or combat == null or _dodge_wait > 0.0 or _hero.combat().cutting:
+	if not _can_dodge():
+		_dodge_asked = DODGE_EARLY
 		return false
+	_dodge_asked = 0.0
 	var way := _going.normalized()
 	if way == Vector3.ZERO:
 		way = Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y))
 	_dodging = data["safe"]
 	_dodge_wait = data["every"]
+	_watched = combat.nearest_foe(DODGE_WATCH.x)
+	_watching = DODGE_WATCH.y
 	_loot = null
 	combat.dodge(way)
 	return true

@@ -166,6 +166,16 @@ func setup(skeleton: Skeleton3D) -> void:
 		_bones[key] = skeleton.find_bone("mixamorig_" + key)
 
 
+## Deja ese pie en el suelo ahí (mundo), mirando hacia `yaw`: lo ha llevado otro (HeroDodge).
+func place(side: String, at: Vector3, yaw: float) -> void:
+	if not _feet.has(side):
+		return
+	var foot: Foot = _feet[side]
+	foot.at = at
+	foot.yaw = yaw
+	foot.step = 1.0
+
+
 ## El tirón del disparo, de 0 a 1.
 func kick(power: float) -> void:
 	_lean_speed.x -= KICK * power

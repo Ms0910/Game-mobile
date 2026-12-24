@@ -67,6 +67,12 @@ godot --headless --path . --fixed-fps 74 -s res://tests/fluid_test.gd
 
 # Carrera: el pie que pisa no patina a ninguna velocidad, y arrancar, girar y parar no da tirones
 godot --headless --path . --fixed-fps 60 -s res://tests/stride_test.gd
+
+# Impacto y esquiva: al dar, los dos se quedan clavados un instante, y se esquiva hacia los cuatro lados sin resbalar ni dar tirones
+godot --headless --path . --fixed-fps 60 -s res://tests/impact_test.gd
+
+# Preparación del mundo: el maniquí se prueba todo el equipo, y el juego sigue al acabar
+godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -189,4 +195,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   trenza:** `SKIRT` y `HAIR` en `scripts/world/hero_springs.gd`
 - **Aspecto de las piezas 3D sencillas** (muñeco, letreros…): `scripts/world/props.gd`
 - **Cámara (tercera persona):** constantes al principio de `scripts/world/world.gd`
+- **Lo que pesan los golpes:** lo que se quedan clavados los dos, `bite` en `GameData.ATTACKS` y las constantes `…_HOLD` de
+  `scripts/world/fighter_combat.gd`; lo que cede el cuerpo, `scripts/world/hero_react.gd`; el tirón de la cámara, `KICK` y `PUNCH` en `world.gd`
+- **Movimiento de la esquiva:** `scripts/world/hero_dodge.gd`
+- **Que no dé tirones al pelear o equiparse:** al entrar en el mundo, `scripts/world/warm_up.gd` lo dibuja todo una vez detrás de
+  un telón. El equipo, los enemigos y los sonidos nuevos entran solos; un efecto nuevo se añade en `_show_effects`. La caché de shaders
+  de Godot está quitada a propósito en `project.godot`: con una tarjeta AMD, leerla tardaba diez veces más que no tenerla
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

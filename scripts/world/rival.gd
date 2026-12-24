@@ -20,7 +20,9 @@ const LOOK := {"cuerpo": "masculino", "constitucion": "normal", "pelo": "guerrer
 ## Distancia a la que se para a pegar, y a la que da un tajo.
 const GAP := 1.5
 const STRIKE := 2.1
-const GRAVITY_PUSH := 26.0
+## Lo que clava al jugador el golpe al suelo (s).
+const QUAKE_HOLD := 0.11
+const PUSH_BRAKE := 26.0
 ## Dónde va la corona del jefe, desde el hueso de la cabeza.
 const CROWN_AT := Vector3(0, 0.115, 0.0)
 
@@ -131,19 +133,25 @@ func _ready() -> void:
 	add_child(_plate)
 
 
+## El aspecto de un enemigo (su «look» en GameData.ENEMIES), como perfil de personaje.
+static func profile_of(traits: Dictionary) -> CharacterProfile:
+	var look := CharacterProfile.from_dict({"appearance": traits})
+	look.appearance["color_pelo"] = CharacterProfile._color_key(GameData.HAIR_COLORS[traits["pelo_n"]]["color"])
+	if traits.has("marca_n"):
+		look.appearance["color_marca"] = CharacterProfile._color_key(GameData.MARK_COLORS[traits["marca_n"]]["color"])
+	look.appearance["color_piel"] = CharacterProfile._color_key(GameData.SKIN_COLORS[traits["piel_n"]]["color"])
+	return look
+
+
 ## Le pone el cuerpo. Pesa (unos 10 MB cada uno), así que solo lo tienen los que están cerca del jugador.
 func _wake() -> void:
 	if combat != null:
 		return
-	_hero = HeroModel.create()
+	var traits: Dictionary = data.get("look", LOOK)
+	var look := profile_of(traits)
+	_hero = HeroModel.create(look.appearance)
 	if _hero:
 		_pivot.add_child(_hero)
-		var traits: Dictionary = data.get("look", LOOK)
-		var look := CharacterProfile.from_dict({"appearance": traits})
-		look.appearance["color_pelo"] = CharacterProfile._color_key(GameData.HAIR_COLORS[traits["pelo_n"]]["color"])
-		if traits.has("marca_n"):
-			look.appearance["color_marca"] = CharacterProfile._color_key(GameData.MARK_COLORS[traits["marca_n"]]["color"])
-		look.appearance["color_piel"] = CharacterProfile._color_key(GameData.SKIN_COLORS[traits["piel_n"]]["color"])
 		_hero.apply_profile(look)
 		_hero.wear_gear({"armadura": "armadura", "arma": "espada"})
 		if data.has("cloth"):
@@ -336,6 +344,12 @@ func push(speed: Vector3) -> void:
 	_push = speed
 
 
+## Se queda clavado por un golpe.
+func freeze(time: float, shove := Vector3.ZERO) -> void:
+	if combat:
+		combat.freeze(time, shove)
+
+
 func model() -> HeroModel:
 	return _hero
 
@@ -344,6 +358,8 @@ func model() -> HeroModel:
 
 ## En cada fotograma, como Player.
 func _process(delta: float) -> void:
+	if combat and combat.is_frozen():
+		return
 	if mood == Mood.WAIT and not is_down() and foe != null:
 		var away := foe.global_position.distance_to(global_position)
 		if away > FAR:
@@ -373,7 +389,7 @@ func _process(delta: float) -> void:
 	_shove = _shove.lerp(_push, 1.0 - exp(-delta * Player.SHOVE_RATE))
 	_keep = combat.keep_off(_walk + _shove, delta) if combat else Vector3.ZERO
 	velocity = _walk + _shove + _keep
-	_push = _push.move_toward(Vector3.ZERO, delta * GRAVITY_PUSH)
+	_push = _push.move_toward(Vector3.ZERO, delta * PUSH_BRAKE)
 	var before := position
 	move_and_slide()
 	position = Terrain.walk(before, position)
@@ -505,7 +521,8 @@ func _pound(delta: float, distance: float) -> bool:
 	quaked.emit()
 	if distance < float(quake["reach"]) and not foe.is_jumping():
 		var way := foe.global_position - global_position
-		foe.take_hit(roll_damage(quake["mult"])["amount"], false, way.normalized(), foe.center(), FighterCombat.HEAVY)
+		if foe.take_hit(roll_damage(quake["mult"])["amount"], false, way.normalized(), foe.center(), FighterCombat.HEAVY):
+			foe.freeze(QUAKE_HOLD, way.normalized() * FighterCombat.HEAVY)
 	return true
 
 

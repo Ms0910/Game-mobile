@@ -31,6 +31,9 @@ var _was := Vector3.INF
 var _speed := Vector3.ZERO
 var _time := 0.0
 
+## Malla → lo que sobresale (_measure).
+static var _measured := {}
+
 
 ## `sizes`: las medidas del cuerpo; `skin`, las mallas que lo cubren; `back`, hasta dónde llega por detrás; `female`, si es mujer.
 func setup(skeleton: Skeleton3D, sizes: Dictionary, skin: Array[MeshInstance3D], back: float, ids: Dictionary) -> void:
@@ -148,21 +151,37 @@ func _skull() -> Vector3:
 static func _surface(skin: Array[MeshInstance3D]) -> Dictionary:
 	var out := {}
 	for part in skin:
-		for v: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			if v.y > 0.8 and absf(v.x) < 0.3:
-				var key := Vector2i(roundi(v.x * 50.0), roundi(v.y * 50.0))
-				out[key] = maxf(out.get(key, -1.0), v.z)
+		var one: Dictionary = _measure(part.mesh)[0]
+		for key: Vector2i in one:
+			out[key] = maxf(out.get(key, -1.0), one[key])
 	return out
 
 
 static func _behind(skin: Array[MeshInstance3D]) -> Dictionary:
 	var out := {}
 	for part in skin:
-		for v: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			if absf(v.x) < 0.17 and v.y > 0.7:
-				var key := roundi(v.y * 20.0)
-				out[key] = minf(out.get(key, 1.0), v.z)
+		var one: Dictionary = _measure(part.mesh)[1]
+		for key: int in one:
+			out[key] = minf(out.get(key, 1.0), one[key])
 	return out
+
+
+## Lo que sobresale una malla por delante y por detrás. Recorrer todos sus puntos tarda y daría un tirón en cada cambio de
+## equipo, así que se mide una vez y se guarda: son los cuerpos y sus armaduras, que no cambian.
+static func _measure(mesh: Mesh) -> Array:
+	if not _measured.has(mesh):
+		var front := {}
+		var rear := {}
+		for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var wide := absf(v.x)
+			if v.y > 0.8 and wide < 0.3:
+				var key := Vector2i(roundi(v.x * 50.0), roundi(v.y * 50.0))
+				front[key] = maxf(front.get(key, -1.0), v.z)
+			if wide < 0.17 and v.y > 0.7:
+				var tall := roundi(v.y * 20.0)
+				rear[tall] = minf(rear.get(tall, 1.0), v.z)
+		_measured[mesh] = [front, rear]
+	return _measured[mesh]
 
 
 func _front_at(x: float, y: float) -> float:

@@ -34,8 +34,6 @@ const MOVES := {
 		[0.38, Vector3(0.0, 0.14, 1.28), Vector3(-0.08, 0.95, 0.20), Vector3(0.0, -0.20, 1.0), Vector3(-3, -80, 0), 0.5, Vector3.ZERO],
 		[0.86, Vector3(0.40, -0.62, 0.62), Vector3(0.0, 0.70, 0.70), Vector3(0.0, -0.70, 0.70), Vector3(2, -18, 0), 0.0, Vector3.ZERO]]},
 }
-## Al dar en el blanco la hoja muerde: lo despacio que pasa el tajo mientras tanto (1 = normal).
-const BITE := 0.08
 ## Mano que lleva cada arma y mano que ayuda (la otra).
 const MAIN := {"espada": "Right", "varita": "Right", "arco": "Left"}
 ## Corriendo, lo que se mueven con cada paso las manos (largos de brazo: de lado y atrás, por lo que se abren las piernas;
@@ -221,8 +219,6 @@ var _delta := 0.0
 ## Con las manos rodando este fotograma; si no, el arma vuelve poco a poco a su sitio en la mano.
 var _rolling := false
 var _roll := 0.0
-## Segundos que le quedan a la hoja clavada en el blanco.
-var _bite := 0.0
 
 
 func setup(gestures: HeroGestures) -> void:
@@ -262,7 +258,6 @@ func play(move: String) -> void:
 		stride.chain = []
 	_move = move
 	_time = _start
-	_bite = 0.0
 	_fired = false
 	cutting = false
 
@@ -279,11 +274,6 @@ func _data(move: String) -> Dictionary:
 		if style["moves"].has(move):
 			return style["moves"][move]
 	return MOVES[move]
-
-
-## La hoja ha dado en algo: se frena en él un instante (s).
-func bite(time: float) -> void:
-	_bite = time
 
 
 func move() -> String:
@@ -666,10 +656,6 @@ func _advance(delta: float) -> void:
 	if _move == "":
 		return
 	var data := _data(_move)
-	if _bite > 0.0:
-		var held := minf(_bite, delta)
-		_bite -= held
-		delta -= held * (1.0 - BITE)
 	_time += delta * _rate()
 	var keys: Array = data["keys"]
 	if _move == "guardia":

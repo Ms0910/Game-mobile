@@ -12,6 +12,8 @@ extends Node
 signal landed(amount: int, crit: bool)
 ## Un rayo de los grandes ha caído: cuánto tiembla la vista.
 signal thunder(force: float)
+## Ha dado un golpe que empuja hacia `way` con esa fuerza: hacia dónde da el tirón la vista.
+signal struck(way: Vector3, force: float)
 ## Pide un aviso en pantalla.
 signal notice(text: String)
 
@@ -44,6 +46,20 @@ const MELEE_GAP := 1.45
 const KEEP_OFF := 9.0
 const KEEP_BACK := 2.6
 const KEEP_RATE := 24.0
+## Al dar, los dos se quedan clavados un instante («bite» del tajo): lo que lo alarga un crítico, lo que dura (s) el golpe que
+## derriba y una parada, y la parte que queda si lo bloquean. Un disparo solo clava al que lo recibe (s, de flojo a fuerte).
+const CRIT_HOLD := 1.4
+const LAST_HOLD := 0.16
+const PARRY_HOLD := 0.13
+const BLOCK_HOLD := 0.7
+const SHOT_HOLD := Vector2(0.03, 0.08)
+## Mientras, al que lo recibe lo sacude: lo que se mueve (m) por la fuerza, como mucho, y las veces por segundo.
+const SHIVER := Vector2(0.018, 0.05)
+const SHIVER_RATE := 26.0
+## El golpeado empieza a ceder antes de quedarse clavado (s): así se le ve encajándolo, y no la pose de antes.
+const GIVE := 0.034
+## Al esquivar, lo que tarda en poder atacar (s): lo que se pulse antes sale entonces.
+const DODGE_POISE := 0.22
 ## Desde qué fuerza un golpe es de los que hacen tambalearse.
 const HEAVY := 1.5
 
@@ -96,6 +112,14 @@ var _arcs: MagicBolt.Strips
 var _loaded := false
 var _hum: MagicSound.Hum
 var _linked: HeroCombat
+## Segundos que le quedan clavado por un golpe, los que eran y hacia dónde lo sacude (m).
+var _frozen := 0.0
+var _frozen_for := 0.0
+var _shiver := Vector3.ZERO
+## Lo que falta para que se quede clavado.
+var _giving := 0.0
+## Segundos hasta que puede atacar tras esquivar.
+var _poise := 0.0
 ## La voz y las pisadas de quien pelea.
 var voice := Voice.new()
 var steps := Footsteps.new()
@@ -142,6 +166,44 @@ func _combat() -> HeroCombat:
 static func body_nearest(who: Node3D, a: Vector3, b: Vector3, size := 1.0) -> Array:
 	var points := Geometry3D.get_closest_points_between_segments(a, b, who.global_transform * (BODY_FROM * size), who.global_transform * (BODY_TO * size))
 	return [points[1], points[0].distance_to(points[1]), points[0]]
+
+
+## Se queda clavado esos segundos, él y todo lo que lleva encima. Si es el golpeado, `shove` es lo que lo empuja, y tiembla.
+func freeze(time: float, shove := Vector3.ZERO) -> void:
+	# Si ya estaba clavado, no vuelve a ceder.
+	var give := GIVE if shove != Vector3.ZERO and _frozen <= 0.0 else 0.0
+	time += give
+	if time <= _frozen or _hero == null:
+		return
+	_giving = give
+	_frozen = time
+	_frozen_for = time
+	_shiver = _flat(shove) * minf(shove.length() * SHIVER.x, SHIVER.y)
+	if _giving <= 0.0:
+		_hero.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func is_frozen() -> bool:
+	return _frozen > 0.0 and _giving <= 0.0
+
+
+## Devuelve true mientras siga clavado.
+func _hold_still(delta: float) -> bool:
+	if _frozen <= 0.0:
+		return false
+	_frozen -= delta
+	if _giving > 0.0:
+		_giving -= delta
+		if _giving > 0.0 or _frozen <= 0.0:
+			return false
+		_hero.process_mode = Node.PROCESS_MODE_DISABLED
+	if _frozen > 0.0:
+		var left := _frozen / _frozen_for
+		_hero.global_position = _hero.get_parent_node_3d().global_position + _shiver * left * cos((_frozen_for - _frozen) * TAU * SHIVER_RATE)
+		return true
+	_hero.position = Vector3.ZERO
+	_hero.process_mode = Node.PROCESS_MODE_INHERIT
+	return false
 
 
 func is_attacking() -> bool:
@@ -212,12 +274,15 @@ func defend(way: Vector3, at: Vector3, force := 1.0) -> float:
 	return 0.0 if stopped == "parada" else float(data["block"]["heavy" if force >= HEAVY else "pass"])
 
 
-## Paso rápido hacia `way`, para apartarse.
+## Paso rápido hacia `way`, para apartarse. Enseguida puede contestar, con el tajo que sale de ese lado.
 func dodge(way: Vector3) -> void:
 	var data: Dictionary = GameData.DEFENSE["dodge"]
 	stagger(float(data["safe"]) + 0.1)
 	body.push(way * float(data["speed"]))
-	_hero.duck(way)
+	_hero.dodge(way, float(data["speed"]), body.PUSH_BRAKE)
+	_poise = DODGE_POISE
+	_since = 0.0
+	_next = 1 if way.dot(_hero.global_basis.x) > 0.3 else 0
 	SwordSound.dodge(body.get_parent(), body.center())
 	CombatFx.burst(body.get_parent(), body.global_position + Vector3(0, 0.08, 0), Color("a08a68"), 10, 1.6)
 
@@ -274,6 +339,9 @@ func stop() -> void:
 
 
 func _process(delta: float) -> void:
+	if _hold_still(delta):
+		return
+	_poise -= delta
 	var c := _combat()
 	if c == null:
 		_calm()
@@ -288,7 +356,7 @@ func _process(delta: float) -> void:
 		body.combat_slow = 1.0
 		return
 	# Con el botón mantenido, la espada sigue encadenando tajos.
-	var wants := _wanted or (_held and c.kind == "espada")
+	var wants := (_wanted or (_held and c.kind == "espada")) and _poise <= 0.0
 	if wants and not c.drawn and not c.is_busy():
 		c.grab("sacar")
 	elif wants and c.drawn and c.can_chain():
@@ -425,14 +493,19 @@ func stagger(time: float) -> void:
 
 ## A quién se pega con la espada: el más cercano, si no queda detrás de donde se apunta.
 func _near() -> Node3D:
+	return nearest_foe(MELEE_RANGE, true)
+
+
+## El enemigo en pie más cercano, a menos de `reach` (m). `ahead`: no cuenta el que queda detrás de donde se apunta.
+func nearest_foe(reach: float, ahead := false) -> Node3D:
 	var best: Node3D = null
-	var best_distance := MELEE_RANGE
+	var best_distance := reach
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
 		var to := target.global_position - body.global_position
 		var distance := _flat_length(to)
 		if target.is_down() or distance >= best_distance:
 			continue
-		if _flat(to).dot(_flat(aim - body.global_position)) < -0.2 and distance > 1.8:
+		if ahead and _flat(to).dot(_flat(aim - body.global_position)) < -0.2 and distance > 1.8:
 			continue
 		best = target
 		best_distance = distance
@@ -494,13 +567,12 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var way: Vector3 = _flat(target.global_position - body.global_position)
 			var cut: Vector2 = _swing["way"]
 			way += way.cross(Vector3.UP) * cut.x + Vector3.UP * cut.y
-			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"]) * might):
+			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"]) * might, float(_swing["bite"]), true):
 				if not _shielded(target):
 					SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
 				elif target.combat.stopped == "parada":
 					body.recoil(-way)
 					return
-			c.bite(float(_swing["bite"]))
 
 
 ## Ha parado el último golpe, del todo o en parte.
@@ -556,7 +628,7 @@ func _shoot_arrow(weapon: Node3D, power: float) -> void:
 	var shot := Projectile.arrow(way * speed, weapon.global_basis.get_scale().x)
 	var mult := lerpf(data["mult"].x, data["mult"].y, power)
 	shot.struck.connect(func(target: Node3D, at: Vector3):
-		if target and _damage(target, mult, way, at, 0.5 + power * 0.7) and not _shielded(target):
+		if target and _damage(target, mult, way, at, 0.5 + power * 0.7, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power)) and not _shielded(target):
 			BowSound.hit(target.get_parent(), at, target.stuff))
 	shot.foes = foes
 	body.get_parent().add_child(shot)
@@ -579,15 +651,26 @@ func _cast_bolt(weapon: Node3D, power: float) -> void:
 			thunder.emit((0.03 if reach <= 0.0 else 0.07) * (rank - 3))
 		for other: Node3D in get_tree().get_nodes_in_group(foes):
 			if other == target or (reach > 0.0 and other.nearest(at, at)[1] <= reach + RADIUS):
-				_damage(other, mult, way, at, 0.7 + power * 1.1))
+				_damage(other, mult, way, at, 0.7 + power * 1.1, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power)))
 
 
-func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: float) -> bool:
+## `hold`: lo que se queda clavado el que lo recibe (s), y `both`, también el que pega.
+func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: float, hold: float, both := false) -> bool:
 	var hit: Dictionary = body.roll_damage(mult)
-	if target.take_hit(hit["amount"], hit["crit"], way, at, force):
-		landed.emit(hit["amount"], hit["crit"])
-		return true
-	return false
+	if not target.take_hit(hit["amount"], hit["crit"], way, at, force):
+		return false
+	if target.is_down():
+		hold = LAST_HOLD
+	elif _shielded(target):
+		hold = PARRY_HOLD if target.combat.stopped == "parada" else hold * BLOCK_HOLD
+	elif hit["crit"]:
+		hold *= CRIT_HOLD
+	target.freeze(hold, way * force)
+	if both:
+		freeze(hold)
+	landed.emit(hit["amount"], hit["crit"])
+	struck.emit(way, force * (CRIT_HOLD if hit["crit"] else 1.0))
+	return true
 
 
 # --- Varita: cargando, el cristal chisporrotea ---------------------------------------

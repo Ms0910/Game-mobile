@@ -10,7 +10,7 @@ const VOLUME := -5.0
 ## `what`: «nivel», «mision», «jefe», «temblor», «hoguera» o «moneda».
 static func play(world: Node, what: String) -> void:
 	var player := AudioStreamPlayer.new()
-	player.stream = load(PATH % what)
+	player.stream = Sound.stream(PATH % what)
 	player.volume_db = VOLUME
 	player.bus = Sound.EFFECTS
 	player.finished.connect(player.queue_free)

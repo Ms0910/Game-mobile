@@ -154,12 +154,12 @@ const DEFENSE := {
 
 ## Ataques por arma (campo «model» del objeto). «mult»: parte del Ataque que quitan; «slow»: a qué velocidad se anda
 ## mientras tanto. Espada: un valor por tajo, con
-## lo fuerte que empuja (hacia dónde, en SwordMoves) y lo que se frena la hoja al dar («bite», s). Arco: de poco tensado a tensado del todo.
+## lo fuerte que empuja (hacia dónde, en SwordMoves) y lo que se quedan clavados los dos al dar («bite», s). Arco: de poco tensado a tensado del todo.
 ## Varita: del rayo de un toque al cargado, que estalla con ese alcance («reach», m); «range», hasta dónde llega el rayo (m);
 ## «charge», segundos hasta cargarlo.
 const ATTACKS := {
 	"espada": {"slow": 0.3, "swings": [
-		{"mult": 1.0, "force": 1.35, "bite": 0.05}, {"mult": 1.0, "force": 1.35, "bite": 0.05}, {"mult": 1.8, "force": 2.4, "bite": 0.09}]},
+		{"mult": 1.0, "force": 1.35, "bite": 0.06}, {"mult": 1.0, "force": 1.35, "bite": 0.06}, {"mult": 1.8, "force": 2.4, "bite": 0.11}]},
 	"arco": {"slow": 0.45, "mult": Vector2(0.7, 1.8), "speed": Vector2(15.0, 30.0), "min_pull": 0.35},
 	"varita": {"slow": 0.45, "mult": Vector2(1.0, 2.6), "range": 24.0, "charge": 0.9, "reach": 1.7},
 }

@@ -8,19 +8,27 @@ extends SkeletonModifier3D
 ## Muelle del tronco al recibir un golpe, y lo más que se dobla (radianes).
 const STIFF := 130.0
 const DAMP := 13.0
-const MOST := 0.5
+const MOST := 0.7
+## Lo que lo dobla cada golpe (radianes por segundo, por su fuerza).
+const BEND := 9.5
+## El golpe da en el pecho: lo que se dobla cada vértebra, de la cintura al pecho, y la rapidez con la que lo sigue la cintura.
+const SHARE := [0.24, 0.34, 0.42]
+const WAIST_RATE := 13.0
+## La cabeza se queda atrás y luego llega de golpe, como un latigazo: la parte del tronco que acompaña, su muelle, y lo más
+## que se dobla el cuello (radianes).
+const WHIP := 0.55
+const WHIP_SPRING := Vector2(150.0, 11.0)
+const WHIP_MOST := 0.55
 ## Lo que se gira el tronco con un golpe de lado, y como mucho (radianes). Vuelve algo más despacio.
-const TWIST := 9.0
-const TWIST_MOST := 0.70
+const TWIST := 12.5
+const TWIST_MOST := 0.80
 const TWIST_SPRING := Vector2(95.0, 10.5)
 ## Lo que bajan las caderas (m por segundo) con la fuerza que pasa de SINK_FROM, más si el tajo viene de arriba y menos si
 ## sube; y como mucho (m).
-const SINK := 1.5
+const SINK := 2.0
 const SINK_FROM := 0.7
-const SINK_MOST := 0.13
+const SINK_MOST := 0.15
 const SINK_SPRING := Vector2(80.0, 11.0)
-## Al esquivar: lo que se inclina (radianes por segundo) y lo que baja (m por segundo).
-const DUCK := Vector2(6.0, 3.0)
 ## Segundos que tarda en caer y en levantarse.
 const FALL_TIME := 0.8
 const RISE_TIME := 1.25
@@ -35,6 +43,10 @@ var _combat: HeroCombat
 var _bones := {}
 var _bend := Vector2.ZERO
 var _speed := Vector2.ZERO
+## La cintura, que va detrás del pecho, y la cabeza, con su velocidad.
+var _waist := Vector2.ZERO
+var _head := Vector2.ZERO
+var _head_speed := Vector2.ZERO
 var _twist := 0.0
 var _twist_speed := 0.0
 var _nod := 0.0
@@ -52,19 +64,12 @@ func setup(gestures: HeroGestures, combat: HeroCombat) -> void:
 ## Golpe que empuja hacia `way`.
 func hit(way: Vector3, force: float) -> void:
 	var flat := Vector2(way.x, way.z).normalized()
-	_speed += flat * 4.6 * force
+	_speed += flat * BEND * force
 	# Le dan por delante o por detrás: el lado al que empujan lo gira al revés.
 	_twist_speed += flat.x * (1.0 if way.z <= 0.0 else -1.0) * TWIST * force
 	_sink_speed += maxf(force - SINK_FROM, 0.0) * SINK * (1.0 - 0.6 * clampf(way.y, -1.0, 1.0))
 	# Uno que sube le echa la cabeza atrás; uno que baja, se la agacha.
 	_nod_speed += clampf(way.y, -1.0, 1.0) * 7.0 * force
-
-
-## Se agacha y se inclina hacia donde esquiva.
-func duck(way: Vector3) -> void:
-	var flat := Vector2(way.x, way.z).normalized()
-	_speed += flat * DUCK.x
-	_sink_speed += DUCK.y
 
 
 func _ready() -> void:
@@ -83,6 +88,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_speed += (-_bend * STIFF - _speed * DAMP) * delta
 	_bend = (_bend + _speed * delta).limit_length(MOST)
+	_waist = _waist.lerp(_bend, 1.0 - exp(-delta * WAIST_RATE))
+	_head_speed += ((_bend * WHIP - _head) * WHIP_SPRING.x - _head_speed * WHIP_SPRING.y) * delta
+	_head += _head_speed * delta
 	_twist_speed += (-_twist * TWIST_SPRING.x - _twist_speed * TWIST_SPRING.y) * delta
 	_twist = clampf(_twist + _twist_speed * delta, -TWIST_MOST, TWIST_MOST)
 	_nod_speed += (-_nod * STIFF - _nod_speed * DAMP) * delta
@@ -90,7 +98,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_sink_speed += (-_sink * SINK_SPRING.x - _sink_speed * SINK_SPRING.y) * delta
 	_sink = clampf(_sink + _sink_speed * delta, 0.0, SINK_MOST)
 	amount = move_toward(amount, 1.0 if down else 0.0, delta / (FALL_TIME if down else RISE_TIME))
-	if maxf(_bend.length(), maxf(absf(_twist), maxf(absf(_nod), _sink * 4.0))) > 0.002 and amount <= 0.0:
+	if maxf(maxf(_bend.length(), _head.length()), maxf(absf(_twist), maxf(absf(_nod), _sink * 4.0))) > 0.002 and amount <= 0.0:
 		_give(skeleton)
 	if amount > 0.0:
 		_breath += delta
@@ -99,6 +107,12 @@ func _process_modification_with_delta(delta: float) -> void:
 
 func _turn(skeleton: Skeleton3D, key: String, axis: Vector3, angle: float) -> void:
 	HeroPose._apply(skeleton, _bones[key], Quaternion(axis, angle))
+
+
+## Dobla el hueso hacia ese lado (radianes: a la izquierda y adelante).
+func _tip(skeleton: Skeleton3D, key: String, to: Vector2) -> void:
+	if to.length() > 0.0001:
+		_turn(skeleton, key, Vector3(to.y, 0, -to.x).normalized(), to.length())
 
 
 ## El tronco cede y la cabeza se queda un poco atrás.
@@ -113,11 +127,13 @@ func _give(skeleton: Skeleton3D) -> void:
 			var knee := _at(skeleton, side + "Leg") - (_at(skeleton, side + "UpLeg") + foot.origin) * 0.5
 			_gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", foot.origin, knee + Vector3(0, 0, 0.05), 1.0)
 			_gestures._face(skeleton, _bones[side + "Foot"], foot.basis.get_rotation_quaternion())
-	var axis := Vector3(_bend.y, 0, -_bend.x).normalized() if _bend != Vector2.ZERO else Vector3.RIGHT
-	for key in ["Spine", "Spine1", "Spine2"]:
-		_turn(skeleton, key, axis, _bend.length() / 3.0)
+	for i in 3:
+		var key: String = ["Spine", "Spine1", "Spine2"][i]
+		_tip(skeleton, key, _waist.lerp(_bend, i / 2.0) * SHARE[i])
 		_turn(skeleton, key, Vector3.UP, _twist / 3.0)
-	_turn(skeleton, "Neck", axis, -_bend.length() * 0.45)
+	var neck := (_head - _bend).limit_length(WHIP_MOST)
+	_tip(skeleton, "Neck", neck * 0.55)
+	_tip(skeleton, "Head", neck * 0.45)
 	_turn(skeleton, "Neck", Vector3.UP, -_twist * 0.35)
 	_turn(skeleton, "Head", Vector3.RIGHT, -_nod)
 

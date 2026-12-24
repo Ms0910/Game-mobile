@@ -140,6 +140,8 @@ var _looks := {}
 var _extras: HeroGear
 var _strands: MeshInstance3D
 var _full_hair: ArrayMesh
+## [peinado, casco, cuerpo] → el peinado sin lo que tapa ese casco.
+static var _covered_hair := {}
 var _gear_nodes: Array[Node] = []
 var _run: HeroRun
 ## Alguien lo mueve por el mundo (travel), y segundos que lleva queriendo andar sin avanzar.
@@ -148,11 +150,21 @@ var _halted := HALT
 var _combat: HeroCombat
 var _react: HeroReact
 var _pickup: HeroPickup
+var _dodge: HeroDodge
 ## El arma a la vista, el hueso que la lleva y, si es el arco, su cuerda.
 var _weapon: Node3D
 var _weapon_hold: BoneAttachment3D
 var _bow: Bow
 var _scale := 1.0
+
+
+## El cuerpo con el que se va a hacer, para no hacer antes el de por defecto.
+func _start_as(look: Dictionary) -> void:
+	var style: String = look.get("cuerpo", _body_style)
+	var build: String = look.get("constitucion", _body_build)
+	if BODIES.has(style) and BODIES[style].has(build):
+		_body_style = style
+		_body_build = build
 
 
 func _build(scene: Node3D) -> void:
@@ -217,6 +229,9 @@ func _use_body(style: String, build: String) -> bool:
 	_skeleton.add_child(_pickup)
 	_pickup.took.connect(func(): loot_taken.emit())
 	_pickup.stashed.connect(func(): loot_stashed.emit())
+	_dodge = HeroDodge.new()
+	_dodge.name = "Esquiva"
+	_skeleton.add_child(_dodge)
 	_gestures = HeroGestures.new()
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
@@ -226,6 +241,7 @@ func _use_body(style: String, build: String) -> bool:
 		_run.shoulders[side] = _shoulder(side)
 	_combat.setup(_gestures)
 	_pickup.setup(_gestures, _combat)
+	_dodge.setup(_gestures, _combat)
 	_combat.sword = SwordMoves.STYLES[_body_style]
 	_combat.wand = WandMoves.STYLES[_body_style]
 	_react = HeroReact.new()
@@ -422,7 +438,14 @@ func _cover_hair() -> void:
 	var covered := _extras != null and _extras.brim.is_valid()
 	var own := ResourceLoader.exists(HAIR_PATH % [BODIES[_body_style][_body_build], _hair_name])
 	var move := Vector3.ZERO if own else _head_move
-	_strands.mesh = Forge.cut(_full_hair, func(v: Vector3) -> bool: return _extras.hides(v + move)) if covered else _full_hair
+	if not covered:
+		_strands.mesh = _full_hair
+		return
+	# Recortarlo tarda: se guarda el de cada peinado con cada casco.
+	var key := [_full_hair, _looks.get("cabeza", ""), BODIES[_body_style][_body_build]]
+	if not _covered_hair.has(key):
+		_covered_hair[key] = Forge.cut(_full_hair, func(v: Vector3) -> bool: return _extras.hides(v + move))
+	_strands.mesh = _covered_hair[key]
 
 
 ## La piel del cuerpo para lo que está hecho sobre la cabeza del cuerpo normal, que en el grande está
@@ -443,6 +466,7 @@ func animate(delta: float, speed01: float) -> void:
 	var gait := 0.0 if _combat.is_striding() else _gait(delta, speed01)
 	super(delta, gait)
 	_run.travel = travel
+	_dodge.travel = travel
 	# Al soltar, aún da los pasos que le quedan mientras frena.
 	_run.on = not _combat.is_striding() and not is_jumping() and (gait >= RUN_FROM or (_run.on and speed01 > RUN_OUT))
 	_swing_hair(delta)
@@ -861,7 +885,7 @@ func _dress() -> void:
 	if _looks.get("arma", "") == "rama_nudosa":
 		_weapon = GearLook.branch()
 	else:
-		_weapon = (load(WEAPON_PATH % weapon) as PackedScene).instantiate() as Node3D
+		_weapon = _load_core(WEAPON_PATH % weapon).instantiate() as Node3D
 		GearLook.weapon(_looks.get("arma", ""), _weapon)
 	if weapon == "arco":
 		_bow = Bow.wrap(_weapon)
@@ -911,8 +935,8 @@ func flinch(way: Vector3, force := 1.0) -> void:
 
 
 ## Esquiva hacia `way` (en el mundo).
-func duck(way: Vector3) -> void:
-	_react.duck(_skeleton.global_basis.orthonormalized().inverse() * way)
+func dodge(way: Vector3, speed: float, brake: float) -> void:
+	_dodge.start(way, speed, brake)
 
 
 func fall() -> void:

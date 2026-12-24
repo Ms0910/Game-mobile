@@ -7,6 +7,17 @@ const SHADER := "res://assets/shaders/equipo.gdshader"
 const MODEL_SHADER := "res://assets/shaders/equipo_modelo.gdshader"
 
 
+## [forma, medidas…] → la malla ya hecha. Hacerlas tarda, y al cambiar un objeto se rehacen todas las piezas que se llevan. Son
+## compartidas: no hay que cambiarlas.
+static var _made := {}
+
+
+static func _once(key: Array, make: Callable) -> ArrayMesh:
+	if not _made.has(key):
+		_made[key] = make.call()
+	return _made[key]
+
+
 ## Material de equipo: `how`, los valores del shader (assets/shaders/equipo.gdshaderinc) por su nombre. `model`: con texturas.
 static func material(how: Dictionary, model := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -46,6 +57,10 @@ static func grid(rows: Array[PackedVector3Array], loop := false) -> ArrayMesh:
 
 ## Cuerpo de revolución alrededor de Y: `profile`, los (radio, altura) de abajo arriba.
 static func lathe(profile: Array, sides := 28, squash := Vector2.ONE) -> ArrayMesh:
+	return _once(["lathe", profile, sides, squash], _lathe.bind(profile, sides, squash))
+
+
+static func _lathe(profile: Array, sides: int, squash: Vector2) -> ArrayMesh:
 	var rows: Array[PackedVector3Array] = []
 	for i in range(profile.size() - 1, -1, -1):
 		var p: Vector2 = profile[i]
@@ -59,6 +74,10 @@ static func lathe(profile: Array, sides := 28, squash := Vector2.ONE) -> ArrayMe
 
 ## Tubo por `path` con el radio de cada punto (o uno para todos).
 static func tube(path: PackedVector3Array, radii: PackedFloat32Array, sides := 8, close := false) -> ArrayMesh:
+	return _once(["tube", path, radii, sides, close], _tube.bind(path, radii, sides, close))
+
+
+static func _tube(path: PackedVector3Array, radii: PackedFloat32Array, sides: int, close: bool) -> ArrayMesh:
 	var rows: Array[PackedVector3Array] = []
 	var last := path.size() - 1
 	var side := Vector3.ZERO
@@ -106,6 +125,10 @@ static func horn(points: Array, radius: float, sides := 8, tip := 0.0008, steps 
 ## Hoja de espada: `outline`, filas de [altura, borde izquierdo, borde derecho] (m), de abajo arriba. `thick` es medio grueso
 ## en el centro y `flat` la parte plana de en medio (0 a 1): entre ella y el filo, el bisel, con la arista marcada.
 static func blade(outline: Array, thick: float, flat := 0.42) -> ArrayMesh:
+	return _once(["blade", outline, thick, flat], _blade.bind(outline, thick, flat))
+
+
+static func _blade(outline: Array, thick: float, flat: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var row := func(line: Array) -> Array[Vector3]:
@@ -130,6 +153,10 @@ static func blade(outline: Array, thick: float, flat := 0.42) -> ArrayMesh:
 
 ## Trozo de elipsoide de radios `half`, con el polo hacia +Y: de `from` a `to` de elevación y `span` a cada lado de +Z (rad).
 static func plate(half: Vector3, from: float, to: float, span: float, lip := 0.0) -> ArrayMesh:
+	return _once(["plate", half, from, to, span, lip], _plate.bind(half, from, to, span, lip))
+
+
+static func _plate(half: Vector3, from: float, to: float, span: float, lip: float) -> ArrayMesh:
 	var rows: Array[PackedVector3Array] = []
 	for r in 9:
 		var t := r / 8.0
@@ -161,6 +188,10 @@ static func gem(radius: float, low: float, high: float) -> ArrayMesh:
 
 ## Hoja de planta de `long` de largo, doblada por el nervio, con la raíz en el origen y hacia +Y.
 static func leaf(long: float, wide: float) -> ArrayMesh:
+	return _once(["leaf", long, wide], _leaf.bind(long, wide))
+
+
+static func _leaf(long: float, wide: float) -> ArrayMesh:
 	var rows: Array[PackedVector3Array] = []
 	for r in 7:
 		var t := r / 6.0
