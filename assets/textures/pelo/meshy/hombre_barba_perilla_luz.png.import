@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs6qli6akigtn"
 path.s3tc="res://.godot/imported/hombre_barba_perilla_luz.png-2a85aa7167afefe71048968e1a4d42d0.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_barba_perilla_luz.png-2a85aa7167afefe71048968e1a4d42d0.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_barba_perilla_luz.png"
-dest_files=["res://.godot/imported/hombre_barba_perilla_luz.png-2a85aa7167afefe71048968e1a4d42d0.s3tc.ctex", "res://.godot/imported/hombre_barba_perilla_luz.png-2a85aa7167afefe71048968e1a4d42d0.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_barba_perilla_luz.png-2a85aa7167afefe71048968e1a4d42d0.s3tc.ctex"]
 
 [params]
 

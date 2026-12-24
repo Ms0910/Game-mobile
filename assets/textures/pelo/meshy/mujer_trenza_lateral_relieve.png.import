@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://btv17wq1817j3"
 path.s3tc="res://.godot/imported/mujer_trenza_lateral_relieve.png-bf26789a02077e9332530818c4c41b01.s3tc.ctex"
-path.etc2="res://.godot/imported/mujer_trenza_lateral_relieve.png-bf26789a02077e9332530818c4c41b01.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/mujer_trenza_lateral_relieve.png"
-dest_files=["res://.godot/imported/mujer_trenza_lateral_relieve.png-bf26789a02077e9332530818c4c41b01.s3tc.ctex", "res://.godot/imported/mujer_trenza_lateral_relieve.png-bf26789a02077e9332530818c4c41b01.etc2.ctex"]
+dest_files=["res://.godot/imported/mujer_trenza_lateral_relieve.png-bf26789a02077e9332530818c4c41b01.s3tc.ctex"]
 
 [params]
 

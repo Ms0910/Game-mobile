@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxfq2xky08gvk"
 path.s3tc="res://.godot/imported/protagonista_TEX_Leaf_Natural.png-9f5a2a680ad38b4ee5366a5447317533.s3tc.ctex"
-path.etc2="res://.godot/imported/protagonista_TEX_Leaf_Natural.png-9f5a2a680ad38b4ee5366a5447317533.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/protagonista_TEX_Leaf_Natural.png"
-dest_files=["res://.godot/imported/protagonista_TEX_Leaf_Natural.png-9f5a2a680ad38b4ee5366a5447317533.s3tc.ctex", "res://.godot/imported/protagonista_TEX_Leaf_Natural.png-9f5a2a680ad38b4ee5366a5447317533.etc2.ctex"]
+dest_files=["res://.godot/imported/protagonista_TEX_Leaf_Natural.png-9f5a2a680ad38b4ee5366a5447317533.s3tc.ctex"]
 
 [params]
 

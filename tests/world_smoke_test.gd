@@ -35,7 +35,7 @@ func go(pos: Vector3, seconds: float) -> void:
 	await wait(seconds)
 
 
-## Punto de la ventana (en fracciones de su tamaño). Los toques van en píxeles de la
+## Punto de la ventana (en fracciones de su tamaño). Los eventos van en píxeles de la
 ## ventana, que Godot escala a la pantalla base del proyecto.
 func screen(fx: float, fy: float) -> Vector2:
 	return Vector2(root.size) * Vector2(fx, fy)
@@ -172,34 +172,8 @@ func test_ambience() -> void:
 	check(ambience._fires.all(func(fire: AudioStreamPlayer3D) -> bool: return not fire.playing), "lejos de los braseros no se oye fuego")
 
 
-func test_joystick() -> void:
-	# La mitad izquierda de la pantalla es el joystick.
-	var start: Vector3 = world.player.global_position
-	var touch := InputEventScreenTouch.new()
-	touch.index = 0
-	touch.pressed = true
-	touch.position = screen(0.25, 0.8)
-	Input.parse_input_event(touch)
-	var drag := InputEventScreenDrag.new()
-	drag.index = 0
-	drag.position = screen(0.25, 0.7)
-	Input.parse_input_event(drag)
-	await wait(0.5)
-	var moved: Vector3 = world.player.global_position - start
-	# Arrastrar hacia arriba en pantalla mueve al jugador «hacia delante» según la cámara.
-	var forward := Vector3(-sin(world.camera_yaw), 0, -cos(world.camera_yaw))
-	check(moved.dot(forward) > 1.0, "el joystick mueve al jugador hacia delante (%s)" % moved)
-	touch = InputEventScreenTouch.new()
-	touch.index = 0
-	touch.pressed = false
-	touch.position = drag.position
-	Input.parse_input_event(touch)
-	await wait(0.2)
-	check(world.hud.joystick.output == Vector2.ZERO, "al soltar el dedo el joystick vuelve a cero")
-
-
 func test_keyboard() -> void:
-	# En PC, W (o la flecha arriba, o el stick del mando) mueve hacia delante según la cámara.
+	# W (o la flecha arriba, o el stick del mando) mueve hacia delante según la cámara.
 	var start: Vector3 = world.player.global_position
 	Input.action_press(Controls.MOVE_UP)
 	await wait(0.5)
@@ -211,10 +185,6 @@ func test_keyboard() -> void:
 
 
 func test_mouse_does_not_move() -> void:
-	# En PC el clic izquierdo no es el joystick táctil: arrastrar no mueve al jugador.
-	if not OS.has_feature("pc"):
-		return
-	check(not Input.is_emulating_touch_from_mouse(), "en PC no se emulan toques con el ratón")
 	var start: Vector3 = world.player.global_position
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -232,7 +202,6 @@ func test_mouse_does_not_move() -> void:
 	release.pressed = false
 	release.position = motion.position
 	Input.parse_input_event(release)
-	check(world.hud.joystick.output == Vector2.ZERO, "el clic izquierdo no activa el joystick")
 	check(world.player.global_position.distance_to(start) < 0.05, "arrastrar con el clic izquierdo no mueve al jugador")
 
 
@@ -246,28 +215,25 @@ func test_camera() -> void:
 	var look := -cam.global_transform.basis.z
 	check(look.dot(forward) > 0.5, "la cámara mira hacia delante (%s)" % look)
 
-	# Arrastrar en la mitad derecha de la pantalla gira la cámara, no mueve al jugador.
+	# Arrastrar con clic derecho gira la cámara, no mueve al jugador; la rueda la acerca.
 	var yaw_before: float = world.camera_yaw
-	var touch := InputEventScreenTouch.new()
-	touch.index = 0
-	touch.pressed = true
-	touch.position = screen(0.75, 0.5)
-	Input.parse_input_event(touch)
-	var drag := InputEventScreenDrag.new()
-	drag.index = 0
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_RIGHT
 	drag.relative = screen(0.08, 0.0)
-	drag.position = touch.position + drag.relative
+	drag.position = screen(0.6, 0.5)
 	Input.parse_input_event(drag)
-	await wait(0.3)
-	touch = InputEventScreenTouch.new()
-	touch.index = 0
-	touch.pressed = false
-	touch.position = drag.position
-	Input.parse_input_event(touch)
 	await wait(0.1)
-	check(absf(angle_difference(yaw_before, world.camera_yaw)) > 0.3, "arrastrar a la derecha gira la cámara (%s → %s)" % [yaw_before, world.camera_yaw])
+	var distance_before: float = world.camera_distance
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = screen(0.5, 0.5)
+	Input.parse_input_event(wheel)
+	await wait(0.1)
+	check(world.camera_distance < distance_before, "la rueda acerca la cámara")
+	world.camera_distance = distance_before
+	check(absf(angle_difference(yaw_before, world.camera_yaw)) > 0.3, "arrastrar con clic derecho gira la cámara (%s → %s)" % [yaw_before, world.camera_yaw])
 	check(world.player.global_position.distance_to(player_pos) < 0.1, "girar la cámara no mueve al jugador")
-	check(world.hud.joystick.output == Vector2.ZERO, "el joystick no se activa en la mitad derecha")
 
 	# Q gira la vista hacia la derecha (la cámara rodea al personaje por la izquierda)
 	# y E hacia la izquierda.
@@ -396,7 +362,7 @@ func to_window(point: Vector2) -> Vector2:
 	return point * Vector2(root.size) / root.get_visible_rect().size
 
 
-## Clic (o toque emulado) en el centro de un control.
+## Clic en el centro de un control.
 func click(control: Control) -> void:
 	var at := to_window(control.get_global_rect().get_center())
 	for pressed in [true, false]:
@@ -410,13 +376,13 @@ func click(control: Control) -> void:
 
 
 ## Espejo: en la ventana Cuerpo se ve el personaje entero fuera del panel, y en las demás
-## la cámara se acerca a la cara. En PC (panel a la derecha) y en el móvil (abajo).
+## la cámara se acerca a la cara. Con la ventana apaisada y con media pantalla (más alta que ancha).
 func test_mirror_camera(editor: AppearanceEditor) -> void:
 	var size_before := root.size
 	var cam: Camera3D = world.camera
 	# Sin nombrar la clase Player: este script se compila antes de que exista Game.
 	var body_scale: float = world.player.get_script().get_script_constant_map()["WORLD_SCALE"]
-	for layout in [[Vector2i(1280, 720), "en PC"], [Vector2i(720, 1280), "en el móvil"]]:
+	for layout in [[Vector2i(1280, 720), "apaisado"], [Vector2i(960, 1080), "a media pantalla"]]:
 		root.size = layout[0]
 		editor.open_window("cuerpo")
 		await wait(1.5)
@@ -772,44 +738,6 @@ func test_defense() -> void:
 	await wait(0.4)
 	check(player.dodge(), "y al rato puede esquivar de nuevo")
 	player.health = player.max_health()
-	await wait(0.6)
-
-	# Los botones del móvil hacen lo mismo, cada uno con su dedo.
-	var buttons: FightButtons = world.hud.fight_buttons
-	check(not buttons.visible, "en PC no se ven los botones táctiles")
-	buttons.on = true
-	await go(clear, 0.1)
-	check(buttons.visible, "en el móvil, sí")
-	var touch := func(finger: int, at: Vector2, pressed: bool):
-		var event := InputEventScreenTouch.new()
-		event.index = finger
-		event.position = at
-		event.pressed = pressed
-		Input.parse_input_event(event)
-	# Del lienzo a la ventana, que es donde toca el dedo.
-	var to_window := root.get_final_transform()
-	var middle := func(i: int) -> Vector2: return to_window * buttons.zones[i].get_global_rect().get_center()
-	touch.call(1, middle.call(1), true)
-	await wait(0.3)
-	check(fight.is_guarding(), "el botón de bloquear bloquea")
-	touch.call(1, middle.call(1), false)
-	await wait(0.6)
-	check(not fight.is_guarding() and not world.hud.camera_drag.is_dragging(), "al levantar el dedo, deja de bloquear; y no gira la cámara")
-	touch.call(2, middle.call(0), true)
-	await wait(0.2)
-	check(fight.is_attacking(), "el botón de atacar ataca")
-	touch.call(2, middle.call(0), false)
-	await wait(1.2)
-	check(not fight.is_attacking(), "y para al soltarlo")
-	touch.call(3, middle.call(2), true)
-	await wait(0.05)
-	check(player.is_dodging(), "el botón de esquivar esquiva")
-	touch.call(3, middle.call(2), false)
-	world.hud.open_character()
-	await wait(0.1)
-	check(not buttons.visible, "con una pantalla abierta se esconden")
-	world.hud.close_character()
-	buttons.on = false
 	await wait(0.6)
 
 
@@ -1292,7 +1220,7 @@ func test_character_panel() -> void:
 	check(not hud.is_style_open(), "el Espejo sigue cerrado aunque se esté en su círculo")
 	await go(GameData.PLAYER_SPAWN, 0.1)
 
-	for layout in [[Vector2i(1280, 720), "en PC"], [Vector2i(720, 1280), "en el móvil"]]:
+	for layout in [[Vector2i(1280, 720), "apaisado"], [Vector2i(960, 1080), "a media pantalla"]]:
 		root.size = layout[0]
 		await wait(1.6)
 		var cam: Camera3D = world.camera
@@ -1305,7 +1233,8 @@ func test_character_panel() -> void:
 		check(inside, "el personaje se ve entero entre los huecos %s (pies %s, cabeza %s, hueco %s)" % [
 			layout[1], cam.unproject_position(feet), cam.unproject_position(head), free])
 		var span := cam.unproject_position(feet).y - cam.unproject_position(head).y
-		check(span > free.size.y * 0.6, "el personaje llena el hueco %s (%d de %d px)" % [layout[1], span, free.size.y])
+		# En una ventana estrecha manda el ancho (unas 0,55 veces su altura).
+		check(span > minf(free.size.y, free.size.x / 0.55) * 0.6, "el personaje llena el hueco %s (%d px de alto en %s)" % [layout[1], span, free.size])
 
 	await _check_gear_models(panel)
 
@@ -1341,7 +1270,6 @@ func _run() -> void:
 	await test_zones()
 	await test_life()
 	await test_ambience()
-	await test_joystick()
 	await test_keyboard()
 	await test_mouse_does_not_move()
 	await test_camera()

@@ -1,27 +1,22 @@
 class_name Hud
 extends CanvasLayer
 ## Interfaz sobre el mundo 3D: vida, consejos, Espejo, menú y avisos.
-## Se adapta a la forma de la pantalla: en vertical el Espejo sale abajo; en horizontal, a la derecha.
 
 signal reset_requested
 ## Ha pulsado el botón de recoger el botín que tiene cerca.
 signal loot_requested
 
-## Ancho del panel del Espejo en pantallas horizontales.
-const PANEL_WIDTH_WIDE := 600.0
+## Ancho del panel del Espejo.
+const PANEL_WIDTH := 600.0
 ## Vida por debajo de la cual la barra se pone roja (parte del total).
 const LOW_HEALTH := 0.3
-## Dónde va el botón de recoger (partes de la pantalla), en horizontal y en vertical.
-const LOOT_AT_WIDE := Vector2(0.70, 0.62)
+## Dónde va el botón de recoger (partes de la pantalla): a un lado del personaje, que va en el centro y abajo.
+const LOOT_AT := Vector2(0.70, 0.62)
 ## Avisos con menos de estos milisegundos entre ellos salen juntos.
 const TOAST_TOGETHER := 250
-const LOOT_AT := Vector2(0.5, 0.42)
 
-var joystick: TouchJoystick
-## Giro de la cámara con el dedo (mitad derecha), clic derecho y rueda del ratón.
+## Giro de la cámara con clic derecho, y la rueda del ratón.
 var camera_drag: CameraDrag
-## Atacar, bloquear y esquivar con el dedo (solo en móvil).
-var fight_buttons: FightButtons
 
 var _root: Control
 var _margin: MarginContainer
@@ -59,11 +54,8 @@ var _menu_button: Button
 var _character: CharacterPanel
 var _character_button: Button
 var _refresh_timer := 0.0
-var _column: VBoxContainer
 var _menu_close: Button
 var _popup_ok: Button
-## true con la disposición de pantalla ancha.
-var _wide := false
 
 
 func _ready() -> void:
@@ -79,23 +71,17 @@ func _ready() -> void:
 	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hurt)
 
-	joystick = TouchJoystick.new()
-	_root.add_child(joystick)
 	camera_drag = CameraDrag.new()
 	_root.add_child(camera_drag)
-
-	fight_buttons = FightButtons.new()
-	fight_buttons.on = Controls.uses_touch()
-	_root.add_child(fight_buttons)
 
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right", "top", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, {"top": 20, "bottom": 24}.get(side, 18))
 	_root.add_child(_margin)
-	_apply_safe_area()
 
 	var column := VBoxContainer.new()
-	_column = column
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 10)
 	_margin.add_child(column)
@@ -130,6 +116,10 @@ func _ready() -> void:
 	_loot_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_loot_button.custom_minimum_size = Vector2(0, 60)
 	_loot_button.pressed.connect(func(): loot_requested.emit())
+	_loot_button.anchor_left = LOOT_AT.x
+	_loot_button.anchor_right = LOOT_AT.x
+	_loot_button.anchor_top = LOOT_AT.y
+	_loot_button.anchor_bottom = LOOT_AT.y
 	_root.add_child(_loot_button)
 
 	_hint_label = _label("", UITheme.FONT_SIZE, UITheme.TEXT)
@@ -139,63 +129,15 @@ func _ready() -> void:
 	_hint_label.add_theme_constant_override("outline_size", 10)
 	column.add_child(_hint_label)
 
-	_build_style(column)
+	_build_style()
 	_character = CharacterPanel.new()
 	_root.add_child(_character)
 	_character.closed.connect(func(): _margin.visible = true)
 	_build_menu()
 	_build_popup()
 
-	joystick.blockers = [_style_panel, _menu_panel, _menu_button, _character_button, _loot_button,
+	camera_drag.blockers = [_style_panel, _menu_panel, _menu_button, _character_button, _loot_button,
 		_character, _popup_overlay]
-	joystick.blockers.append_array(fight_buttons.zones)
-	camera_drag.blockers = joystick.blockers
-	_apply_layout()
-	_root.get_viewport().size_changed.connect(_on_resized)
-
-
-func _on_resized() -> void:
-	_apply_safe_area()
-	_apply_layout()
-
-
-## Coloca el panel del Espejo según la forma de la pantalla.
-func _apply_layout() -> void:
-	var view := _root.get_viewport_rect().size
-	var wide := view.x > view.y * 1.1
-	if wide != _wide:
-		_wide = wide
-		if wide:
-			_style_panel.reparent(_root, false)
-			# Debajo del menú y del aviso, que se dibujan encima.
-			_root.move_child(_style_panel, _margin.get_index() + 1)
-			_style_panel.custom_minimum_size = Vector2(PANEL_WIDTH_WIDE, 0)
-			_style_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		else:
-			_style_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-			_style_panel.reparent(_column, false)
-			_style_panel.custom_minimum_size = Vector2.ZERO
-	# A un lado del personaje, que va en el centro y abajo; en vertical no cabe y va por encima de él.
-	_loot_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	var at := LOOT_AT_WIDE if wide else LOOT_AT
-	_loot_button.anchor_left = at.x
-	_loot_button.anchor_right = at.x
-	_loot_button.anchor_top = at.y
-	_loot_button.anchor_bottom = at.y
-	if wide:
-		# A la derecha, bajo la barra superior.
-		_style_panel.offset_left = -PANEL_WIDTH_WIDE - 24.0
-		_style_panel.offset_right = -24.0
-		_style_panel.offset_top = 120.0
-		_style_panel.offset_bottom = 120.0
-
-
-func _apply_safe_area() -> void:
-	var safe := UITheme.safe_margins(_root)
-	_margin.add_theme_constant_override("margin_left", 18)
-	_margin.add_theme_constant_override("margin_right", 18)
-	_margin.add_theme_constant_override("margin_top", int(safe.x))
-	_margin.add_theme_constant_override("margin_bottom", int(safe.y))
 
 
 # --- Construcción -------------------------------------------------------------
@@ -261,10 +203,17 @@ func _build_top_bar(parent: Control) -> void:
 
 ## Panel del Espejo: las ventanas del editor de aspecto. Su alto es el del contenido.
 ## Cada cambio se ve al momento en el personaje (Game.appearance_changed) y se guarda.
-func _build_style(parent: Control) -> void:
+func _build_style() -> void:
+	# A la derecha, bajo la barra superior; el menú y los avisos se dibujan encima.
 	_style_panel = PanelContainer.new()
 	_style_panel.visible = false
-	parent.add_child(_style_panel)
+	_style_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	_style_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_style_panel.offset_left = -PANEL_WIDTH - 24.0
+	_style_panel.offset_right = -24.0
+	_style_panel.offset_top = 120.0
+	_style_panel.offset_bottom = 120.0
+	_root.add_child(_style_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	_style_panel.add_child(box)
@@ -315,12 +264,11 @@ func _build_menu() -> void:
 	close.pressed.connect(_toggle_menu)
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
-	if not Controls.uses_touch():
-		version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger"
-		version_text += "\nC (mantener): bloquear  ·  Mayús: esquivar"
-		version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
-		version_text += "\nClic derecho o Q/E: girar la cámara"
-		version_text += "\nEsc: menú  ·  F11: pantalla completa"
+	version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger"
+	version_text += "\nC (mantener): bloquear  ·  Mayús: esquivar"
+	version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
+	version_text += "\nClic derecho o Q/E: girar la cámara"
+	version_text += "\nEsc: menú  ·  F11: pantalla completa"
 	var version := _label(version_text, UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT_DIM)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(version)
@@ -386,9 +334,7 @@ func style_free_rect() -> Rect2:
 	var view := _root.get_viewport_rect().size
 	var panel := _style_panel.get_global_rect()
 	var top := _menu_button.get_global_rect().end.y + 12.0
-	var right := panel.position.x - 12.0 if _wide else view.x
-	var bottom := view.y - 24.0 if _wide else panel.position.y - 12.0
-	return Rect2(0.0, top, maxf(right, 100.0), maxf(bottom - top, 100.0))
+	return Rect2(0.0, top, maxf(panel.position.x - 12.0, 100.0), maxf(view.y - 24.0 - top, 100.0))
 
 
 func set_hint(text: String) -> void:
@@ -401,7 +347,7 @@ func set_loot(title: String, color := Color.WHITE) -> void:
 	_loot_button.visible = title != "" and not _style_panel.visible
 	if not _loot_button.visible:
 		return
-	_loot_button.text = ("Recoger: %s" if Controls.uses_touch() else "[G] Recoger: %s") % title
+	_loot_button.text = "[G] Recoger: %s" % title
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_loot_button.add_theme_color_override(state, color)
 
@@ -481,7 +427,7 @@ func show_popup(title: String, body: String) -> void:
 	_popup_title.text = title
 	_popup_body.text = body
 	_popup_overlay.visible = true
-	_focus_for_keys(_popup_ok)
+	_popup_ok.grab_focus()
 
 
 func is_blocking_input() -> bool:
@@ -529,7 +475,7 @@ func _process(delta: float) -> void:
 func _toggle_menu() -> void:
 	_menu_panel.visible = not _menu_panel.visible
 	if _menu_panel.visible:
-		_focus_for_keys(_menu_close)
+		_menu_close.grab_focus()
 	_reset_armed = false
 	_reset_button.text = "Reiniciar partida"
 
@@ -537,13 +483,13 @@ func _toggle_menu() -> void:
 func _on_reset_pressed() -> void:
 	if not _reset_armed:
 		_reset_armed = true
-		_reset_button.text = ("Toca" if Controls.uses_touch() else "Pulsa") + " otra vez para borrar todo"
+		_reset_button.text = "Pulsa otra vez para borrar todo"
 		return
 	_toggle_menu()
 	reset_requested.emit()
 
 
-# --- Teclado y mando (PC) -----------------------------------------------------
+# --- Teclado y mando ----------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc o Start: abre o cierra el menú (o cierra el aviso).
@@ -561,10 +507,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## F11 o Alt+Intro, solo en PC.
+## F11 o Alt+Intro.
 func _is_fullscreen_key(event: InputEvent) -> bool:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or OS.has_feature("mobile"):
+	if key == null or not key.pressed or key.echo:
 		return false
 	return key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed)
 
@@ -574,12 +520,6 @@ func _toggle_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-
-
-## Con teclado o mando, deja el foco en un botón para poder pulsarlo con Intro o A.
-func _focus_for_keys(button: Button) -> void:
-	if not Controls.uses_touch():
-		button.grab_focus()
 
 
 func _label(text: String, font_size: int, color := UITheme.TEXT) -> Label:

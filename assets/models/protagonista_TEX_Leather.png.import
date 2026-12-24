@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bog5yke5j3j0x"
 path.s3tc="res://.godot/imported/protagonista_TEX_Leather.png-acc1f3a72da15f62ea0385beb1924985.s3tc.ctex"
-path.etc2="res://.godot/imported/protagonista_TEX_Leather.png-acc1f3a72da15f62ea0385beb1924985.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/protagonista_TEX_Leather.png"
-dest_files=["res://.godot/imported/protagonista_TEX_Leather.png-acc1f3a72da15f62ea0385beb1924985.s3tc.ctex", "res://.godot/imported/protagonista_TEX_Leather.png-acc1f3a72da15f62ea0385beb1924985.etc2.ctex"]
+dest_files=["res://.godot/imported/protagonista_TEX_Leather.png-acc1f3a72da15f62ea0385beb1924985.s3tc.ctex"]
 
 [params]
 

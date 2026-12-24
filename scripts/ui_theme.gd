@@ -90,20 +90,6 @@ static func build() -> Theme:
 	return theme
 
 
-## Márgenes de arriba y abajo para no quedar bajo la muesca o la barra del sistema del
-## móvil, en las coordenadas de la interfaz de `control`. Nunca menos de los mínimos.
-static func safe_margins(control: Control, min_top := 20.0, min_bottom := 24.0) -> Vector2:
-	var top := min_top
-	var bottom := min_bottom
-	var window_size := DisplayServer.window_get_size()
-	if window_size.y > 0 and OS.has_feature("mobile"):
-		var safe := DisplayServer.get_display_safe_area()
-		var ratio := control.get_viewport_rect().size.y / float(window_size.y)
-		top = maxf(top, safe.position.y * ratio + 8.0)
-		bottom = maxf(bottom, (window_size.y - safe.end.y) * ratio + 8.0)
-	return Vector2(top, bottom)
-
-
 ## Botón que abre una ventana de un panel: apagado, y morado cuando está abierta.
 static func style_tab_button(button: Button) -> void:
 	button.add_theme_font_size_override("font_size", FONT_SIZE_SMALL + 1)

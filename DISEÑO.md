@@ -54,13 +54,12 @@ En el claro de la salida:
 ## 4. Equipo y estadísticas del personaje
 
 Se abre con el botón **Equipo** de la barra de arriba. La cámara se pone delante del
-personaje y lo encuadra entero entre los huecos de equipo. Debajo (móvil) o a la derecha
-(PC) está la hoja con el detalle del objeto elegido, las **Estadísticas** y la **Mochila**.
+personaje y lo encuadra entero entre los huecos de equipo. A la derecha está la hoja con el detalle del objeto elegido, las **Estadísticas** y la **Mochila**.
 Mientras está abierta el personaje no se mueve, el Espejo no se abre y el rival no ataca.
 Se guarda al cerrarla.
 
 **Huecos (7):** Cabeza, Collar, Capa / alas, Armadura (pecho y piernas, una pieza), Arma,
-Anillo y Abalorio. Al tocar un hueco, la mochila enseña solo lo que va en él.
+Anillo y Abalorio. Al elegir un hueco, la mochila enseña solo lo que va en él.
 
 **Rarezas:** Común, Poco común, Rara, Épica y Legendaria (color del borde y del nombre).
 
@@ -224,7 +223,7 @@ scripts/
     character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
     appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
     character_panel.gd     Pantalla del personaje: huecos de equipo, estadísticas y mochila
-    joystick.gd            Joystick táctil flotante
+    camera_drag.gd         Girar la cámara con clic derecho y acercarla con la rueda
 docs/arte/                 Ficha del protagonista y especificaciones de arte
 art/amanita/               Fuente del protagonista: script de Blender, .blend, .glb y renders
 assets/models/             Modelos que usa el juego (.glb)

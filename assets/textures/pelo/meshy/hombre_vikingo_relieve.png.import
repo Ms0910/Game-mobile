@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkqoh4vmtpt17"
 path.s3tc="res://.godot/imported/hombre_vikingo_relieve.png-1b228a7e7a11612a8724fe98234e56ad.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_vikingo_relieve.png-1b228a7e7a11612a8724fe98234e56ad.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_vikingo_relieve.png"
-dest_files=["res://.godot/imported/hombre_vikingo_relieve.png-1b228a7e7a11612a8724fe98234e56ad.s3tc.ctex", "res://.godot/imported/hombre_vikingo_relieve.png-1b228a7e7a11612a8724fe98234e56ad.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_vikingo_relieve.png-1b228a7e7a11612a8724fe98234e56ad.s3tc.ctex"]
 
 [params]
 

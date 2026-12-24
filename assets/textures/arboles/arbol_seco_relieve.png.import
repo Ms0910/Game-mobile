@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfioxxilh36ct"
 path.s3tc="res://.godot/imported/arbol_seco_relieve.png-cd1de8e5d202e453dbfd1d0d8f0c1863.s3tc.ctex"
-path.etc2="res://.godot/imported/arbol_seco_relieve.png-cd1de8e5d202e453dbfd1d0d8f0c1863.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/arboles/arbol_seco_relieve.png"
-dest_files=["res://.godot/imported/arbol_seco_relieve.png-cd1de8e5d202e453dbfd1d0d8f0c1863.s3tc.ctex", "res://.godot/imported/arbol_seco_relieve.png-cd1de8e5d202e453dbfd1d0d8f0c1863.etc2.ctex"]
+dest_files=["res://.godot/imported/arbol_seco_relieve.png-cd1de8e5d202e453dbfd1d0d8f0c1863.s3tc.ctex"]
 
 [params]
 

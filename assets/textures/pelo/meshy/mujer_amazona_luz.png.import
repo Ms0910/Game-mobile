@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://1wvqvox20qye"
 path.s3tc="res://.godot/imported/mujer_amazona_luz.png-3cfdfdc93473c58373904fc7ddf5e06c.s3tc.ctex"
-path.etc2="res://.godot/imported/mujer_amazona_luz.png-3cfdfdc93473c58373904fc7ddf5e06c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/mujer_amazona_luz.png"
-dest_files=["res://.godot/imported/mujer_amazona_luz.png-3cfdfdc93473c58373904fc7ddf5e06c.s3tc.ctex", "res://.godot/imported/mujer_amazona_luz.png-3cfdfdc93473c58373904fc7ddf5e06c.etc2.ctex"]
+dest_files=["res://.godot/imported/mujer_amazona_luz.png-3cfdfdc93473c58373904fc7ddf5e06c.s3tc.ctex"]
 
 [params]
 

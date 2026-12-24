@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpb3wijqkgccl"
 path.s3tc="res://.godot/imported/hombre_ondulado_relieve.png-ef74bdb8f85724f1074e6fc5f1caad67.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_ondulado_relieve.png-ef74bdb8f85724f1074e6fc5f1caad67.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_ondulado_relieve.png"
-dest_files=["res://.godot/imported/hombre_ondulado_relieve.png-ef74bdb8f85724f1074e6fc5f1caad67.s3tc.ctex", "res://.godot/imported/hombre_ondulado_relieve.png-ef74bdb8f85724f1074e6fc5f1caad67.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_ondulado_relieve.png-ef74bdb8f85724f1074e6fc5f1caad67.s3tc.ctex"]
 
 [params]
 

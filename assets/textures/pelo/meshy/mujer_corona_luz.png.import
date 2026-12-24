@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8cyka3lhbxbm"
 path.s3tc="res://.godot/imported/mujer_corona_luz.png-c4c1ca0674d4e7507db0ab9cb962566b.s3tc.ctex"
-path.etc2="res://.godot/imported/mujer_corona_luz.png-c4c1ca0674d4e7507db0ab9cb962566b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/mujer_corona_luz.png"
-dest_files=["res://.godot/imported/mujer_corona_luz.png-c4c1ca0674d4e7507db0ab9cb962566b.s3tc.ctex", "res://.godot/imported/mujer_corona_luz.png-c4c1ca0674d4e7507db0ab9cb962566b.etc2.ctex"]
+dest_files=["res://.godot/imported/mujer_corona_luz.png-c4c1ca0674d4e7507db0ab9cb962566b.s3tc.ctex"]
 
 [params]
 

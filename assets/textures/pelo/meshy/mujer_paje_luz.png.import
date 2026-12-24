@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://18qt7jruayr"
 path.s3tc="res://.godot/imported/mujer_paje_luz.png-2997b07ac137818d67e1a318944b9e83.s3tc.ctex"
-path.etc2="res://.godot/imported/mujer_paje_luz.png-2997b07ac137818d67e1a318944b9e83.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/mujer_paje_luz.png"
-dest_files=["res://.godot/imported/mujer_paje_luz.png-2997b07ac137818d67e1a318944b9e83.s3tc.ctex", "res://.godot/imported/mujer_paje_luz.png-2997b07ac137818d67e1a318944b9e83.etc2.ctex"]
+dest_files=["res://.godot/imported/mujer_paje_luz.png-2997b07ac137818d67e1a318944b9e83.s3tc.ctex"]
 
 [params]
 

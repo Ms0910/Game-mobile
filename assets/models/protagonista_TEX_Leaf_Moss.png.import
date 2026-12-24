@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://drbxqwly8eopf"
 path.s3tc="res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.s3tc.ctex"
-path.etc2="res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/protagonista_TEX_Leaf_Moss.png"
-dest_files=["res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.s3tc.ctex", "res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.etc2.ctex"]
+dest_files=["res://.godot/imported/protagonista_TEX_Leaf_Moss.png-ad2089297c8914a18c46e44e20d68228.s3tc.ctex"]
 
 [params]
 

@@ -9,11 +9,10 @@ extends Node3D
 ##
 ## El personaje se dibuja en la misma escena 3D que la interfaz (sin SubViewport, que
 ## costaría otra pasada de dibujo), y la cámara lo encuadra en la parte de la pantalla
-## que deja libre el panel: a la izquierda en pantallas anchas (PC) o arriba en
-## verticales (móvil).
+## que deja libre el panel, a la izquierda.
 
-## Ancho del panel en pantallas anchas. El alto es siempre el de su contenido.
-const PANEL_WIDTH_WIDE := 620.0
+## Ancho del panel. El alto es siempre el de su contenido.
+const PANEL_WIDTH := 620.0
 const MARGIN := 24.0
 ## Encuadres: «size» es la altura (metros) que debe llenar el personaje en la zona libre,
 ## «width» su ancho en proporción a esa altura, «height» la altura del punto al que se
@@ -52,10 +51,9 @@ var _pivot: Node3D
 var _camera: Camera3D
 var _yaw := START_YAW
 var _frame := "cara"
-var _wide := false
 var _leaving := false
 var _name_touched := false
-var _drag_index := -1
+var _dragging := false
 var _rng := RandomNumberGenerator.new()
 
 var _root: Control
@@ -75,14 +73,12 @@ func _ready() -> void:
 	_build_stage()
 	_build_ui()
 	_apply_layout()
-	get_viewport().size_changed.connect(_apply_layout)
 	_name_edit.text = draft.name
 	_update_name_status()
 	_apply_look()
 	_update_camera(0.0, true)
-	if not Controls.uses_touch():
-		# En PC se puede escribir el nombre nada más entrar. En el móvil no: abriría el teclado.
-		_name_edit.grab_focus()
+	# Se puede escribir el nombre nada más entrar.
+	_name_edit.grab_focus()
 	var tween := create_tween()
 	tween.tween_property(_fade, "color:a", 0.0, FADE_TIME)
 
@@ -299,9 +295,7 @@ func _update_camera(delta: float, instant := false) -> void:
 func _free_rect(view: Vector2) -> Rect2:
 	var panel := _panel.get_global_rect()
 	var top := _title_box.get_global_rect().end.y + 8.0
-	if _wide:
-		return Rect2(0.0, top, maxf(panel.position.x - MARGIN, 100.0), maxf(view.y - top - MARGIN, 100.0))
-	return Rect2(0.0, top, view.x, maxf(panel.position.y - top - 8.0, 100.0))
+	return Rect2(0.0, top, maxf(panel.position.x - MARGIN, 100.0), maxf(view.y - top - MARGIN, 100.0))
 
 
 # --- Interfaz -----------------------------------------------------------------------
@@ -322,8 +316,7 @@ func _build_ui() -> void:
 	var title := _label("Crea tu personaje", UITheme.FONT_SIZE_BIG + 4, UITheme.ACCENT_LIGHT)
 	_title_box.add_child(title)
 	_title_box.add_child(_label("Así te verán en el Reino Micelial.", UITheme.FONT_SIZE_SMALL, UITheme.TEXT))
-	var help := "Arrastra para girarlo" if Controls.uses_touch() \
-		else "Arrastra o usa Q/E para girarlo · rueda para acercar"
+	var help := "Arrastra o usa Q/E para girarlo · rueda para acercar"
 	_title_box.add_child(_label(help, UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM))
 	# Contorno oscuro: el título va encima del bosque y tiene que leerse sobre cualquier color.
 	for label: Label in _title_box.get_children():
@@ -393,38 +386,20 @@ func _build_ui() -> void:
 	_root.add_child(_fade)
 
 
-## Panel a la derecha (centrado de alto) en pantallas anchas o abajo en verticales; el
-## título, en lo que queda. El panel crece desde ahí hasta el alto de su contenido.
+## Panel a la derecha, centrado de alto; el título, en lo que queda. El panel crece desde ahí hasta el alto de su
+## contenido.
 func _apply_layout() -> void:
-	var view := _root.get_viewport_rect().size
-	_wide = view.x > view.y * 1.1
-	var safe := UITheme.safe_margins(_root, MARGIN, MARGIN)
-	if _wide:
-		_panel.anchor_left = 1.0
-		_panel.anchor_top = 0.5
-		_panel.anchor_bottom = 0.5
-		_panel.offset_left = -PANEL_WIDTH_WIDE - MARGIN
-		_panel.offset_top = 0.0
-		_panel.offset_bottom = 0.0
-		_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-		_title_box.anchor_right = 1.0
-		_title_box.offset_right = -PANEL_WIDTH_WIDE - MARGIN * 2.0
-	else:
-		_panel.anchor_left = 0.0
-		_panel.anchor_top = 1.0
-		_panel.anchor_bottom = 1.0
-		_panel.offset_left = MARGIN * 0.75
-		_panel.offset_top = -safe.y
-		_panel.offset_bottom = -safe.y
-		_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_title_box.anchor_right = 1.0
-		_title_box.offset_right = -MARGIN
+	_panel.anchor_left = 1.0
 	_panel.anchor_right = 1.0
-	_panel.offset_right = -MARGIN * (1.0 if _wide else 0.75)
-	_title_box.anchor_left = 0.0
-	_title_box.anchor_top = 0.0
+	_panel.anchor_top = 0.5
+	_panel.anchor_bottom = 0.5
+	_panel.offset_left = -PANEL_WIDTH - MARGIN
+	_panel.offset_right = -MARGIN
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_title_box.anchor_right = 1.0
 	_title_box.offset_left = MARGIN + 8.0
-	_title_box.offset_top = safe.x
+	_title_box.offset_right = -PANEL_WIDTH - MARGIN * 2.0
+	_title_box.offset_top = MARGIN
 
 
 ## Encuadra lo que se edita en la ventana abierta; el botón de encuadre lo puede cambiar.
@@ -439,9 +414,9 @@ func _on_name_changed(_text: String) -> void:
 	_update_name_status()
 
 
-## Intro: en PC empieza (si el nombre vale); en el móvil solo cierra el teclado.
+## Intro: empieza, si el nombre vale.
 func _on_name_submitted(_text: String) -> void:
-	if Controls.uses_touch() or not CharacterProfile.is_valid_name(_name_edit.text):
+	if not CharacterProfile.is_valid_name(_name_edit.text):
 		_name_edit.release_focus()
 		return
 	start_adventure()
@@ -471,29 +446,19 @@ func _is_typing() -> bool:
 # --- Girar al personaje y acercar la cámara -----------------------------------------------
 
 ## Arrastrar fuera del panel gira al personaje; la rueda cambia entre cara y cuerpo.
-## En el móvil se usan los toques y en PC el ratón (cada uno ignora los del otro, que
-## Godot emula).
 func _input(event: InputEvent) -> void:
 	if _leaving:
 		return
-	var touch := Controls.uses_touch()
-	if touch and event is InputEventScreenTouch:
-		if event.pressed and _drag_index == -1 and not _over_panel(event.position):
-			_drag_index = event.index
-		elif not event.pressed and event.index == _drag_index:
-			_drag_index = -1
-	elif touch and event is InputEventScreenDrag and event.index == _drag_index:
-		_yaw += event.relative.x * DRAG_TURN
-	elif not touch and event is InputEventMouseButton:
+	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_LEFT:
-			_drag_index = 0 if button.pressed and not _over_panel(button.position) else -1
+			_dragging = button.pressed and not _over_panel(button.position)
 		elif button.pressed and not _over_panel(button.position):
 			if button.button_index == MOUSE_BUTTON_WHEEL_UP:
 				set_frame("cara")
 			elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				set_frame("cuerpo")
-	elif not touch and event is InputEventMouseMotion and _drag_index == 0:
+	elif event is InputEventMouseMotion and _dragging:
 		_yaw += event.relative.x * DRAG_TURN
 
 

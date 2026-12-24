@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c10nkg20c3yvm"
 path.s3tc="res://.godot/imported/hombre_barba_corta_relieve.png-0f116e08fe36a912f17a49e5fa2808d5.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_barba_corta_relieve.png-0f116e08fe36a912f17a49e5fa2808d5.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_barba_corta_relieve.png"
-dest_files=["res://.godot/imported/hombre_barba_corta_relieve.png-0f116e08fe36a912f17a49e5fa2808d5.s3tc.ctex", "res://.godot/imported/hombre_barba_corta_relieve.png-0f116e08fe36a912f17a49e5fa2808d5.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_barba_corta_relieve.png-0f116e08fe36a912f17a49e5fa2808d5.s3tc.ctex"]
 
 [params]
 

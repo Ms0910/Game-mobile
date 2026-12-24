@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf06kynsjvwp8"
 path.s3tc="res://.godot/imported/hombre_bohemio_relieve.png-ceebb2e0e89238df2dba09dcfde94f4e.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_bohemio_relieve.png-ceebb2e0e89238df2dba09dcfde94f4e.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_bohemio_relieve.png"
-dest_files=["res://.godot/imported/hombre_bohemio_relieve.png-ceebb2e0e89238df2dba09dcfde94f4e.s3tc.ctex", "res://.godot/imported/hombre_bohemio_relieve.png-ceebb2e0e89238df2dba09dcfde94f4e.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_bohemio_relieve.png-ceebb2e0e89238df2dba09dcfde94f4e.s3tc.ctex"]
 
 [params]
 

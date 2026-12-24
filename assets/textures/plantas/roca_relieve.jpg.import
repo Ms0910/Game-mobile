@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://brf3pk683y2gc"
 path.s3tc="res://.godot/imported/roca_relieve.jpg-0ae4b8932347eef6bea55ef336533457.s3tc.ctex"
-path.etc2="res://.godot/imported/roca_relieve.jpg-0ae4b8932347eef6bea55ef336533457.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/plantas/roca_relieve.jpg"
-dest_files=["res://.godot/imported/roca_relieve.jpg-0ae4b8932347eef6bea55ef336533457.s3tc.ctex", "res://.godot/imported/roca_relieve.jpg-0ae4b8932347eef6bea55ef336533457.etc2.ctex"]
+dest_files=["res://.godot/imported/roca_relieve.jpg-0ae4b8932347eef6bea55ef336533457.s3tc.ctex"]
 
 [params]
 

@@ -6,8 +6,7 @@ extends Node3D
 # Va detrás del personaje, mirándolo desde algo más arriba. Nunca sale del mapa (ni
 # se mete entre los árboles): si detrás no hay sitio, sube en vez de
 # acercarse.
-# Se gira con clic derecho, Q/E o el stick derecho (PC) o arrastrando el dedo por la
-# mitad derecha de la pantalla (móvil); la rueda del ratón acerca y aleja.
+# Se gira con clic derecho, Q/E o el stick derecho; la rueda del ratón acerca y aleja.
 
 ## Giro inicial alrededor del eje Y: 0 mira hacia el norte, por el camino del bosque.
 const CAMERA_START_YAW := 0.0
@@ -30,10 +29,8 @@ const CAMERA_MIN_HORIZONTAL := 0.8
 const CAMERA_EDGE_MARGIN := 0.4
 ## Velocidad de giro con teclado o mando (radianes por segundo).
 const CAMERA_TURN_SPEED := 2.6
-## Ángulo de visión horizontal en pantallas verticales (móvil).
-const CAMERA_FOV := 62.0
-## Ángulo de visión vertical en pantallas horizontales (PC).
-const CAMERA_FOV_WIDE := 55.0
+## Ángulo de visión vertical.
+const CAMERA_FOV := 55.0
 ## Con la pantalla del personaje abierta: ángulo de visión vertical, parte del hueco libre
 ## que llena el personaje, y cuánto mira la cámara desde arriba (y por x/z, hacia atrás).
 const CHARACTER_FOV := 50.0
@@ -70,7 +67,7 @@ var atmosphere: Atmosphere
 var birds: Birds
 var ambience: Ambience
 var camera: Camera3D
-## Giro de la cámara alrededor del eje Y; «adelante» en el joystick es hacia donde mira.
+## Giro de la cámara alrededor del eje Y; «adelante» en el mando es hacia donde mira.
 var camera_yaw := CAMERA_START_YAW
 var camera_pitch := CAMERA_PITCH
 var camera_distance := CAMERA_DISTANCE
@@ -161,14 +158,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	# Joystick táctil (o ratón) y teclado/mando: gana el que empuje más.
-	var input: Vector2 = hud.joystick.output
-	var keys := Controls.move_vector()
-	if keys.length() > input.length():
-		input = keys
-	if hud.is_blocking_input():
-		input = Vector2.ZERO
-	player.move_input = input
+	player.move_input = Vector2.ZERO if hud.is_blocking_input() else Controls.move_vector()
 	if Controls.jump_pressed() and not hud.is_blocking_input() and not (player.combat and player.combat.is_attacking()):
 		player.jump()
 	_handle_combat()
@@ -199,18 +189,11 @@ func _process(delta: float) -> void:
 	if _place_timer <= 0.0:
 		_place_timer = 0.5
 		Game.mission_event("llegar", "", roundi(Terrain.zone_at(player.global_position)))
-	hud.fight_buttons.visible = hud.fight_buttons.on and not calm
 
 
 func _update_camera(delta: float) -> void:
-	# Siempre en vertical: en pantallas verticales, el que da CAMERA_FOV de ancho.
 	var view := get_viewport().get_visible_rect().size
-	var aspect := view.x / maxf(view.y, 1.0)
-	var want_fov := CAMERA_FOV_WIDE
-	if hud.is_character_open() or hud.is_style_open():
-		want_fov = CHARACTER_FOV
-	elif view.x <= view.y:
-		want_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(CAMERA_FOV) * 0.5) / aspect))
+	var want_fov := CHARACTER_FOV if hud.is_character_open() or hud.is_style_open() else CAMERA_FOV
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera_fov = want_fov if camera_fov < 0.0 else lerpf(camera_fov, want_fov, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH))
 	camera.fov = camera_fov
@@ -222,7 +205,7 @@ func _update_camera(delta: float) -> void:
 		return
 	_character_camera_dir = Vector3.ZERO
 
-	# Giro: arrastre (dedo o clic derecho), teclas Q/E y stick derecho del mando.
+	# Giro: arrastre con clic derecho, teclas Q/E y stick derecho del mando.
 	if not hud.is_blocking_input():
 		var drag := hud.camera_drag.take_rotation()
 		var turn := Controls.camera_vector() * CAMERA_TURN_SPEED * delta
@@ -355,8 +338,7 @@ func _camera_room(from: Vector3, dir: Vector3) -> float:
 ## Ratón, tecla o botón de atacar. Lo que cae en la interfaz no llega aquí.
 func _unhandled_input(event: InputEvent) -> void:
 	Controls.setup()
-	# Un toque del móvil también llega como clic: no ataca.
-	if player.combat == null or event.device == InputEvent.DEVICE_ID_EMULATION or hud.is_blocking_input():
+	if player.combat == null or hud.is_blocking_input():
 		return
 	if event.is_action_pressed(Controls.ATTACK):
 		_aim_by_mouse = event is InputEventMouseButton
@@ -467,7 +449,7 @@ func _handle_mirror() -> void:
 ## Cuerpo.
 func _update_mirror_camera(delta: float, view: Vector2) -> void:
 	var dir := GameData.MIRROR_CAMERA_DIR.normalized()
-	# Así el joystick va según lo que se ve: hacia abajo es acercarse a la cámara.
+	# Así se anda según lo que se ve: hacia abajo es acercarse a la cámara.
 	camera_yaw = atan2(dir.x, dir.z)
 	player.camera_yaw = camera_yaw
 	if view.x <= 0.0 or view.y <= 0.0:
@@ -517,19 +499,11 @@ func _update_look(delta: float) -> void:
 func _update_hint() -> void:
 	var text := ""
 	if not _has_moved:
-		if Controls.uses_touch():
-			text = "Arrastra a la izquierda para moverte y a la derecha para girar la cámara"
-		else:
-			text = "Muévete con WASD o las flechas · gira la cámara con clic derecho o Q/E"
+		text = "Muévete con WASD o las flechas · gira la cámara con clic derecho o Q/E"
 	elif not _has_attacked:
-		if Controls.uses_touch():
-			text = "Abajo a la derecha: atacar (mantén), bloquear con el escudo y esquivar con las flechas"
-		else:
-			text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
+		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
 	elif not _has_fought:
-		text = "El rival del norte te atacará si te acercas"
-		if not Controls.uses_touch():
-			text += " · C bloquea · Mayús esquiva"
+		text = "El rival del norte te atacará si te acercas · C bloquea · Mayús esquiva"
 	hud.set_hint(text)
 
 

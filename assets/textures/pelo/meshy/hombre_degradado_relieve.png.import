@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cigjie2en25at"
 path.s3tc="res://.godot/imported/hombre_degradado_relieve.png-b25045acb81078558384236af2c2c0a6.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_degradado_relieve.png-b25045acb81078558384236af2c2c0a6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_degradado_relieve.png"
-dest_files=["res://.godot/imported/hombre_degradado_relieve.png-b25045acb81078558384236af2c2c0a6.s3tc.ctex", "res://.godot/imported/hombre_degradado_relieve.png-b25045acb81078558384236af2c2c0a6.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_degradado_relieve.png-b25045acb81078558384236af2c2c0a6.s3tc.ctex"]
 
 [params]
 

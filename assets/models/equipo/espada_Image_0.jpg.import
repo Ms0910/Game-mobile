@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6evcf8816r6"
 path.s3tc="res://.godot/imported/espada_Image_0.jpg-f6773f3399120b6697a247c17af21a9e.s3tc.ctex"
-path.etc2="res://.godot/imported/espada_Image_0.jpg-f6773f3399120b6697a247c17af21a9e.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/equipo/espada_Image_0.jpg"
-dest_files=["res://.godot/imported/espada_Image_0.jpg-f6773f3399120b6697a247c17af21a9e.s3tc.ctex", "res://.godot/imported/espada_Image_0.jpg-f6773f3399120b6697a247c17af21a9e.etc2.ctex"]
+dest_files=["res://.godot/imported/espada_Image_0.jpg-f6773f3399120b6697a247c17af21a9e.s3tc.ctex"]
 
 [params]
 

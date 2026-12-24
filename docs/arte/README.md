@@ -92,7 +92,7 @@ El aspecto cambia según la suma de niveles de mejora comprados en la Herbolaria
 
 ### Producción en Blender
 
-- Entre **3.000 y 7.000 triángulos** (suficiente detalle y buen rendimiento en móvil).
+- Entre **3.000 y 7.000 triángulos** (suficiente detalle y buen rendimiento).
 - Aplicar escala (**Ctrl + A**) con escala 1.0; origen en los pies, en el centro.
 - El personaje **mira hacia −Y en Blender** (vista frontal). Al exportar a glTF llega
   a Godot mirando hacia **+Z**; `HeroModel` lo gira media vuelta para que mire

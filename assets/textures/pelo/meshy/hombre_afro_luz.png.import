@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm2ilkvlbwkjv"
 path.s3tc="res://.godot/imported/hombre_afro_luz.png-c4336ad4cb5b4a5c6a0f52e5afa6c9a7.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_afro_luz.png-c4336ad4cb5b4a5c6a0f52e5afa6c9a7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_afro_luz.png"
-dest_files=["res://.godot/imported/hombre_afro_luz.png-c4336ad4cb5b4a5c6a0f52e5afa6c9a7.s3tc.ctex", "res://.godot/imported/hombre_afro_luz.png-c4336ad4cb5b4a5c6a0f52e5afa6c9a7.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_afro_luz.png-c4336ad4cb5b4a5c6a0f52e5afa6c9a7.s3tc.ctex"]
 
 [params]
 

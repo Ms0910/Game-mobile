@@ -13,24 +13,21 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 
 **Controles:**
 
-| | Móvil | PC |
-|---|---|---|
-| Moverse | Arrastrar el dedo en la mitad izquierda | WASD, flechas, stick izquierdo o cruceta del mando (el clic izquierdo no mueve) |
-| Girar la cámara | Arrastrar el dedo en la mitad derecha | Clic derecho y arrastrar, stick derecho, o Q/E (la cámara rodea al personaje; R/F para inclinar) |
-| Acercar / alejar | — | Rueda del ratón |
-| Saltar | — | **Espacio** o botón **A** del mando |
-| Atacar | Botón de la espada (mantener para encadenar, tensar o cargar) | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
-| Bloquear (con la espada) | Mantener el botón del escudo | Mantener **C** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
-| Esquivar | Botón de las flechas | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
-| Sacar / guardar el arma | — | **X** o botón **Y** del mando |
-| Recoger el botín | Botón «Recoger» | **G**, botón **B** del mando o el botón «Recoger» |
-| Menú | Botón ≡ | Botón ≡, **Esc** o **Start** del mando |
-| Pantalla completa | — | **F11** o **Alt+Intro** |
+| | |
+|---|---|
+| Moverse | WASD, flechas, stick izquierdo o cruceta del mando (el clic izquierdo no mueve) |
+| Girar la cámara | Clic derecho y arrastrar, stick derecho, o Q/E (la cámara rodea al personaje; R/F para inclinar) |
+| Acercar / alejar | Rueda del ratón |
+| Saltar | **Espacio** o botón **A** del mando |
+| Atacar | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
+| Bloquear (con la espada) | Mantener **C** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
+| Esquivar | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
+| Sacar / guardar el arma | **X** o botón **Y** del mando |
+| Recoger el botín | **G**, botón **B** del mando o el botón «Recoger» |
+| Menú | Botón ≡, **Esc** o **Start** del mando |
+| Pantalla completa | **F11** o **Alt+Intro** |
 
-**Pantalla:** en el móvil el juego va en vertical (720×1280). En PC se abre en
-horizontal (base 1600×900, ventana de 1280×720 que se puede redimensionar), con los
-valores `.pc` de `project.godot`. El HUD y la cámara se adaptan a la forma de la
-ventana: si la estrechas hasta que quede vertical, se ve la disposición de móvil.
+**Pantalla:** se abre en una ventana de 1280×720 que se puede redimensionar (la interfaz está dibujada para 1600×900).
 
 ## Pruebas
 
@@ -44,8 +41,7 @@ godot --headless --path . -s res://tests/run_tests.gd
 # (al final, «-- aspecto» o «-- combate» hace solo esa mitad)
 godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
 
-# Creación de personaje: nombre, aspecto, vista previa, encuadre en PC y móvil
-# y paso al bosque
+# Creación de personaje: nombre, aspecto, vista previa, encuadre y paso al bosque
 godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.gd
 
 # El cuerpo al atacar con la espada, el arco y la varita: pasos hacia cualquier lado sin resbalar y sin dejar de apuntar
@@ -71,14 +67,8 @@ Las pruebas no escriben en la partida real (la de guardado usa
 ## Exportar
 
 En Godot: **Editor → Gestionar plantillas de exportación → Descargar**, y luego
-**Proyecto → Exportar**.
+**Proyecto → Exportar**:
 
-- **Android:** instala Android Studio (o el SDK de Android y un JDK 17), configura
-  las rutas en **Editor → Configuración del editor → Exportar → Android**,
-  añade el preset *Android* y exporta un `.apk` para probar en tu móvil
-  (o un `.aab` para Google Play).
-- **iOS:** necesitas una **Mac con Xcode** y una cuenta de Apple Developer.
-  Añade el preset *iOS*, exporta el proyecto de Xcode y compílalo desde ahí.
 - **Windows / macOS / Linux:** añade el preset *Windows Desktop* (o *macOS* / *Linux*)
   y exporta. En Windows sale un `.exe`; activa **Embed PCK** para que el juego entero
   quede en un solo archivo. Solo hacen falta las plantillas de exportación.
@@ -159,7 +149,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/world/hero_react.gd`; hacia dónde empuja cada tajo, `ways` en `sword_moves.gd`; y cuánto se tambalea el rival,
   `stagger` en `RIVAL` (`scripts/game_data.gd`)
 - **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la
-  postura, «bloqueo» en `sword_moves.gd`; los botones del móvil, `scripts/ui/fight_buttons.gd`
+  postura, «bloqueo» en `sword_moves.gd`
 - **Los enemigos:** quiénes son, su aspecto y sus números, `ENEMIES` en `scripts/game_data.gd`; dónde está cada uno y de qué
   nivel, `ENEMY_SPOTS`; lo que sueltan, `LOOT` (el objeto sale con el nivel del que lo suelta). Solo tienen cuerpo los que están
   cerca del jugador (`FAR` y `GONE` en `scripts/world/rival.gd`)

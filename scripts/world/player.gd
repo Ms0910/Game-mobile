@@ -32,9 +32,9 @@ const LOOT_PATIENCE := 3.5
 const WORLD_SCALE := 1.45
 
 ## Dirección de entrada en pantalla (x derecha, y abajo), de longitud 0..1. La pone
-## el mundo cada fotograma, desde el joystick táctil o el teclado/mando.
+## el mundo cada fotograma, desde el teclado o el mando.
 var move_input := Vector2.ZERO
-## Giro de la cámara (tercera persona) alrededor del eje Y: «arriba» en el joystick es
+## Giro de la cámara (tercera persona) alrededor del eje Y: «arriba» en el mando es
 ## alejarse de la cámara. Lo actualiza el mundo cada fotograma.
 var camera_yaw := 0.0
 ## Punto hacia el que se gira el personaje cuando está quieto (null = no se gira). Lo usa

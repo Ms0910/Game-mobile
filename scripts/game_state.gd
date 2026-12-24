@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_game()
 
 

@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bo3ylna2lh00m"
 path.s3tc="res://.godot/imported/mujer_cascada_relieve.png-e9da77be6fbc66a34d8dc0599d45e405.s3tc.ctex"
-path.etc2="res://.godot/imported/mujer_cascada_relieve.png-e9da77be6fbc66a34d8dc0599d45e405.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/mujer_cascada_relieve.png"
-dest_files=["res://.godot/imported/mujer_cascada_relieve.png-e9da77be6fbc66a34d8dc0599d45e405.s3tc.ctex", "res://.godot/imported/mujer_cascada_relieve.png-e9da77be6fbc66a34d8dc0599d45e405.etc2.ctex"]
+dest_files=["res://.godot/imported/mujer_cascada_relieve.png-e9da77be6fbc66a34d8dc0599d45e405.s3tc.ctex"]
 
 [params]
 

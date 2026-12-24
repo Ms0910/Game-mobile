@@ -104,25 +104,24 @@ func _run() -> void:
 	check(not screen.start_adventure() and screen.editor.current_window() == "nombre",
 		"si falta el nombre se vuelve a su ventana")
 
-	# En PC (apaisado, panel a la derecha) y en el móvil (vertical, panel abajo), la cámara
-	# encuadra la cara y luego el cuerpo entero en la zona que deja libre el panel.
-	for layout in [[Vector2i(1280, 720), true, "en PC"], [Vector2i(720, 1280), false, "en el móvil"]]:
+	# Con la ventana apaisada y con media pantalla (más alta que ancha), la cámara encuadra
+	# la cara y luego el cuerpo entero en la zona que deja libre el panel.
+	for layout in [[Vector2i(1280, 720), "apaisado"], [Vector2i(960, 1080), "a media pantalla"]]:
 		root.size = layout[0]
 		screen.set_frame("cara")
 		await wait(1.2)
-		check(screen.get("_wide") == layout[1], "disposición %s" % layout[2])
 		check(root.get_visible_rect().encloses((screen.get("_panel") as Control).get_global_rect()),
-			"el panel cabe en la pantalla %s" % layout[2])
+			"el panel cabe en la pantalla %s" % layout[1])
 		if hero == null:
 			continue
-		check(shows_in_free_area(hero.face_center()), "la cara se ve fuera del panel %s" % layout[2])
+		check(shows_in_free_area(hero.face_center()), "la cara se ve fuera del panel %s" % layout[1])
 		screen.set_frame("cuerpo")
 		await wait(1.2)
 		var feet: Vector3 = hero.global_position + Vector3(0, 0.05, 0)
 		# Altura del personaje en pantalla: la del modelo por la escala del jugador.
 		var scale: float = (hero.get_parent() as Node3D).scale.y
 		var head: Vector3 = hero.global_position + Vector3(0, HeroModel.MAX_HEIGHT * scale * 0.98, 0)
-		check(shows_in_free_area(feet) and shows_in_free_area(head), "el cuerpo entero cabe fuera del panel %s" % layout[2])
+		check(shows_in_free_area(feet) and shows_in_free_area(head), "el cuerpo entero cabe fuera del panel %s" % layout[1])
 	screen.set_frame("cara")
 
 	# Arrastrar con el ratón fuera del panel gira al personaje; sobre el panel no.

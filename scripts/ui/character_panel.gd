@@ -5,18 +5,15 @@ extends Control
 ##
 ## El personaje que se ve es el del mundo: mientras está abierta, el mundo pone la cámara
 ## delante de él y lo encuadra en free_rect(), el hueco que dejan libre los huecos de
-## equipo y la hoja. En vertical (móvil) la hoja va abajo; en horizontal (PC), a la
-## derecha.
+## equipo y la hoja, que va a la derecha.
 ##
 ## Solo cambia Game (equip_item, unequip_slot); Game avisa con equipment_changed y la
 ## pantalla se vuelve a dibujar. Se guarda al cerrarla.
 
 signal closed
 
-## Ancho de la hoja en pantallas anchas, y desde qué parte de la altura empieza en
-## verticales.
-const SHEET_WIDTH_WIDE := 620.0
-const SHEET_TOP_TALL := 0.5
+## Ancho de la hoja.
+const SHEET_WIDTH := 620.0
 const SLOT_SIZE := Vector2(150, 112)
 const SLOT_GAP := 10
 const MARGIN := 18.0
@@ -25,7 +22,6 @@ const SELECTED_BORDER := UITheme.GLOW
 const BETTER := Color("8dffb0")
 const WORSE := Color("ff8f7a")
 
-var _wide := false
 ## Objeto elegido (0 = ninguno) o, si no hay objeto, hueco vacío elegido.
 var _selected_uid := 0
 var _selected_slot := ""
@@ -102,13 +98,13 @@ func is_open() -> bool:
 
 
 ## Parte de la pantalla donde debe verse el personaje: entre las dos columnas de huecos,
-## bajo la cabecera y, en vertical, encima de la hoja.
+## bajo la cabecera.
 func free_rect() -> Rect2:
 	var view := get_viewport_rect().size
 	var left: float = _columns["left"].get_global_rect().end.x + 8.0
 	var right: float = _columns["right"].get_global_rect().position.x - 8.0
 	var top := _header.get_global_rect().end.y + 8.0
-	var bottom := view.y - MARGIN if _wide else _sheet.get_global_rect().position.y - 8.0
+	var bottom := view.y - MARGIN
 	return Rect2(left, top, maxf(right - left, 100.0), maxf(bottom - top, 100.0))
 
 
@@ -378,7 +374,7 @@ func _refresh_detail() -> void:
 		_detail_button.visible = false
 		_detail_title.add_theme_color_override("font_color", UITheme.TEXT)
 		if _selected_slot == "":
-			_detail_title.text = "Toca un hueco o un objeto"
+			_detail_title.text = "Elige un hueco o un objeto"
 			_detail_sub.text = ""
 			_detail_body.text = "[color=#%s]Lo que te pongas cambia tus estadísticas.[/color]" % UITheme.TEXT_DIM.to_html(false)
 		else:
@@ -472,34 +468,23 @@ func _refresh_bag() -> void:
 
 # --- Disposición ----------------------------------------------------------------------
 
-## Cabecera arriba, una columna de huecos a cada lado y la hoja abajo (vertical) o a la
-## derecha (horizontal).
+## Cabecera arriba, una columna de huecos a cada lado y la hoja a la derecha.
 func _apply_layout() -> void:
 	var view := get_viewport_rect().size
-	_wide = view.x > view.y * 1.1
-	var safe := UITheme.safe_margins(self, MARGIN, MARGIN)
-	var left_edge := MARGIN
-	var right_edge := view.x - MARGIN
-	if _wide:
-		_sheet.anchor_left = 1.0
-		_sheet.anchor_top = 0.0
-		_sheet.offset_left = -SHEET_WIDTH_WIDE - MARGIN
-		_sheet.offset_top = safe.x
-		right_edge = view.x - SHEET_WIDTH_WIDE - MARGIN * 2.0
-	else:
-		_sheet.anchor_left = 0.0
-		_sheet.anchor_top = SHEET_TOP_TALL
-		_sheet.offset_left = MARGIN
-		_sheet.offset_top = 0.0
+	_sheet.anchor_left = 1.0
+	_sheet.anchor_top = 0.0
 	_sheet.anchor_right = 1.0
 	_sheet.anchor_bottom = 1.0
+	_sheet.offset_left = -SHEET_WIDTH - MARGIN
+	_sheet.offset_top = MARGIN
 	_sheet.offset_right = -MARGIN
-	_sheet.offset_bottom = -safe.y
+	_sheet.offset_bottom = -MARGIN
 
-	_header.position = Vector2(left_edge, safe.x)
-	_header.size = Vector2(right_edge - left_edge, 0)
-	var columns_top := safe.x + 96.0
-	_columns["left"].position = Vector2(left_edge, columns_top)
+	var right_edge := view.x - SHEET_WIDTH - MARGIN * 2.0
+	_header.position = Vector2(MARGIN, MARGIN)
+	_header.size = Vector2(right_edge - MARGIN, 0)
+	var columns_top := MARGIN + 96.0
+	_columns["left"].position = Vector2(MARGIN, columns_top)
 	_columns["right"].position = Vector2(right_edge - SLOT_SIZE.x, columns_top)
 	for side in _columns:
 		_columns[side].size = Vector2(SLOT_SIZE.x, 0)

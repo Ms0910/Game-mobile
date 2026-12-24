@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://fn6uje2vsrar"
 path.bptc="res://.godot/imported/hombre_color.png-bf1c68ecbd8d8198dde12bea456ed659.bptc.ctex"
-path.astc="res://.godot/imported/hombre_color.png-bf1c68ecbd8d8198dde12bea456ed659.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/piel/hombre_color.png"
-dest_files=["res://.godot/imported/hombre_color.png-bf1c68ecbd8d8198dde12bea456ed659.bptc.ctex", "res://.godot/imported/hombre_color.png-bf1c68ecbd8d8198dde12bea456ed659.astc.ctex"]
+dest_files=["res://.godot/imported/hombre_color.png-bf1c68ecbd8d8198dde12bea456ed659.bptc.ctex"]
 
 [params]
 

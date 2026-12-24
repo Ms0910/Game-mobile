@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvrs2tyld5w3s"
 path.s3tc="res://.godot/imported/hombre_relieve.png-8cb917a05fa70d27d0fb473b98e374ea.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_relieve.png-8cb917a05fa70d27d0fb473b98e374ea.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/piel/hombre_relieve.png"
-dest_files=["res://.godot/imported/hombre_relieve.png-8cb917a05fa70d27d0fb473b98e374ea.s3tc.ctex", "res://.godot/imported/hombre_relieve.png-8cb917a05fa70d27d0fb473b98e374ea.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_relieve.png-8cb917a05fa70d27d0fb473b98e374ea.s3tc.ctex"]
 
 [params]
 

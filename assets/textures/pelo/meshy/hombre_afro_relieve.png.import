@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://s4we46ke4c3h"
 path.s3tc="res://.godot/imported/hombre_afro_relieve.png-22bef64790e1df560a73ae0ee8fbd7ef.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_afro_relieve.png-22bef64790e1df560a73ae0ee8fbd7ef.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_afro_relieve.png"
-dest_files=["res://.godot/imported/hombre_afro_relieve.png-22bef64790e1df560a73ae0ee8fbd7ef.s3tc.ctex", "res://.godot/imported/hombre_afro_relieve.png-22bef64790e1df560a73ae0ee8fbd7ef.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_afro_relieve.png-22bef64790e1df560a73ae0ee8fbd7ef.s3tc.ctex"]
 
 [params]
 

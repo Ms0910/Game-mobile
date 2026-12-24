@@ -1,11 +1,9 @@
 class_name Controls
 extends RefCounted
-## Controles de PC: movimiento con WASD, flechas y mando; saltar con Espacio o el
+## Controles: movimiento con WASD, flechas y mando; saltar con Espacio o el
 ## botón A; cámara con Q/E y el stick derecho; atacar con el clic izquierdo, J o el botón X, y sacar o guardar el arma con
-## X o el botón Y; bloquear con C, K o LB (manteniendo) y esquivar con Mayúsculas, L o RB; recoger el botín con G o el botón B. En móvil se juega con el dedo: la mitad izquierda de la pantalla es el
-## joystick (scripts/ui/joystick.gd) y la derecha gira la cámara
-## (scripts/ui/camera_drag.gd), con los botones de pelear en la esquina (scripts/ui/fight_buttons.gd). En PC el clic izquierdo no mueve: el proyecto solo
-## emula toques con el ratón fuera de PC (pointing/emulate_touch_from_mouse.pc=false).
+## X o el botón Y; bloquear con C, K o LB (manteniendo) y esquivar con Mayúsculas, L o RB; recoger el botín con G o el
+## botón B. El clic derecho y la rueda, que giran y acercan la cámara, van aparte (scripts/ui/camera_drag.gd).
 
 const MOVE_LEFT := &"move_left"
 const MOVE_RIGHT := &"move_right"
@@ -112,10 +110,3 @@ static func camera_vector() -> Vector2:
 static func jump_pressed() -> bool:
 	setup()
 	return Input.is_action_just_pressed(JUMP)
-
-
-## true si se juega con el dedo (móvil, también desde el navegador). No sirve
-## DisplayServer.is_touchscreen_available(): da true cuando se emulan toques con el
-## ratón.
-static func uses_touch() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")

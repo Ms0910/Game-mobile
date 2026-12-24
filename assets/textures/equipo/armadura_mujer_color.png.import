@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4fspxjs8q33v"
 path.s3tc="res://.godot/imported/armadura_mujer_color.png-af3b13cb11f3fd5cdd94fc49196d663f.s3tc.ctex"
-path.etc2="res://.godot/imported/armadura_mujer_color.png-af3b13cb11f3fd5cdd94fc49196d663f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/equipo/armadura_mujer_color.png"
-dest_files=["res://.godot/imported/armadura_mujer_color.png-af3b13cb11f3fd5cdd94fc49196d663f.s3tc.ctex", "res://.godot/imported/armadura_mujer_color.png-af3b13cb11f3fd5cdd94fc49196d663f.etc2.ctex"]
+dest_files=["res://.godot/imported/armadura_mujer_color.png-af3b13cb11f3fd5cdd94fc49196d663f.s3tc.ctex"]
 
 [params]
 

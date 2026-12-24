@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwwxf05pgui3c"
 path.s3tc="res://.godot/imported/hombre_barba_bigote_relieve.png-ccd96ef39aff2d49a5ea4222c53c6483.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_barba_bigote_relieve.png-ccd96ef39aff2d49a5ea4222c53c6483.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_barba_bigote_relieve.png"
-dest_files=["res://.godot/imported/hombre_barba_bigote_relieve.png-ccd96ef39aff2d49a5ea4222c53c6483.s3tc.ctex", "res://.godot/imported/hombre_barba_bigote_relieve.png-ccd96ef39aff2d49a5ea4222c53c6483.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_barba_bigote_relieve.png-ccd96ef39aff2d49a5ea4222c53c6483.s3tc.ctex"]
 
 [params]
 

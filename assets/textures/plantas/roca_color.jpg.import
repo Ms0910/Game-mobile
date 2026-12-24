@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://btxeoqnt6q2sn"
 path.s3tc="res://.godot/imported/roca_color.jpg-e591f01f6c9815991a7caea4224cf7de.s3tc.ctex"
-path.etc2="res://.godot/imported/roca_color.jpg-e591f01f6c9815991a7caea4224cf7de.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/plantas/roca_color.jpg"
-dest_files=["res://.godot/imported/roca_color.jpg-e591f01f6c9815991a7caea4224cf7de.s3tc.ctex", "res://.godot/imported/roca_color.jpg-e591f01f6c9815991a7caea4224cf7de.etc2.ctex"]
+dest_files=["res://.godot/imported/roca_color.jpg-e591f01f6c9815991a7caea4224cf7de.s3tc.ctex"]
 
 [params]
 

@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://boqky0txxrrkw"
 path.s3tc="res://.godot/imported/hombre_cresta_luz.png-1329796a8583e064ea97d56ae05efc73.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_cresta_luz.png-1329796a8583e064ea97d56ae05efc73.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_cresta_luz.png"
-dest_files=["res://.godot/imported/hombre_cresta_luz.png-1329796a8583e064ea97d56ae05efc73.s3tc.ctex", "res://.godot/imported/hombre_cresta_luz.png-1329796a8583e064ea97d56ae05efc73.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_cresta_luz.png-1329796a8583e064ea97d56ae05efc73.s3tc.ctex"]
 
 [params]
 

@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bc4hxlvwit5wc"
 path.s3tc="res://.godot/imported/armadura_hombre_orm.png-ac9cd3638721153c30f0be021081b5c6.s3tc.ctex"
-path.etc2="res://.godot/imported/armadura_hombre_orm.png-ac9cd3638721153c30f0be021081b5c6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/equipo/armadura_hombre_orm.png"
-dest_files=["res://.godot/imported/armadura_hombre_orm.png-ac9cd3638721153c30f0be021081b5c6.s3tc.ctex", "res://.godot/imported/armadura_hombre_orm.png-ac9cd3638721153c30f0be021081b5c6.etc2.ctex"]
+dest_files=["res://.godot/imported/armadura_hombre_orm.png-ac9cd3638721153c30f0be021081b5c6.s3tc.ctex"]
 
 [params]
 

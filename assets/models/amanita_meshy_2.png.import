@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bs0in1174saef"
 path.s3tc="res://.godot/imported/amanita_meshy_2.png-30ca3a6860e7f12461960f12dcdfc2cc.s3tc.ctex"
-path.etc2="res://.godot/imported/amanita_meshy_2.png-30ca3a6860e7f12461960f12dcdfc2cc.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/amanita_meshy_2.png"
-dest_files=["res://.godot/imported/amanita_meshy_2.png-30ca3a6860e7f12461960f12dcdfc2cc.s3tc.ctex", "res://.godot/imported/amanita_meshy_2.png-30ca3a6860e7f12461960f12dcdfc2cc.etc2.ctex"]
+dest_files=["res://.godot/imported/amanita_meshy_2.png-30ca3a6860e7f12461960f12dcdfc2cc.s3tc.ctex"]
 
 [params]
 

@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfq32svjvn8ff"
 path.s3tc="res://.godot/imported/hombre_texturizado_luz.png-557a9fa5f89378e90d272950fb71f187.s3tc.ctex"
-path.etc2="res://.godot/imported/hombre_texturizado_luz.png-557a9fa5f89378e90d272950fb71f187.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pelo/meshy/hombre_texturizado_luz.png"
-dest_files=["res://.godot/imported/hombre_texturizado_luz.png-557a9fa5f89378e90d272950fb71f187.s3tc.ctex", "res://.godot/imported/hombre_texturizado_luz.png-557a9fa5f89378e90d272950fb71f187.etc2.ctex"]
+dest_files=["res://.godot/imported/hombre_texturizado_luz.png-557a9fa5f89378e90d272950fb71f187.s3tc.ctex"]
 
 [params]
 
