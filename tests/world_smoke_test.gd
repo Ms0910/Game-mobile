@@ -818,6 +818,8 @@ func test_rival() -> void:
 	var player = world.player
 	var rival = world.rival
 	var data: Dictionary = GameData.RIVAL
+	# Sin suerte de por medio: aquí no se defiende (lo suyo se prueba en test_wits).
+	rival.wits = {"block": 0.0, "dodge": 0.0, "react": Vector2.ZERO, "hold": 0.45}
 	check(rival.model() is AdultModel and rival.model().weapon_node() != null, "el rival es un humano con espada")
 	await go(GameData.PLAYER_SPAWN, 1.0)
 	check(rival.global_position.distance_to(GameData.RIVAL_POS) < 0.1, "de lejos, el rival espera en su sitio")
@@ -903,6 +905,81 @@ func test_rival() -> void:
 	player.health = player.max_health() * 0.5
 	await wait(GameData.PLAYER_HEAL_AFTER + 1.0)
 	check(player.health > player.max_health() * 0.5, "sin recibir golpes, el jugador se cura poco a poco")
+
+
+## El rival avisa, bloquea y se aparta.
+func test_wits() -> void:
+	var player = world.player
+	var rival = world.rival
+	wear("espada_iniciado")
+	await go(GameData.PLAYER_SPAWN, 0.5)
+	rival.health = GameData.RIVAL["health"]
+	rival.global_position = GameData.RIVAL_POS
+	var near := GameData.RIVAL_POS + Vector3(0, 0, 1.6)
+
+	# Avisa antes de cada ataque, con tiempo para defenderse.
+	rival.wits = {"block": 0.0, "dodge": 0.0, "react": Vector2.ZERO, "hold": 0.45}
+	rival.set("_warned", false)
+	await go(near, 0.0)
+	check(await until(func(): return rival.get("_warned"), 6.0), "avisa antes de atacar")
+	check(not rival.model().weapon_node().find_children("*", "MeshInstance3D", false, false).is_empty(), "con un destello en la hoja")
+	var life: float = player.health
+	var frames := 0
+	while player.health >= life and frames < 120:
+		await process_frame
+		frames += 1
+	check(frames > 18 and frames < 60, "da tiempo a reaccionar (%.2f s)" % (frames / 60.0))
+
+	# Bloquea: le llega poco, y el tercer tajo se lo rompe.
+	var ready := func():
+		player.health = player.max_health()
+		rival.health = GameData.RIVAL["health"]
+		rival.set("_swinging", 0.0)
+		rival.set("_rest", 5.0)
+		rival.combat.interrupt()
+		player.global_position = rival.global_position + Vector3(0, 0, 1.6)
+	await until(func(): return not rival.combat.is_attacking() and rival.get("_reel") <= 0.0, 4.0)
+	rival.wits = {"block": 1.0, "dodge": 0.0, "react": Vector2(0.05, 0.05), "hold": 0.45}
+	ready.call()
+	await wait(1.0)
+	ready.call()
+	attack_key(true)
+	check(await until(func(): return rival.combat.is_guarding(), 1.5), "bloquea al ver venir el tajo")
+	check(await until(func(): return rival.combat.stopped == "bloqueo", 1.0), "y lo para")
+	check(rival.health > float(GameData.RIVAL["health"]) - 8.0, "casi sin daño (%.0f)" % rival.health)
+	check(await until(func(): return rival.get("_reel") > 0.0, 2.5) and not rival.combat.is_guarding(), "el tajo fuerte le rompe el bloqueo")
+	attack_key(false)
+	await wait(1.5)
+	check(not rival.combat.is_guarding(), "luego baja la guardia")
+
+	# Se aparta: el tajo no le da.
+	rival.wits = {"block": 0.0, "dodge": 1.0, "react": Vector2(0.05, 0.05), "hold": 0.45}
+	ready.call()
+	await wait(0.6)
+	ready.call()
+	var stood: Vector3 = rival.global_position
+	attack_key(true)
+	await wait(0.05)
+	attack_key(false)
+	check(await until(func(): return rival.get("_dodging") > 0.0, 1.5), "se aparta al ver venir el tajo")
+	await wait(0.5)
+	check(rival.health == float(GameData.RIVAL["health"]) and rival.global_position.distance_to(stood) > 0.8, "y no le da (%.2f m)" % rival.global_position.distance_to(stood))
+
+	# Con las suyas, ni siempre ni nunca.
+	rival.wits = GameData.RIVAL["wits"]
+	seed(5)
+	var plans := {"": 0, "bloqueo": 0, "esquiva": 0}
+	for i in 200:
+		rival.set("_plan", "")
+		rival.set("_cover", 0.0)
+		rival.call("_choose")
+		plans[rival.get("_plan")] += 1
+	rival.set("_plan", "")
+	check(plans[""] > 60 and plans["bloqueo"] > 40 and plans["esquiva"] > 15, "de serie, unas veces se defiende y otras no %s" % plans)
+	rival.wits = {"block": 0.0, "dodge": 0.0, "react": Vector2.ZERO, "hold": 0.45}
+	player.health = player.max_health()
+	await go(GameData.PLAYER_SPAWN + Vector3(0, 0, 4), 0.0)
+	await until(func(): return rival.global_position.distance_to(GameData.RIVAL_POS) < 0.4, 8.0)
 
 
 func _check_gear_models(panel) -> void:
@@ -1022,6 +1099,7 @@ func _run() -> void:
 		await test_combat()
 		await test_defense()
 		await test_rival()
+		await test_wits()
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

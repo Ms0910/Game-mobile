@@ -2,7 +2,8 @@ class_name Rival
 extends CharacterBody3D
 ## Rival humano para practicar: el mismo cuerpo, la misma espada y los mismos tajos que el jugador, manejados por el
 ## juego. Espera en su sitio; si te acercas o le das, va a por ti. Si lo derribas, se levanta al rato y te deja en paz
-## hasta que te alejes y vuelvas, o le pegues. Sus números están en GameData.RIVAL.
+## hasta que te alejes y vuelvas, o le pegues. Avisa antes de atacar con un destello de la hoja, y de tus tajos a veces se
+## cubre o se aparta; el fuerte le rompe el bloqueo. Sus números están en GameData.RIVAL.
 
 ## Lo han derribado.
 signal defeated
@@ -19,6 +20,8 @@ var health := float(GameData.RIVAL["health"])
 ## De qué es, para cómo suena al darle (SwordSound).
 var stuff := "cuerpo"
 var mood := Mood.WAIT
+## Cómo se defiende (ver GameData.RIVAL).
+var wits: Dictionary = GameData.RIVAL["wits"]
 ## A quién ataca.
 var foe: Player
 ## Quieto y sin atacar (con una pantalla abierta).
@@ -40,6 +43,15 @@ var _reel := 0.0
 var _rest := 0.0
 var _swinging := 0.0
 var _side := 1.0
+## Avisado ya de este ataque.
+var _warned := false
+## Lo que va a hacer con el tajo que le tiran («», «bloqueo» o «esquiva») y lo que tarda en hacerlo; el último tajo que ha visto.
+var _plan := ""
+var _react := 0.0
+var _seen := ""
+## Segundos que le quedan cubierto, y apartándose (no le dan).
+var _cover := 0.0
+var _dodging := 0.0
 var _down := 0.0
 var _truce := false
 
@@ -71,6 +83,7 @@ func _ready() -> void:
 		combat = FighterCombat.new()
 		add_child(combat)
 		combat.setup(self, _hero, FighterCombat.HEROES)
+		combat.can_parry = false
 	_bar = HealthBar.new()
 	_bar.position.y = 2.25
 	add_child(_bar)
@@ -95,34 +108,53 @@ func stick(arrow: Node3D) -> void:
 
 
 func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) -> bool:
-	if is_down():
+	if is_down() or _dodging > 0.0:
 		return false
+	_truce = false
+	mood = Mood.FIGHT
+	var hard := force >= FighterCombat.HEAVY or crit
+	var part := combat.defend(way, at) if combat else 1.0
+	if part < 1.0 and force < FighterCombat.HEAVY:
+		# Lo para con la espada: le llega poco y apenas lo mueve.
+		amount = maxi(1, roundi(amount * part))
+		crit = false
+		hard = false
+		force *= 0.35
+	else:
+		# Se lo rompe: suena también el golpe.
+		combat.stopped = ""
 	health = maxf(health - amount, 0.0)
 	CombatFx.number(get_parent(), at + Vector3(randf_range(-0.2, 0.2), 0.35, 0), amount, crit)
 	CombatFx.burst(get_parent(), at, Color("ffd9a0"), 14 if crit else 8, 2.4)
-	_truce = false
-	mood = Mood.FIGHT
 	if _hero:
 		_hero.flinch(way, force * (1.4 if crit else 1.0))
-	var hard := force >= FighterCombat.HEAVY or crit
 	_push = Vector3(way.x, 0, way.z).normalized() * force * (3.0 if hard else 2.2)
 	if health <= 0.0:
 		_fall()
 	elif hard:
 		# Un golpe fuerte le corta lo que esté haciendo y lo hace tambalearse unos pasos.
-		_reel = GameData.RIVAL["stagger"]
-		combat.stagger(_reel)
-		_swinging = 0.0
-		_rest = maxf(_rest, 0.7)
+		_stumble()
 	return true
 
 
-## Le han parado el tajo del todo: sale rebotado.
-func recoil(way: Vector3) -> void:
+## Se tambalea: suelta lo que estuviera haciendo y no ataca en un rato.
+func _stumble() -> void:
+	_uncover()
 	_reel = GameData.RIVAL["stagger"]
 	combat.stagger(_reel)
 	_swinging = 0.0
 	_rest = maxf(_rest, 0.7)
+
+
+func _uncover() -> void:
+	_plan = ""
+	_cover = 0.0
+	combat.guard(false)
+
+
+## Le han parado el tajo del todo: sale rebotado.
+func recoil(way: Vector3) -> void:
+	_stumble()
 	_push = Vector3(way.x, 0, way.z).normalized() * 5.0
 	_hero.flinch(way, 1.8)
 
@@ -130,6 +162,7 @@ func recoil(way: Vector3) -> void:
 func _fall() -> void:
 	_down = GameData.RIVAL["down_time"]
 	mood = Mood.WAIT
+	_uncover()
 	combat.interrupt()
 	_swinging = 0.0
 	if _hero:
@@ -163,6 +196,7 @@ func model() -> HeroModel:
 func _process(delta: float) -> void:
 	var data := GameData.RIVAL
 	var walk := Vector3.ZERO
+	_dodging = maxf(_dodging - delta, 0.0)
 	if is_down():
 		_down -= delta
 		if _down <= 0.0:
@@ -222,6 +256,7 @@ func _think(delta: float) -> Vector3:
 	if mood == Mood.FIGHT and (foe.is_down() or from_post > float(data["leash"])):
 		_truce = foe.is_down()
 		_swinging = 0.0
+		_uncover()
 		combat.release()
 		mood = Mood.BACK
 	match mood:
@@ -242,11 +277,17 @@ func _think(delta: float) -> Vector3:
 func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	combat.aim = foe.center()
 	if calm:
+		_uncover()
 		combat.release()
+		return Vector3.ZERO
+	if _defend(delta, to, distance):
 		return Vector3.ZERO
 	if _swinging > 0.0:
 		# Mientras mantiene «pulsado», encadena tajos.
 		_swinging -= delta
+		if not _warned and combat.is_winding():
+			_warned = true
+			combat.warn()
 		if _swinging <= 0.0:
 			combat.release()
 			var rest: Vector2 = GameData.RIVAL["rest"]
@@ -261,8 +302,54 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	if _rest <= 0.0:
 		var swings: Vector2i = GameData.RIVAL["swings"]
 		_swinging = randi_range(swings.x, swings.y) * 0.62 - 0.3
+		_warned = false
 		combat.press()
 		return Vector3.ZERO
 	# Entre ataques, da vueltas alrededor sin perder la distancia.
 	var around := to.normalized().cross(Vector3.UP) * _side * 0.4
 	return around - to.normalized() * 0.35 if distance < GAP else around
+
+
+## Se defiende de los tajos del jugador. Devuelve true mientras está en ello.
+func _defend(delta: float, to: Vector3, distance: float) -> bool:
+	var swing: String = foe.model().combat().move() if foe.combat and foe.combat.is_winding() else ""
+	if swing != _seen:
+		_seen = swing
+		if swing != "" and distance < STRIKE + 0.4 and (_cover > 0.0 or not combat.is_attacking()) and _swinging <= 0.0:
+			_choose()
+	if _plan != "":
+		_react -= delta
+		if _react <= 0.0:
+			if _plan == "esquiva":
+				_step_aside(to)
+			else:
+				_cover = wits["hold"]
+				combat.guard(true)
+			_plan = ""
+	if _cover <= 0.0:
+		return false
+	_cover -= delta
+	if _cover <= 0.0:
+		_uncover()
+		# Aprovecha para contestar.
+		_rest = minf(_rest, 0.25)
+	return true
+
+
+## Qué hace con el tajo que ve venir. Ya cubierto, sigue cubierto.
+func _choose() -> void:
+	var react: Vector2 = wits["react"]
+	_react = randf_range(react.x, react.y)
+	var luck := randf()
+	if _cover > 0.0 or luck < float(wits["block"]):
+		_plan = "bloqueo"
+	elif luck < float(wits["block"]) + float(wits["dodge"]):
+		_plan = "esquiva"
+
+
+func _step_aside(to: Vector3) -> void:
+	_side = -_side
+	_dodging = GameData.DEFENSE["dodge"]["safe"]
+	_reel = _dodging
+	# Hacia atrás y a un lado.
+	combat.dodge((to.normalized().cross(Vector3.UP) * _side * 0.6 - to.normalized()).normalized())

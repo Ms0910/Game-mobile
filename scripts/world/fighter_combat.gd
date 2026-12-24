@@ -72,6 +72,8 @@ var stopped := ""
 var _since_guard := 9.0
 ## Este bloqueo ha llegado a tiempo de ser una parada (no vale machacar el botón).
 var _fresh_guard := false
+## Sabe parar un golpe del todo si bloquea justo a tiempo.
+var can_parry := true
 ## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
 var rank := 1
 var _power := 0.0
@@ -186,12 +188,37 @@ func defend(way: Vector3, at: Vector3) -> float:
 	var data: Dictionary = GameData.DEFENSE
 	if _flat(c.get_skeleton().global_basis.z).dot(-_flat(way)) < float(data["block"]["front"]):
 		return 1.0
-	stopped = "parada" if _fresh_guard and c.time() < float(data["parry"]["time"]) else "bloqueo"
+	stopped = "parada" if can_parry and _fresh_guard and c.time() < float(data["parry"]["time"]) else "bloqueo"
 	var blade := _hero.weapon_node().global_transform * Vector3(0, 0.6, 0)
 	var spot := at.lerp(blade, 0.7)
 	SwordSound.clash(body.get_parent(), spot, stopped == "parada")
 	CombatFx.burst(body.get_parent(), spot, Color("fff2c4"), 26 if stopped == "parada" else 14, 4.2, 2.5, 0.022)
 	return 0.0 if stopped == "parada" else float(data["block"]["pass"])
+
+
+## Paso rápido hacia `way`, para apartarse.
+func dodge(way: Vector3) -> void:
+	var data: Dictionary = GameData.DEFENSE["dodge"]
+	stagger(float(data["safe"]) + 0.1)
+	body.push(way * float(data["speed"]))
+	_hero.duck(way)
+	SwordSound.dodge(body.get_parent(), body.center())
+	CombatFx.burst(body.get_parent(), body.global_position + Vector3(0, 0.08, 0), Color("a08a68"), 10, 1.6)
+
+
+## Tira un tajo que todavía no ha cortado: aún se está a tiempo de defenderse.
+func is_winding() -> bool:
+	var c := _combat()
+	return c != null and c.move() in SWINGS and c.time() < float(c._data(c.move())["cut"][0])
+
+
+## Avisa de que va a atacar: la hoja destella.
+func warn() -> void:
+	var weapon := _hero.weapon_node()
+	if weapon == null:
+		return
+	CombatFx.glint(weapon, Vector3(0, BLADE.y * 0.85, 0))
+	SwordSound.warn(body.get_parent(), weapon.global_position)
 
 
 ## Un golpe le corta el ataque (o se cae): baja los brazos sin guardar el arma.

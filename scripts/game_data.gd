@@ -177,12 +177,15 @@ const DEFENSE_SCALE := 4.0
 const DUMMY_POS := Vector3(-5.6, 0, 2.0)
 ## Rival humano, con espada: ataca al que se le acerca. «see»: a qué distancia empieza; «leash»: hasta dónde persigue,
 ## desde su sitio; «rest»: segundos entre ataques; «swings»: tajos seguidos; «windup»: a qué ritmo prepara el golpe
-## (1 = como el jugador; menos da más tiempo para apartarse).
+## (1 = como el jugador; menos da más tiempo para apartarse). «wits», cómo se defiende de cada tajo que le tiran: probabilidad
+## de bloquearlo y de apartarse, lo que tarda en reaccionar (s, de mínimo a máximo) y lo que sigue cubierto después (s). El
+## tajo fuerte le rompe el bloqueo.
 const RIVAL_POS := Vector3(0, 0, -9.0)
 const RIVAL := {
 	"health": 140, "attack": 9, "crit": 5.0, "speed": 3.3,
 	"see": 5.5, "leash": 11.0, "rest": Vector2(0.7, 1.6), "swings": Vector2i(1, 3), "windup": 0.38, "tempo": 0.85,
 	"down_time": 4.0, "stagger": 0.6,
+	"wits": {"block": 0.35, "dodge": 0.18, "react": Vector2(0.04, 0.12), "hold": 0.45},
 }
 
 ## Botín que suelta cada enemigo al morir (LootDrop.spawn). «chance»: probabilidad de que suelte algo; «count»: cuántos

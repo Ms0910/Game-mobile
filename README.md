@@ -160,6 +160,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `stagger` en `RIVAL` (`scripts/game_data.gd`)
 - **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la
   postura, «bloqueo» en `sword_moves.gd`; los botones del móvil, `scripts/ui/fight_buttons.gd`
+- **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`
+  (`scripts/game_data.gd`); qué hace en cada momento, `scripts/world/rival.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
   llegar a cada parte) y `UNEVEN`. El pie que pisa va siempre a la velocidad del cuerpo. Tras

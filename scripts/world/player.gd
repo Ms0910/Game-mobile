@@ -265,7 +265,7 @@ func recoil(way: Vector3) -> void:
 ## Paso rápido hacia donde anda (o hacia atrás si está quieto): mientras dura no le dan. Devuelve false si no puede.
 func dodge() -> bool:
 	var data: Dictionary = GameData.DEFENSE["dodge"]
-	if _hero == null or not can_fight() or _dodge_wait > 0.0 or (combat and _hero.combat().cutting):
+	if _hero == null or not can_fight() or combat == null or _dodge_wait > 0.0 or _hero.combat().cutting:
 		return false
 	var way := _going.normalized()
 	if way == Vector3.ZERO:
@@ -273,12 +273,7 @@ func dodge() -> bool:
 	_dodging = data["safe"]
 	_dodge_wait = data["every"]
 	_loot = null
-	if combat:
-		combat.stagger(_dodging + 0.1)
-	push(way * float(data["speed"]))
-	_hero.duck(way)
-	SwordSound.dodge(get_parent(), center())
-	CombatFx.burst(get_parent(), global_position + Vector3(0, 0.08, 0), Color("a08a68"), 10, 1.6)
+	combat.dodge(way)
 	return true
 
 

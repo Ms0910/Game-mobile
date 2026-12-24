@@ -46,6 +46,38 @@ static func _forget(node: Node, seconds: float) -> void:
 	tween.tween_callback(node.queue_free)
 
 
+## Destello de cuatro puntas en la hoja, para avisar de un ataque. Va con el arma (`holder`), en `at`.
+static func glint(holder: Node3D, at: Vector3, color := Color("fff0b8")) -> void:
+	var star := MeshInstance3D.new()
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		var way := Vector3.UP.rotated(Vector3.BACK, i * PI * 0.5)
+		var side := way.cross(Vector3.BACK) * 0.055
+		for point: Vector3 in [way * (0.42 if i % 2 == 0 else 0.3), side, -side]:
+			mesh.surface_add_vertex(point)
+	mesh.surface_end()
+	var skin := StandardMaterial3D.new()
+	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skin.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+	skin.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	skin.billboard_keep_scale = true
+	skin.no_depth_test = true
+	skin.albedo_color = color
+	star.mesh = mesh
+	star.material_override = skin
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(star)
+	star.position = at
+	star.scale = Vector3.ONE * 0.1
+	var tween := star.create_tween()
+	tween.tween_property(star, "scale", Vector3.ONE, 0.09).set_ease(Tween.EASE_OUT)
+	tween.tween_property(star, "scale", Vector3.ONE * 0.05, 0.24).set_ease(Tween.EASE_IN)
+	tween.tween_callback(star.queue_free)
+
+
 ## El daño, que sube y se borra. Los críticos, más grandes y dorados.
 static func number(parent: Node, at: Vector3, amount: int, crit: bool, color := Color.WHITE) -> void:
 	var label := Props.label(("%d!" if crit else "%d") % amount, Vector3.ZERO, 74 if crit else 50, Color("ffcf4a") if crit and color == Color.WHITE else color)

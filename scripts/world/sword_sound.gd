@@ -8,6 +8,8 @@ const PATH := "res://assets/sounds/espada/%s.ogg"
 const SWING := -5.0
 const HIT := 0.0
 const SHEATH := -3.0
+## Y del aviso antes de atacar.
+const WARN := -4.0
 ## Lo que se adelanta el silbido al corte (s): la hoja ya viene deprisa cuando empieza a cortar.
 const LEAD := 0.05
 ## Lo que varía el tono de un golpe a otro, para que no canse.
@@ -41,6 +43,11 @@ static func clash(world: Node, at: Vector3, parry: bool) -> void:
 ## El aire al esquivar.
 static func dodge(world: Node, at: Vector3) -> void:
 	_play(world, at, "esquiva", SWING)
+
+
+## El filo, que canta un momento: avisa de que va a atacar.
+static func warn(world: Node, at: Vector3) -> void:
+	_play(world, at, "aviso", WARN)
 
 
 ## «sacar» o «guardar».

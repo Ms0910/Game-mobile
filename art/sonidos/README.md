@@ -24,6 +24,7 @@ Cuándo se tocan y a qué volumen, en `scripts/world/magic_sound.gd`.
 | `golpe_paja_*` | Da al muñeco |
 | `choque_a`, `choque_b`, `parada` | Un golpe bloqueado, y uno devuelto justo a tiempo |
 | `esquiva` | El paso rápido |
+| `aviso` | El filo que canta cuando el rival va a atacar |
 | `sacar`, `guardar` | Al sacarla y al guardarla |
 
 Cuándo se tocan y a qué volumen, en `scripts/world/sword_sound.gd`.

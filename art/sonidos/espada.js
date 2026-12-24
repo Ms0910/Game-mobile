@@ -2,7 +2,7 @@
 //   node art/sonidos/espada.js
 // Escribe assets/sounds/espada/*.ogg (hace falta ffmpeg). Con la misma semilla salen siempre iguales.
 // tajo_a y tajo_b (el silbido de la hoja) y tajo_fuerte; golpe_cuerpo_* (contra alguien con armadura) y golpe_paja_* (contra
-// el muñeco), con las mismas tres variantes; choque_* (un golpe bloqueado) y parada (devuelto); esquiva; sacar y guardar.
+// el muñeco), con las mismas tres variantes; choque_* (un golpe bloqueado) y parada (devuelto); esquiva; aviso; sacar y guardar.
 const fs = require('fs'), path = require('path');
 const { RATE, plant, dice, between, noise, track, filter, mix, spark, sub, hall, finish, save, all } = require('./piezas.js');
 
@@ -117,6 +117,14 @@ function step() {
 	return finish(x, 70, -13, 0.7, 0.1);
 }
 
+/** El filo canta un momento, fino y corto: avisa de que viene un ataque. */
+function warn() {
+	const seconds = 0.5, x = track(seconds);
+	mix(x, ring(seconds, [[2960, 1, 0.09], [4440, 0.8, 0.075], [5920, 0.5, 0.05]]), 0.5);
+	mix(x, ring(seconds, [[2985, 0.8, 0.09], [4478, 0.6, 0.07]]), 0.4, 0.03);
+	return finish(hall(x, 0.06), 900, -11, 0.7, 0.2);
+}
+
 // --- Escribir -------------------------------------------------------------------------
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -134,4 +142,5 @@ make('choque_a', () => clash(false, 1));
 make('choque_b', () => clash(false, 0.92));
 make('parada', () => clash(true, 1.12));
 make('esquiva', step);
+make('aviso', warn);
 all(todo).then(() => console.log('listo:', fs.readdirSync(OUT).filter(f => f.endsWith('.ogg')).length, 'sonidos'));
