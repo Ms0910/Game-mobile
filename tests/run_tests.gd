@@ -596,11 +596,16 @@ func test_missions() -> void:
 	var g := new_game()
 	var done: Array[String] = []
 	g.mission_completed.connect(func(data: Dictionary): done.append(data["name"]))
+	g.mission_event("derribar", "rival")
+	check(g.mission == 0 and g.mission_giver() == "enebro" and g.mission_text().contains("Enebro"), "sin hablar con quien la da, no cuenta")
+	g.take_mission()
 	g.mission_event("derribar", "bruto")
 	g.mission_event("llegar", "", 4)
 	check(g.mission == 0 and g.mission_count == 0, "lo que no toca no cuenta")
 	g.mission_event("derribar", "rival")
 	check(g.mission == 1 and done.size() == 1 and g.experience == int(GameData.MISSIONS[0]["xp"]), "cumplirla da experiencia y pasa a la siguiente")
+	check(not g.mission_taken and g.mission_giver() == "fresno", "la siguiente la da otro")
+	g.take_mission()
 	g.mission_event("evitar")
 	check(g.mission_count == 1 and g.mission_text().contains("1 de 3"), "se ve por dónde va")
 	var loaded := new_game()
@@ -615,6 +620,7 @@ func test_missions() -> void:
 	done.clear()
 	for i in GameData.MISSIONS.size():
 		var data: Dictionary = g.mission_data()
+		g.take_mission()
 		for n in int(data["count"]):
 			g.mission_event(data["do"], data.get("who", ""), data.get("zone", 0))
 	check(done.size() == GameData.MISSIONS.size() and g.mission == GameData.MISSIONS.size(), "se pueden cumplir todas")

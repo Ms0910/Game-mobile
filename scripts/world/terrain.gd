@@ -28,7 +28,24 @@ var ground := ShaderMaterial.new()
 
 static func _load() -> void:
 	_heights = (load("res://assets/mapa/alturas.res") as Image).get_data().to_float32_array()
-	_zones = load("res://assets/mapa/zonas.res")
+	_zones = (load("res://assets/mapa/zonas.res") as Image).duplicate()
+	for fire: Dictionary in GameData.CAMPFIRES:
+		_tread(fire["at"], fire["clear"])
+
+
+## Tierra pisada alrededor de una hoguera, y la senda que la une al camino.
+static func _tread(at: Vector2, clear: float) -> void:
+	var road := Vector2(road_x(at.y), at.y)
+	var wide := clear * 0.55
+	for j in range(row(at.y - clear), row(at.y + clear) + 1):
+		var z := ORIGIN.y + j * CELL
+		for i in range(floori((minf(at.x, road.x) - clear - ORIGIN.x) / CELL), ceili((maxf(at.x, road.x) + clear - ORIGIN.x) / CELL) + 1):
+			var p := Vector2(ORIGIN.x + i * CELL, z)
+			var path := p.distance_to(Geometry2D.get_closest_point_to_segment(p, at, road))
+			var worn := maxf(smoothstep(wide + 1.6, wide - 1.2, p.distance_to(at)), smoothstep(3.0, 0.8, path))
+			var tone := _zones.get_pixel(i, j)
+			tone.r = maxf(tone.r, worn)
+			_zones.set_pixel(i, j, tone)
 
 
 # --- Consultas ------------------------------------------------------------------------

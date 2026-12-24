@@ -133,6 +133,11 @@ func _process(delta: float) -> void:
 		_tend_fires(here)
 
 
+## Un fuego que se enciende con la partida en marcha.
+func add_fire(at: Vector3) -> void:
+	_burning.append(at)
+
+
 ## Los fondos de las dos zonas entre las que se está, sin que baje el volumen a medio camino.
 func _blend(want: float, delta: float) -> void:
 	# El mapa guarda la zona con poca precisión (0,99 por 1): sin esto se colaría el fondo de la de al lado.

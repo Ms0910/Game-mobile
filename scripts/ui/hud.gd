@@ -3,14 +3,14 @@ extends CanvasLayer
 ## Interfaz sobre el mundo 3D: vida, consejos, Espejo, menú y avisos.
 
 signal reset_requested
-## Ha pulsado el botón de recoger el botín que tiene cerca.
-signal loot_requested
+## Ha pulsado el botón de lo que tiene cerca (recoger, hablar o descansar).
+signal action_requested
 
 ## Ancho del panel del Espejo.
 const PANEL_WIDTH := 600.0
 ## Vida por debajo de la cual la barra se pone roja (parte del total).
 const LOW_HEALTH := 0.3
-## Dónde va el botón de recoger (partes de la pantalla): a un lado del personaje, que va en el centro y abajo.
+## Dónde va el botón de lo que se tiene cerca (partes de la pantalla): a un lado del personaje, que va en el centro y abajo.
 const LOOT_AT := Vector2(0.70, 0.62)
 ## Avisos con menos de estos milisegundos entre ellos salen juntos.
 const TOAST_TOGETHER := 250
@@ -56,6 +56,13 @@ var _character_button: Button
 var _refresh_timer := 0.0
 var _menu_close: Button
 var _options: OptionsPanel
+var _coins_label: Label
+## Conversación, y la tienda.
+var _talk: TalkPanel
+var _shop: ShopPanel
+## Tela negra para ir de un sitio a otro.
+var _black: ColorRect
+var _black_tween: Tween
 var _popup_ok: Button
 
 
@@ -116,7 +123,7 @@ func _ready() -> void:
 	_loot_button.focus_mode = Control.FOCUS_NONE
 	_loot_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_loot_button.custom_minimum_size = Vector2(0, 60)
-	_loot_button.pressed.connect(func(): loot_requested.emit())
+	_loot_button.pressed.connect(func(): action_requested.emit())
 	_loot_button.anchor_left = LOOT_AT.x
 	_loot_button.anchor_right = LOOT_AT.x
 	_loot_button.anchor_top = LOOT_AT.y
@@ -140,9 +147,18 @@ func _ready() -> void:
 	_options.closed.connect(func():
 		_save_options()
 		_toggle_menu())
+	_talk = TalkPanel.new()
+	_root.add_child(_talk)
+	_shop = ShopPanel.new()
+	_root.add_child(_shop)
 	_build_popup()
+	_black = ColorRect.new()
+	_black.color = Color(0.01, 0.01, 0.02, 0.0)
+	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_black)
 
-	camera_drag.blockers = [_style_panel, _menu_panel, _options, _menu_button, _character_button, _loot_button,
+	camera_drag.blockers = [_talk, _shop, _style_panel, _menu_panel, _options, _menu_button, _character_button, _loot_button,
 		_character, _popup_overlay]
 
 
@@ -166,6 +182,11 @@ func _build_top_bar(parent: Control) -> void:
 	_level_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.ACCENT_LIGHT)
 	_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_level_label)
+	_coins_label = _label("", UITheme.FONT_SIZE_SMALL, ShopPanel.COIN)
+	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_coins_label)
+	Game.coins_changed.connect(_refresh_coins)
+	_refresh_coins()
 	_health_label = _label("", UITheme.FONT_SIZE_SMALL)
 	row.add_child(_health_label)
 	_health_bar = ProgressBar.new()
@@ -275,7 +296,7 @@ func _build_menu() -> void:
 	close.pressed.connect(_toggle_menu)
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
-	version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger"
+	version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger, hablar y descansar"
 	version_text += "\nC (mantener): bloquear  ·  Mayús: esquivar"
 	version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
 	version_text += "\nClic derecho o Q/E: girar la cámara"
@@ -350,15 +371,15 @@ func style_free_rect() -> Rect2:
 
 func set_hint(text: String) -> void:
 	_hint_label.text = text
-	_hint_label.visible = text != "" and not _style_panel.visible
+	_hint_label.visible = text != "" and not _style_panel.visible and not is_blocking_input()
 
 
-## Botón para recoger el botín que se tiene al lado ("" = no hay).
-func set_loot(title: String, color := Color.WHITE) -> void:
+## Botón de lo que se tiene al lado, un botín, alguien o una hoguera ("" = nada).
+func set_action(title: String, color := Color.WHITE) -> void:
 	_loot_button.visible = title != "" and not _style_panel.visible
 	if not _loot_button.visible:
 		return
-	_loot_button.text = "[G] Recoger: %s" % title
+	_loot_button.text = "[G] %s" % title
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_loot_button.add_theme_color_override(state, color)
 
@@ -412,6 +433,46 @@ func _refresh_level() -> void:
 	_level_bar.value = Game.experience if Game.experience_needed() > 0 else 1
 
 
+func _refresh_coins() -> void:
+	_coins_label.text = "%d monedas" % Game.coins
+
+
+## Conversación: ver TalkPanel.open.
+func talk(who: String, pages: Array, answers: Array) -> void:
+	_talk.open(who, pages, answers)
+
+
+func is_talking() -> bool:
+	return _talk.visible
+
+
+func talk_panel() -> TalkPanel:
+	return _talk
+
+
+func open_shop() -> void:
+	_shop.open()
+
+
+func shop_panel() -> ShopPanel:
+	return _shop
+
+
+## Funde a negro, hace `what` y vuelve.
+func through_black(what: Callable) -> void:
+	if _black_tween and _black_tween.is_running():
+		return
+	_black_tween = create_tween()
+	_black_tween.tween_property(_black, "color:a", 1.0, 0.45)
+	_black_tween.tween_callback(what)
+	_black_tween.tween_interval(0.25)
+	_black_tween.tween_property(_black, "color:a", 0.0, 0.7)
+
+
+func is_black() -> bool:
+	return _black.color.a > 0.4
+
+
 func flash_hurt() -> void:
 	if _hurt_tween:
 		_hurt_tween.kill()
@@ -442,7 +503,7 @@ func show_popup(title: String, body: String) -> void:
 
 
 func is_blocking_input() -> bool:
-	return _popup_overlay.visible or _menu_panel.visible or _options.visible or _character.visible
+	return _popup_overlay.visible or _menu_panel.visible or _options.visible or _character.visible or _talk.visible or _shop.visible or is_black()
 
 
 ## Abre las opciones, en el sitio del menú. Al cerrarlas se vuelve a él.
@@ -454,7 +515,7 @@ func open_options() -> void:
 ## Abre la pantalla del personaje. Tapa la barra de arriba y cierra el Espejo (el mundo lo
 ## deja cerrado mientras esté abierta).
 func open_character() -> void:
-	if _character.visible:
+	if _character.visible or _talk.visible or _shop.visible:
 		return
 	set_style_open(false)
 	_margin.visible = false
@@ -519,6 +580,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_popup_overlay.visible = false
 		elif _options.visible:
 			_options.close()
+		elif _shop.visible:
+			_shop.close()
+		elif _talk.visible:
+			_talk.close()
 		elif _character.visible and not _menu_panel.visible:
 			_character.close()
 		else:

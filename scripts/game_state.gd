@@ -14,6 +14,7 @@ signal leveled_up(level: int)
 ## Ha avanzado la misión, y se ha cumplido esa.
 signal mission_changed
 signal mission_completed(done: Dictionary)
+signal coins_changed
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
@@ -39,6 +40,15 @@ var experience := 0
 ## Por qué misión va (GameData.MISSIONS) y lo que lleva hecho de ella.
 var mission := 0
 var mission_count := 0
+## Si ya se la han encargado. Si no, hay que hablar con quien la da.
+var mission_taken := false
+var coins := 0
+## Hogueras encendidas (GameData.CAMPFIRES), y en la que se descansó por última vez.
+var fires: Array[int] = [0]
+var fire := 0
+## Qué género del mercader se ha comprado ya, y de cuál era (shop_items).
+var _shop_key := ""
+var _shop_sold: Array[int] = []
 ## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Sube con el nivel (LEVELS_PER_BOLT), así que no se guarda.
 var bolt_rank := 1
 ## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
@@ -82,6 +92,12 @@ func reset_state() -> void:
 	experience = 0
 	mission = 0
 	mission_count = 0
+	mission_taken = false
+	coins = 0
+	fires = [0]
+	fire = 0
+	_shop_key = ""
+	_shop_sold = []
 	_match_bolt()
 	character = CharacterProfile.new()
 	equipment = Equipment.starter()
@@ -197,16 +213,55 @@ func mission_data() -> Dictionary:
 	return GameData.MISSIONS[mission] if mission < GameData.MISSIONS.size() else GameData.LAST_MISSION
 
 
+## Quién tiene que encargar la que toca ("" si ya está encargada).
+func mission_giver() -> String:
+	return "" if mission_taken else str(mission_data().get("from", ""))
+
+
+## La acepta.
+func take_mission() -> void:
+	if mission_taken:
+		return
+	mission_taken = true
+	mission_changed.emit()
+	save_game()
+
+
+## En qué hoguera está ahora ese personaje, y a qué distancia de ella: [número, Vector2].
+func person_spot(id: String) -> Array:
+	var spot: Array = []
+	for one: Array in GameData.PEOPLE[id]["stands"]:
+		if mission >= int(one[0]):
+			spot = [one[1], one[2]]
+	return spot
+
+
+## Lo que cuenta cuando no tiene nada que encargar.
+func person_idle(id: String) -> Array:
+	var lines: Array = []
+	for one: Array in GameData.PEOPLE[id]["idle"]:
+		if mission >= int(one[0]):
+			lines = one[1]
+	return lines
+
+
+func mission_coins(data: Dictionary) -> int:
+	return roundi(float(data["xp"]) * float(GameData.COINS["mission"]))
+
+
 ## Lo que hay que hacer, con lo que se lleva hecho.
 func mission_text() -> String:
 	var data := mission_data()
+	var giver := mission_giver()
+	if giver != "":
+		return "Habla con %s (%s)" % [GameData.PEOPLE[giver]["name"], GameData.CAMPFIRES[person_spot(giver)[0]]["name"]]
 	return data["text"] + (" (%d de %d)" % [mission_count, data["count"]] if int(data["count"]) > 1 else "")
 
 
 ## Ha pasado algo que puede contar: «derribar» (a `who`), «evitar» un golpe o «llegar» (a la zona `zone`).
 func mission_event(what: String, who := "", zone := 0) -> void:
 	var data := mission_data()
-	if data["do"] != what:
+	if data["do"] != what or not mission_taken:
 		return
 	if (what == "derribar" and data["who"] != "" and data["who"] != who) or (what == "llegar" and zone < int(data["zone"])):
 		return
@@ -216,10 +271,113 @@ func mission_event(what: String, who := "", zone := 0) -> void:
 		return
 	mission_count = 0
 	mission = mini(mission + 1, GameData.MISSIONS.size())
+	mission_taken = not mission_data().has("from")
 	mission_changed.emit()
 	mission_completed.emit(data)
+	gain_coins(mission_coins(data))
 	gain_experience(int(data["xp"]))
 	save_game()
+
+
+# --- Hogueras -------------------------------------------------------------------
+
+func is_fire_lit(which: int) -> bool:
+	return which in fires
+
+
+func light_fire(which: int) -> void:
+	if not is_fire_lit(which):
+		fires.append(which)
+		fires.sort()
+		save_game()
+
+
+## Descansa en una encendida: ahí se despierta si cae.
+func rest_at(which: int) -> void:
+	if is_fire_lit(which):
+		fire = which
+		save_game()
+
+
+# --- Monedas y mercader ---------------------------------------------------------
+
+func gain_coins(amount: int) -> void:
+	coins = maxi(coins + amount, 0)
+	coins_changed.emit()
+
+
+## Las que da un enemigo de ese nivel, que vale `worth` veces uno normal.
+func kill_coins(foe_level: int, worth := 1.0) -> int:
+	var kill: Vector2 = GameData.COINS["kill"]
+	var vary: float = GameData.COINS["vary"]
+	return maxi(1, roundi((kill.x + kill.y * foe_level) * worth * randf_range(1.0 - vary, 1.0 + vary)))
+
+
+static func price(id: String, item_level: int) -> int:
+	var base: float = GameData.SHOP["price"][GameData.GEAR[id]["rarity"]]
+	return roundi(base * (1.0 + float(GameData.SHOP["grow"]) * (item_level - 1)))
+
+
+## Lo que paga el mercader por algo de la mochila.
+func sell_price(uid: int) -> int:
+	return maxi(1, floori(price(equipment.id_of(uid), equipment.level_of(uid)) * float(GameData.SHOP["sell"])))
+
+
+## Lo que vende ahora: [{id, level, price, sold}]. Es siempre lo mismo hasta que se sube de nivel o se cumple una misión.
+func shop_items() -> Array[Dictionary]:
+	var key := "%d-%d-%d" % [character.created_at, level, mission]
+	if key != _shop_key:
+		_shop_key = key
+		_shop_sold = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var chances := {}
+	for from: int in GameData.SHOP["chances"]:
+		if level >= from:
+			chances = GameData.SHOP["chances"][from]
+	var left := {}
+	for id: String in GameData.GEAR:
+		var part: int = chances.get(GameData.GEAR[id]["rarity"], 0)
+		if part > 0 and not id in GameData.SHOP["never"]:
+			left[id] = part
+	var found: Array[Dictionary] = []
+	while found.size() < int(GameData.SHOP["count"]) and not left.is_empty():
+		var total := 0
+		for id: String in left:
+			total += int(left[id])
+		var dice := rng.randi_range(1, total)
+		for id: String in left:
+			dice -= int(left[id])
+			if dice <= 0:
+				found.append({"id": id, "level": level, "price": price(id, level), "sold": found.size() in _shop_sold})
+				left.erase(id)
+				break
+	return found
+
+
+## Compra lo que está en ese puesto de shop_items. Devuelve false si no le llega, no le cabe o ya no está.
+func buy(place: int) -> bool:
+	var items := shop_items()
+	if place < 0 or place >= items.size():
+		return false
+	var item := items[place]
+	if item["sold"] or coins < int(item["price"]) or add_gear(item["id"], item["level"]) == 0:
+		return false
+	_shop_sold.append(place)
+	gain_coins(-int(item["price"]))
+	save_game()
+	return true
+
+
+## Vende algo de la mochila. Lo que se lleva puesto no se puede.
+func sell(uid: int) -> bool:
+	if not equipment.has_item(uid) or equipment.is_equipped(uid):
+		return false
+	var paid := sell_price(uid)
+	drop_item(uid)
+	gain_coins(paid)
+	save_game()
+	return true
 
 
 ## El rayo de la varita, al rango que toca por el nivel.
@@ -295,6 +453,12 @@ func to_save_dict() -> Dictionary:
 		"experience": experience,
 		"mission": mission,
 		"mission_count": mission_count,
+		"mission_taken": mission_taken,
+		"coins": coins,
+		"fires": fires.duplicate(),
+		"fire": fire,
+		"shop_key": _shop_key,
+		"shop_sold": _shop_sold.duplicate(),
 		"character": character.to_dict(),
 		"equipment": equipment.to_dict(),
 	}
@@ -313,6 +477,19 @@ func from_save_dict(data: Dictionary) -> void:
 	_match_bolt()
 	mission = clampi(int(data.get("mission", 0)), 0, GameData.MISSIONS.size())
 	mission_count = clampi(int(data.get("mission_count", 0)), 0, int(mission_data()["count"]) - 1)
+	# Las de antes de que hubiera personajes ya la tenían en marcha.
+	mission_taken = bool(data.get("mission_taken", version >= 6)) or not mission_data().has("from")
+	coins = maxi(int(data.get("coins", 0)), 0)
+	for one: Variant in _list(data, "fires"):
+		var which := int(one) if one is float or one is int else -1
+		if which > 0 and which < GameData.CAMPFIRES.size() and not which in fires:
+			fires.append(which)
+	fires.sort()
+	fire = int(data.get("fire", 0)) if is_fire_lit(int(data.get("fire", 0))) else 0
+	_shop_key = str(data.get("shop_key", ""))
+	for one: Variant in _list(data, "shop_sold"):
+		if one is float or one is int:
+			_shop_sold.append(int(one))
 	# Las partidas de antes del equipo (v2 y v3) se quedan con el equipo inicial.
 	if version >= 4:
 		equipment = Equipment.from_dict(data.get("equipment", {}))
@@ -324,6 +501,11 @@ func from_save_dict(data: Dictionary) -> void:
 		# Versión 2: el aspecto ya existía, pero sin nombre. Se conserva y el personaje queda
 		# sin crear: la pantalla de creación pide el nombre con ese aspecto ya puesto.
 		character.load_appearance(data.get("appearance", {}))
+
+
+static func _list(data: Dictionary, key: String) -> Array:
+	var value: Variant = data.get(key, [])
+	return value if value is Array else []
 
 
 ## Escribe la partida sin riesgo de dejarla a medias: primero en un archivo temporal y,

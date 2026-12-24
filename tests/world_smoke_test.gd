@@ -167,7 +167,7 @@ func test_ambience() -> void:
 	world.player.global_position = Terrain.on_ground(ambience._burning[0] + Vector3(2, 0, 0))
 	await wait(1.0)
 	check(ambience._fires.any(func(fire: AudioStreamPlayer3D) -> bool: return fire.playing and fire.position == ambience._burning[0]), "el brasero de al lado crepita")
-	world.visit(0)
+	world.player.global_position = Terrain.on_ground(Vector3(0, 0, -60.0))
 	await wait(1.0)
 	check(ambience._fires.all(func(fire: AudioStreamPlayer3D) -> bool: return not fire.playing), "lejos de los braseros no se oye fuego")
 
@@ -940,6 +940,7 @@ func test_level_up() -> void:
 func test_missions() -> void:
 	var player = world.player
 	game.mission = 1
+	game.mission_taken = true
 	game.mission_count = 0
 	var label: Label = world.hud.get("_mission_label")
 	var had: int = game.equipment.items.size()
@@ -947,11 +948,14 @@ func test_missions() -> void:
 		player._dodging = 0.2
 		player.take_hit(5, false, Vector3.FORWARD, player.center())
 	check(game.mission == 2 and game.equipment.items.size() == had + 1, "esquivar tres golpes cumple la misión y da su premio")
+	check(label.text.contains("Habla con Tomillo"), "la siguiente hay que ir a pedirla (%s)" % label.text)
+	game.take_mission()
 	check(label.text.contains("0 de 2") and world.hud.get("_toast_label").text.contains("Misión cumplida"), "y se ve en pantalla (%s)" % label.text)
 	# Con la mochila llena, el premio se queda en el suelo.
 	while not game.equipment.is_full():
 		game.add_gear("anillo_raiz")
 	game.mission = 3
+	game.mission_taken = true
 	game.mission_event("derribar", "bruto")
 	var drops := get_nodes_in_group(LootDrop.GROUP)
 	check(drops.size() == 1 and drops[0].items == ["yelmo_corteza"], "con la mochila llena, el premio cae al suelo")
@@ -959,6 +963,9 @@ func test_missions() -> void:
 		drop.queue_free()
 	check(game.mission == 4, "y la misión se cumple igual")
 	world.visit(1)
+	await wait(1.0)
+	check(game.mission == 4, "sin que se la encarguen, llegar no cuenta")
+	game.take_mission()
 	await wait(1.0)
 	check(game.mission == 5, "llegar a la zona cumple la suya")
 	game.reset_state()
@@ -1043,6 +1050,7 @@ func test_boss() -> void:
 
 	# Y se le vence.
 	game.mission = GameData.MISSIONS.size() - 1
+	game.mission_taken = true
 	player.global_position = Terrain.on_ground(boss.home + Vector3(0, 0, 3.0))
 	player.health = player.max_health()
 	await wait(0.3)

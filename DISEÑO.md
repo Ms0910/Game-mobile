@@ -25,7 +25,7 @@ están separadas por sierras con un paso por el que cruza el camino. Recorrerlo 
 | 1. Claro del Alba | 1–5 | Prado con sol, árboles sueltos |
 | 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa |
 | 3. Ciénaga de la Niebla | 11–15 | Agua estancada, niebla, primeros árboles secos |
-| 4. Bosque de los Muertos | 16–20 | Noche, árboles secos y cementerio. Aquí irán los zombis |
+| 4. Bosque de los Muertos | 16–20 | Noche, árboles secos y cementerio. |
 | 5. Tierra Quemada | 21–25 | Cielo rojo, lava, troncos quemados. Al final, una explanada para el jefe |
 
 Cada zona tiene su vida: polen, mariposas y pájaros en el claro; hojas que caen y rayos de sol en el bosque; niebla baja,
@@ -39,8 +39,9 @@ erupciones en la Tierra Quemada. Al andar, el fondo de una zona se funde con el 
 pájaros que huyen se oyen.
 
 Nombres, niveles, límites, luz y niebla: `ZONES` y `PLACES` en `game_data.gd`. Qué crece en cada una: `PLANTING` en
-`scenery.gd`. El relieve se hace con `art/mapa/` (ver su [README](art/mapa/README.md)). **Todavía no hay enemigos por
-zonas**: el nivel es, de momento, solo un dato y un aviso al entrar.
+`scenery.gd`. El relieve se hace con `art/mapa/` (ver su [README](art/mapa/README.md)).
+
+Cada zona tiene su música, y otra el combate y el jefe (`scripts/world/music.gd`).
 
 En el claro de la salida:
 
@@ -50,6 +51,38 @@ En el claro de la salida:
 | Derecha | **Espejo**: cambia el aspecto | `MIRROR_POS` |
 | Izquierda | **Muñeco de práctica** | `DUMMY_POS` |
 | Norte, sobre tierra pisada | **Rival** humano | `RIVAL_POS` |
+| Derecha, al fondo | **Campamento**: la primera hoguera, el mercader y quien da las primeras misiones | `CAMPFIRES`, `PEOPLE` |
+
+### Hogueras
+
+Hay seis: la del campamento, que arde siempre, y una al entrar en cada zona, más otra antes del jefe. Se encienden con G.
+Descansar en una cura del todo; al caer se despierta en la última en la que se descansó, sin perder nada; y desde cualquiera se
+puede ir a las demás encendidas. Con enemigos encima no se descansa. Al abrir la partida se empieza en la última.
+
+### La historia
+
+Bajo el bosque corre el **micelio**, un hilo blanco que lo une todo y se acuerda de cada uno. Hace siete inviernos el rey perdió a su
+hija por el frío, juró que nadie volvería a pasarlo y prendió fuego al **Corazón de Raíz**, en el norte. Desde entonces el bosque
+arde por debajo: los que siguieron al rey se volvieron ceniza y los muertos no descansan. El protagonista despierta en el claro
+sin recordar nada. Por eso, si cae, el bosque lo trae de vuelta a una hoguera. En la última, Fresno le cuenta quién era: de la
+guardia del rey, y quien le dijo que no la noche del fuego.
+
+| Quién | Dónde | Qué hace |
+|---|---|---|
+| Abuela Enebro | Campamento | Lo encontró; cuenta la historia y lo manda al norte |
+| Fresno | Campamento; al final, en las dos últimas hogueras | Antiguo guardia del rey; enseña a pelear |
+| Tomillo | Campamento | Mercader |
+| Zarza | Linde del Bosque Viejo | Cazadora |
+| Junco | Orilla de la Ciénaga | Barquero |
+| Vela | Puerta de los Muertos | Enterradora |
+
+Quien tiene algo que encargar lleva una señal encima. Unas misiones hay que ir a pedirlas y otras empiezan solas al acabar la
+anterior. Todos los textos están en `PEOPLE` y `MISSIONS` (`game_data.gd`).
+
+### Monedas
+
+Las dan los enemigos y las misiones. Tomillo vende ocho cosas del nivel del jugador, mejores cuanto más alto; cambian al subir de
+nivel o cumplir una misión. Compra lo que sobre por la cuarta parte. Precios: `COINS` y `SHOP`.
 
 ## 4. Equipo y estadísticas del personaje
 
@@ -174,9 +207,8 @@ los árboles secos son de Meshy (`art/meshy/`). El muñeco y el fondo de la crea
 
 ## 8. Lo siguiente (ideas)
 
-1. Un mundo con motivos: hogueras en el camino, un campamento con mercader, personajes que dan las misiones y la historia.
-2. Los enemigos del mapa: con arco y con varita, en grupos, y uno especial por zona.
-3. Habilidades en las teclas 1 a 4.
+1. Los enemigos del mapa: con arco y con varita, en grupos, y uno especial por zona.
+2. Habilidades en las teclas 1 a 4.
 
 ## 9. Arquitectura técnica
 
@@ -201,6 +233,9 @@ scripts/
     lamps.gd               Faroles, velas, setas y braseros: qué luces son de verdad en cada momento
     air.gd                 Lo que se mueve en el aire: niebla baja, rayos, partículas, mariposas, ojos, humo
     birds.gd               Pájaros y cuervos que huyen del jugador
+    campfire.gd            Una hoguera, apagada o encendida
+    camp.gd                El campamento del claro: tiendas, carro, cajas y estandarte
+    villager.gd            Los personajes con los que se habla
     footsteps.gd           Las pisadas, según el suelo
     voice.gd               La voz de quien pelea
     music.gd               La música de cada zona, del combate y del jefe
@@ -227,6 +262,8 @@ scripts/
     props.gd               Piezas 3D provisionales (formas simples)
   ui/
     hud.gd                 Interfaz: vida, Espejo, menú, avisos
+    talk_panel.gd          Conversación con un personaje o en una hoguera
+    shop_panel.gd          La tienda
     options_panel.gd       Las opciones: volúmenes, calidad, cámara y pantalla completa
     character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
     appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
@@ -239,6 +276,7 @@ tests/
   run_tests.gd             Pruebas del personaje, el equipo, el daño y el guardado
   world_smoke_test.gd      Prueba del mundo 3D: movimiento, Espejo, equipo, muñeco y rival
   loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
+  camp_test.gd             Prueba de las hogueras, el mercader, las monedas y quien da las misiones
   sound_test.gd            Prueba de las pisadas, el arco, las voces, la música y las opciones
   gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje

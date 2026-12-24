@@ -99,6 +99,9 @@ func _ready() -> void:
 func _plant(groups: Dictionary, x: float, z: float, dice: Array) -> void:
 	if GameData.CLEARING.grow(2.5).has_point(Vector2(x, z)):
 		return
+	for fire: Dictionary in GameData.CAMPFIRES:
+		if Vector2(x, z).distance_to(fire["at"]) < fire["clear"]:
+			return
 	var paint := Terrain.paint(x, z)
 	var zone := clampi(roundi(paint.b * 4.0 + (dice[4] - 0.5) * 0.5), 0, 4)
 	var plan: Dictionary = PLANTING[zone]
@@ -409,9 +412,10 @@ func _sow(key: Vector2i) -> void:
 	_patches[key] = node
 
 
-## Donde no crece hierba en el claro: el Espejo, el muñeco y la tierra pisada del rival.
+## Donde no crece hierba: el Espejo, el muñeco, la tierra pisada del rival y el campamento.
 func _bare(x: float, z: float) -> bool:
-	for spot: Array in [[GameData.MIRROR_POS, GameData.MIRROR_RADIUS + 0.3], [GameData.DUMMY_POS, 0.9], [GameData.RIVAL_POS, 3.5]]:
+	for spot: Array in [[GameData.MIRROR_POS, GameData.MIRROR_RADIUS + 0.3], [GameData.DUMMY_POS, 0.9], [GameData.RIVAL_POS, 3.5],
+			[Vector3(GameData.CAMPFIRES[0]["at"].x, 0, GameData.CAMPFIRES[0]["at"].y), 8.0]]:
 		if Vector2(x - spot[0].x, z - spot[0].z).length() < spot[1]:
 			return true
 	return false

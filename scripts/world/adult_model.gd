@@ -181,7 +181,7 @@ func _use_body(style: String, build: String) -> bool:
 	if _model:
 		# Fuera ya: si se quedara hasta el final del fotograma, se verían los dos.
 		_body.remove_child(_model)
-		_model.queue_free()
+		_let_go(_model)
 	_body_style = style
 	_body_build = build
 	_hair = null
@@ -358,9 +358,19 @@ func face_center() -> Vector3:
 
 # --- Pelo y colores ---------------------------------------------------------------
 
+## Quita una pieza (o un cuerpo entero). Le suelta antes los materiales: si se borra sin haberse dibujado nunca, el motor se
+## quejaría de que ya no existen.
+static func _let_go(piece: Node3D) -> void:
+	for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false) + ([piece] if piece is MeshInstance3D else []):
+		mesh.material_override = null
+		for i in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(i, null)
+	piece.queue_free()
+
+
 func set_hair(hair_name: String) -> bool:
 	if _hair:
-		_hair.queue_free()
+		_let_go(_hair)
 		_hair = null
 	_solid_material = null
 	_hair_name = ""
@@ -714,7 +724,7 @@ func _set_beard(style: String) -> bool:
 		push_warning("No existe la barba «%s» (hay: %s)." % [style, ", ".join(BEARD_STYLES)])
 		return false
 	if _beard_mesh:
-		_beard_mesh.queue_free()
+		_let_go(_beard_mesh)
 		_beard_mesh = null
 	_solid_beard = null
 	var grows := BEARDED_BODIES.has(_body_style)

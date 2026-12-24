@@ -394,14 +394,14 @@ func _refresh_detail() -> void:
 	var own: Array[String] = []
 	var stats := gear.stats_of(_selected_uid)
 	for stat: String in stats:
-		own.append(_stat_change(stat, float(stats[stat])))
+		own.append(stat_change(stat, float(stats[stat])))
 	lines.append(", ".join(own))
 	if not worn:
 		var diff := gear.compare(_selected_uid)
 		var changes: Array[String] = []
 		for stat in diff:
 			var color := BETTER if diff[stat] > 0.0 else WORSE
-			changes.append("[color=#%s]%s[/color]" % [color.to_html(false), _stat_change(stat, diff[stat])])
+			changes.append("[color=#%s]%s[/color]" % [color.to_html(false), stat_change(stat, diff[stat])])
 		var replacing := gear.equipped_def(def["slot"])
 		if not replacing.is_empty():
 			lines.append("En vez de %s: %s" % [replacing["name"], ", ".join(changes) if not changes.is_empty() else "igual"])
@@ -493,16 +493,16 @@ func _apply_layout() -> void:
 # --- Ayudas -----------------------------------------------------------------------------
 
 ## «+9 Ataque», «+2 % Crítico».
-func _stat_change(stat: String, amount: float) -> String:
+static func stat_change(stat: String, amount: float) -> String:
 	return "%s %s" % [_signed(stat, amount), GameData.STATS[stat]["name"]]
 
 
-func _signed(stat: String, amount: float) -> String:
+static func _signed(stat: String, amount: float) -> String:
 	var percent: bool = GameData.STATS[stat].get("percent", false)
 	return ("+" if amount >= 0.0 else "-") + _number(absf(amount)) + (" %" if percent else "")
 
 
-func _number(value: float) -> String:
+static func _number(value: float) -> String:
 	return str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value
 
 

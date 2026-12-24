@@ -195,12 +195,19 @@ func compare(uid: int) -> Dictionary:
 	var def := def_of(uid)
 	if def.is_empty():
 		return {}
-	var worn := is_equipped(uid)
-	# Puesto: se compara quitárselo (nada en vez de él). Si no: él en vez de lo que hay.
-	var after: Dictionary = {} if worn else stats_of(uid)
-	var before: Dictionary = stats_of(uid) if worn else stats_of(equipped_uid(def["slot"]))
+	if not is_equipped(uid):
+		return compare_new(id_of(uid), level_of(uid))
+	return _changes({}, stats_of(uid))
+
+
+## Lo mismo con uno que aún no se tiene (el mercader).
+func compare_new(id: String, level: int) -> Dictionary:
+	return _changes(stats_at(id, level), stats_of(equipped_uid(definition(id)["slot"])))
+
+
+static func _changes(after: Dictionary, before: Dictionary) -> Dictionary:
 	var result := {}
-	for stat in GameData.STATS:
+	for stat: String in GameData.STATS:
 		var delta := float(after.get(stat, 0)) - float(before.get(stat, 0))
 		if delta != 0.0:
 			result[stat] = delta

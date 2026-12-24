@@ -170,6 +170,59 @@ static func leaf(long: float, wide: float) -> ArrayMesh:
 	return grid(rows)
 
 
+## Lo que se va juntando en fuse.
+class Heap:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var rest := PackedFloat32Array()
+	var index := PackedInt32Array()
+
+
+## Junta en una sola malla las piezas de `root` que comparten material, que se dibujan mucho más deprisa. Cada punto recuerda su
+## sitio en la pieza suelta (CUSTOM0), para que la veta siga su dirección. No se ven a más de `far` metros.
+static func fuse(root: Node3D, far: float) -> void:
+	var groups := {}
+	for piece: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if piece.mesh.get_surface_count() == 0 or not piece.material_override is ShaderMaterial or (piece.material_override as ShaderMaterial).shader.resource_path != SHADER:
+			continue
+		var place := piece.transform
+		var up := piece.get_parent() as Node3D
+		while up != root:
+			place = up.transform * place
+			up = up.get_parent() as Node3D
+		if not groups.has(piece.material_override):
+			groups[piece.material_override] = Heap.new()
+		var heap: Heap = groups[piece.material_override]
+		var arrays := piece.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index := PackedInt32Array(range(verts.size())) if arrays[Mesh.ARRAY_INDEX] == null else arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var from := heap.verts.size()
+		for i in index.size():
+			index[i] += from
+		heap.verts.append_array(place * verts)
+		heap.normals.append_array(Transform3D(place.basis.inverse().transposed(), Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		heap.rest.append_array(verts.to_byte_array().to_float32_array())
+		heap.index.append_array(index)
+		piece.get_parent().remove_child(piece)
+		piece.free()
+	for look: ShaderMaterial in groups:
+		var heap: Heap = groups[look]
+		for i in heap.normals.size():
+			heap.normals[i] = heap.normals[i].normalized()
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = heap.verts
+		arrays[Mesh.ARRAY_NORMAL] = heap.normals
+		arrays[Mesh.ARRAY_CUSTOM0] = heap.rest
+		arrays[Mesh.ARRAY_INDEX] = heap.index
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		look.set_shader_parameter("skinned", true)
+		var one := node(mesh, look)
+		one.visibility_range_end = far
+		root.add_child(one)
+
+
 ## La misma malla sin los triángulos cuyo centro cumple `gone`.
 static func cut(mesh: ArrayMesh, gone: Callable) -> ArrayMesh:
 	var out := ArrayMesh.new()

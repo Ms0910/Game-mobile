@@ -23,7 +23,7 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Bloquear (con la espada) | Mantener **C** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
 | Esquivar | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
 | Sacar / guardar el arma | **X** o botón **Y** del mando |
-| Recoger el botín | **G**, botón **B** del mando o el botón «Recoger» |
+| Recoger, hablar y descansar | **G**, botón **B** del mando o el botón que sale en pantalla |
 | Menú | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | **F11** o **Alt+Intro** |
 
@@ -56,6 +56,8 @@ godot --headless --path . --fixed-fps 60 -s res://tests/loot_test.gd
 
 # Sonido y opciones: una pisada por paso y según el suelo, el arco, las voces, la música de cada momento y las opciones
 godot --headless --path . --fixed-fps 60 -s res://tests/sound_test.gd
+# Hogueras, mercader, monedas y personajes
+godot --headless --path . --fixed-fps 60 -s res://tests/camp_test.gd
 
 # Equipo: cada objeto se ve puesto con los cuatro cuerpos, y la capa no atraviesa la espalda
 godot --headless --path . --fixed-fps 60 -s res://tests/gear_test.gd
@@ -171,7 +173,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   final, `LAST_MISSION`; cómo avanzan, `mission_event` en `scripts/game_state.gd`
 - **El jefe final (Rey de Ceniza):** `rey` en `ENEMIES` (el golpe al suelo, `quake`; la furia a media vida, `rage`) y su sitio,
   `BOSS`; cómo pelea, `_pound` en `scripts/world/rival.gd`
-- **Avisos sonoros** (subir de nivel, misión, jefe): `scripts/world/chime.gd` y `art/sonidos/avisos.js`
+- **Historia y personajes:** lo que dicen, su aspecto y dónde están, `PEOPLE` y `MISSIONS` en `scripts/game_data.gd`.
+- **Hogueras:** dónde están, `CAMPFIRES` en el mismo archivo. **Monedas y tienda:** `COINS` y `SHOP`.
+- **Avisos sonoros** (subir de nivel, misión, hoguera, monedas, jefe): `scripts/world/chime.gd` y `art/sonidos/avisos.js`
 - **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`
   (`scripts/game_data.gd`); qué hace en cada momento, `scripts/world/rival.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,

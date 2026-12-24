@@ -308,24 +308,165 @@ const ENEMY_SPOTS := [
 ## El jefe, en la explanada del final del camino, y su nivel.
 const BOSS := ["rey", Vector3(44.0, 0, -1478.0), 25]
 
+# --- Hogueras --------------------------------------------------------------------------
+
+## Sitios donde descansar. La primera arde siempre; las demás, desde que se encienden. Al caer se despierta en la última en la
+## que se descansó, y se puede ir de una encendida a otra. «at»: dónde (x y z); «clear»: metros sin árboles alrededor.
+const CAMPFIRES := [
+	{"name": "Campamento del Claro", "at": Vector2(13.0, -4.0), "clear": 11.0},
+	{"name": "Linde del Bosque Viejo", "at": Vector2(-8.9, -272.0), "clear": 4.5},
+	{"name": "Orilla de la Ciénaga", "at": Vector2(-61.0, -609.0), "clear": 4.5},
+	{"name": "Puerta de los Muertos", "at": Vector2(60.1, -917.0), "clear": 4.5},
+	{"name": "Hoguera de los Quemados", "at": Vector2(-92.4, -1283.0), "clear": 4.5},
+	{"name": "Última hoguera", "at": Vector2(42.8, -1445.0), "clear": 4.5},
+]
+
+# --- Monedas ---------------------------------------------------------------------------
+
+## «kill»: las que da un enemigo de nivel 0 y las que suben por nivel (por su «worth»); «vary», cuánto cambian de una vez a otra;
+## «mission»: por cada punto de experiencia de la misión.
+const COINS := {"kill": Vector2(3.0, 1.0), "vary": 0.2, "mission": 0.25}
+## El mercader. «count»: cuántas cosas trae; las cambia cuando se sube de nivel o se cumple una misión. «price»: lo que vale cada
+## rareza a nivel 1, y «grow», lo que sube por nivel; «sell»: qué parte paga él. «chances»: desde cada nivel, las papeletas de
+## cada rareza. «never»: lo que no vende.
+const SHOP := {
+	"count": 8, "price": {"comun": 8, "poco_comun": 16, "rara": 30, "epica": 80, "legendaria": 220}, "grow": 0.12, "sell": 0.25,
+	"chances": {1: {"comun": 5, "rara": 2}, 6: {"comun": 2, "rara": 6, "epica": 1}, 12: {"rara": 5, "epica": 4},
+		18: {"rara": 2, "epica": 6, "legendaria": 1}},
+	"never": ["espadon_rey", "corona_rey", "espada_iniciado", "arco_iniciado", "varita_iniciado", "armadura_iniciado", "rama_nudosa"],
+}
+
+# --- Personajes ------------------------------------------------------------------------
+
+## Los que dan las misiones y cuentan la historia. «look» y «size», como los enemigos; «wears», lo que llevan puesto.
+## «stands»: desde qué misión (por su número en MISSIONS) está en qué hoguera, y a qué distancia de ella (x y z). «idle»: lo que
+## dice cuando no tiene nada que encargar, desde qué misión (manda la última que toque). {nombre} es el del jugador.
+const PEOPLE := {
+	"enebro": {
+		"name": "Abuela Enebro", "shop": false, "size": 0.93,
+		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "corona", "pelo_n": 8, "piel_n": 3},
+		"wears": {"armadura": "tunica_musgo", "espalda": "capa_hojas"},
+		"stands": [[0, 0, Vector2(-1.5, -1.5)]],
+		"idle": [
+			[0, ["Bajo la hierba hay un hilo blanco que lo une todo: el micelio. Por él se acuerda el bosque de cada uno de nosotros.",
+				"Si caes ahí fuera, él te traerá de vuelta a la última hoguera en la que hayas descansado. Contigo ya lo ha hecho una vez."]],
+			[4, ["El invierno en que murió su hija, el rey juró que nadie volvería a pasar frío. Y prendió fuego al Corazón de Raíz.",
+				"Desde entonces arde todo por debajo, muy despacio. El bosque no se queja, pero yo lo oigo."]],
+			[8, ["Los muertos no descansan porque el micelio, allí arriba, ya no puede recogerlos. No les guardes rencor."]],
+			[13, ["¿Lo notas? El suelo está fresco otra vez. Hacía siete inviernos que no olía a tierra mojada.",
+				"El rey se levantará, porque el fuego tarda en morir. Pero ahora hay quien guarde el camino."]],
+		],
+	},
+	"fresno": {
+		"name": "Fresno", "shop": false, "size": 1.05,
+		"look": {"cuerpo": "masculino", "constitucion": "grande", "pelo": "guerrero", "barba": "larga", "pelo_n": 7, "piel_n": 2, "cicatriz": "ceja"},
+		"wears": {"armadura": "armadura_iniciado", "arma": "espadon_vigia"},
+		"stands": [[0, 0, Vector2(-2.6, 1.7)], [10, 4, Vector2(-1.4, -1.6)], [12, 5, Vector2(-1.7, -1.3)]],
+		"idle": [
+			[0, ["Serví al rey veinte años. Cuando empezó a arder el norte, dejé la capa colgada de un árbol y eché a andar.",
+				"Practica con el muñeco si quieres. Ese, al menos, no se ríe."]],
+			[4, ["Los brutos avisan siempre antes de pegar. Los que dan miedo son los que no avisan."]],
+			[10, ["No iba a quedarme abajo mientras tú subías hasta aquí."]],
+			[13, ["Le vi la cara al caer. Parecía que por fin había entrado en calor."]],
+		],
+	},
+	"tomillo": {
+		"name": "Tomillo", "shop": true, "size": 0.97,
+		"look": {"cuerpo": "masculino", "constitucion": "normal", "pelo": "bohemio", "barba": "corta", "pelo_n": 4, "piel_n": 1},
+		"wears": {"armadura": "tunica_musgo", "cabeza": "gorro_hongo", "abalorio": "saquito_esporas"},
+		"stands": [[0, 0, Vector2(1.0, -4.2)]],
+		"idle": [
+			[0, ["¡Pasa, pasa! Compro lo que te sobre y vendo lo que te falte. Cuando subas de nivel tendré cosas mejores."]],
+			[13, ["¡Pero si es quien guarda el camino! Para ti, el mismo precio de siempre. Que uno tiene que comer."]],
+		],
+	},
+	"zarza": {
+		"name": "Zarza", "shop": false, "size": 0.98,
+		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "trenza_lateral", "pelo_n": 2, "piel_n": 5},
+		"wears": {"armadura": "armadura_iniciado", "espalda": "capa_hojas", "arma": "arco_vigia"},
+		"stands": [[0, 1, Vector2(-1.7, -1.0)]],
+		"idle": [
+			[0, ["Cazaba en este bosque antes de que lo cerraran. No hagas ruido y apártate de las torres."]],
+			[7, ["Desde que rompiste la guardia han vuelto los ciervos. Te debo una cena."]],
+		],
+	},
+	"junco": {
+		"name": "Junco", "shop": false, "size": 1.0,
+		"look": {"cuerpo": "masculino", "constitucion": "normal", "pelo": "calvo", "barba": "larga", "pelo_n": 8, "piel_n": 4},
+		"wears": {"armadura": "tunica_musgo", "collar": "colgante_bellota", "abalorio": "farolillo_luciernaga"},
+		"stands": [[0, 2, Vector2(-1.6, -1.2)]],
+		"idle": [
+			[0, ["Antes llevaba gente de una orilla a otra. Ahora la barca está en el fondo y yo, casi."]],
+			[8, ["Esta mañana he pescado algo. Tenía tres ojos, pero algo es algo."]],
+		],
+	},
+	"vela": {
+		"name": "Vela", "shop": false, "size": 0.95,
+		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "lisa", "pelo_n": 2, "piel_n": 0},
+		"wears": {"armadura": "tunica_musgo", "espalda": "capa_cuervo", "abalorio": "farolillo_luciernaga"},
+		"stands": [[0, 3, Vector2(1.6, -1.3)]],
+		"idle": [
+			[0, ["Enciendo una vela por cada uno que se levanta. Ya casi no me quedan."]],
+			[10, ["Esta noche solo he encendido una. Era por gusto."]],
+		],
+	},
+}
+
 # --- Misiones ---------------------------------------------------------------------------
 
 ## Una detrás de otra. «do»: «derribar» (a «who»; "" vale cualquiera), «evitar» (esquivar o parar a tiempo un golpe) o «llegar» (a la
 ## zona «zone»); «count»: cuántas veces; «xp» y «item»: lo que da al cumplirla (el objeto, del nivel que tenga el jugador).
+## «from»: quién la encarga (PEOPLE), y «say», lo que dice; las que no lo tienen empiezan solas al cumplir la anterior.
 const MISSIONS := [
-	{"name": "Primer duelo", "text": "Derriba al rival del claro", "do": "derribar", "who": "rival", "count": 1, "xp": 40},
-	{"name": "Buenos reflejos", "text": "Esquiva o para a tiempo un golpe", "do": "evitar", "count": 3, "xp": 50, "item": "farolillo_luciernaga"},
-	{"name": "Manos rápidas", "text": "Derriba salteadoras en el camino", "do": "derribar", "who": "salteadora", "count": 2, "xp": 80},
+	{"name": "Primer duelo", "text": "Derriba al rival del claro", "do": "derribar", "who": "rival", "count": 1, "xp": 40,
+		"from": "enebro", "say": [
+			"Por fin abres los ojos, {nombre}. Te encontré en el claro, con la cara en la hierba y esa espada debajo.",
+			"No recuerdas nada, ¿verdad? El bosque te ha traído de vuelta, y no lo hace con cualquiera.",
+			"Las manos se acuerdan antes que la cabeza. Hay un espadachín en el claro que busca pelea: dásela, y vuelve de una pieza."]},
+	{"name": "Buenos reflejos", "text": "Esquiva o para a tiempo un golpe", "do": "evitar", "count": 3, "xp": 50, "item": "farolillo_luciernaga",
+		"from": "fresno", "say": [
+			"Te he visto pelear. Pegas bien, pero encajas mejor de lo que esquivas, y eso se paga.",
+			"Apártate con Mayúsculas, o levanta la espada con C justo cuando baje el golpe. Hazlo tres veces y hablamos."]},
+	{"name": "Manos rápidas", "text": "Derriba salteadoras en el camino", "do": "derribar", "who": "salteadora", "count": 2, "xp": 80,
+		"from": "tomillo", "say": [
+			"¡Eh! Tú sabes usar eso, ¿no? Iba yo tan tranquilo por el camino y me han dejado sin mula y sin queso.",
+			"Son salteadoras. Pegan flojo, pero muy seguido. Tumba a un par y te haré sitio en la tienda."]},
 	{"name": "Cosa de brutos", "text": "Derriba a un bruto", "do": "derribar", "who": "bruto", "count": 1, "xp": 100, "item": "yelmo_corteza"},
-	{"name": "Hacia el norte", "text": "Sigue el camino hasta el Bosque Viejo", "do": "llegar", "zone": 1, "count": 1, "xp": 120},
-	{"name": "Romper la guardia", "text": "Derriba vigías: el tajo fuerte rompe su bloqueo", "do": "derribar", "who": "vigia", "count": 3, "xp": 300, "item": "espadon_vigia"},
+	{"name": "Hacia el norte", "text": "Sigue el camino hasta el Bosque Viejo", "do": "llegar", "zone": 1, "count": 1, "xp": 120,
+		"from": "enebro", "say": [
+			"Siéntate un momento. Hace siete inviernos el rey prendió fuego al Corazón de Raíz, allá en el norte, y todavía arde.",
+			"Se está comiendo el bosque por debajo. Los que siguen con él se han vuelto ceniza, y los muertos ya no encuentran descanso.",
+			"Alguien tiene que subir a apagarlo. Sigue el camino hasta el Bosque Viejo y busca a Zarza junto al fuego. Enciende cada hoguera que encuentres."]},
+	{"name": "Romper la guardia", "text": "Derriba vigías: el tajo fuerte rompe su bloqueo", "do": "derribar", "who": "vigia", "count": 3, "xp": 300, "item": "espadon_vigia",
+		"from": "zarza", "say": [
+			"Alto ahí. ¿Te manda Enebro? Entonces te creo. No mucha gente sube por gusto.",
+			"El rey dejó vigías en todo el bosque para que nadie pase. Se tapan bien: el tercer tajo, el fuerte, les abre la guardia.",
+			"Quita de en medio a tres y podrás seguir."]},
 	{"name": "Entre la niebla", "text": "Llega a la Ciénaga de la Niebla", "do": "llegar", "zone": 2, "count": 1, "xp": 300},
-	{"name": "Ojos en el agua", "text": "Derriba acechadoras", "do": "derribar", "who": "acechadora", "count": 4, "xp": 650, "item": "capa_cuervo"},
+	{"name": "Ojos en el agua", "text": "Derriba acechadoras", "do": "derribar", "who": "acechadora", "count": 4, "xp": 650, "item": "capa_cuervo",
+		"from": "junco", "say": [
+			"Habla bajo. Aquí el agua escucha.",
+			"Las acechadoras me hundieron la barca y se llevaron a mi hermano. Son rápidas y dan muchos tajos seguidos, así que no te quedes donde pisas.",
+			"Si limpias la orilla, te doy una capa que ya no me abriga."]},
 	{"name": "Donde nadie descansa", "text": "Llega al Bosque de los Muertos", "do": "llegar", "zone": 3, "count": 1, "xp": 500},
-	{"name": "Descansad en paz", "text": "Derriba caídos", "do": "derribar", "who": "caido", "count": 5, "xp": 1100, "item": "collar_colmillos"},
+	{"name": "Descansad en paz", "text": "Derriba caídos", "do": "derribar", "who": "caido", "count": 5, "xp": 1100, "item": "collar_colmillos",
+		"from": "vela", "say": [
+			"Yo los enterré a todos. Me sé sus nombres. Y ahora cavan hacia arriba.",
+			"El fuego del rey ha quemado los hilos que los recogían. No son malos: es que no pueden dormir.",
+			"Acuéstalos tú. Con cinco habrá silencio esta noche.",
+			"Es raro. Te miro y juraría que hay una lápida con tu cara. Será la luz."]},
 	{"name": "El aire quema", "text": "Llega a la Tierra Quemada", "do": "llegar", "zone": 4, "count": 1, "xp": 800},
-	{"name": "La guardia del rey", "text": "Derriba quemados", "do": "derribar", "who": "quemado", "count": 3, "xp": 1500, "item": "coraza_ceniza"},
-	{"name": "El Rey de Ceniza", "text": "Vence al rey, al final del camino", "do": "derribar", "who": "rey", "count": 1, "xp": 2500, "item": "corona_rey"},
+	{"name": "La guardia del rey", "text": "Derriba quemados", "do": "derribar", "who": "quemado", "count": 3, "xp": 1500, "item": "coraza_ceniza",
+		"from": "fresno", "say": [
+			"Llegas tarde. Llevo dos noches calentándome las manos en el sitio que más odio del mundo.",
+			"Esos de ahí delante eran mis compañeros. Los quemados. No quisieron marcharse, y el fuego se les metió dentro.",
+			"Yo no puedo levantar la espada contra ellos. Hazlo tú, y hazlo rápido."]},
+	{"name": "El Rey de Ceniza", "text": "Vence al rey, al final del camino", "do": "derribar", "who": "rey", "count": 1, "xp": 2500, "item": "corona_rey",
+		"from": "fresno", "say": [
+			"Antes de que subas tengo que contarte algo. Te conocí en cuanto te vi en el claro, y me callé.",
+			"Eras de la guardia, {nombre}. La noche del fuego, solo tú te pusiste delante del rey y le dijiste que no. Te vi caer.",
+			"El bosque ha tardado siete inviernos en devolverte. Ahora ya sabes para qué.",
+			"Cuando el suelo se ponga rojo, salta o sal de ahí. Y dile de mi parte que ya puede descansar."]},
 ]
 ## La que queda al acabarlas todas, que se repite.
 const LAST_MISSION := {"name": "Guardián del camino", "text": "Derriba enemigos", "do": "derribar", "who": "", "count": 12, "xp": 1000, "item": "yelmo_ceniza"}

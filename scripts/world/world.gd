@@ -49,6 +49,13 @@ const LOOK_RANGE := 5.0
 const LOOK_EVERY := 0.6
 ## Hasta dónde se puede recoger un botín.
 const LOOT_RANGE := 2.6
+## Y hasta dónde se habla con alguien o se usa una hoguera.
+const TALK_RANGE := 2.9
+const FIRE_RANGE := 2.6
+## Al despertar o llegar a una hoguera, a qué distancia de ella (m).
+const FIRE_GAP := 2.3
+## Un personaje solo se muda de hoguera si el jugador no lo ve: a más de esto (m).
+const MOVE_UNSEEN := 45.0
 ## Lo que queda siempre entre la cámara y el suelo, y hasta dónde se ve.
 const CAMERA_ABOVE := 0.45
 const CAMERA_FAR := 700.0
@@ -61,6 +68,8 @@ var enemies: Array[Rival] = []
 ## El jefe del final del camino, y los que llama.
 var boss: Rival
 var helpers: Array[Rival] = []
+var campfires: Array[Campfire] = []
+var people: Array[Villager] = []
 var hud: Hud
 var scenery: Scenery
 var atmosphere: Atmosphere
@@ -98,15 +107,19 @@ func _ready() -> void:
 	_build_mirror()
 
 	player = Player.new()
-	player.position = GameData.PLAYER_SPAWN
+	player.position = GameData.PLAYER_SPAWN if Game.fire == 0 else _fire_side(Game.fire)
+	if Game.fire > 0:
+		_face_fire(Game.fire)
 	player.camera_yaw = camera_yaw
 	add_child(player)
 	_build_map()
 
+	_build_fires()
+
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_requested.connect(_on_reset_requested)
-	hud.loot_requested.connect(func(): player.collect(_near_loot()))
+	hud.action_requested.connect(_act)
 	dummy = TrainingDummy.new()
 	add_child(dummy)
 	dummy.position = GameData.DUMMY_POS
@@ -126,7 +139,7 @@ func _ready() -> void:
 	player.avoided.connect(Game.mission_event.bind("evitar"))
 	player.parried.connect(Game.mission_event.bind("evitar"))
 	Game.mission_completed.connect(_on_mission_completed)
-	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
+	player.downed.connect(_on_player_downed)
 	player.looted.connect(_on_looted)
 	Game.leveled_up.connect(_on_leveled_up)
 	player.bag_full.connect(func(): hud.toast("La mochila está llena"))
@@ -163,7 +176,7 @@ func _process(delta: float) -> void:
 	if Controls.jump_pressed() and not hud.is_blocking_input() and not (player.combat and player.combat.is_attacking()):
 		player.jump()
 	_handle_combat()
-	_handle_loot()
+	_handle_action()
 	if player.is_moving():
 		_has_moved = true
 	_update_camera(delta)
@@ -191,6 +204,7 @@ func _process(delta: float) -> void:
 	if _place_timer <= 0.0:
 		_place_timer = 0.5
 		Game.mission_event("llegar", "", roundi(Terrain.zone_at(player.global_position)))
+		_place_people()
 
 
 ## La de la zona, o la de la pelea si alguien va a por él.
@@ -391,15 +405,49 @@ func _handle_combat() -> void:
 		player.combat.aim = _aim_point()
 
 
-## Enseña el botín que se tiene al lado y lo recoge con la tecla o el botón.
-func _handle_loot() -> void:
-	var near := _near_loot()
-	if near == null:
-		hud.set_loot("")
+## Enseña lo que se tiene al lado (un botín, alguien con quien hablar o una hoguera) y lo hace con la tecla o el botón.
+func _handle_action() -> void:
+	var pressed := Input.is_action_just_pressed(Controls.LOOT)
+	if hud.is_talking():
+		hud.set_action("")
+		if pressed:
+			hud.talk_panel().advance()
 		return
-	hud.set_loot(near.title(), near.color())
-	if Input.is_action_just_pressed(Controls.LOOT):
-		player.collect(near)
+	var near := _near_action()
+	if near.is_empty():
+		hud.set_action("")
+		return
+	hud.set_action(near["text"], near["color"])
+	if pressed:
+		(near["do"] as Callable).call()
+
+
+func _act() -> void:
+	var near := _near_action()
+	if not near.is_empty():
+		(near["do"] as Callable).call()
+
+
+## Lo que se puede hacer aquí: {text, color, do}, o {} si nada. El botín manda; si no, lo que esté más cerca.
+func _near_action() -> Dictionary:
+	var loot := _near_loot()
+	if loot:
+		return {"text": "Recoger: %s" % loot.title(), "color": loot.color(), "do": player.collect.bind(loot)}
+	if player.is_collecting() or player.is_stunned() or hud.is_blocking_input() or hud.is_style_open():
+		return {}
+	var best := {}
+	var best_part := 1.0
+	for one in people:
+		var part := one.global_position.distance_to(player.global_position) / TALK_RANGE
+		if part < best_part:
+			best_part = part
+			best = {"text": "Hablar con %s" % one.data["name"], "color": Color("b9f5c8"), "do": _talk_to.bind(one)}
+	for i in campfires.size():
+		var part := campfires[i].global_position.distance_to(player.global_position) / FIRE_RANGE
+		if part < best_part:
+			best_part = part
+			best = {"text": "Descansar" if campfires[i].lit else "Encender la hoguera", "color": Color("ffc07a"), "do": _use_fire.bind(i)}
+	return best
 
 
 ## El botín más cercano que puede recoger ahora (null si no hay).
@@ -499,6 +547,8 @@ func _update_look(delta: float) -> void:
 	for drop: LootDrop in get_tree().get_nodes_in_group(LootDrop.GROUP):
 		if drop.is_ready():
 			points.append(drop.neck())
+	for one in people:
+		points.append(one.head())
 	var best: Variant = null
 	var best_distance := LOOK_RANGE
 	for point in points:
@@ -513,11 +563,155 @@ func _update_hint() -> void:
 	var text := ""
 	if not _has_moved:
 		text = "Muévete con WASD o las flechas · gira la cámara con clic derecho o Q/E"
+	elif Game.mission == 0 and not Game.mission_taken:
+		text = "Acércate a la hoguera y habla con %s  ·  G" % GameData.PEOPLE["enebro"]["name"]
 	elif not _has_attacked:
 		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
 	elif not _has_fought:
 		text = "El rival del norte te atacará si te acercas · C bloquea · Mayús esquiva"
 	hud.set_hint(text)
+
+
+# --- Hogueras y personajes ------------------------------------------------------
+
+## Las hogueras, el campamento de la primera y la gente.
+func _build_fires() -> void:
+	for i in GameData.CAMPFIRES.size():
+		var fire := Campfire.new()
+		fire.position = _fire_at(i)
+		add_child(fire)
+		campfires.append(fire)
+		if Game.is_fire_lit(i):
+			fire.ignite(true)
+			ambience.add_fire(fire.position + Vector3(0, 0.4, 0))
+	var camp := Camp.new()
+	camp.position = _fire_at(0)
+	add_child(camp)
+	for id: String in GameData.PEOPLE:
+		var one := Villager.create(id, player)
+		people.append(one)
+		_stand(one)
+		add_child(one)
+	_place_people()
+
+
+static func _fire_at(which: int) -> Vector3:
+	var at: Vector2 = GameData.CAMPFIRES[which]["at"]
+	return Terrain.on_ground(Vector3(at.x, 0, at.y))
+
+
+## Junto a esa hoguera, por el lado del camino.
+static func _fire_side(which: int) -> Vector3:
+	var at := _fire_at(which)
+	return Terrain.on_ground(at + Vector3(signf(Terrain.road_x(at.z) - at.x) * FIRE_GAP, 0, 0))
+
+
+## La cámara, detrás del jugador y mirando a esa hoguera, algo de lado para que no la tape.
+func _face_fire(which: int) -> void:
+	var back := _fire_side(which) - _fire_at(which)
+	camera_yaw = wrapf(atan2(back.x, back.z) + 0.55, -PI, PI)
+	player.camera_yaw = camera_yaw
+
+
+## Lo pone en la hoguera que le toca, de cara a ella.
+func _stand(one: Villager) -> void:
+	var spot := Game.person_spot(one.id)
+	var fire := _fire_at(spot[0])
+	var off: Vector2 = spot[1]
+	one.position = Terrain.on_ground(fire + Vector3(off.x, 0, off.y))
+	one.rest_turn = atan2(off.x, off.y)
+
+
+## Quién tiene algo que encargar; y los que ya deberían estar en otra hoguera, se van cuando no se les ve.
+func _place_people(at_once := false) -> void:
+	var giver := Game.mission_giver()
+	for one in people:
+		one.has_news = one.id == giver
+		var goes := _fire_at(Game.person_spot(one.id)[0])
+		if one.position.distance_to(goes) < 8.0:
+			continue
+		var here := player.global_position
+		if at_once or (here.distance_to(one.position) > MOVE_UNSEEN and here.distance_to(goes) > MOVE_UNSEEN):
+			_stand(one)
+
+
+## Habla: encarga la misión si le toca y, si no, cuenta algo. Tomillo, además, vende.
+func _talk_to(one: Villager) -> void:
+	var answers := []
+	var pages: Array = Game.person_idle(one.id)
+	if Game.mission_giver() == one.id:
+		pages = Game.mission_data()["say"]
+		answers.append(["Acepto", _take_mission])
+	if one.data["shop"]:
+		answers.append(["Ver qué vende", hud.open_shop])
+	if answers.is_empty() or Game.mission_giver() != one.id:
+		answers.append(["Hasta luego", Callable()])
+	var who := Game.character.name if Game.character.name != "" else "caminante"
+	hud.talk(one.data["name"], pages.map(func(page: String) -> String: return page.replace("{nombre}", who)), answers)
+
+
+func _take_mission() -> void:
+	Game.take_mission()
+	_place_people()
+	hud.toast("Misión nueva: %s" % Game.mission_data()["name"])
+
+
+func _in_fight() -> bool:
+	return enemies.any(func(enemy: Rival) -> bool: return enemy.mood == Rival.Mood.FIGHT and not enemy.is_down())
+
+
+## Enciende la hoguera o descansa en ella: cura, se despierta ahí al caer y desde ahí se va a las otras.
+func _use_fire(which: int) -> void:
+	if _in_fight():
+		hud.toast("Con enemigos encima no hay quien descanse")
+		return
+	var fire := campfires[which]
+	var place: String = GameData.CAMPFIRES[which]["name"]
+	var kindled := not fire.lit
+	if kindled:
+		Game.light_fire(which)
+		fire.ignite()
+		ambience.add_fire(fire.position + Vector3(0, 0.4, 0))
+		Chime.play(self, "hoguera")
+	Game.rest_at(which)
+	player.health = player.max_health()
+	if kindled:
+		hud.toast("Hoguera encendida: %s\nSi caes, despertarás aquí" % place)
+		return
+	var answers := [["Seguir el camino", Callable()]]
+	for i in campfires.size():
+		if i != which and campfires[i].lit:
+			answers.append(["Ir a: %s" % GameData.CAMPFIRES[i]["name"], travel.bind(i)])
+	var text := "Descansas junto al fuego y te curas del todo. Si caes, despertarás aquí."
+	text += " Por el micelio puedes ir a cualquier hoguera que hayas encendido." if answers.size() > 1 else " Cuando enciendas más hogueras, podrás ir de una a otra."
+	hud.talk(place, [text], answers)
+
+
+## Va a otra hoguera encendida, fundiendo a negro.
+func travel(which: int) -> void:
+	hud.through_black(func():
+		Game.rest_at(which)
+		_arrive(which))
+
+
+func _arrive(which: int) -> void:
+	player.global_position = _fire_side(which)
+	player.push(Vector3.ZERO)
+	_face_fire(which)
+	_place_people(true)
+	atmosphere.jump()
+	_on_zone_entered(roundi(Terrain.zone_at(player.global_position)))
+	_update_camera(1.0)
+
+
+## Al caer, el bosque lo lleva a la última hoguera en la que descansó, y ahí se levanta.
+func _on_player_downed() -> void:
+	hud.toast("Has caído…")
+	var wait := create_tween()
+	wait.tween_interval(GameData.PLAYER_DOWN_TIME - 0.75)
+	wait.tween_callback(func(): hud.through_black(func():
+		_arrive(Game.fire)
+		hud.toast("El bosque te ha traído de vuelta")))
 
 
 # --- Combate con el rival -------------------------------------------------------
@@ -538,7 +732,7 @@ func _add_enemy(kind: String, at: Vector3, level := 0) -> Rival:
 
 func _on_mission_completed(done: Dictionary) -> void:
 	Chime.play(self, "mision")
-	var text := "Misión cumplida: %s. +%d de experiencia" % [done["name"], done["xp"]]
+	var text := "Misión cumplida: %s. +%d de experiencia y +%d monedas" % [done["name"], done["xp"], Game.mission_coins(done)]
 	if done.has("item"):
 		var gear: Dictionary = GameData.GEAR[done["item"]]
 		if Game.add_gear(done["item"], Game.level) > 0:
@@ -547,12 +741,14 @@ func _on_mission_completed(done: Dictionary) -> void:
 			# No cabe: se queda en el suelo.
 			LootDrop.drop(self, player.global_position, player.global_position, [done["item"]] as Array[String], Game.level)
 			text += "\nTe dan: %s, pero la mochila está llena. Lo tienes a los pies" % gear["name"]
+	if Game.mission_giver() != "":
+		text += "\n%s" % Game.mission_text()
 	hud.toast(text)
 	if done.get("who", "") == boss.kind:
 		var wait := create_tween()
 		wait.tween_interval(3.5)
 		wait.tween_callback(func():
-			hud.show_popup("¡El Rey de Ceniza ha caído!", "%s ha recorrido el camino entero y el bosque vuelve a respirar.\n\nEl rey volverá a levantarse, y el camino siempre necesita quien lo guarde." % Game.character.name))
+			hud.show_popup("¡El Rey de Ceniza ha caído!", "Se apaga el Corazón de Raíz, y por debajo de la ceniza vuelve a correr un hilo blanco. %s le dijo que no al rey dos veces, y esta vez el bosque no ha tenido que traer a nadie de vuelta.\n\nEl rey volverá a levantarse, y el camino siempre necesita quien lo guarde." % Game.character.name))
 
 
 func _on_boss_roused() -> void:
@@ -603,7 +799,10 @@ func _on_enemy_defeated(enemy: Rival) -> void:
 	_has_fought = true
 	Game.add_victory()
 	var gained := Game.kill_experience(enemy.level, enemy.data.get("worth", 1.0))
-	hud.toast("¡Has derribado %s! +%d de experiencia" % [enemy.data["fallen"], gained] if Game.level < GameData.MAX_LEVEL else "¡Has derribado %s!" % enemy.data["fallen"])
+	var coins := Game.kill_coins(enemy.level, enemy.data.get("worth", 1.0))
+	Game.gain_coins(coins)
+	var prize := "+%d de experiencia y +%d monedas" % [gained, coins] if Game.level < GameData.MAX_LEVEL else "+%d monedas" % coins
+	hud.toast("¡Has derribado %s! %s" % [enemy.data["fallen"], prize])
 	player.celebrate()
 	Game.gain_experience(gained)
 	Game.mission_event("derribar", enemy.kind)
