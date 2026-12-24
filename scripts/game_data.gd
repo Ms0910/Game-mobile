@@ -142,12 +142,12 @@ const STATS := {
 	"velocidad": {"name": "Velocidad", "group": "Movimiento", "base": 0, "percent": true},
 }
 
-## Defenderse. Bloquear con la espada («block»): parte del daño que pasa; por delante, hasta qué lado para (coseno del ángulo);
+## Defenderse. Bloquear con la espada («block»): parte del daño que pasa, y de un golpe fuerte; por delante, hasta qué lado para (coseno del ángulo);
 ## y a qué velocidad se anda. «parry»: los primeros segundos del bloqueo paran el golpe del todo y hacen tambalearse al que
 ## pega; y lo que hay que esperar desde el anterior para que vuelva a contar. «dodge»: rapidez del paso (m/s), segundos en los
 ## que no le dan, y cada cuánto se puede.
 const DEFENSE := {
-	"block": {"pass": 0.2, "front": 0.2, "slow": 0.45},
+	"block": {"pass": 0.2, "heavy": 0.5, "front": 0.2, "slow": 0.45},
 	"parry": {"time": 0.28, "again": 0.7},
 	"dodge": {"speed": 10.0, "safe": 0.32, "every": 0.75},
 }
@@ -182,11 +182,42 @@ const DUMMY_POS := Vector3(-5.6, 0, 2.0)
 ## tajo fuerte le rompe el bloqueo.
 const RIVAL_POS := Vector3(0, 0, -9.0)
 const RIVAL := {
+	"fallen": "al rival",
 	"health": 140, "attack": 9, "crit": 5.0, "speed": 3.3,
 	"see": 5.5, "leash": 11.0, "rest": Vector2(0.7, 1.6), "swings": Vector2i(1, 3), "windup": 0.38, "tempo": 0.85,
 	"down_time": 4.0, "stagger": 0.6,
 	"wits": {"block": 0.35, "dodge": 0.18, "react": Vector2(0.04, 0.12), "hold": 0.45},
 }
+
+## Todos los enemigos, con lo mismo que RIVAL y, si hace falta: «look», su aspecto (como el del personaje; «pelo_n» y «piel_n»,
+## el número del color en HAIR_COLORS y SKIN_COLORS); «size», su tamaño; «might», lo que multiplica la fuerza de sus golpes (con
+## 1.5 o más, un bloqueo solo para la mitad); y «weight», lo que cuesta moverlo con un tajo normal. «fallen»: a quién se ha
+## derribado, para el aviso. Su botín va en LOOT con el mismo nombre.
+const ENEMIES := {
+	"rival": RIVAL,
+	# Rápida y débil: encadena tajos flojos, casi sin aviso, y se aparta mucho.
+	"salteadora": {
+		"fallen": "a la salteadora",
+		"health": 75, "attack": 5, "crit": 10.0, "speed": 4.4,
+		"see": 7.0, "leash": 13.0, "rest": Vector2(0.45, 1.0), "swings": Vector2i(2, 4), "windup": 0.55, "tempo": 1.2,
+		"down_time": 12.0, "stagger": 0.75,
+		"wits": {"block": 0.06, "dodge": 0.42, "react": Vector2(0.02, 0.08), "hold": 0.3},
+		"look": {"cuerpo": "femenino", "constitucion": "normal", "pelo": "coleta", "pelo_n": 4, "piel_n": 0},
+		"size": 0.94, "might": 0.7,
+	},
+	# Lento y fuerte: un solo golpe, que se ve venir, y que conviene esquivar o parar a tiempo.
+	"bruto": {
+		"fallen": "al bruto",
+		"health": 260, "attack": 19, "crit": 5.0, "speed": 2.2,
+		"see": 6.0, "leash": 11.0, "rest": Vector2(1.1, 2.0), "swings": Vector2i(1, 1), "windup": 0.24, "tempo": 0.72,
+		"down_time": 12.0, "stagger": 0.45,
+		"wits": {"block": 0.12, "dodge": 0.0, "react": Vector2(0.08, 0.16), "hold": 0.5},
+		"look": {"cuerpo": "masculino", "constitucion": "grande", "pelo": "rapado", "barba": "larga", "pelo_n": 7, "piel_n": 5},
+		"size": 1.17, "might": 1.7, "weight": 2.5,
+	},
+}
+## Dónde está cada uno, por el camino: quién, a qué z y a cuántos metros del centro.
+const ENEMY_SPOTS := [["salteadora", -52.0, 1.0], ["bruto", -92.0, -1.0]]
 
 ## Botín que suelta cada enemigo al morir (LootDrop.spawn). «chance»: probabilidad de que suelte algo; «count»: cuántos
 ## objetos, de mínimo a máximo; «items»: qué puede tocar y con cuántas papeletas (los raros, con pocas).
@@ -196,6 +227,12 @@ const LOOT := {
 		"yelmo_corteza": 12, "amuleto_lunar": 12, "coraza_quitina": 10, "farolillo_luciernaga": 12, "baston_micelio": 8,
 		"alas_polilla": 4, "anillo_ambar": 4,
 		"hoz_cristal": 2}},
+	"salteadora": {"chance": 0.6, "count": Vector2i(1, 1), "items": {
+		"saquito_esporas": 12, "anillo_raiz": 14, "colgante_bellota": 12, "amuleto_lunar": 10, "farolillo_luciernaga": 12,
+		"alas_polilla": 4, "anillo_ambar": 5}},
+	"bruto": {"chance": 1.0, "count": Vector2i(1, 2), "items": {
+		"yelmo_corteza": 14, "coraza_quitina": 14, "baston_micelio": 10, "amuleto_lunar": 8, "alas_polilla": 5, "anillo_ambar": 5,
+		"hoz_cristal": 5}},
 }
 
 ## Objetos de equipo. «stats»: lo que suma cada uno (en % las que tienen «percent»).

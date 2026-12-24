@@ -72,6 +72,10 @@ var stopped := ""
 var _since_guard := 9.0
 ## Este bloqueo ha llegado a tiempo de ser una parada (no vale machacar el botón).
 var _fresh_guard := false
+## A qué ritmo prepara cada golpe y se mueve (1 = el del jugador), y lo que multiplica la fuerza de sus tajos.
+var windup := 1.0
+var tempo := 1.0
+var might := 1.0
 ## Sabe parar un golpe del todo si bloquea justo a tiempo.
 var can_parry := true
 ## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
@@ -116,15 +120,15 @@ func _combat() -> HeroCombat:
 		c.fired.connect(_on_fired)
 		c.grabbed.connect(_on_grabbed)
 		c.get_skeleton().skeleton_updated.connect(_draw_streak)
-	if c != null and body is Rival:
-		c.windup = GameData.RIVAL["windup"]
-		c.tempo = GameData.RIVAL["tempo"]
+	if c != null:
+		c.windup = windup
+		c.tempo = tempo
 	return c
 
 
 ## Lo cerca que pasa el segmento a-b del cuerpo de `who`: [punto del cuerpo, distancia, punto del segmento].
-static func body_nearest(who: Node3D, a: Vector3, b: Vector3) -> Array:
-	var points := Geometry3D.get_closest_points_between_segments(a, b, who.global_transform * BODY_FROM, who.global_transform * BODY_TO)
+static func body_nearest(who: Node3D, a: Vector3, b: Vector3, size := 1.0) -> Array:
+	var points := Geometry3D.get_closest_points_between_segments(a, b, who.global_transform * (BODY_FROM * size), who.global_transform * (BODY_TO * size))
 	return [points[1], points[0].distance_to(points[1]), points[0]]
 
 
@@ -179,8 +183,8 @@ func is_guarding() -> bool:
 	return c != null and c.move() == "bloqueo"
 
 
-## Le llega un golpe que empuja hacia `way`: la parte del daño que pasa (1 si no lo para).
-func defend(way: Vector3, at: Vector3) -> float:
+## Le llega un golpe que empuja hacia `way` con fuerza `force`: la parte del daño que pasa (1 si no lo para).
+func defend(way: Vector3, at: Vector3, force := 1.0) -> float:
 	stopped = ""
 	if not is_guarding() or not body.can_fight():
 		return 1.0
@@ -193,7 +197,7 @@ func defend(way: Vector3, at: Vector3) -> float:
 	var spot := at.lerp(blade, 0.7)
 	SwordSound.clash(body.get_parent(), spot, stopped == "parada")
 	CombatFx.burst(body.get_parent(), spot, Color("fff2c4"), 26 if stopped == "parada" else 14, 4.2, 2.5, 0.022)
-	return 0.0 if stopped == "parada" else float(data["block"]["pass"])
+	return 0.0 if stopped == "parada" else float(data["block"]["heavy" if force >= HEAVY else "pass"])
 
 
 ## Paso rápido hacia `way`, para apartarse.
@@ -446,7 +450,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var way: Vector3 = _flat(target.global_position - body.global_position)
 			var cut: Vector2 = _swing["way"]
 			way += way.cross(Vector3.UP) * cut.x + Vector3.UP * cut.y
-			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"])):
+			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"]) * might):
 				var shield: FighterCombat = target.get("combat")
 				if shield == null or shield.stopped == "":
 					SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
@@ -458,7 +462,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 
 ## El último tajo del combo, el fuerte.
 func _is_heavy() -> bool:
-	return float(_swing["force"]) >= HEAVY
+	return float(_swing["force"]) * might >= HEAVY
 
 
 func _on_grabbed() -> void:

@@ -59,6 +59,8 @@ const CAMERA_FAR := 700.0
 var player: Player
 var dummy: TrainingDummy
 var rival: Rival
+## El rival y los del camino.
+var enemies: Array[Rival] = []
 var hud: Hud
 var scenery: Scenery
 var atmosphere: Atmosphere
@@ -108,11 +110,9 @@ func _ready() -> void:
 	dummy.position = GameData.DUMMY_POS
 	# De cara al claro.
 	dummy.rotation.y = deg_to_rad(70)
-	rival = Rival.new()
-	rival.position = GameData.RIVAL_POS
-	rival.foe = player
-	add_child(rival)
-	rival.defeated.connect(_on_rival_defeated)
+	rival = _add_enemy("rival", GameData.RIVAL_POS)
+	for spot: Array in GameData.ENEMY_SPOTS:
+		_add_enemy(spot[0], Terrain.on_ground(Vector3(Terrain.road_x(spot[1]) + float(spot[2]), 0, spot[1])))
 	player.hurt.connect(_on_player_hurt)
 	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
 	player.looted.connect(_on_looted)
@@ -173,8 +173,10 @@ func _process(delta: float) -> void:
 	_update_hint()
 	hud.set_health(player.health, player.max_health())
 	# Con una pantalla abierta no se puede uno defender.
-	rival.calm = hud.is_blocking_input() or hud.is_style_open()
-	hud.fight_buttons.visible = hud.fight_buttons.on and not rival.calm
+	var calm: bool = hud.is_blocking_input() or hud.is_style_open()
+	for enemy in enemies:
+		enemy.calm = calm
+	hud.fight_buttons.visible = hud.fight_buttons.on and not calm
 
 
 func _update_camera(delta: float) -> void:
@@ -516,12 +518,20 @@ func _on_player_hurt(_amount: int) -> void:
 	hud.flash_hurt()
 
 
-func _on_rival_defeated() -> void:
+func _add_enemy(kind: String, at: Vector3) -> Rival:
+	var enemy := Rival.create(kind, at, player)
+	enemies.append(enemy)
+	add_child(enemy)
+	enemy.defeated.connect(_on_enemy_defeated.bind(enemy))
+	return enemy
+
+
+func _on_enemy_defeated(enemy: Rival) -> void:
 	_has_fought = true
 	Game.add_victory()
-	hud.toast("¡Has derribado al rival! Victorias: %d" % Game.victories)
+	hud.toast("¡Has derribado %s! Victorias: %d" % [enemy.data["fallen"], Game.victories])
 	player.celebrate()
-	LootDrop.spawn(self, rival.global_position, player.global_position, "rival")
+	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind)
 
 
 func _on_looted(items: Array[String]) -> void:

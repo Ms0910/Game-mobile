@@ -211,9 +211,9 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 		return false
 	if _dodging > 0.0:
 		return false
-	var part := combat.defend(way, at) if combat else 1.0
+	var part := combat.defend(way, at, force) if combat else 1.0
 	if part < 1.0:
-		return _hold_off(amount, part, way, at)
+		return _hold_off(amount, part, way, at, force)
 	var lost := Game.damage_taken(amount)
 	health = maxf(health - lost, 0.0)
 	_heal_wait = GameData.PLAYER_HEAL_AFTER
@@ -240,10 +240,10 @@ func _faint() -> void:
 
 
 ## Ha parado el golpe con la espada: le llega poco, o nada, y apenas lo mueve.
-func _hold_off(amount: int, part: float, way: Vector3, at: Vector3) -> bool:
+func _hold_off(amount: int, part: float, way: Vector3, at: Vector3, force: float) -> bool:
 	var flat := Vector3(way.x, 0, way.z).normalized()
-	push(flat * (3.0 if part > 0.0 else 0.8))
-	_hero.flinch(way, 0.45 if part > 0.0 else 0.15)
+	push(flat * (2.2 * force if part > 0.0 else 0.8))
+	_hero.flinch(way, 0.33 * force if part > 0.0 else 0.15)
 	if part > 0.0:
 		var lost := maxi(1, roundi(Game.damage_taken(amount) * part))
 		health = maxf(health - lost, 0.0)

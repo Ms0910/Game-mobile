@@ -448,7 +448,7 @@ func _process(delta: float) -> void:
 		return
 	_refresh_timer = 0.0
 	if _menu_panel.visible:
-		_menu_stats.text = "Personaje: %s\nVictorias contra el rival: %d" % [Game.character.name, Game.victories]
+		_menu_stats.text = "Personaje: %s\nEnemigos derribados: %d" % [Game.character.name, Game.victories]
 
 
 func _toggle_menu() -> void:

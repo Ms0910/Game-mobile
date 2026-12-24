@@ -1,26 +1,33 @@
 class_name Rival
 extends CharacterBody3D
-## Rival humano para practicar: el mismo cuerpo, la misma espada y los mismos tajos que el jugador, manejados por el
-## juego. Espera en su sitio; si te acercas o le das, va a por ti. Si lo derribas, se levanta al rato y te deja en paz
-## hasta que te alejes y vuelvas, o le pegues. Avisa antes de atacar con un destello de la hoja, y de tus tajos a veces se
-## cubre o se aparta; el fuerte le rompe el bloqueo. Sus números están en GameData.RIVAL.
+## Enemigo humano (GameData.ENEMIES): el rival para practicar y los del camino. El mismo cuerpo, la misma espada y los
+## mismos tajos que el jugador, manejados por el juego. Espera en su sitio; si te acercas o le das, va a por ti. Si lo
+## derribas, se levanta al rato y te deja en paz hasta que te alejes y vuelvas, o le pegues. Avisa antes de atacar con un
+## destello de la hoja, y de tus tajos a veces se cubre o se aparta; el fuerte le rompe el bloqueo.
 
 ## Lo han derribado.
 signal defeated
 
 enum Mood { WAIT, FIGHT, BACK }
 
-const LOOK := {"cuerpo": "masculino", "constitucion": "normal", "pelo": "guerrero", "barba": "corta"}
+const LOOK := {"cuerpo": "masculino", "constitucion": "normal", "pelo": "guerrero", "barba": "corta", "pelo_n": 2, "piel_n": 3}
 ## Distancia a la que se para a pegar, y a la que da un tajo.
 const GAP := 1.5
 const STRIKE := 2.1
 const GRAVITY_PUSH := 26.0
 
+## Más lejos de esto (m) y en su sitio, ni se ve ni gasta.
+const FAR := 90.0
+
+## Quién es, sus números y su sitio. Se ponen antes de añadirlo al mundo.
+var kind := "rival"
+var data: Dictionary = GameData.RIVAL
+var home := GameData.RIVAL_POS
 var health := float(GameData.RIVAL["health"])
 ## De qué es, para cómo suena al darle (SwordSound).
 var stuff := "cuerpo"
 var mood := Mood.WAIT
-## Cómo se defiende (ver GameData.RIVAL).
+## Cómo se defiende (ver GameData.ENEMIES).
 var wits: Dictionary = GameData.RIVAL["wits"]
 ## A quién ataca.
 var foe: Player
@@ -56,27 +63,41 @@ var _down := 0.0
 var _truce := false
 
 
+static func create(who: String, at: Vector3, against: Player) -> Rival:
+	var enemy := Rival.new()
+	enemy.kind = who
+	enemy.data = GameData.ENEMIES[who]
+	enemy.health = enemy.data["health"]
+	enemy.wits = enemy.data["wits"]
+	enemy.home = at
+	enemy.position = at
+	enemy.foe = against
+	return enemy
+
+
 func _ready() -> void:
+	var size: float = data.get("size", 1.0)
 	add_to_group(FighterCombat.FOES)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.42
-	capsule.height = 1.5
+	capsule.radius = 0.42 * size
+	capsule.height = 1.5 * size
 	shape.shape = capsule
-	shape.position.y = 0.75
+	shape.position.y = 0.75 * size
 	add_child(shape)
 	_pivot = Node3D.new()
-	_pivot.scale = Vector3.ONE * Player.WORLD_SCALE
+	_pivot.scale = Vector3.ONE * Player.WORLD_SCALE * size
 	# De cara al claro (el modelo mira a -Z).
 	_pivot.rotation.y = PI
 	add_child(_pivot)
 	_hero = HeroModel.create()
 	if _hero:
 		_pivot.add_child(_hero)
-		var look := CharacterProfile.from_dict({"appearance": LOOK})
-		look.appearance["color_pelo"] = CharacterProfile._color_key(GameData.HAIR_COLORS[2]["color"])
-		look.appearance["color_piel"] = CharacterProfile._color_key(GameData.SKIN_COLORS[3]["color"])
+		var traits: Dictionary = data.get("look", LOOK)
+		var look := CharacterProfile.from_dict({"appearance": traits})
+		look.appearance["color_pelo"] = CharacterProfile._color_key(GameData.HAIR_COLORS[traits["pelo_n"]]["color"])
+		look.appearance["color_piel"] = CharacterProfile._color_key(GameData.SKIN_COLORS[traits["piel_n"]]["color"])
 		_hero.apply_profile(look)
 		_hero.wear_gear({"armadura": "armadura", "arma": "espada"})
 		_hero.set_calm_mood("esfuerzo")
@@ -84,8 +105,11 @@ func _ready() -> void:
 		add_child(combat)
 		combat.setup(self, _hero, FighterCombat.HEROES)
 		combat.can_parry = false
+		combat.might = data.get("might", 1.0)
+		combat.windup = data["windup"]
+		combat.tempo = data["tempo"]
 	_bar = HealthBar.new()
-	_bar.position.y = 2.25
+	_bar.position.y = 2.25 * size
 	add_child(_bar)
 
 
@@ -96,11 +120,11 @@ func is_down() -> bool:
 
 
 func center() -> Vector3:
-	return global_position + Vector3(0, 1.2, 0)
+	return global_position + Vector3(0, 1.2 * float(data.get("size", 1.0)), 0)
 
 
 func nearest(a: Vector3, b: Vector3) -> Array:
-	return FighterCombat.body_nearest(self, a, b)
+	return FighterCombat.body_nearest(self, a, b, data.get("size", 1.0))
 
 
 func stick(arrow: Node3D) -> void:
@@ -126,6 +150,8 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	health = maxf(health - amount, 0.0)
 	CombatFx.number(get_parent(), at + Vector3(randf_range(-0.2, 0.2), 0.35, 0), amount, crit)
 	CombatFx.burst(get_parent(), at, Color("ffd9a0"), 14 if crit else 8, 2.4)
+	if not hard:
+		force /= float(data.get("weight", 1.0))
 	if _hero:
 		_hero.flinch(way, force * (1.4 if crit else 1.0))
 	_push = Vector3(way.x, 0, way.z).normalized() * force * (3.0 if hard else 2.2)
@@ -140,7 +166,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 ## Se tambalea: suelta lo que estuviera haciendo y no ataca en un rato.
 func _stumble() -> void:
 	_uncover()
-	_reel = GameData.RIVAL["stagger"]
+	_reel = data["stagger"]
 	combat.stagger(_reel)
 	_swinging = 0.0
 	_rest = maxf(_rest, 0.7)
@@ -160,7 +186,7 @@ func recoil(way: Vector3) -> void:
 
 
 func _fall() -> void:
-	_down = GameData.RIVAL["down_time"]
+	_down = data["down_time"]
 	mood = Mood.WAIT
 	_uncover()
 	combat.interrupt()
@@ -177,9 +203,9 @@ func can_fight() -> bool:
 
 
 func roll_damage(mult: float) -> Dictionary:
-	var crit := randf() * 100.0 < float(GameData.RIVAL["crit"])
+	var crit := randf() * 100.0 < float(data["crit"])
 	var spread := randf_range(1.0 - GameData.DAMAGE_SPREAD, 1.0 + GameData.DAMAGE_SPREAD)
-	return {"amount": maxi(1, roundi(GameData.RIVAL["attack"] * mult * spread * (GameData.CRIT_MULT if crit else 1.0))), "crit": crit}
+	return {"amount": maxi(1, roundi(data["attack"] * mult * spread * (GameData.CRIT_MULT if crit else 1.0))), "crit": crit}
 
 
 func push(speed: Vector3) -> void:
@@ -194,7 +220,10 @@ func model() -> HeroModel:
 
 ## En cada fotograma, como Player.
 func _process(delta: float) -> void:
-	var data := GameData.RIVAL
+	if mood == Mood.WAIT and not is_down() and foe != null and foe.global_position.distance_to(global_position) > FAR:
+		visible = false
+		return
+	visible = true
 	var walk := Vector3.ZERO
 	_dodging = maxf(_dodging - delta, 0.0)
 	if is_down():
@@ -241,11 +270,10 @@ func _face(delta: float, walk: Vector3) -> void:
 
 ## Decide y devuelve hacia dónde anda (longitud 0 a 1).
 func _think(delta: float) -> Vector3:
-	var data := GameData.RIVAL
 	var to := foe.global_position - global_position
 	to.y = 0.0
 	var distance := to.length()
-	var from_post := foe.global_position.distance_to(GameData.RIVAL_POS)
+	var from_post := foe.global_position.distance_to(home)
 	if _hero:
 		_hero.look_at_point(foe.face_position() if distance < 9.0 and not foe.is_down() else null)
 	if _truce and distance > float(data["see"]) + 1.5:
@@ -263,14 +291,14 @@ func _think(delta: float) -> Vector3:
 		Mood.FIGHT:
 			return _fight(delta, to, distance)
 		Mood.BACK:
-			var home := GameData.RIVAL_POS - global_position
-			home.y = 0.0
-			if home.length() < 0.25:
+			var way := home - global_position
+			way.y = 0.0
+			if way.length() < 0.25:
 				mood = Mood.WAIT
 				health = data["health"]
 				combat.stop()
 				return Vector3.ZERO
-			return home.normalized() * minf(1.0, home.length()) * 0.75
+			return way.normalized() * minf(1.0, way.length()) * 0.75
 	return Vector3.ZERO
 
 
@@ -290,7 +318,7 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 			combat.warn()
 		if _swinging <= 0.0:
 			combat.release()
-			var rest: Vector2 = GameData.RIVAL["rest"]
+			var rest: Vector2 = data["rest"]
 			_rest = randf_range(rest.x, rest.y)
 			_side = -_side
 		return to.normalized() if distance > GAP else Vector3.ZERO
@@ -300,7 +328,7 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	if distance > STRIKE:
 		return to.normalized()
 	if _rest <= 0.0:
-		var swings: Vector2i = GameData.RIVAL["swings"]
+		var swings: Vector2i = data["swings"]
 		_swinging = randi_range(swings.x, swings.y) * 0.62 - 0.3
 		_warned = false
 		combat.press()

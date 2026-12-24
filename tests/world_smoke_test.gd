@@ -982,6 +982,64 @@ func test_wits() -> void:
 	await until(func(): return rival.global_position.distance_to(GameData.RIVAL_POS) < 0.4, 8.0)
 
 
+## Los del camino: una rápida y floja, y uno lento y fuerte.
+func test_enemies() -> void:
+	var player = world.player
+	wear("espada_iniciado")
+	check(world.enemies.size() == 1 + GameData.ENEMY_SPOTS.size(), "están todos los enemigos")
+	var found := {}
+	for enemy in world.enemies:
+		found[enemy.kind] = enemy
+		check(GameData.LOOT.has(enemy.kind), "%s suelta botín" % enemy.kind)
+	var pace := {}
+	var blow := {}
+	for kind: String in ["salteadora", "bruto"]:
+		var enemy = found[kind]
+		var data: Dictionary = GameData.ENEMIES[kind]
+		enemy.wits = {"block": 0.0, "dodge": 0.0, "react": Vector2.ZERO, "hold": 0.45}
+		await go(GameData.PLAYER_SPAWN, 0.1)
+		player.global_position = Terrain.on_ground(enemy.home + Vector3(0, 0, 14.0))
+		await wait(1.0)
+		check(enemy.visible and enemy.global_position.distance_to(enemy.home) < 0.3, "%s espera en su sitio" % kind)
+		check(absf(enemy.global_position.x - Terrain.road_x(enemy.global_position.z)) < 3.0, "%s está en el camino" % kind)
+		player.global_position = Terrain.on_ground(enemy.home + Vector3(0, 0, 5.5))
+		player.health = player.max_health()
+		var from: Vector3 = enemy.global_position
+		await wait(0.9)
+		pace[kind] = enemy.global_position.distance_to(from)
+		check(pace[kind] > 0.4, "%s viene a por ti" % kind)
+		var hurt := [0]
+		var note := func(amount: int): hurt[0] = amount
+		player.hurt.connect(note)
+		player.global_position = Terrain.on_ground(enemy.global_position + Vector3(0, 0, 1.6))
+		check(await until(func(): return hurt[0] > 0, 8.0), "%s te da" % kind)
+		player.hurt.disconnect(note)
+		blow[kind] = hurt[0]
+		player.health = player.max_health()
+		var wins: int = game.victories
+		enemy.take_hit(9999, false, Vector3.FORWARD, enemy.center())
+		check(enemy.is_down() and game.victories == wins + 1 and enemy.health == 0.0, "%s se puede derribar" % kind)
+	check(pace["salteadora"] > pace["bruto"] * 1.4, "la salteadora es más rápida (%.1f y %.1f m)" % [pace["salteadora"], pace["bruto"]])
+	check(blow["bruto"] > blow["salteadora"] * 2, "el bruto pega más fuerte (%d y %d)" % [blow["bruto"], blow["salteadora"]])
+	check(float(GameData.ENEMIES["bruto"]["health"]) > float(GameData.ENEMIES["salteadora"]["health"]) * 2.0, "y aguanta más")
+
+	# Un golpe suyo atraviesa la mitad del bloqueo.
+	var full: float = game.damage_taken(40)
+	await go(GameData.DUMMY_POS + Vector3(0, 0, 4.0), 0.3)
+	player.combat.guard(true)
+	await wait(1.2)
+	var facing: Vector3 = player.model().combat().get_skeleton().global_basis.z.normalized()
+	player.health = player.max_health()
+	player.take_hit(40, false, -facing, player.center(), 2.3)
+	check(is_equal_approx(player.max_health() - player.health, roundf(full * 0.5)), "un golpe fuerte pasa a medias el bloqueo (%.0f de %.0f)" % [player.max_health() - player.health, full])
+	player.combat.guard(false)
+	player.health = player.max_health()
+	check(not found["bruto"].visible or found["bruto"].is_down() or found["bruto"].mood != 0, "de lejos y en su sitio, ni se ve")
+	for drop in get_nodes_in_group(LootDrop.GROUP):
+		drop.queue_free()
+	await go(GameData.PLAYER_SPAWN, 1.0)
+
+
 func _check_gear_models(panel) -> void:
 	var hero: HeroModel = world.player.model()
 	var skeleton: Skeleton3D = hero.get("_skeleton")
@@ -1100,6 +1158,7 @@ func _run() -> void:
 		await test_defense()
 		await test_rival()
 		await test_wits()
+		await test_enemies()
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
