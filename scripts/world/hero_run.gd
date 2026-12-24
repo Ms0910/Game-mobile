@@ -95,6 +95,8 @@ var shoulders := {}
 var weight := 0.0
 ## Fase de la pierna izquierda.
 var phase := 0.0
+## La fase que manda un salto en plena carrera (HeroJump); menos de 0, ninguna.
+var leap := -1.0
 
 var _bones := {}
 var _gestures: HeroGestures
@@ -209,7 +211,7 @@ func _advance(skeleton: Skeleton3D, delta: float) -> void:
 	var pace := maxf(_pace, SLOWEST)
 	var period: float = style["period"] * pow(PACE / pace, TEMPO)
 	_time += delta
-	phase = fposmod(phase + delta / period, 1.0)
+	phase = fposmod(leap if leap >= 0.0 else phase + delta / period, 1.0)
 	_stance = minf((float(style["front"]) + float(style["back"])) * _leg / (pace * period), STANCE_MOST)
 
 

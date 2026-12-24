@@ -38,6 +38,9 @@ var down := false
 ## 0 de pie, 1 tumbado.
 var amount := 0.0
 
+## Los muertos caen y se levantan a su manera (AdultModel.become). Si no lo es, null.
+var undead: HeroUndead
+
 var _gestures: HeroGestures
 var _combat: HeroCombat
 var _bones := {}
@@ -70,6 +73,8 @@ func hit(way: Vector3, force: float) -> void:
 	_sink_speed += maxf(force - SINK_FROM, 0.0) * SINK * (1.0 - 0.6 * clampf(way.y, -1.0, 1.0))
 	# Uno que sube le echa la cabeza atrás; uno que baja, se la agacha.
 	_nod_speed += clampf(way.y, -1.0, 1.0) * 7.0 * force
+	if undead:
+		undead.jolt(force)
 
 
 func _ready() -> void:
@@ -97,10 +102,16 @@ func _process_modification_with_delta(delta: float) -> void:
 	_nod = clampf(_nod + _nod_speed * delta, -MOST, MOST)
 	_sink_speed += (-_sink * SINK_SPRING.x - _sink_speed * SINK_SPRING.y) * delta
 	_sink = clampf(_sink + _sink_speed * delta, 0.0, SINK_MOST)
-	amount = move_toward(amount, 1.0 if down else 0.0, delta / (FALL_TIME if down else RISE_TIME))
+	var time := FALL_TIME if down else RISE_TIME
+	if undead:
+		time = HeroUndead.FALL_TIME if down else HeroUndead.RISE_TIME
+		undead.fallen = 0.0
+	amount = move_toward(amount, 1.0 if down else 0.0, delta / time)
 	if maxf(maxf(_bend.length(), _head.length()), maxf(absf(_twist), maxf(absf(_nod), _sink * 4.0))) > 0.002 and amount <= 0.0:
 		_give(skeleton)
-	if amount > 0.0:
+	if amount > 0.0 and undead:
+		undead.crumple(skeleton, HeroUndead.progress(amount, down))
+	elif amount > 0.0:
 		_breath += delta
 		_lie(skeleton, pow(amount, 1.6) if down else smoothstep(0.0, 1.0, amount))
 

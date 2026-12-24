@@ -210,7 +210,9 @@ const RIVAL := {
 ## 1.5 o más, un bloqueo solo para la mitad); y «weight», lo que cuesta moverlo con un tajo normal. «name» y «fallen»: cómo se
 ## llama, y a quién se ha derribado, para el aviso. «level»: de qué nivel son esos números (con otro, crecen: FOE_GROWTH); y
 ## «worth», las veces que vale su experiencia. «cloth»: de qué color se le tiñe la armadura. Su botín va en LOOT con el mismo
-## nombre.
+## nombre. «being»: si no es una persona, qué es (assets/models/enemigos). «weapon»: «arco» para los que pelean de lejos, con «keep»,
+## entre qué distancias se queda (m), y «hold», lo que aguanta con el arco tensado, ya avisando, antes de fijar el tiro (s); «tone»:
+## cuánto cambia su voz; «turn», lo deprisa que se gira.
 const ENEMIES := {
 	"rival": RIVAL,
 	# Rápida y débil: encadena tajos flojos, casi sin aviso, y se aparta mucho.
@@ -265,6 +267,17 @@ const ENEMIES := {
 			"ojos": "caidos", "marca": "extendida", "marca_n": 2},
 		"weight": 1.6, "cloth": Color(0.55, 0.55, 0.95),
 	},
+	# Bosque de los Muertos. Un esqueleto: lento y torpe, pero dispara de lejos y no se aparta de nada.
+	"arquero": {
+		"name": "Arquero de Hueso", "fallen": "al arquero de hueso", "level": 1, "worth": 1.2,
+		"being": "esqueleto", "weapon": "arco", "keep": Vector2(7.0, 12.0), "hold": Vector2(0.25, 0.6),
+		"health": 105, "attack": 7, "crit": 8.0, "speed": 2.4, "turn": 4.0,
+		"see": 13.0, "leash": 22.0, "rest": Vector2(0.5, 1.1), "swings": Vector2i(1, 1), "windup": 1.0, "tempo": 0.8,
+		"down_time": 25.0, "stagger": 0.9,
+		"wits": {"block": 0.0, "dodge": 0.0, "react": Vector2(0.03, 0.1), "hold": 0.3},
+		"look": {"cuerpo": "masculino", "constitucion": "normal", "pelo": "calvo", "barba": "ninguna", "pelo_n": 8, "piel_n": 9},
+		"weight": 0.8, "tone": 0.76,
+	},
 	# Tierra Quemada. Fuerte y rápido a la vez: sus golpes atraviesan medio bloqueo.
 	"quemado": {
 		"name": "Quemado", "fallen": "al quemado", "level": 1, "worth": 1.5,
@@ -302,8 +315,10 @@ const ENEMY_SPOTS := [
 	["acechadora", -672.0, 1.0, 11], ["bruto", -708.0, 0.0, 12], ["acechadora", -744.0, -1.0, 12], ["vigia", -782.0, 1.0, 13],
 	["acechadora", -820.0, 1.5, 14], ["acechadora", -824.0, -1.5, 13], ["bruto", -872.0, 0.0, 15],
 	["caido", -990.0, 1.0, 16], ["acechadora", -1024.0, -1.0, 17], ["caido", -1058.0, 0.0, 17], ["caido", -1090.0, 1.5, 18],
-	["caido", -1094.0, -1.5, 18], ["bruto", -1140.0, 0.0, 19], ["caido", -1190.0, 1.0, 20],
-	["quemado", -1312.0, 1.0, 21], ["caido", -1343.0, -1.0, 22], ["quemado", -1374.0, 0.0, 23], ["bruto", -1408.0, 1.0, 24],
+	["caido", -1094.0, -1.5, 18], ["arquero", -1116.0, 1.0, 18], ["bruto", -1140.0, 0.0, 19], ["arquero", -1147.0, -1.5, 19],
+	["caido", -1190.0, 1.0, 20], ["arquero", -1197.0, -1.0, 20],
+	["quemado", -1312.0, 1.0, 21], ["caido", -1343.0, -1.0, 22], ["quemado", -1374.0, 0.0, 23], ["arquero", -1381.0, 1.5, 23],
+	["bruto", -1408.0, 1.0, 24],
 ]
 ## El jefe, en la explanada del final del camino, y su nivel.
 const BOSS := ["rey", Vector3(44.0, 0, -1478.0), 25]
@@ -493,6 +508,9 @@ const LOOT := {
 	"caido": {"chance": 0.85, "count": Vector2i(1, 1), "items": {
 		"espadon_vigia": 10, "amuleto_lunar": 12, "coraza_quitina": 10, "collar_colmillos": 8, "yelmo_ceniza": 8, "arco_sombra": 6,
 		"varita_tormenta": 6, "espadon_ceniza": 6, "anillo_ambar": 8}},
+	"arquero": {"chance": 0.85, "count": Vector2i(1, 1), "items": {
+		"arco_sombra": 12, "arco_vigia": 12, "capa_cuervo": 12, "collar_colmillos": 10, "amuleto_lunar": 10, "anillo_ambar": 8,
+		"alas_polilla": 6}},
 	"quemado": {"chance": 1.0, "count": Vector2i(1, 1), "items": {
 		"espadon_ceniza": 12, "yelmo_ceniza": 12, "coraza_ceniza": 12, "arco_sombra": 10, "varita_tormenta": 10, "collar_colmillos": 10,
 		"anillo_ambar": 8, "hoz_cristal": 4}},

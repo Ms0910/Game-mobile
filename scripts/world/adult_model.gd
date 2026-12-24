@@ -10,6 +10,7 @@ extends HeroModel
 ##   piel_adulta.gdshader.
 ## - La mirada, las manos y el alcance de los brazos los pone HeroGestures encima de los clips.
 ## - Correr lo hace HeroRun, en lugar del clip: cada cuerpo a su manera.
+## - Saltar lo hace HeroJump, también en guardia o atacando.
 ## - Recoger cosas del suelo lo hace HeroPickup, antes de los gestos.
 ## - La cara la mueve HeroFace, y el faldón y el pelo recogido, HeroSprings.
 ## - Los clips de Mixamo se pasan a este esqueleto (_adapt_clip), que tiene todos los dedos.
@@ -76,6 +77,11 @@ const SCALP := 0.9
 ## Equipo que se ve: la armadura es de cada cuerpo (art/adulto/ropa_meshy.gd); las armas, las mismas para todos.
 const ARMOR_PATH := "res://assets/models/equipo/%s_%s.res"
 const WEAPON_PATH := "res://assets/models/equipo/%s.glb"
+## Otros seres con los mismos huesos (art/adulto/esqueleto_meshy.gd): su cuerpo, que tapa este, y su arco.
+const BEING_PATH := "res://assets/models/enemigos/%s.res"
+## Cómo lleva el cuerpo un muerto mientras tira con el arco (HeroCombat.bow_body), y cuánto le tiembla el pulso.
+const UNDEAD_BOW := {"crouch": Vector2(0.02, 0.05), "sway": 0.055, "roll": 7.0, "width": 0.12, "stance": Vector2(0.06, 0.15)}
+const UNDEAD_SHAKY := 7.0
 ## Cómo se lleva cada arma: en una mano («Left», «Right») o a la espalda (""), y entonces dónde va la
 ## empuñadura (m: de lado, sobre el hombro y separada de la espalda) y su giro (grados).
 const CARRY := {
@@ -96,6 +102,8 @@ const HANDLE := {
 	"arco": Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO),
 	"varita": Transform3D.IDENTITY,
 }
+## Lo que tarda el arma en acabar de colocarse en la mano o en la espalda al cambiar de sitio (s).
+const WEAPON_TURN := 0.16
 const HANDLE_TILT := {"espada": 0.2, "arco": 0.12, "varita": 0.9}
 ## La espada llena la mano: lo que se separa de los nudillos la palma del mango y lo que baja hacia la muñeca, con una
 ## mano de SWORD_HAND de largo (m, de la muñeca al nudillo del corazón); con otra, en proporción. Y medio grueso del mango.
@@ -138,12 +146,15 @@ var _gear := {}
 var _looks := {}
 ## Casco, capa, colgante… (null si no lleva nada de eso) y el pelo entero, por si lo tapa un casco.
 var _extras: HeroGear
+## Qué ser es (BEING_PATH), si no es una persona.
+var _being := ""
 var _strands: MeshInstance3D
 var _full_hair: ArrayMesh
 ## [peinado, casco, cuerpo] → el peinado sin lo que tapa ese casco.
 static var _covered_hair := {}
 var _gear_nodes: Array[Node] = []
 var _run: HeroRun
+var _undead: HeroUndead
 ## Alguien lo mueve por el mundo (travel), y segundos que lleva queriendo andar sin avanzar.
 var _driven := false
 var _halted := HALT
@@ -151,9 +162,15 @@ var _combat: HeroCombat
 var _react: HeroReact
 var _pickup: HeroPickup
 var _dodge: HeroDodge
+var _jump: HeroJump
 ## El arma a la vista, el hueso que la lleva y, si es el arco, su cuerda.
 var _weapon: Node3D
 var _weapon_hold: BoneAttachment3D
+## Dónde va el arma en el hueso que la lleva, si está en la mano, de dónde viene al cambiar de sitio y desde cuándo (s).
+var _weapon_place := Transform3D.IDENTITY
+var _weapon_drawn := false
+var _weapon_from := Transform3D.IDENTITY
+var _weapon_since := INF
 var _bow: Bow
 var _scale := 1.0
 
@@ -218,11 +235,13 @@ func _use_body(style: String, build: String) -> bool:
 	_run.name = "Carrera"
 	_run.style = HeroRun.STYLES[_body_style][_body_build]
 	_skeleton.add_child(_run)
+	_undead = HeroUndead.new()
+	_undead.name = "Muerto"
+	_skeleton.add_child(_undead)
 	_combat = HeroCombat.new()
 	_combat.name = "Combate"
 	_skeleton.add_child(_combat)
-	_combat.grabbed.connect(_carry)
-	_combat.modification_processed.connect(_roll_sword)
+	_combat.modification_processed.connect(_hold_weapon)
 	_pickup = HeroPickup.new()
 	_pickup.name = "Recoger"
 	_pickup.style = HeroPickup.STYLES[_body_style]
@@ -232,6 +251,9 @@ func _use_body(style: String, build: String) -> bool:
 	_dodge = HeroDodge.new()
 	_dodge.name = "Esquiva"
 	_skeleton.add_child(_dodge)
+	_jump = HeroJump.new()
+	_jump.name = "Salto"
+	_skeleton.add_child(_jump)
 	_gestures = HeroGestures.new()
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
@@ -240,8 +262,10 @@ func _use_body(style: String, build: String) -> bool:
 	for side in ["Left", "Right"]:
 		_run.shoulders[side] = _shoulder(side)
 	_combat.setup(_gestures)
+	_undead.setup(_skeleton, _gestures, _combat)
 	_pickup.setup(_gestures, _combat)
 	_dodge.setup(_gestures, _combat)
+	_jump.setup(_gestures, _combat, _run)
 	_combat.sword = SwordMoves.STYLES[_body_style]
 	_combat.wand = WandMoves.STYLES[_body_style]
 	_react = HeroReact.new()
@@ -268,7 +292,10 @@ func _use_body(style: String, build: String) -> bool:
 	set_skin_color(_skin_color)
 	set_hair_color(_hair_tint)
 	_gear_nodes.clear()
-	_dress()
+	if _being != "":
+		become(_being)
+	else:
+		_dress()
 	return true
 
 
@@ -462,13 +489,19 @@ func _head_skin() -> Skin:
 func animate(delta: float, speed01: float) -> void:
 	# Disparando con el arco o la varita, las piernas no llevan clip (HeroStride): el cuerpo parte del reposo.
 	_combat.stride.travel = travel
+	_jump.step(delta)
+	_combat.leaping = _jump.is_leaping()
+	_combat.stride.airborne = _jump.is_airborne()
 	_clip_blend = 0.35 if _combat.stride.weight > 0.0 else 0.2
-	var gait := 0.0 if _combat.is_striding() else _gait(delta, speed01)
+	# Al saltar parado no echa a andar hasta que pisa.
+	var gait := 0.0 if _combat.is_striding() or _jump.is_hopping() or _undead.on else _gait(delta, speed01)
+	_undead.travel = travel
+	_undead.aiming = _combat.is_striding()
 	super(delta, gait)
 	_run.travel = travel
 	_dodge.travel = travel
 	# Al soltar, aún da los pasos que le quedan mientras frena.
-	_run.on = not _combat.is_striding() and not is_jumping() and (gait >= RUN_FROM or (_run.on and speed01 > RUN_OUT))
+	_run.on = not _undead.on and (_jump.is_leaping() or (not _combat.is_striding() and not _jump.is_hopping() and (gait >= RUN_FROM or (_run.on and speed01 > RUN_OUT))))
 	_swing_hair(delta)
 	_gestures.idle = _pose.idle
 	_combat.idle = _pose.idle
@@ -518,6 +551,22 @@ func show_mood(mood: String, seconds := 1.5) -> void:
 ## Expresión que tiene cuando no pasa nada.
 func set_calm_mood(mood: String) -> void:
 	_calm = mood
+
+
+## El salto es por código (HeroJump), no el clip.
+func play_jump() -> bool:
+	if is_jumping():
+		return false
+	_jump.start()
+	return true
+
+
+func is_jumping() -> bool:
+	return _jump != null and _jump.is_on()
+
+
+func _jump_height() -> float:
+	return _jump.lift()
 
 
 func play_celebrate() -> void:
@@ -828,6 +877,37 @@ func wear_gear(models: Dictionary, looks := {}) -> void:
 	_dress()
 
 
+## Se convierte en otro ser: el mismo esqueleto y los mismos movimientos, con otra malla, sin cara ni pelo y siempre con el arma en
+## la mano. Con "" vuelve a ser una persona.
+func become(being: String) -> void:
+	_being = being
+	var old := _skeleton.get_node_or_null("Ser") as MeshInstance3D
+	if old:
+		_skeleton.remove_child(old)
+		_let_go(old)
+	for part: Node in _skeleton.get_children():
+		if part is MeshInstance3D and not part in _gear_nodes:
+			(part as MeshInstance3D).visible = being == ""
+	if _hair:
+		_hair.visible = being == ""
+	if being != "":
+		var body := MeshInstance3D.new()
+		body.name = "Ser"
+		body.mesh = load(BEING_PATH % being)
+		_skeleton.add_child(body)
+		body.skin = body.mesh.get_meta("piel")
+		body.skeleton = NodePath("..")
+	_undead.on = being != ""
+	_react.undead = _undead if being != "" else null
+	_combat.bow_body = UNDEAD_BOW if being != "" else {}
+	_combat.shaky = UNDEAD_SHAKY if being != "" else 1.0
+	_dress()
+
+
+func lurch() -> float:
+	return _undead.lurch() if _undead.on and not _combat.is_striding() else 1.0
+
+
 ## Pone los modelos de _gear al cuerpo que haya: la armadura, con los mismos huesos que la piel; el arma,
 ## enganchada a la espalda o a la mano.
 func _dress() -> void:
@@ -879,11 +959,16 @@ func _dress() -> void:
 		_combat.holds[side] = _grip(side, HANDLE_TILT.get(weapon, GRIP_TILT), weapon == "espada")
 	_combat.sword_hand = "mango_mujer" if _body_style == "femenino" else "mango"
 	# La varita va siempre en la mano.
-	_combat.drawn = CARRY[weapon]["hand"] != ""
+	_combat.drawn = CARRY[weapon]["hand"] != "" or _being != ""
 	if not _combat.drawn:
 		_combat.back_place = _on_back(CARRY[weapon], back) * (HANDLE[weapon] as Transform3D).affine_inverse()
 	if _looks.get("arma", "") == "rama_nudosa":
 		_weapon = GearLook.branch()
+	elif _being != "" and ResourceLoader.exists(BEING_PATH % (_being + "_" + weapon)):
+		_weapon = Node3D.new()
+		var own := MeshInstance3D.new()
+		own.mesh = load(BEING_PATH % (_being + "_" + weapon))
+		_weapon.add_child(own)
 	else:
 		_weapon = _load_core(WEAPON_PATH % weapon).instantiate() as Node3D
 		GearLook.weapon(_looks.get("arma", ""), _weapon)
@@ -903,22 +988,43 @@ func _carry() -> void:
 	if _weapon == null:
 		return
 	var handle: Transform3D = HANDLE[_combat.kind]
+	_weapon_drawn = _combat.drawn
+	_weapon_since = INF
 	if _extras:
 		_extras.hold_cape(not _combat.drawn)
 	if _combat.drawn:
 		var side: String = HeroCombat.MAIN[_combat.kind]
 		_weapon_hold.bone_name = "mixamorig_%sHand" % side
-		_weapon.transform = _combat.holds[side] * handle
+		_weapon_place = _combat.holds[side] * handle
 	else:
 		_weapon_hold.bone_name = "mixamorig_Spine2"
 		var rest := _skeleton.get_bone_global_rest(_skeleton.find_bone("mixamorig_Spine2"))
-		_weapon.transform = rest.affine_inverse() * _combat.back_place * handle
+		_weapon_place = rest.affine_inverse() * _combat.back_place * handle
+	_weapon.transform = _weapon_place
 
 
-## La mano rueda un poco alrededor del mango y la hoja no va con ella.
-func _roll_sword() -> void:
-	if _weapon and _combat.kind == "espada" and _combat.drawn and _weapon_hold.bone_name == "mixamorig_RightHand":
-		_weapon.transform = _combat.holds["Right"] * Transform3D(Basis(Vector3.UP, _combat.weapon_roll()), Vector3.ZERO) * HANDLE["espada"]
+## Cada fotograma, con los brazos ya puestos. Cuando la mano coge o suelta el arma, cambia de hueso aquí mismo, sin moverse de
+## donde está (un fotograma más tarde se vería en la cadera), y acaba de girar hasta su sitio poco a poco.
+func _hold_weapon() -> void:
+	if _weapon == null:
+		return
+	if _combat.drawn != _weapon_drawn:
+		var at := _weapon_bone() * _weapon.transform
+		_carry()
+		_weapon_from = _weapon_bone().affine_inverse() * at
+		_weapon_since = 0.0
+	var place := _weapon_place
+	if _combat.kind == "espada" and _weapon_drawn:
+		# La mano rueda un poco alrededor del mango y la hoja no va con ella.
+		place = _combat.holds["Right"] * Transform3D(Basis(Vector3.UP, _combat.weapon_roll()), Vector3.ZERO) * HANDLE["espada"]
+	if _weapon_since < WEAPON_TURN:
+		place = _weapon_from.interpolate_with(place, smoothstep(0.0, WEAPON_TURN, _weapon_since))
+		_weapon_since += get_process_delta_time()
+	_weapon.transform = place
+
+
+func _weapon_bone() -> Transform3D:
+	return _skeleton.get_bone_global_pose(_skeleton.find_bone(_weapon_hold.bone_name))
 
 
 func combat() -> HeroCombat:

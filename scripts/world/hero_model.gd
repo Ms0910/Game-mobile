@@ -379,6 +379,16 @@ func _start_as(_look: Dictionary) -> void:
 	pass
 
 
+## Se convierte en otro ser, o vuelve a ser una persona (""). Solo el adulto.
+func become(_being_id: String) -> void:
+	pass
+
+
+## Por cuánto se multiplica su velocidad en este momento del paso: los muertos avanzan a tirones (HeroUndead).
+func lurch() -> float:
+	return 1.0
+
+
 func _build(glb: Node3D) -> void:
 	add_child(Props.disc(0.4, Color(0, 0, 0, 0.35), 0.015, 0.0, true))
 	_body = Node3D.new()

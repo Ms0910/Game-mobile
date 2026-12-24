@@ -26,6 +26,8 @@ const SHOVE_RATE := 32.0
 const PUSH_BRAKE := 28.0
 ## Si se pide esquivar un poco antes de poder, se hace en cuanto se puede (s).
 const DODGE_EARLY := 0.25
+## Y lo mismo con saltar.
+const JUMP_EARLY := 0.2
 ## Al esquivar no pierde la cara a un enemigo que esté a menos de esto (m), durante estos segundos.
 const DODGE_WATCH := Vector2(5.0, 0.42)
 ## Lo más deprisa que se da la vuelta (radianes por segundo).
@@ -70,6 +72,10 @@ var _dodging := 0.0
 var _dodge_wait := 0.0
 ## Lo que queda de una esquiva pedida antes de tiempo, y a quién mira mientras esquiva y cuánto le queda (s).
 var _dodge_asked := 0.0
+## Lo que queda de un salto pedido antes de tiempo, y a qué parte de su velocidad iba al despegar.
+var _jump_asked := 0.0
+var _jump_slow := 1.0
+var _airborne := false
 var _watched: Node3D
 var _watching := 0.0
 ## Hacia dónde empujaba el último golpe.
@@ -139,13 +145,18 @@ func _process(delta: float) -> void:
 		_dodge_asked -= delta
 		if _can_dodge():
 			dodge()
+	if _jump_asked > 0.0:
+		_jump_asked -= delta
+		if _can_jump():
+			jump()
 	var input := Vector2.ZERO if is_stunned() else move_input
 	var right := Vector3(cos(camera_yaw), 0, -sin(camera_yaw))
 	var forward := Vector3(-sin(camera_yaw), 0, -cos(camera_yaw))
 	var direction := right * input.x - forward * input.y
 	if _loot != null:
 		direction = _go_loot(delta, direction)
-	_going = direction * Game.player_speed() * combat_slow
+	# Si ataca en el aire no se frena: sigue con el impulso que llevaba.
+	_going = direction * Game.player_speed() * (maxf(_jump_slow, combat_slow) if is_jumping() else combat_slow)
 	_walk = _walk.lerp(_going, 1.0 - exp(-delta * (PICK_UP_AIMING if combat and combat.is_shooting() else PICK_UP)))
 	if direction == Vector3.ZERO and _walk.length() < 0.08:
 		_walk = Vector3.ZERO
@@ -217,7 +228,7 @@ func is_stunned() -> bool:
 
 
 func can_fight() -> bool:
-	return not is_stunned() and not is_jumping() and not (_hero and _hero.is_picking())
+	return not is_stunned() and not (_hero and _hero.is_picking())
 
 
 func roll_damage(mult: float) -> Dictionary:
@@ -299,7 +310,7 @@ func recoil(way: Vector3) -> void:
 
 
 func _can_dodge() -> bool:
-	return _hero != null and combat != null and can_fight() and not combat.is_frozen() and _dodge_wait <= 0.0 \
+	return _hero != null and combat != null and can_fight() and not is_jumping() and not combat.is_frozen() and _dodge_wait <= 0.0 \
 			and not (_hero.combat() != null and _hero.combat().cutting)
 
 
@@ -441,10 +452,22 @@ func _leave_loot() -> void:
 
 # --- Reacciones (las llama el mundo) --------------------------------------------
 
-## Salta (Espacio o botón A). Devuelve false si ya estaba saltando o el modelo no
-## sabe saltar.
+## Ni en el aire, ni esquivando, ni con la hoja a medio tajo.
+func _can_jump() -> bool:
+	return _hero != null and can_fight() and not is_jumping() and _dodging <= 0.0 \
+			and not (combat != null and (combat.is_frozen() or (_hero.combat() != null and _hero.combat().cutting)))
+
+
+## Salta (Espacio o botón A), también en guardia o atacando. Devuelve false si no puede; si le falta muy poco para poder, lo
+## hace entonces.
 func jump() -> bool:
-	return _hero.play_jump() if _hero and can_fight() else false
+	if not _can_jump():
+		_jump_asked = JUMP_EARLY
+		return false
+	_jump_asked = 0.0
+	_jump_slow = combat_slow
+	_loot = null
+	return _hero.play_jump()
 
 
 func is_jumping() -> bool:
@@ -486,8 +509,17 @@ func model() -> Node3D:
 
 func _animate(delta: float, speed01: float) -> void:
 	if _hero:
+		_land()
 		# Las piernas pisan contando con la velocidad que va a llevar.
 		_hero.travel = _going + _shove + _keep
 		_hero.animate(delta, speed01)
 	else:
 		_spirit.animate(delta, speed01)
+
+
+## Al caer de un salto levanta algo de polvo.
+func _land() -> void:
+	var up := _hero.body_lift() > 0.01
+	if _airborne and not up:
+		CombatFx.burst(get_parent(), global_position + Vector3(0, 0.06, 0), Color("a08a68"), 8, 1.4)
+	_airborne = up

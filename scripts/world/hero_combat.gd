@@ -74,6 +74,11 @@ const WRIST_SWING := 62.0
 const WRIST_TWIST := 115.0
 ## Segundos que tarda en llegar la mano al arma de la espalda.
 const GRAB := 0.17
+## Al empezar a guardar o sacar el arma y al acabar, los brazos y el tronco pasan de lo que hacían a lo nuevo poco a poco (s: al
+## empezar, que llega antes de cogerla, y al acabar).
+const SETTLE := Vector2(0.16, 0.28)
+const UPPER := ["Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm",
+		"LeftHand", "RightHand"]
 ## Rapidez con la que los brazos dejan los clips y vuelven a ellos.
 const FADE_IN := 9.0
 const FADE_OUT := 5.0
@@ -161,7 +166,12 @@ var pull := 0.0
 var nock := Vector3(-STRING, REST, 0)
 var _loosed := 0.0
 ## Piernas, cadera y tronco al atacar.
+## Salta en plena carrera (HeroJump): las piernas siguen siendo de la carrera aunque ataque.
+var leaping := false
 var stride := HeroStride.new()
+## Cómo lleva el cuerpo con el arco (como «body» en WandMoves.STYLES), y cuánto le tiembla el pulso.
+var bow_body := {}
+var shaky := 1.0
 ## Arco: lo que está en alto, lo que cabecea y lo que lleva la mano a la cuerda (cuánto, dónde respecto a _middle y
 ## cuánto se echa atrás su hombro). Los «_was» son los de cuando empezó el movimiento, para seguir desde ahí.
 var _raised := 0.0
@@ -213,6 +223,11 @@ var _hips_level := 0.0
 ## "": nada; "sacar" o "guardar", con su tiempo.
 var _grab := ""
 var _grab_time := 0.0
+## Cómo iba _grab el fotograma anterior, la pose que se vio (hueso: giro), lo que le falta a la nueva, y el tiempo desde el cambio.
+var _grab_was := ""
+var _shown := {}
+var _off := {}
+var _settling := INF
 ## Lo que ha rodado cada mano alrededor del mango (radianes).
 var _spin := {"Left": 0.0, "Right": 0.0}
 var _delta := 0.0
@@ -289,6 +304,11 @@ func is_busy() -> bool:
 	return _grab != "" or not _move in ["", "guardia", "duelo"]
 
 
+## Llevando el arma a la espalda.
+func is_stowing() -> bool:
+	return _grab == "guardar"
+
+
 ## La varita va hacia el blanco: es cuando deja estela.
 func is_casting() -> bool:
 	return _move in WandMoves.CASTS and _time < float(_data(_move)["fire"]) + 0.12
@@ -297,6 +317,8 @@ func is_casting() -> bool:
 ## Atacando: las piernas las lleva HeroStride y no los clips. En guardia con la espada, también si está quieto o anda de
 ## lado o hacia atrás; corriendo, los clips.
 func is_striding() -> bool:
+	if leaping:
+		return false
 	if _move == "guardia":
 		var speed := stride.travel.length()
 		if speed < 0.3 or reeling > 0.0:
@@ -321,6 +343,8 @@ func can_chain() -> bool:
 func grab(what: String) -> void:
 	_grab = what
 	_grab_time = 0.0
+	# Manda del todo ya: el paso de una pose a la otra lo suaviza _settle.
+	_weight = 1.0
 	_move = ""
 	cutting = false
 
@@ -388,7 +412,31 @@ func _ready() -> void:
 func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null or _bones.is_empty() or _gestures == null or kind == "":
+		_shown.clear()
+		_grab_was = ""
+		_settling = INF
 		return
+	_compose(skeleton, delta)
+	_settle(skeleton, delta)
+
+
+## Si acaba de cambiar entre guardar o sacar el arma y lo demás, lo que se ve sigue desde la pose que había.
+func _settle(skeleton: Skeleton3D, delta: float) -> void:
+	_settling += delta
+	if _grab != _grab_was and not _shown.is_empty():
+		_settling = 0.0
+		for key: String in UPPER:
+			_off[key] = (_shown[key] as Quaternion) * skeleton.get_bone_pose_rotation(_bones[key]).inverse()
+	_grab_was = _grab
+	var left := 1.0 - smoothstep(0.0, SETTLE.x if _grab != "" else SETTLE.y, _settling)
+	for key: String in UPPER:
+		var bone: int = _bones[key]
+		if left > 0.0:
+			skeleton.set_bone_pose_rotation(bone, Quaternion.IDENTITY.slerp(_off[key], left) * skeleton.get_bone_pose_rotation(bone))
+		_shown[key] = skeleton.get_bone_pose_rotation(bone)
+
+
+func _compose(skeleton: Skeleton3D, delta: float) -> void:
 	_delta = delta
 	_rolling = false
 	_feel_run(skeleton, delta)
@@ -397,6 +445,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	_advance(delta)
 	if _move == "" or _last.is_empty():
 		_last_step = 0.0
+	if _grab == "" and _grab_was != "" and not drawn:
+		# Ya no lleva nada en las manos: los brazos se van a su sitio, sin volver a la guardia.
+		_weight = 0.0
 	_weight = move_toward(_weight, 1.0 if _move != "" or _grab != "" else 0.0, delta * (FADE_IN if _move != "" or _grab != "" else FADE_OUT))
 	if _weight <= 0.0 or (_now.is_empty() and _grab == ""):
 		pull = 0.0
@@ -413,7 +464,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	_middle = _shoulders(skeleton)
 	stride.kind = kind
-	stride.manner = wand["body"] if kind == "varita" else sword["body"] if kind == "espada" else {}
+	stride.manner = wand["body"] if kind == "varita" else sword["body"] if kind == "espada" else bow_body
 	stride.lunge = _now[3] if kind == "espada" or _move in WandMoves.CASTS else 0.0
 	stride.carry = (_now[4] as Vector3) * w
 	var hips: Vector3 = _now[2]
@@ -596,7 +647,7 @@ func _archery(skeleton: Skeleton3D, low: Transform3D, arm: float, w: float, delt
 		var at := rest.lerp(anchor, pull)
 		if pull >= 1.0:
 			# Aguantando, el pulso y la respiración.
-			at += up * sin(_time * 2.4) * 0.0025 + way * sin(_time * 31.0) * 0.0008
+			at += up * sin(_time * 2.4) * 0.0025 + way * sin(_time * 31.0) * 0.0008 * shaky
 		nock = held.affine_inverse() * at
 		# Si aún volvía del disparo anterior, sigue desde donde estaba.
 		var reached := smoothstep(0.0, DRAW.x, _time)
@@ -646,6 +697,10 @@ func _advance(delta: float) -> void:
 					_start = 0.0
 					_ready_in = READY.x
 					_time = 0.0
+					# Ya en guardia: el arco del brazo, por encima del hombro, lo hace _settle. Por el aire bajaría por detrás.
+					_now = _key(_data("guardia")["keys"][0], _data("guardia").get("axis", Vector3.ZERO))
+					# Parada: si ataca enseguida, que el tajo no tome este cambio por velocidad.
+					_last = _now
 			else:
 				drawn = false
 			_from = _now
@@ -943,11 +998,6 @@ func _reach_back(skeleton: Skeleton3D, arm: float, w: float) -> void:
 	var spine := skeleton.find_bone("mixamorig_Spine2")
 	var there := skeleton.get_bone_global_pose(spine).orthonormalized() * skeleton.get_bone_global_rest(spine).orthonormalized().affine_inverse() * back_place
 	var main: String = MAIN[kind]
-	var goal := there
-	if _grab == "guardar" and not _now.is_empty():
-		var k := smoothstep(0.0, 1.0, _grab_time / GRAB)
-		var start := Transform3D(Basis(_now[1] as Quaternion), _middle + (_now[0] as Vector3) * arm)
-		goal = start.interpolate_with(there, k)
-	else:
-		_now = [(there.origin - _middle) / arm, there.basis.get_rotation_quaternion(), Vector3.ZERO, 0.0, Vector3.ZERO]
-	_hold(skeleton, main, goal, Vector3(-0.8 if main == "Right" else 0.8, 0.7, 0.2), w)
+	# Va derecha: el camino desde donde estuviera lo hace _settle.
+	_now = [(there.origin - _middle) / arm, there.basis.get_rotation_quaternion(), Vector3.ZERO, 0.0, Vector3.ZERO]
+	_hold(skeleton, main, there, Vector3(-0.8 if main == "Right" else 0.8, 0.7, 0.2), w)

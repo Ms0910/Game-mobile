@@ -278,8 +278,6 @@ func test_jump() -> void:
 	check(world.player.is_jumping(), "Espacio hace saltar al jugador")
 	check(not world.player.jump(), "no se puede volver a saltar en el aire")
 	var anim: AnimationPlayer = model.get("_anim")
-	if anim:
-		check(anim.current_animation == "jump", "se reproduce la animación de salto (%s)" % anim.current_animation)
 	var highest := 0.0
 	var takeoff := -1.0
 	for i in 150:
@@ -1123,7 +1121,7 @@ func test_enemies() -> void:
 	for spot: Array in GameData.ENEMY_SPOTS:
 		check(Terrain.normal(Terrain.road_x(spot[1]), spot[1]).y > 0.85, "a z %d hay suelo llano" % spot[1])
 	game.level = GameData.MAX_LEVEL
-	for kind: String in ["vigia", "acechadora", "caido", "quemado"]:
+	for kind: String in ["vigia", "acechadora", "caido", "arquero", "quemado"]:
 		var enemy = found[kind]
 		await go(GameData.PLAYER_SPAWN, 0.2)
 		check(enemy.combat == null and not enemy.visible, "%s, de lejos, no gasta" % kind)

@@ -3,12 +3,13 @@ extends Node3D
 ## El arco que se ve: el modelo con la cuerda suelta, para que se doble al tensarla, y la flecha puesta en ella.
 ## Ejes del modelo: a lo largo +Y, y la cuerda hacia +X (el lado de quien tira).
 
-## Punta de arriba de la cuerda (la de abajo, igual), en metros.
+## Punta de arriba de la cuerda (la de abajo, igual), en metros. Otro arco puede traer las suyas en el meta «cuerda» de su malla.
 const TIP := Vector3(0.1525, 0.5916, 0.0)
 const ARROW := 0.88
 
 var _strings: Array[MeshInstance3D] = []
 var _arrow: Node3D
+var _tips := PackedVector3Array([TIP, TIP * Vector3(1, -1, 1)])
 
 
 static func wrap(model: Node3D) -> Bow:
@@ -19,6 +20,8 @@ static func wrap(model: Node3D) -> Bow:
 	hidden.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	hidden.albedo_color = Color(0, 0, 0, 0)
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh.has_meta("cuerda"):
+			bow._tips = mesh.mesh.get_meta("cuerda")
 		if mesh.mesh.get_surface_count() > 1:
 			mesh.set_surface_override_material(1, hidden)
 	for i in 2:
@@ -54,7 +57,7 @@ static func arrow() -> Node3D:
 ## Lleva la cuerda hasta `nock`, en el espacio del arco. Con `nocked`, se ve la flecha puesta en ella.
 func draw_string(nock: Vector3, nocked: bool) -> void:
 	for i in 2:
-		var tip := TIP * Vector3(1, 1 if i == 0 else -1, 1)
+		var tip := _tips[i]
 		var way := tip - nock
 		var up := way.normalized()
 		var side := up.cross(Vector3.BACK).normalized()

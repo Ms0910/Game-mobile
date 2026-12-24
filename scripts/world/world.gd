@@ -189,7 +189,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	player.move_input = Vector2.ZERO if hud.is_blocking_input() else Controls.move_vector()
-	if Controls.jump_pressed() and not hud.is_blocking_input() and not (player.combat and player.combat.is_attacking()):
+	if Controls.jump_pressed() and not hud.is_blocking_input():
 		player.jump()
 	_handle_combat()
 	_handle_action()

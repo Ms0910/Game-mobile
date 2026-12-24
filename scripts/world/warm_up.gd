@@ -80,7 +80,7 @@ func _run() -> void:
 		_lamp.visible = false
 		for kind: String in GameData.ENEMIES:
 			_dummy.apply_profile(Rival.profile_of(GameData.ENEMIES[kind].get("look", Rival.LOOK)))
-			_dummy.wear_gear({"armadura": "armadura", "arma": "espada"})
+			Rival.dress(_dummy, GameData.ENEMIES[kind])
 			await _frames(1)
 			_keep(_dummy)
 		_dummy.queue_free()

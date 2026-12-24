@@ -89,3 +89,25 @@ El de las zonas oscuras del mapa (`KINDS` en `scripts/world/scenery.gd`). Costó
    `godot --headless --path . -s res://art/meshy/variantes.gd` construye los árboles de `TREES`: `arbol_seco_alto`,
    `arbol_seco_inclinado` y `arbol_seco_roto`. Para otro, se copia una entrada, se cambian la semilla y las medidas, y se apunta
    en `KINDS` y en `PLANTING` de `scripts/world/scenery.gd`, que dice cuántos salen en cada zona.
+
+# Esqueleto arquero, de la comunidad de Meshy
+
+El arquero de hueso del Bosque de los Muertos. No costó créditos: es una publicación de otra persona (Gadus) con licencia **CC0**, así que
+se puede usar y cambiar sin condiciones. Se baja a mano, con la sesión iniciada, en formato glb, de
+<https://www.meshy.ai/es/posts/01a10d2a-c1c4-775f-ab1d-0f084af7a8a4> (el CLI no sabe bajar modelos de la comunidad), y se guarda como
+`20261224_esqueleto-arquero/modelo.glb` (101 MB, no está en git).
+
+1. **Huesos.** `godot --headless --path . -s res://art/adulto/esqueleto_meshy.gd -- huesos <huesos.txt>`, y la lámina de `hombre` con
+   `vistas_ropa.gd`, que saca los pesos del cuerpo.
+2. **Cortar y enganchar.** `blender -b --factory-startup -P art/meshy/esqueleto.py -- <modelo.glb> <carpeta de vistas_ropa> <huesos.txt>
+   <salida>` lo aligera (de 2,4 millones de triángulos a 59.000), le separa el arco, quita la cuerda y la flecha, y reparte los pesos. La
+   malla se queda en la postura en la que venía: el paso de ahí al reposo de cada hueso va en la Skin. Las medidas (articulaciones, por
+   dónde va el arco…) están arriba del archivo y son de este modelo; para otro hay que volver a tomarlas.
+3. **Relieve.** `blender -b --factory-startup -P art/meshy/hornear.py -- <alto.blend> <bajo.blend> <relieve.png>` pasa a la textura el
+   detalle que se pierde al aligerarlo.
+4. **Al juego.** Las texturas van a `assets/textures/enemigos/esqueleto_*.png` (color, orm, luz y relieve; se importan como las de la
+   armadura) y `godot --headless --path . -s res://art/adulto/esqueleto_meshy.gd -- <salida>` deja `assets/models/enemigos/`.
+   Lo pone `AdultModel.become("esqueleto")`.
+
+De la comunidad conviene elegir modelos en postura de T o de A y sin nada en las manos: se ahorra el paso 2 casi entero. Y mirar la
+licencia de cada uno, que sale debajo del modelo.

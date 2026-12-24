@@ -71,6 +71,16 @@ godot --headless --path . --fixed-fps 60 -s res://tests/stride_test.gd
 # Impacto y esquiva: al dar, los dos se quedan clavados un instante, y se esquiva hacia los cuatro lados sin resbalar ni dar tirones
 godot --headless --path . --fixed-fps 60 -s res://tests/impact_test.gd
 
+# Salto: también atacando y en guardia, sin tirones en las piernas (con los cuatro cuerpos)
+godot --headless --path . --fixed-fps 60 -s res://tests/jump_test.gd
+
+# Sacar y guardar la espada y el arco, parado y corriendo: ni las manos, ni los codos ni el arma dan tirones
+godot --headless --path . --fixed-fps 60 -s res://tests/draw_test.gd
+
+# Arquero de hueso: avisa antes de soltar, se le puede esquivar, retrocede de cerca, no dispara al dejar la pelea, y se mueve como
+# un muerto (cojea sin patinar, a tirones, y cae de bruces)
+godot --headless --path . --fixed-fps 60 -s res://tests/archer_test.gd
+
 # Preparación del mundo: el maniquí se prueba todo el equipo, y el juego sigue al acabar
 godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
 ```
@@ -173,6 +183,11 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Los enemigos:** quiénes son, su aspecto y sus números, `ENEMIES` en `scripts/game_data.gd`; dónde está cada uno y de qué
   nivel, `ENEMY_SPOTS`; lo que sueltan, `LOOT` (el objeto sale con el nivel del que lo suelta). Solo tienen cuerpo los que están
   cerca del jugador (`FAR` y `GONE` en `scripts/world/rival.gd`)
+- **Los que pelean con arco:** `"weapon": "arco"` en su entrada de `ENEMIES`; las distancias que guardan, `keep`, y lo que aguantan
+  antes de soltar, `hold`; cómo pelean, `_shoot` en `scripts/world/rival.gd`. Los que no son personas llevan `being`: otra malla con
+  los mismos huesos, de `assets/models/enemigos/` (cómo se hizo el esqueleto, en `art/meshy/README.md`). Su manera de moverse es
+  `scripts/world/hero_undead.gd`: lo encorvado (`HUNCH`, `CROOKED`), la cojera (`LEGS`), los tirones (`LURCH`, `HEAVE`), los brazos
+  (`ARMS`, `DANGLE`) y los espasmos (`TWITCH`)
 - **Niveles:** lo que cuesta subir y lo que da cada enemigo, `XP`; lo que se gana, `LEVEL_GROWTH`; lo que crecen los enemigos,
   `FOE_GROWTH`; y los objetos, `GEAR_GROWTH` (todo en `scripts/game_data.gd`). Cada `LEVELS_PER_BOLT` niveles sube la varita de rango
 - **Misiones:** la lista, en orden, con lo que piden y lo que dan, `MISSIONS` en `scripts/game_data.gd`; la que se repite al
@@ -198,6 +213,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Lo que pesan los golpes:** lo que se quedan clavados los dos, `bite` en `GameData.ATTACKS` y las constantes `…_HOLD` de
   `scripts/world/fighter_combat.gd`; lo que cede el cuerpo, `scripts/world/hero_react.gd`; el tirón de la cámara, `KICK` y `PUNCH` en `world.gd`
 - **Movimiento de la esquiva:** `scripts/world/hero_dodge.gd`
+- **Movimiento del salto** (altura, lo que dura, piernas y brazos): `scripts/world/hero_jump.gd`
 - **Que no dé tirones al pelear o equiparse:** al entrar en el mundo, `scripts/world/warm_up.gd` lo dibuja todo una vez detrás de
   un telón. El equipo, los enemigos y los sonidos nuevos entran solos; un efecto nuevo se añade en `_show_effects`. La caché de shaders
   de Godot está quitada a propósito en `project.godot`: con una tarjeta AMD, leerla tardaba diez veces más que no tenerla

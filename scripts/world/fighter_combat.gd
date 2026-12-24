@@ -103,6 +103,8 @@ var tempo := 1.0
 var might := 1.0
 ## Sabe parar un golpe del todo si bloquea justo a tiempo.
 var can_parry := true
+## Guarda el arma cuando lleva un rato sin pelear.
+var stows := true
 ## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
 var rank := 1
 var _power := 0.0
@@ -297,12 +299,18 @@ func is_winding() -> bool:
 	return c != null and c.move() in SWINGS and c.time() < float(c._data(c.move())["cut"][0])
 
 
-## Avisa de que va a atacar: la hoja destella.
+## Lo tensado que tiene el arco (0 a 1).
+func pull() -> float:
+	var c := _combat()
+	return c.pull if c != null and c.move() == "tensar" else 0.0
+
+
+## Avisa de que va a atacar: la hoja destella; con el arco, la punta de la flecha.
 func warn() -> void:
 	var weapon := _hero.weapon_node()
 	if weapon == null:
 		return
-	CombatFx.glint(weapon, Vector3(0, BLADE.y * 0.85, 0))
+	CombatFx.glint(weapon, Vector3(-0.06, HeroCombat.REST, 0) if weapon is Bow else Vector3(0, BLADE.y * 0.85, 0))
 	SwordSound.warn(body.get_parent(), weapon.global_position)
 
 
@@ -338,7 +346,7 @@ func stop() -> void:
 		c.reset()
 	elif c.move() == "duelo":
 		c.let_go()
-	if c.drawn and c.kind != "varita" and not c.is_busy():
+	if c.drawn and stows and c.kind != "varita" and not c.is_busy():
 		c.grab("guardar")
 
 
@@ -395,7 +403,7 @@ func _process(delta: float) -> void:
 			_next = (_next + 1) % WandMoves.SPELLS.size()
 	if c.is_busy() or is_guarding():
 		_since = 0.0
-	elif c.drawn and c.kind != "varita" and _since > STOW_AFTER:
+	elif c.drawn and stows and c.kind != "varita" and _since > STOW_AFTER and not _hero.is_jumping():
 		c.grab("guardar")
 	if _since > COMBO_TIME:
 		_next = 0
@@ -527,7 +535,8 @@ func _steer(c: HeroCombat) -> void:
 		var target := _near()
 		if target:
 			to = target.global_position
-	body.combat_face = to
+	# Guardando el arma no ataca a nadie: sigue mirando hacia donde iba.
+	body.combat_face = null if c.is_stowing() else to
 	body.combat_slow = GameData.DEFENSE["block"]["slow"] if c.move() == "bloqueo" else GameData.ATTACKS[c.kind]["slow"]
 	var from := body.global_position + Vector3(0, 1.75, 0)
 	c.aim_pitch = clampf(atan2(to.y - from.y, maxf(_flat_length(to - from), 0.5)), -0.7, 0.8)
@@ -555,17 +564,19 @@ func _blade(c: HeroCombat, delta: float) -> void:
 		_stomped = not _is_heavy()
 		SwordSound.swing(body.get_parent(), tip, _is_heavy())
 		voice.say("fuerte" if _is_heavy() else "golpe")
-	if not _stomped and c.cutting:
+	if not _stomped and c.cutting and not _hero.is_jumping():
 		# Descarga todo el peso sobre el pie de delante.
 		_stomped = true
 		var ahead := c.get_skeleton().global_basis.z.normalized() * STOMP
 		CombatFx.burst(body.get_parent(), body.global_position + ahead + Vector3(0, 0.06, 0), Color("a08a68"), 14, 2.0)
 	if not c.cutting:
 		return
+	# En el aire la hoja va más alta, pero cuenta como si pegara desde el suelo: si no, pasaría por encima de la cabeza.
+	var lift := Vector3.UP * _hero.body_lift() * _hero.get_parent_node_3d().global_basis.get_scale().y
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
 		if target in _struck or target.is_down():
 			continue
-		var near: Array = target.nearest(base, tip)
+		var near: Array = target.nearest(base - lift, tip - lift)
 		if near[1] <= RADIUS + 0.12:
 			_struck.append(target)
 			var way: Vector3 = _flat(target.global_position - body.global_position)

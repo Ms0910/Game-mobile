@@ -51,6 +51,8 @@ const SWORD_WIDTH := 0.17
 ## Con la espada, eso es para ir de lado, que no se crucen las piernas. Hacia delante o hacia atrás pisan más juntos, como al
 ## correr; si no, parece que corre con los pies abiertos.
 const SWORD_NARROW := 0.085
+## En el aire, lo deprisa que los pies van a su sitio (por segundo).
+const AIR_RATE := 12.0
 ## Lo que las rodillas miran hacia fuera: con la espada, con la espada pisando junto (si no, queda patizambo) y sin ella.
 const KNEES := Vector3(0.40, 0.12, 0.12)
 const TOE_OUT := 7.0
@@ -145,8 +147,13 @@ var split := 0.0
 ## Lo que se ha movido la cadera este fotograma (espacio del esqueleto).
 var moved := Vector3.ZERO
 
+## Está en el aire (HeroJump): los pies van con el cuerpo y no da pasos.
+var airborne := false
+
 var gestures: HeroGestures
 var _bones := {}
+## Dónde estaba el cuerpo el fotograma anterior.
+var _was := Vector3.ZERO
 var _feet := {}
 ## Segundos con los dos pies en el suelo desde el último paso.
 var _rest := 0.0
@@ -217,6 +224,7 @@ func update(skeleton: Skeleton3D, delta: float, on: bool, turn: Vector3, w: floa
 		_feet[side].clip = skeleton.get_bone_global_pose(_bones[side + "Foot"])
 	_walk(skeleton, delta, _flat(center), hips, facing, speed, going, turn)
 	_carry(skeleton, delta, k, center, hips, facing, going, pull)
+	_was = frame.origin
 	_legs(skeleton, k, facing, _flat(center))
 	_bend(delta, local)
 	_spine(skeleton, turn, w, hips, k)
@@ -246,6 +254,7 @@ func _plant(skeleton: Skeleton3D, facing: float) -> void:
 		foot.from_yaw = facing
 		foot.to = foot.at
 		foot.time = LAND_TIME
+	_was = skeleton.global_position
 	_hips_yaw = facing
 	_speed = travel / skeleton.global_basis.get_scale().x
 	_drop = 0.0
@@ -337,6 +346,14 @@ func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, fac
 			foot.yaw = looks[side]
 			foot.step = 1.0
 		error[side] = foot.at.distance_to(homes[side]) + absf(wrapf(looks[side] - foot.yaw, -PI, PI)) * 0.23
+	if airborne:
+		for side: String in _feet:
+			var foot: Foot = _feet[side]
+			foot.at = (foot.at + _flat(frame.origin - _was)).lerp(homes[side], 1.0 - exp(-delta * AIR_RATE))
+			foot.yaw = lerp_angle(foot.yaw, looks[side], 1.0 - exp(-delta * AIR_RATE))
+			foot.step = 1.0
+		_rest = 0.0
+		return
 	var flying := false
 	for side: String in _feet:
 		var foot: Foot = _feet[side]

@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## Enemigo humano (GameData.ENEMIES): el rival para practicar y los del camino. El mismo cuerpo, la misma espada y los
 ## mismos tajos que el jugador, manejados por el juego. Espera en su sitio; si te acercas o le das, va a por ti. Si lo
 ## derribas, se levanta al rato y te deja en paz hasta que te alejes y vuelvas, o le pegues. Avisa antes de atacar con un
-## destello de la hoja, y de tus tajos a veces se cubre o se aparta; el fuerte le rompe el bloqueo.
+## destello de la hoja, y de tus tajos a veces se cubre o se aparta; el fuerte le rompe el bloqueo. Los que llevan arco pelean de
+## lejos (_shoot), y puede no ser humano: «being», otra malla con los mismos huesos.
 
 ## Lo han derribado.
 signal defeated
@@ -23,6 +24,14 @@ const STRIKE := 2.1
 ## Lo que clava al jugador el golpe al suelo (s).
 const QUAKE_HOLD := 0.11
 const PUSH_BRAKE := 26.0
+## Con arco: lo que tarda en salir la flecha desde que fija el tiro (s), la parte de lo que vas a andar con la que cuenta, y lo más
+## que aguanta sin soltar (s).
+const SET_AIM := 0.22
+const LEAD := 0.7
+const HOLD_MOST := 4.0
+## Si te acercas a menos de esta parte de la distancia que guarda, retrocede a trompicones: cuánto rato y cada cuánto (s).
+const TOO_NEAR := 0.6
+const FLEE := Vector2(1.2, 5.0)
 ## Dónde va la corona del jefe, desde el hueso de la cabeza.
 const CROWN_AT := Vector3(0, 0.115, 0.0)
 
@@ -80,6 +89,11 @@ var _cover := 0.0
 var _dodging := 0.0
 var _down := 0.0
 var _truce := false
+## Con arco: a dónde va el tiro, lo que lleva tensando, lo que le queda retrocediendo y hasta que puede volver a hacerlo (s).
+var _mark := Vector3.ZERO
+var _drawing := 0.0
+var _flee := 0.0
+var _flee_wait := 0.0
 ## Jefe: segundos hasta el próximo golpe al suelo, su círculo y lo que tarda en caer; y si ya está furioso.
 var _quake_wait := 0.0
 var _danger: CombatFx.Danger
@@ -143,6 +157,18 @@ static func profile_of(traits: Dictionary) -> CharacterProfile:
 	return look
 
 
+## Le pone lo que lleva un enemigo con esos datos.
+static func dress(hero: HeroModel, who: Dictionary) -> void:
+	var being: String = who.get("being", "")
+	hero.become(being)
+	hero.wear_gear({"armadura": "armadura" if being == "" else "", "arma": who.get("weapon", "espada")})
+
+
+## Pelea de lejos, con el arco.
+func is_archer() -> bool:
+	return data.get("weapon", "") == "arco"
+
+
 ## Le pone el cuerpo. Pesa (unos 10 MB cada uno), así que solo lo tienen los que están cerca del jugador.
 func _wake() -> void:
 	if combat != null:
@@ -153,7 +179,7 @@ func _wake() -> void:
 	if _hero:
 		_pivot.add_child(_hero)
 		_hero.apply_profile(look)
-		_hero.wear_gear({"armadura": "armadura", "arma": "espada"})
+		dress(_hero, data)
 		if data.has("cloth"):
 			_dye(data["cloth"])
 		_hero.set_calm_mood("esfuerzo")
@@ -164,7 +190,8 @@ func _wake() -> void:
 		combat.might = data.get("might", 1.0)
 		combat.voice.who = traits["cuerpo"]
 		# Cada uno tiene la suya; los más grandes, más grave.
-		combat.voice.tone = lerpf(0.9, 1.06, absf(sin(home.z * 7.0))) / float(data.get("size", 1.0))
+		combat.voice.tone = lerpf(0.9, 1.06, absf(sin(home.z * 7.0))) / float(data.get("size", 1.0)) * float(data.get("tone", 1.0))
+		combat.stows = not data.has("being")
 		combat.steps.volume = -4.0
 		_set_pace()
 		if data.get("crown", false):
@@ -296,6 +323,7 @@ func _stumble() -> void:
 	_drop_danger()
 	_uncover()
 	_reel = data["stagger"]
+	_flee = 0.0
 	combat.stagger(_reel)
 	_swinging = 0.0
 	_rest = maxf(_rest, 0.7)
@@ -383,6 +411,8 @@ func _process(delta: float) -> void:
 	elif can_fight() and foe != null:
 		walk = _think(delta)
 	var full: float = data["speed"]
+	if _hero:
+		full *= _hero.lurch()
 	_walk = _walk.lerp(walk * full * combat_slow, 1.0 - exp(-delta * Player.PICK_UP))
 	if walk == Vector3.ZERO and _walk.length() < 0.08:
 		_walk = Vector3.ZERO
@@ -416,7 +446,7 @@ func _face(delta: float, walk: Vector3) -> void:
 	elif walk.length() < 0.05:
 		to = Vector3(0, 0, 1)
 	if Vector2(to.x, to.z).length() > 0.05:
-		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * 9.0))
+		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, atan2(-to.x, -to.z), minf(1.0, delta * float(data.get("turn", 9.0))))
 
 
 ## Decide y devuelve hacia dónde anda (longitud 0 a 1).
@@ -426,7 +456,7 @@ func _think(delta: float) -> Vector3:
 	var distance := to.length()
 	var from_post := foe.global_position.distance_to(home)
 	if _hero:
-		_hero.look_at_point(foe.face_position() if distance < 9.0 and not foe.is_down() else null)
+		_hero.look_at_point(foe.face_position() if distance < maxf(9.0, data["see"]) and not foe.is_down() else null)
 	if _truce and distance > float(data["see"]) + 1.5:
 		_truce = false
 	if mood != Mood.FIGHT and not _truce and not calm and not foe.is_down() and distance < float(data["see"]):
@@ -435,9 +465,10 @@ func _think(delta: float) -> Vector3:
 	if mood == Mood.FIGHT and (foe.is_down() or from_post > float(data["leash"])):
 		_truce = foe.is_down()
 		_swinging = 0.0
+		_flee = 0.0
 		_uncover()
 		_drop_danger()
-		combat.release()
+		_let_be()
 		mood = Mood.BACK
 		raging = false
 		_set_pace()
@@ -462,12 +493,14 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	if calm:
 		_uncover()
 		_drop_danger()
-		combat.release()
+		_let_be()
 		return Vector3.ZERO
 	if data.has("quake") and _pound(delta, distance):
 		return Vector3.ZERO
 	if _defend(delta, to, distance):
 		return Vector3.ZERO
+	if is_archer():
+		return _shoot(delta, to, distance)
 	if _swinging > 0.0:
 		# Mientras mantiene «pulsado», encadena tajos.
 		_swinging -= delta
@@ -494,6 +527,67 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	# Entre ataques, da vueltas alrededor sin perder la distancia.
 	var around := to.normalized().cross(Vector3.UP) * _side * 0.4
 	return around - to.normalized() * 0.35 if distance < GAP else around
+
+
+## Deja de atacar. El arco lo destensa sin que salga la flecha.
+func _let_be() -> void:
+	if not is_archer():
+		combat.release()
+	elif combat.is_attacking():
+		_swinging = 0.0
+		combat.interrupt()
+
+
+## Con el arco: guarda las distancias («keep»), tensa, avisa con un destello cuando ya no puede más y suelta al poco («hold»). El
+## tiro va a donde vas a estar, pero lo fija un instante antes de soltar: cambiando de rumbo entonces, no da. Si te le echas encima,
+## retrocede a trompicones sin dejar de mirarte y vuelve a tensar.
+func _shoot(delta: float, to: Vector3, distance: float) -> Vector3:
+	var keep: Vector2 = data["keep"]
+	var away := -to.normalized()
+	_flee_wait -= delta
+	if _swinging > 0.0:
+		_drawing += delta
+		if combat.pull() >= 1.0:
+			if not _warned:
+				_warned = true
+				combat.warn()
+			_swinging -= delta
+		if _swinging > SET_AIM:
+			var flight: float = distance / (GameData.ATTACKS["arco"]["speed"] as Vector2).y
+			_mark = foe.center() + Vector3(foe.velocity.x, 0, foe.velocity.z) * flight * LEAD
+		combat.aim = _mark
+		if _swinging <= 0.0:
+			combat.release()
+			var rest: Vector2 = data["rest"]
+			_rest = randf_range(rest.x, rest.y)
+			_side = -_side
+		elif _drawing > HOLD_MOST:
+			# Algo le ha quitado el tiro.
+			_let_be()
+			_swinging = 0.0
+		return away if distance < keep.x else away.cross(Vector3.UP) * _side * 0.5
+	if combat.is_attacking():
+		combat.aim = _mark
+		return Vector3.ZERO
+	_rest -= delta
+	if _flee > 0.0:
+		_flee -= delta
+		return (away + away.cross(Vector3.UP) * _side * 0.4).normalized()
+	if distance < keep.x * TOO_NEAR and _flee_wait <= 0.0:
+		_flee = FLEE.x
+		_flee_wait = FLEE.y
+		_rest = minf(_rest, 0.0)
+		return away
+	if distance > keep.y:
+		return -away
+	if _rest <= 0.0:
+		var hold: Vector2 = data["hold"]
+		_swinging = SET_AIM + randf_range(hold.x, hold.y)
+		_drawing = 0.0
+		_warned = false
+		_mark = foe.center()
+		combat.press()
+	return Vector3.ZERO
 
 
 ## El jefe golpea el suelo: carga el tajo de arriba abajo mientras se llena un círculo rojo y, al caer, da a todo lo que haya

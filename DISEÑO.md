@@ -140,6 +140,20 @@ Un humano (`Rival`) con el mismo cuerpo, armadura, espadón y tajos que el jugad
 
 Sus números están en `GameData.RIVAL`. Solo usa la espada.
 
+### El arquero de hueso
+
+Un esqueleto con capucha y arco propio (`arquero` en `GameData.ENEMIES`), en el Bosque de los Muertos y la Tierra Quemada, casi
+siempre junto a otro que pelea de cerca:
+
+- Te ve a 13 m y se queda entre 7 y 12. Tensa andando de lado o hacia atrás; al llegar al tope, la punta de la flecha destella y al
+  poco suelta.
+- Apunta a donde vas a estar, pero fija el tiro un instante antes de soltar: cambiando de rumbo entonces, falla. También valen la esquiva
+  y el bloqueo.
+- Se mueve como un muerto, no como los personajes: encorvado, cojeando con una pierna a rastras, a tirones y con espasmos. Es lento
+  (2,4 m/s) y tarda en girarse. No bloquea ni esquiva.
+- Si te le echas encima retrocede a trompicones, de cara a ti; tarda 5 s en poder repetirlo. Un golpe fuerte le quita el tiro.
+- Al morir cae de rodillas y luego de bruces; se levanta despacio, a tirones.
+
 ### El botín
 
 Al morir, el rival suelta un saquito con un objeto de equipo al azar; el color de su luz es el de la rareza. A menos de 2,6 m se
@@ -173,6 +187,8 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
 - **Impacto** (`FighterCombat.freeze`): al dar con la espada, los dos se quedan clavados unas centésimas y la cámara da un tirón hacia donde va el tajo.
 - **Esquiva** (`hero_dodge.gd`): un salto bajo hacia cualquier lado, sin perder la cara al enemigo cercano. Se puede contestar
   nada más pisar, y si se pide un poco antes de poder, sale en cuanto se puede.
+- **Salto** (`hero_jump.gd`): también en guardia, bloqueando, apuntando o preparando un tajo, y en el aire se puede atacar. Corriendo es
+  una zancada larga que no pierde el paso. En el aire no se esquiva, y a medio corte espera a que la hoja acabe.
 
 Números en `GameData.ATTACKS`. `FighterCombat` sirve para cualquiera con el cuerpo del protagonista; a quién puede atacar lo dice
 un grupo: `FighterCombat.FOES` (muñeco y rival) o `FighterCombat.HEROES` (el jugador).
@@ -210,7 +226,7 @@ los árboles secos son de Meshy (`art/meshy/`). El muñeco y el fondo de la crea
 
 ## 8. Lo siguiente (ideas)
 
-1. Los enemigos del mapa: con arco y con varita, en grupos, y uno especial por zona.
+1. Los enemigos del mapa: con varita, y uno especial por zona.
 2. Habilidades en las teclas 1 a 4.
 
 ## 9. Arquitectura técnica
@@ -254,6 +270,7 @@ scripts/
     hero_pickup.gd         Agacharse a recoger algo, a la manera de cada complexión
     loot_drop.gd           Botín en el suelo: qué toca, el saquito y su luz
     hero_dodge.gd          Esquivar hacia cualquier lado
+    hero_jump.gd           Saltar, parado, corriendo o peleando
     hero_react.gd          Encogerse por un golpe, caer y levantarse
     fighter_combat.gd      Qué hace el ataque con cada arma, a quién da y cuánto quita
     rival.gd               Rival humano: cuándo se acerca, ataca y se retira
