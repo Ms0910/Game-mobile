@@ -1,23 +1,23 @@
 class_name Music
 extends Node
-## La música: cada zona tiene su pieza, que suena entera y luego deja un rato solo con el ambiente. Al pelear entra la del
-## combate (o la del jefe) y al acabar sigue la de la zona por donde iba. Las piezas las hace art/sonidos/musica.js.
+## La música: cada zona tiene su pieza, que suena entera y luego deja un rato solo con el ambiente. Pelear no la
+## cambia, salvo contra el jefe, que tiene la suya; al acabar sigue la de la zona por donde iba. Las piezas las hace art/sonidos/musica.js.
 
 const PATH := "res://assets/sounds/musica/%s.ogg"
 const BUS := &"Musica"
-## Volumen (dB) de la de las zonas y de las de pelea.
+## Volumen (dB) de la de las zonas y de la del jefe.
 const CALM := -9.0
 const FIGHT := -8.0
 ## Silencio antes de la primera pieza, y entre una y la siguiente (s).
 const FIRST := 1.5
 const REST := Vector2(20.0, 45.0)
-## Lo que tardan en entrar y en salir (s): la de la zona y la de pelea.
+## Lo que tardan en entrar y en salir (s): la de la zona y la del jefe.
 const CALM_FADE := Vector2(3.0, 2.5)
 const FIGHT_FADE := Vector2(0.5, 3.0)
-## Lo que sigue la de pelea cuando ya no pelea nadie (s): puede que venga otro.
+## Lo que sigue la del jefe cuando ya no pelea (s): puede que vuelva.
 const HOLD := 4.0
 
-## La zona en la que se está (su número en GameData.ZONES), y contra quién se pelea: «», «combate» o «jefe».
+## La zona en la que se está (su número en GameData.ZONES), y contra quién se pelea: «» o «jefe».
 var zone := 0
 var fight := ""
 
@@ -40,11 +40,10 @@ func _ready() -> void:
 		_calm_zone = -1
 		_rest = randf_range(REST.x, REST.y))
 	# Leídas ya, para que no dé un tirón al empezar una pelea.
-	for id: String in ["combate", "jefe"]:
-		(Sound.stream(PATH % id) as AudioStreamOggVorbis).loop = true
+	(Sound.stream(PATH % "jefe") as AudioStreamOggVorbis).loop = true
 
 
-## Lo que se oye ahora: «zona_N», «combate», «jefe» o «» si calla.
+## Lo que se oye ahora: «zona_N», «jefe» o «» si calla.
 func playing() -> String:
 	if _fight.playing:
 		return _fight_id

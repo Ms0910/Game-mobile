@@ -319,7 +319,7 @@ func dodge() -> bool:
 	_watched = combat.nearest_foe(DODGE_WATCH.x)
 	_watching = DODGE_WATCH.y
 	_loot = null
-	combat.dodge(way)
+	combat.dodge(way, _walk.length() > HeroDodge.RUNNING)
 	return true
 
 
@@ -455,13 +455,6 @@ func is_jumping() -> bool:
 func look_at_point(point: Variant) -> void:
 	if _hero:
 		_hero.look_at_point(point)
-
-
-func celebrate() -> void:
-	if _hero:
-		_hero.play_celebrate()
-	else:
-		_spirit.play_celebrate()
 
 
 ## Pone el aspecto del personaje (el de la creación, o el que se cambie en el Espejo).

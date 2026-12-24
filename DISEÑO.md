@@ -41,7 +41,7 @@ pájaros que huyen se oyen.
 Nombres, niveles, límites, luz y niebla: `ZONES` y `PLACES` en `game_data.gd`. Qué crece en cada una: `PLANTING` en
 `scenery.gd`. El relieve se hace con `art/mapa/` (ver su [README](art/mapa/README.md)).
 
-Cada zona tiene su música, y otra el combate y el jefe (`scripts/world/music.gd`).
+Cada zona tiene su música, y otra el jefe; las demás peleas no la cambian (`scripts/world/music.gd`).
 
 En el claro de la salida:
 
@@ -241,7 +241,7 @@ scripts/
     villager.gd            Los personajes con los que se habla
     footsteps.gd           Las pisadas, según el suelo
     voice.gd               La voz de quien pelea
-    music.gd               La música de cada zona, del combate y del jefe
+    music.gd               La música de cada zona y la del jefe
     ambience.gd            Lo que se oye en cada zona: el fondo y los sonidos sueltos
     player.gd              El jugador: movimiento, vida y golpes que recibe
     hero_model.gd          Modelo de los personajes: qué se ve y qué animación toca

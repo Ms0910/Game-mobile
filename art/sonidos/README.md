@@ -51,7 +51,7 @@ Dónde, cada cuánto y a qué volumen suenan, en `scripts/world/ambience.gd`.
   `assets/sounds/arco/`. Los toca `scripts/world/bow_sound.gd`.
 - `voces.js`: el esfuerzo de los golpes, el dolor y la caída, de hombre y de mujer, en `assets/sounds/voces/`. Los toca
   `scripts/world/voice.gd`.
-- `musica.js`: una pieza por zona (`zona_0` … `zona_4`), la del combate y la del jefe, en `assets/sounds/musica/`. Con
+- `musica.js`: una pieza por zona (`zona_0` … `zona_4`), la del jefe y una de combate que ahora no suena, en `assets/sounds/musica/`. Con
   nombres detrás, solo esas. Tarda cerca de un minuto. Todas parten del tema del Claro, que se va haciendo más oscuro. Las
   notas están escritas en `SONGS`; cuándo suena cada una, en `scripts/world/music.gd`.
 

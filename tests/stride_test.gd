@@ -14,6 +14,10 @@ const LOOSE := {"LeftForeArm": 28.0, "LeftHand": 14.0}
 const HEAD_MOST := 16.0
 ## Lo más que cambia en un fotograma lo que se mueven manos y rodillas (m, en el esqueleto).
 const JUMP := {"manos": 0.08, "rodillas": 0.07}
+## Lo más que se separan los pies, de lado, atacando o bloqueando en marcha con la espada (m, en el esqueleto).
+const APART := 0.21
+## Y lo que se separan las rodillas: ni se cruzan ni va patizambo (con los pasos anchos llegaban a 0,61).
+const KNEES := Vector2(0.04, 0.45)
 
 var failed := 0
 var stage: Node3D
@@ -50,6 +54,7 @@ func _run() -> void:
 				rhythms[[who, speed]] = await _pace(who, hero, speed)
 			check(rhythms[[who, 6.5]] < rhythms[[who, 3.4]], "%s: más deprisa, más ritmo" % who)
 			await _change(who)
+			await _narrow(who)
 	var own := {}
 	for key: Array in rhythms:
 		if key[1] == 5.0:
@@ -132,6 +137,43 @@ func _lean(skeleton: Skeleton3D, rest: bool) -> float:
 		return (skeleton.get_bone_global_rest(bone) if rest else skeleton.get_bone_global_pose(bone)).origin
 	var up: Vector3 = at.call("Neck") - at.call("Hips")
 	return rad_to_deg(atan2(up.z, up.y))
+
+
+## Con la espada, atacando y bloqueando en marcha no va con los pies abiertos.
+func _narrow(who: String) -> void:
+	var game := root.get_node("Game")
+	for item in game.equipment.bag("arma"):
+		if item["id"] == "espada_iniciado":
+			game.equip_item(item["uid"])
+			break
+	player.combat.aim = Vector3(0, 1.4, -4000)
+	if not player.combat.is_drawn():
+		player.combat.toggle()
+	player.move_input = Vector2(0, -1)
+	for i in 100:
+		await process_frame
+	var skeleton: Skeleton3D = player.model().get("_skeleton")
+	for how in ["atacando", "bloqueando"]:
+		if how == "atacando":
+			player.combat.press()
+		else:
+			player.combat.release()
+			player.combat.guard(true)
+		var most := 0.0
+		var knees := Vector2(9, -9)
+		for i in 110:
+			await skeleton.skeleton_updated
+			var at := func(key: String) -> float: return skeleton.get_bone_global_pose(skeleton.find_bone("mixamorig_" + key)).origin.x
+			if i > 30:
+				most = maxf(most, absf(at.call("LeftFoot") - at.call("RightFoot")))
+				var gap: float = at.call("LeftLeg") - at.call("RightLeg")
+				knees = Vector2(minf(knees.x, gap), maxf(knees.y, gap))
+		check(most < APART, "%s: %s en marcha, los pies no se abren (%.0f cm)" % [who, how, most * 100.0])
+		check(knees.x > KNEES.x and knees.y < KNEES.y, "%s: ni las rodillas (%.0f a %.0f cm)" % [who, knees.x * 100.0, knees.y * 100.0])
+	player.combat.guard(false)
+	player.move_input = Vector2.ZERO
+	game.equipment.unequip("arma")
+	game.equipment_changed.emit()
 
 
 ## Con el jugador de verdad: arranca, gira, da media vuelta y para.

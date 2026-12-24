@@ -818,6 +818,7 @@ func test_rival() -> void:
 	check(rival.health < life, "la espada del jugador le quita vida")
 	rival.take_hit(9999, false, Vector3.FORWARD, rival.center())
 	check(rival.is_down() and game.victories == wins + 1, "al derribarlo se cuenta la victoria")
+	check(not player.is_jumping(), "y no da un salto de alegría")
 	check(not rival.take_hit(5, false, Vector3.FORWARD, rival.center()), "en el suelo no recibe golpes")
 	check(await until(func(): return rival.can_fight(), float(data["down_time"]) + 2.0) and rival.health == float(data["health"]),
 		"el rival se levanta con toda la vida")

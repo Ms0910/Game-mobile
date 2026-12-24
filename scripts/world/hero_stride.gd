@@ -48,6 +48,11 @@ const SWORD_HEEL_FROM := Vector2(0.3, 1.5)
 ## Andando, a qué distancia del centro pisan, y lo que miran hacia fuera (grados).
 const WIDTH := 0.10
 const SWORD_WIDTH := 0.17
+## Con la espada, eso es para ir de lado, que no se crucen las piernas. Hacia delante o hacia atrás pisan más juntos, como al
+## correr; si no, parece que corre con los pies abiertos.
+const SWORD_NARROW := 0.085
+## Lo que las rodillas miran hacia fuera: con la espada, con la espada pisando junto (si no, queda patizambo) y sin ella.
+const KNEES := Vector3(0.40, 0.12, 0.12)
 const TOE_OUT := 7.0
 ## Largo del paso (m): fijo y por cada m/s. Y lo que puede durar.
 const STEP := Vector2(0.31, 0.13)
@@ -149,6 +154,8 @@ var _speed := Vector3.ZERO
 var _hips_yaw := 0.0
 var _drop := 0.0
 var _sway := 0.0
+## Con la espada, cuánto pisa junto por ir de frente o de espaldas (0 a 1).
+var _narrow := 0.0
 var _back := 0.0
 var _forward := 0.0
 ## Cuánto levanta el talón de atrás (0 a 1).
@@ -293,6 +300,12 @@ func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, fac
 		_front = "Left"
 	elif absf(turn.y) > 8.0:
 		_front = "Right" if turn.y > 0.0 else "Left"
+	var wide := float(manner.get("width", SWORD_WIDTH if sword else WIDTH))
+	var narrow := 0.0
+	if sword and speed > 0.01:
+		narrow = smoothstep(0.5, 0.95, absf(_flat(_speed).normalized().dot(Vector3(sin(_hips_yaw), 0, cos(_hips_yaw)))))
+		wide = lerpf(wide, SWORD_NARROW, narrow)
+	_narrow = lerpf(_narrow, narrow * going, 1.0 - exp(-delta * 10.0))
 	var homes := {}
 	var looks := {}
 	var error := {}
@@ -303,7 +316,7 @@ func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, fac
 		var still := Vector3(rest.x + out * place.x, 0, center.z + (place.y if side == _front else -place.y))
 		if side == _front:
 			still.z += lunge * (manner.get("lunge", SWORD_LUNGE if kind == "espada" else LUNGE) as Vector2).x
-		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * float(manner.get("width", SWORD_WIDTH if sword else WIDTH)), 0, 0)
+		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * wide, 0, 0)
 		var look := deg_to_rad(turn.y) * HIPS_STILL * (FEET_STILL.x if side == _front else FEET_STILL.y)
 		var foot: Foot = _feet[side]
 		if sword:
@@ -432,6 +445,7 @@ func _ankle(skeleton: Skeleton3D, side: String, facing: float, center: Vector3) 
 
 func _legs(skeleton: Skeleton3D, k: float, facing: float, center: Vector3) -> void:
 	var leg := gestures._length(skeleton, "LeftLeg") + gestures._length(skeleton, "LeftFoot")
+	var open := lerpf(KNEES.x, KNEES.y, _narrow) if kind == "espada" else KNEES.z
 	for side: String in _feet:
 		var foot: Foot = _feet[side]
 		var out := 1.0 if side == "Left" else -1.0
@@ -442,7 +456,7 @@ func _legs(skeleton: Skeleton3D, k: float, facing: float, center: Vector3) -> vo
 		var joint := _at(skeleton, side + "UpLeg")
 		to = to.lerp(soften(joint, to, leg), k)
 		# La rodilla, hacia delante de la pierna y no del cuerpo: con el pie atrás y en alto (al venir corriendo) apunta al suelo.
-		var pole := (to - joint).normalized().cross(spin * Vector3(1, 0, -out * (0.40 if kind == "espada" else 0.12)))
+		var pole := (to - joint).normalized().cross(spin * Vector3(1, 0, -out * open))
 		gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", to, pole, k)
 		var rest := skeleton.get_bone_global_rest(bone).basis.get_rotation_quaternion()
 		gestures._face(skeleton, bone, foot.clip.basis.get_rotation_quaternion().slerp(spin * Quaternion(Vector3.RIGHT, pitch) * rest, k))

@@ -31,6 +31,8 @@ const HEEL := 48.0
 ## Dónde caen los pies: lo que se abren, y lo que se adelanta uno al otro (m), sin espada y con ella.
 const STANCE := Vector2(0.03, 0.06)
 const TOE_OUT := 8.0
+## Desde qué velocidad, aparte del empujón, va corriendo (m/s).
+const RUNNING := 2.0
 ## Pierna estirada del todo (partes de su largo): entonces el pie que empuja se levanta ya.
 const FULL := 0.97
 ## Sin nada en las manos, lo que se abren los brazos y se doblan los codos (grados).
@@ -67,6 +69,8 @@ var _weight := 0.0
 var _way := Vector3.ZERO
 var _speed := 0.0
 var _brake := 1.0
+## Va corriendo: al acabar sigue la carrera.
+var _running := false
 
 
 func setup(gestures: HeroGestures, combat: HeroCombat) -> void:
@@ -211,15 +215,19 @@ func _step(skeleton: Skeleton3D, frame: Transform3D, size: float) -> void:
 	var rest := push * push / (2.0 * _brake) + push * LAG
 	var walk := travel - _way * clampf(travel.dot(_way), 0.0, push)
 	var sword := _combat.kind == "espada" and _combat.drawn
-	var stance: Vector2 = HeroStride.SWORD_STANCE if sword else STANCE
+	# Si va corriendo no cae en guardia ni con los pies abiertos: sigue la carrera.
+	_running = walk.length() > RUNNING
+	var guard := sword and not _running
+	var stance: Vector2 = HeroStride.SWORD_STANCE if guard else STANCE
 	for side: String in _feet:
 		var foot: Foot = _feet[side]
 		foot.from.y = frame.origin.y
 		if _time <= foot.time.y or foot.at == foot.from:
 			var left := side == "Left"
-			var home := Vector3(skeleton.get_bone_global_rest(_bones[side + "Foot"]).origin.x + (stance.x if left else -stance.x), 0, stance.y if left else -stance.y)
+			var wide: float = HeroStride.SWORD_NARROW if _running else absf(skeleton.get_bone_global_rest(_bones[side + "Foot"]).origin.x) + stance.x
+			var home := Vector3(wide if left else -wide, 0, stance.y if left else -stance.y)
 			foot.to = frame * home + _way * rest + walk * maxf(foot.time.y - _time, 0.0)
-			foot.yaw = facing + deg_to_rad((HeroStride.SWORD_FEET.x if left else HeroStride.SWORD_FEET.y) if sword else (TOE_OUT if left else -TOE_OUT))
+			foot.yaw = facing + deg_to_rad((HeroStride.SWORD_FEET.x if left else HeroStride.SWORD_FEET.y) if guard else (TOE_OUT if left else -TOE_OUT))
 		foot.at = foot.from.lerp(foot.to, _gone(foot))
 		foot.at.y = frame.origin.y
 		# Al acabar, los pasos siguen desde aquí.
@@ -252,7 +260,7 @@ func _leg(skeleton: Skeleton3D, side: String, frame: Transform3D, clip: Transfor
 		foot.time.x = _time
 	to = clip.origin.lerp(HeroStride.soften(joint, to, leg), w)
 	var out := 1.0 if side == "Left" else -1.0
-	var pole := spin * ahead + Vector3(out * 0.25, 0.1, 0)
+	var pole := spin * ahead + Vector3(out * (0.06 if _running else 0.25), 0.1, 0)
 	_gestures._two_bones(skeleton, side + "UpLeg", side + "Leg", side + "Foot", to, pole, w)
 	_gestures._face(skeleton, _bones[side + "Foot"], clip.basis.get_rotation_quaternion().slerp(turn, w))
 	if pitch > 0.0 and gone < 0.5:

@@ -125,17 +125,17 @@ func test_music() -> void:
 	foe.foe = player
 	player.global_position = Terrain.on_ground(foe.global_position + Vector3(0, 0, 3))
 	await wait(1.2)
-	check(music.playing() == "combate", "al pelear entra la del combate (%s)" % music.playing())
-	check(music.get("_calm").stream_paused or music.get("_calm_part") < 0.6, "y la de la zona se calla")
+	check(foe.mood == foe.Mood.FIGHT and music.fight == "" and not music.get("_fight").playing, "pelear con un enemigo no cambia la música")
 	player.global_position = Terrain.on_ground(GameData.PLAYER_SPAWN)
-	await wait(Music.HOLD + Music.FIGHT_FADE.y + 8.0)
-	check(music.playing() == "zona_0", "al acabar vuelve la de la zona (%s)" % music.playing())
+	await wait(1.0)
 	world.visit(3)
 	await wait(5.0)
 	check(music.playing() == "zona_3", "en otra zona suena la suya (%s)" % music.playing())
 	world.boss.mood = foe.Mood.FIGHT
 	world.call("_update_music")
 	check(music.fight == "jefe", "el jefe tiene la suya")
+	music.call("_process", 1.0)
+	check(music.playing() == "jefe" and (music.get("_calm").stream_paused or music.get("_calm_part") < 0.7), "y la de la zona se calla (%s)" % music.playing())
 	world.boss.mood = foe.Mood.WAIT
 	for zone in GameData.ZONES.size():
 		check(ResourceLoader.exists(Music.PATH % ("zona_%d" % zone)), "la zona %d tiene música" % zone)

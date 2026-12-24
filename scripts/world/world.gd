@@ -224,15 +224,14 @@ func _process(delta: float) -> void:
 		_place_people()
 
 
-## La de la zona, o la de la pelea si alguien va a por él.
+## La de la zona. Pelear no la cambia, salvo contra el jefe.
 func _update_music() -> void:
 	music.zone = atmosphere.zone
 	music.fight = ""
-	for enemy in enemies:
+	for enemy: Rival in [boss] + helpers:
 		if enemy.mood == Rival.Mood.FIGHT and not enemy.is_down():
-			music.fight = "jefe" if enemy == boss or enemy in helpers else "combate"
-			if music.fight == "jefe":
-				return
+			music.fight = "jefe"
+			return
 
 
 func _update_camera(delta: float) -> void:
@@ -837,7 +836,6 @@ func _on_enemy_defeated(enemy: Rival) -> void:
 	Game.gain_coins(coins)
 	var prize := "+%d de experiencia y +%d monedas" % [gained, coins] if Game.level < GameData.MAX_LEVEL else "+%d monedas" % coins
 	hud.toast("¡Has derribado %s! %s" % [enemy.data["fallen"], prize])
-	player.celebrate()
 	Game.gain_experience(gained)
 	Game.mission_event("derribar", enemy.kind)
 	if enemy == boss:

@@ -60,6 +60,9 @@ const SHIVER_RATE := 26.0
 const GIVE := 0.034
 ## Al esquivar, lo que tarda en poder atacar (s): lo que se pulse antes sale entonces.
 const DODGE_POISE := 0.22
+## Lo que siguen los pasos de guardia después de que ya le puedan dar (s): quieto, y si va corriendo, que entonces vuelve antes
+## a la carrera.
+const DODGE_REEL := Vector2(0.1, -0.06)
 ## Desde qué fuerza un golpe es de los que hacen tambalearse.
 const HEAVY := 1.5
 
@@ -275,9 +278,10 @@ func defend(way: Vector3, at: Vector3, force := 1.0) -> float:
 
 
 ## Paso rápido hacia `way`, para apartarse. Enseguida puede contestar, con el tajo que sale de ese lado.
-func dodge(way: Vector3) -> void:
+## `running`: al acabar sigue corriendo.
+func dodge(way: Vector3, running := false) -> void:
 	var data: Dictionary = GameData.DEFENSE["dodge"]
-	stagger(float(data["safe"]) + 0.1)
+	stagger(float(data["safe"]) + (DODGE_REEL.y if running else DODGE_REEL.x))
 	body.push(way * float(data["speed"]))
 	_hero.dodge(way, float(data["speed"]), body.PUSH_BRAKE)
 	_poise = DODGE_POISE
