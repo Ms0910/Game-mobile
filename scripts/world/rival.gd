@@ -32,6 +32,7 @@ var _bar: HealthBar
 var _push := Vector3.ZERO
 var _walk := Vector3.ZERO
 var _shove := Vector3.ZERO
+var _keep := Vector3.ZERO
 var _rest := 0.0
 var _swinging := 0.0
 var _side := 1.0
@@ -160,7 +161,8 @@ func _process(delta: float) -> void:
 	if walk == Vector3.ZERO and _walk.length() < 0.08:
 		_walk = Vector3.ZERO
 	_shove = _shove.lerp(_push, 1.0 - exp(-delta * Player.SHOVE_RATE))
-	velocity = _walk + _shove
+	_keep = combat.keep_off(_walk + _shove, delta) if combat else Vector3.ZERO
+	velocity = _walk + _shove + _keep
 	_push = _push.move_toward(Vector3.ZERO, delta * GRAVITY_PUSH)
 	var before := position
 	move_and_slide()
@@ -168,7 +170,7 @@ func _process(delta: float) -> void:
 	if can_fight():
 		_face(delta, walk)
 	if _hero:
-		_hero.travel = walk * full * combat_slow + _shove
+		_hero.travel = walk * full * combat_slow + _shove + _keep
 		_hero.animate(delta, _walk.length() / GameData.PLAYER_SPEED)
 	_bar.show_part(health / float(data["health"]))
 

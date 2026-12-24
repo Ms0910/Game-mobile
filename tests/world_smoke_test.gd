@@ -580,6 +580,22 @@ func test_combat() -> void:
 	await wait(0.4)
 	check(not fight.is_drawn() and (skeleton.get_node("Arma") as BoneAttachment3D).bone_name == "mixamorig_Spine2", "la espada vuelve a la espalda")
 
+	# Corriendo hacia él con el ataque pulsado, frena a distancia de tajo y no se le echa encima.
+	for from: float in [2.6, 0.9]:
+		landed.clear()
+		await go(GameData.DUMMY_POS + way * from, 0.3)
+		Input.action_press(Controls.MOVE_UP)
+		attack_key(true)
+		await wait(1.3)
+		Input.action_release(Controls.MOVE_UP)
+		attack_key(false)
+		var gap := Vector2(world.player.global_position.x - dummy.global_position.x, world.player.global_position.z - dummy.global_position.z).length()
+		check(gap > 1.3 and gap < 1.8 and landed.size() >= 2, "desde %.1f m pega sin quedar encima (a %.2f m, %d golpes)" % [from, gap, landed.size()])
+		await wait(0.8)
+		dummy.health = dummy.HEALTH
+	world.player.combat.toggle()
+	await wait(0.6)
+
 	# De lejos la espada no llega.
 	landed.clear()
 	await go(GameData.DUMMY_POS + way * 5.0, 0.3)

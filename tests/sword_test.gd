@@ -1,6 +1,6 @@
 extends SceneTree
 ## Agarre de la espada: en guardia y durante el combo, con los cuatro cuerpos, la hoja va por donde dice
-## HeroCombat.MOVES y las dos manos siguen en el mango.
+## SwordMoves y las dos manos siguen en el mango.
 ##   godot --headless --path . --fixed-fps 60 -s res://tests/sword_test.gd
 
 ## Lo que se perdona: la hoja (grados), la mano izquierda (m y grados) y, seguidos, los fotogramas en los que rueda de
@@ -30,6 +30,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	_fair()
 	var hero := HeroModel.create()
 	root.add_child(hero)
 	for style in ["masculino", "femenino"]:
@@ -40,6 +41,17 @@ func _run() -> void:
 			await _body(hero, "%s %s" % [style, build])
 	print("Agarre de la espada: ", "todo bien" if failed == 0 else "%d fallos" % failed)
 	quit(1 if failed > 0 else 0)
+
+
+## Cada cuerpo pega a su manera, pero elegir uno no da ventaja: cortan, encadenan y acaban a la vez.
+func _fair() -> void:
+	var one: Dictionary = SwordMoves.STYLES["masculino"]
+	var other: Dictionary = SwordMoves.STYLES["femenino"]
+	for move in ["tajo1", "tajo2", "tajo3"]:
+		var a: Dictionary = one["moves"][move]
+		var b: Dictionary = other["moves"][move]
+		check(a["cut"] == b["cut"] and a["chain"] == b["chain"] and a["keys"][-1][0] == b["keys"][-1][0], "el %s dura lo mismo con los dos cuerpos" % move)
+		check(a["axis"] != b["axis"], "y va por otro camino")
 
 
 func _body(hero: HeroModel, who: String) -> void:
@@ -60,10 +72,11 @@ func _body(hero: HeroModel, who: String) -> void:
 		check(combat.hand_pose(side) == combat.sword_hand and HeroGestures.HANDS.has(combat.sword_hand), "%s: la mano %s rodea el mango" % [who, side])
 	var worst := {"hoja": 0.0, "mano": 0.0, "resbala": 0, "cabeza": 1.0}
 	var slip := 0
-	for move in ["guardia", "tajo1", "tajo2", "tajo3"]:
+	# El primero, otra vez: manteniendo el ataque, el combo vuelve a empezar desde donde acaba.
+	for move in ["guardia", "tajo1", "tajo2", "tajo3", "tajo1"]:
 		if move != "guardia":
 			combat.play(move)
-		var data: Dictionary = HeroCombat.MOVES[move]
+		var data: Dictionary = combat.call("_data", move)
 		var long: float = data.get("chain", 0.3)
 		for i in ceili(long * 60.0):
 			hero.animate(1.0 / 60.0, 0.0)
@@ -110,7 +123,7 @@ func _loose(hero: HeroModel, skeleton: Skeleton3D, combat: HeroCombat, who: Stri
 	check(alive > ALIVE, "%s: en guardia el pecho no está quieto (%.0f°)" % [who, alive])
 	for move in ["tajo1", "tajo2", "tajo3"]:
 		combat.play(move)
-		var data: Dictionary = HeroCombat.MOVES[move]
+		var data: Dictionary = combat.call("_data", move)
 		var curve := 0.0
 		# Cuándo va cada parte por la mitad del giro del tajo: se compara la cintura con lo que marca la clave de la hoja.
 		var fastest := {"cintura": 0.0, "hoja": 0.0}

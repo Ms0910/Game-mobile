@@ -145,12 +145,13 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   y la migración entre versiones están en `scripts/game_state.gd` (`SAVE_VERSION`).
 - **Mirada, manos y alcance del protagonista:** `scripts/world/hero_gestures.gd` (posturas de la mano en
   `HANDS`); qué mira en el bosque, `_update_look` en `scripts/world/world.gd`
-- **Movimientos de la espada y el arco:** `MOVES` en `scripts/world/hero_combat.gd` (por dónde pasa el arma,
+- **Movimientos de la espada y el arco:** `scripts/world/sword_moves.gd` y `MOVES` en `scripts/world/hero_combat.gd` (por dónde pasa el arma,
   cómo acompaña el cuerpo y cuándo corta). Cómo se cierra la mano en la espada: `SWORD_GRIP` en
   `scripts/world/adult_model.gd` y las posturas `mango` y `mango_mujer` de `HANDS`. Cada tajo empieza con la velocidad que ya
   traía la hoja; lo que se mueve al correr está en `RUN_*`.
   La soltura del tronco está en `COIL_*` (cadera, cintura, pecho y hoja llegan una detrás de otra) y el balanceo en guardia,
-  en `SWAY*` y `SHIFT*`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
+  en `SWAY*` y `SHIFT*`. Los tajos de cada cuerpo están en `sword_moves.gd` (la mujer pelea de perfil, con otra guardia y otro combo) y
+  la distancia a la que se queda del enemigo, en `MELEE_GAP` y `KEEP*` de `fighter_combat.gd`. Tras cambiarlos, pasa `tests/sword_test.gd` y `tests/fluid_test.gd`.
   Lo rápido que el cuerpo coge velocidad y frena, `PICK_UP` en `scripts/world/player.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en

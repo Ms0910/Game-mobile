@@ -289,11 +289,11 @@ func _walk(skeleton: Skeleton3D, delta: float, center: Vector3, hips: float, fac
 	for side: String in _feet:
 		var out := 1.0 if side == "Left" else -1.0
 		var rest := skeleton.get_bone_global_rest(_bones[side + "Foot"]).origin
-		var place: Vector2 = SWORD_STANCE if sword else manner.get("stance", STANCE)
+		var place: Vector2 = manner.get("stance", SWORD_STANCE if sword else STANCE)
 		var still := Vector3(rest.x + out * place.x, 0, center.z + (place.y if side == _front else -place.y))
 		if side == _front:
 			still.z += lunge * (manner.get("lunge", SWORD_LUNGE if kind == "espada" else LUNGE) as Vector2).x
-		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * (SWORD_WIDTH if sword else float(manner.get("width", WIDTH))), 0, 0)
+		var walking := center + Quaternion(Vector3.UP, hips) * Vector3(out * float(manner.get("width", SWORD_WIDTH if sword else WIDTH)), 0, 0)
 		var look := deg_to_rad(turn.y) * HIPS_STILL * (FEET_STILL.x if side == _front else FEET_STILL.y)
 		var foot: Foot = _feet[side]
 		if sword:
@@ -376,7 +376,7 @@ func _carry(skeleton: Skeleton3D, delta: float, k: float, center: Vector3, hips:
 	split = lerpf(split, (ahead["Right"] - ahead["Left"]) * going, 1.0 - exp(-delta * 14.0))
 	var shift := spin * Vector3(_sway * float(manner.get("sway", SWAY)), 0, 0) + Vector3(carry.x, 0, _forward * (manner.get("lunge", SWORD_LUNGE if kind == "espada" else LUNGE) as Vector2).y - WEIGHT_BACK * _back + carry.z)
 	var leg := (gestures._length(skeleton, "LeftLeg") + gestures._length(skeleton, "LeftFoot")) * float(manner.get("stretch", STRETCH))
-	var crouch: Vector2 = SWORD_CROUCH if kind == "espada" else manner.get("crouch", CROUCH)
+	var crouch: Vector2 = manner.get("crouch", SWORD_CROUCH if kind == "espada" else CROUCH)
 	var drop := lerpf(crouch.x, crouch.y, going)
 	for side: String in _feet:
 		var foot: Foot = _feet[side]

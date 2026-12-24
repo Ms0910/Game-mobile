@@ -51,6 +51,8 @@ var _push := Vector3.ZERO
 var _going := Vector3.ZERO
 var _walk := Vector3.ZERO
 var _shove := Vector3.ZERO
+## Lo que se aparta del que ataca para no quedar encima (FighterCombat.keep_off).
+var _keep := Vector3.ZERO
 ## El botín al que va o que está cogiendo, si lo tiene ya en la mano, y lo que lleva intentándolo.
 var _loot: LootDrop
 var _loot_held := false
@@ -119,7 +121,8 @@ func _process(delta: float) -> void:
 	_shove = _shove.lerp(_push, 1.0 - exp(-delta * SHOVE_RATE))
 	if _push == Vector3.ZERO and _shove.length() < 0.02:
 		_shove = Vector3.ZERO
-	velocity = _walk + _shove
+	_keep = combat.keep_off(_walk + _shove, delta) if combat else Vector3.ZERO
+	velocity = _walk + _shove + _keep
 	_push = _push.move_toward(Vector3.ZERO, delta * 28.0)
 	var before := position
 	move_and_slide()
@@ -140,8 +143,8 @@ func _process(delta: float) -> void:
 	elif face_target != null:
 		var to: Vector3 = face_target - global_position
 		_turn(atan2(-to.x, -to.z), 6.0, delta)
-	# El empujón del tajo no cuenta como andar.
-	_animate(delta, (velocity.length() if _shove.is_zero_approx() else _walk.length()) / maxf(Game.player_speed(), 0.01))
+	# El empujón del tajo no cuenta como andar, ni lo que se aparta.
+	_animate(delta, (velocity.length() if _shove.is_zero_approx() and _keep.is_zero_approx() else _walk.length()) / maxf(Game.player_speed(), 0.01))
 
 
 func _turn(to: float, rate: float, delta: float) -> void:
@@ -380,7 +383,7 @@ func model() -> Node3D:
 func _animate(delta: float, speed01: float) -> void:
 	if _hero:
 		# Las piernas pisan contando con la velocidad que va a llevar.
-		_hero.travel = _going + _shove
+		_hero.travel = _going + _shove + _keep
 		_hero.animate(delta, speed01)
 	else:
 		_spirit.animate(delta, speed01)

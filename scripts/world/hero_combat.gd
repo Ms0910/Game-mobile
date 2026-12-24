@@ -22,44 +22,9 @@ signal finished(move: String)
 ## delante, girado a la izquierda, ladeado), paso del pie izquierdo (0 a 1; menos de 0, atrás), cadera (m: a la
 ## izquierda, arriba, adelante)]. «axis»: eje alrededor del que gira la hoja en un tajo. «cut»: cuándo corta. «fire»:
 ## cuándo sale el disparo. «chain»: desde cuándo se puede encadenar otro. «hold»: se queda en la última clave.
-## Los de la varita están en WandMoves.
-##
-## Los tajos son los de un guerrero con mandoble: se cargan atrás con todo el cuerpo, la cadera y el tronco arrancan
-## antes que las manos, la hoja pasa muy rápido por delante y sigue hasta detrás. Cada uno acaba donde se carga el
-## siguiente. El revés (tajo2) corta con el otro filo, sin darle la vuelta a la espada en las manos: por eso los dos
-## primeros giran sobre ejes parecidos. Las muñecas mandan: si se cambia una clave, comprobar que la hoja llega a donde
-## dice (tests/sword_test.gd).
-const CUT := Vector3.ZERO
+## Aquí están los del arco; los de la espada, en SwordMoves, y los de la varita, en WandMoves.
+const CUT := SwordMoves.CUT
 const MOVES := {
-	"guardia": {"hold": true, "keys": [
-		[0.26, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
-	"tajo1": {"cut": [0.19, 0.30], "chain": 0.46, "axis": Vector3(0.50, 0.87, 0.0), "keys": [
-		[0.12, Vector3(-0.62, 0.38, -0.04), Vector3(-0.26, 0.62, -0.74), CUT, Vector3(-10, -74, -15), -0.4, Vector3(-0.08, 0.04, -0.14)],
-		[0.185, Vector3(-0.61, 0.27, 0.32), Vector3(-0.58, 0.64, -0.5), CUT, Vector3(0, -34, -7), 1.0, Vector3(-0.01, 0.01, 0.04)],
-		[0.25, Vector3(0.02, -0.14, 1.0), Vector3(-0.42, 0.36, 0.83), CUT, Vector3(11, 13, 3), 1.45, Vector3(0.03, -0.03, 0.19)],
-		[0.269, Vector3(0.3, -0.28, 0.9), Vector3(0.14, 0.04, 0.99), CUT, Vector3(15, 29, 5), 1.55, Vector3(0.04, -0.04, 0.21)],
-		[0.293, Vector3(0.52, -0.32, 0.7), Vector3(0.62, -0.13, 0.78), CUT, Vector3(17, 46, 7), 1.55, Vector3(0.05, -0.05, 0.21)],
-		[0.355, Vector3(0.61, -0.3, 0.38), Vector3(0.99, 0.04, 0.12), CUT, Vector3(13, 71, 10), 1.5, Vector3(0.07, -0.05, 0.19)],
-		[0.5, Vector3(0.6, -0.3, 0.35), Vector3(0.99, 0.03, 0.11), CUT, Vector3(10, 71, 9), 1.2, Vector3(0.07, -0.03, 0.12)],
-		[0.86, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
-	"tajo2": {"cut": [0.145, 0.265], "chain": 0.46, "axis": Vector3(0.30, 0.95, 0.0), "keys": [
-		[0.07, Vector3(0.61, -0.3, 0.3), Vector3(0.99, -0.02, 0.04), CUT, Vector3(10, 74, 9), 0.5, Vector3(0.09, -0.03, -0.06)],
-		[0.15, Vector3(0.56, -0.25, 0.44), Vector3(0.89, -0.18, 0.42), CUT, Vector3(12, 48, 5), 1.2, Vector3(0.04, -0.04, 0.08)],
-		[0.2, Vector3(0.08, -0.18, 1.04), Vector3(0.08, 0.05, 1.0), CUT, Vector3(11, -12, -2), 1.5, Vector3(0.0, -0.05, 0.2)],
-		[0.236, Vector3(-0.52, 0.06, 0.76), Vector3(-0.8, 0.28, 0.52), CUT, Vector3(5, -48, -8), 1.5, Vector3(-0.04, -0.03, 0.2)],
-		[0.272, Vector3(-0.74, 0.18, 0.46), Vector3(-0.8, 0.6, 0.04), CUT, Vector3(-2, -64, -12), 1.3, Vector3(-0.07, 0.0, 0.17)],
-		[0.335, Vector3(-0.66, 0.28, 0.22), Vector3(-0.56, 0.66, -0.5), CUT, Vector3(-6, -70, -14), 1.0, Vector3(-0.09, 0.02, 0.09)],
-		[0.5, Vector3(-0.6, 0.34, 0.08), Vector3(-0.4, 0.66, -0.63), CUT, Vector3(-8, -70, -13), 0.5, Vector3(-0.09, 0.03, -0.01)],
-		[0.86, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
-	"tajo3": {"cut": [0.27, 0.365], "chain": 0.62, "axis": Vector3(1, 0, 0), "keys": [
-		[0.12, Vector3(-0.26, 0.68, 0.1), Vector3(-0.2, 0.66, -0.72), CUT, Vector3(-14, -34, -9), -0.4, Vector3(-0.04, 0.05, -0.12)],
-		[0.235, Vector3(-0.05, 0.92, 0.02), Vector3(-0.05, 0.3, -0.95), CUT, Vector3(-26, -12, -2), 0.1, Vector3(0.0, 0.07, -0.13)],
-		[0.292, Vector3(0.06, 0.7, 0.64), Vector3(-0.05, 0.97, -0.22), CUT, Vector3(-8, -4, 0), 1.3, Vector3(0.0, 0.03, 0.08)],
-		[0.325, Vector3(-0.05, 0.1, 1.08), Vector3(0.0, 0.82, 0.57), CUT, Vector3(14, 2, 1), 1.8, Vector3(0.0, -0.04, 0.2)],
-		[0.356, Vector3(-0.08, -0.38, 1.03), Vector3(0.02, 0.06, 1.0), CUT, Vector3(24, 4, 2), 2.0, Vector3(0.0, -0.09, 0.24)],
-		[0.42, Vector3(-0.09, -0.45, 0.95), Vector3(0.02, -0.06, 1.0), CUT, Vector3(25, 4, 2), 1.95, Vector3(0.0, -0.1, 0.23)],
-		[0.62, Vector3(-0.1, -0.43, 0.88), Vector3(0.02, -0.02, 1.0), CUT, Vector3(16, 0, 0), 1.4, Vector3(0.0, -0.06, 0.15)],
-		[1.0, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
 	"tensar": {"hold": true, "keys": [
 		[0.22, Vector3(0.20, -0.10, 1.05), Vector3(0.10, 1.0, 0.05), Vector3(0.0, 0.0, 1.0), Vector3(1, -52, 0), 0.3, Vector3.ZERO],
 		[0.50, Vector3(0.0, 0.18, 1.30), Vector3(-0.08, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(-2, -72, 0), 0.5, Vector3.ZERO],
@@ -73,8 +38,6 @@ const MOVES := {
 const BITE := 0.08
 ## Mano que lleva cada arma y mano que ayuda (la otra).
 const MAIN := {"espada": "Right", "varita": "Right", "arco": "Left"}
-## Corriendo con la espada en la mano: en alto junto al hombro derecho, lista para el tajo y sin apoyarla en él.
-const GUARD_RUN := [0.0, Vector3(-0.32, -0.40, 0.52), Vector3(-0.22, 0.96, 0.10), Vector3(-0.10, -0.12, 0.96), Vector3(2, -10, 0), 0.0, Vector3.ZERO]
 ## Corriendo, lo que se mueven con cada paso las manos (largos de brazo: de lado y atrás, por lo que se abren las piernas;
 ## arriba, por cada metro que bota la cadera), la hoja (radianes, igual) y el pecho (grados), y la rapidez con la que siguen.
 const RUN_HANDS := Vector3(0.10, 1.0, -0.07)
@@ -178,6 +141,8 @@ var holds := {}
 var back_place := Transform3D.IDENTITY
 ## Postura de HeroGestures.HANDS que rodea el mango de la espada con las manos de este cuerpo.
 var sword_hand := "mango"
+## Cómo pelea con la espada este cuerpo (SwordMoves.STYLES, por complexión).
+var sword: Dictionary = SwordMoves.STYLES["masculino"]
 ## Cómo maneja la varita este cuerpo (WandMoves.STYLES, por complexión).
 var wand: Dictionary = WandMoves.STYLES["masculino"]
 ## Arma en la mano. La varita siempre lo está.
@@ -308,7 +273,10 @@ func _begin_from_now() -> void:
 
 
 func _data(move: String) -> Dictionary:
-	return wand["moves"][move] if wand["moves"].has(move) else MOVES[move]
+	for style: Dictionary in [sword, wand]:
+		if style["moves"].has(move):
+			return style["moves"][move]
+	return MOVES[move]
 
 
 ## La hoja ha dado en algo: se frena en él un instante (s).
@@ -344,10 +312,10 @@ func is_striding() -> bool:
 		var ahead := get_skeleton().global_basis.z
 		var off := Vector2(ahead.x, ahead.z).angle_to(Vector2(stride.travel.x, stride.travel.z))
 		return speed < STRAFE.x and absf(rad_to_deg(off)) > STRAFE.y
-	return MOVES.has(_move) or wand["moves"].has(_move)
+	return MOVES.has(_move) or sword["moves"].has(_move) or wand["moves"].has(_move)
 
 
-## En guardia y corriendo: lleva la espada en alto junto al hombro (GUARD_RUN).
+## En guardia y corriendo: lleva la espada en alto junto al hombro (SwordMoves, «run»).
 func is_running() -> bool:
 	return _move == "guardia" and stride.weight < 0.5 and idle < 0.5
 
@@ -453,7 +421,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	_middle = _shoulders(skeleton)
 	stride.kind = kind
-	stride.manner = wand["body"] if kind == "varita" else {}
+	stride.manner = wand["body"] if kind == "varita" else sword["body"] if kind == "espada" else {}
 	stride.lunge = _now[3] if kind == "espada" or _move in WandMoves.CASTS else 0.0
 	stride.carry = (_now[4] as Vector3) * w
 	var hips: Vector3 = _now[2]
@@ -752,7 +720,7 @@ func _ready_sway() -> void:
 	_now[2] += Vector3(SHIFT.x * late, SHIFT.y * after, -SHIFT.z * lean)
 	_now[0] += Vector3(SHIFT_HANDS * after, 0, 0)
 	_now[1] = Quaternion(Vector3.BACK, -SHIFT_BLADE * last) * Quaternion(Vector3.UP, SHIFT_BLADE * 0.6 * after) * (_now[1] as Quaternion)
-	var run := _key(GUARD_RUN)
+	var run := _key(sword["run"])
 	# Las manos y el pecho van contra las piernas, y la espada pesa: se queda atrás cuando el cuerpo sube o baja.
 	run[0] += Vector3(_stride_swing * RUN_HANDS.x, -_bounce * RUN_HANDS.y, absf(_stride_swing) * RUN_HANDS.z)
 	run[1] = Quaternion(Vector3.UP, _stride_swing * RUN_BLADE.x) * Quaternion(Vector3.RIGHT, _bounce * RUN_BLADE.y) * (run[1] as Quaternion)
@@ -760,7 +728,7 @@ func _ready_sway() -> void:
 	var k := smoothstep(0.0, 1.0, 1.0 - maxf(idle, stride.weight)) * smoothstep(0.0, _ready_in, _time)
 	# Se suma lo que cambia de la guardia a correr, y no se va directo: desde un tajo hay media vuelta hasta la postura de
 	# correr, y la hoja saltaría de un lado al otro.
-	var guard := _key(MOVES["guardia"]["keys"][0])
+	var guard := _key(_data("guardia")["keys"][0])
 	var turn := Quaternion.IDENTITY.slerp((guard[1] as Quaternion).inverse() * (run[1] as Quaternion), k)
 	_now = [_now[0] + (run[0] - guard[0]) * k, ((_now[1] as Quaternion) * turn).normalized(), _now[2] + (run[2] - guard[2]) * k,
 			_now[3] + (run[3] - guard[3]) * k, _now[4] + (run[4] - guard[4]) * k]

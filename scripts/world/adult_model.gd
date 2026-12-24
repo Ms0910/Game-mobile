@@ -221,6 +221,7 @@ func _use_body(style: String, build: String) -> bool:
 		_run.shoulders[side] = _shoulder(side)
 	_combat.setup(_gestures)
 	_pickup.setup(_gestures, _combat)
+	_combat.sword = SwordMoves.STYLES[_body_style]
 	_combat.wand = WandMoves.STYLES[_body_style]
 	_react = HeroReact.new()
 	_react.name = "Golpes"

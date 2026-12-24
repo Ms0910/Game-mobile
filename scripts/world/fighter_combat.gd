@@ -36,7 +36,12 @@ const TAP_LEAST := 0.08
 const WAND_TRAIL := Vector2(0.12, 0.24)
 ## Espada: hasta dónde busca a quién pegar, y a qué distancia quiere quedar.
 const MELEE_RANGE := 3.6
-const MELEE_GAP := 1.35
+const MELEE_GAP := 1.45
+## Al pegar no se le echa encima: por cada metro que falta hasta MELEE_GAP, lo deprisa que puede acercarse (m/s), y si ya
+## está más cerca, lo deprisa que recupera el sitio, como mucho a KEEP_BACK. Y la rapidez con la que lo corrige.
+const KEEP_OFF := 9.0
+const KEEP_BACK := 2.6
+const KEEP_RATE := 24.0
 
 ## Quién pelea: Player o Rival. Tienen can_fight, roll_damage, push, combat_face y combat_slow.
 var body: CharacterBody3D
@@ -52,6 +57,8 @@ var _next := 0
 var _since := 0.0
 var _swing := {}
 var _struck: Array[Node3D] = []
+## Lo que se corrige la velocidad del cuerpo para no pegarse al que ataca (m/s).
+var _keep := Vector3.ZERO
 ## Rango del rayo (GameData.BOLT_RANKS), desde 1. Lo pone quien pelea.
 var rank := 1
 var _power := 0.0
@@ -226,7 +233,8 @@ func _begin(c: HeroCombat) -> void:
 			# Corriendo lleva la espada sobre el hombro derecho, que es donde se carga el primero.
 			_next = 0 if c.is_running() else _next % SWINGS.size()
 			c.play(SWINGS[_next])
-			_swing = GameData.ATTACKS["espada"]["swings"][_next]
+			_swing = GameData.ATTACKS["espada"]["swings"][_next].duplicate()
+			_swing["side"] = c.sword["sides"][_next]
 			_next = (_next + 1) % SWINGS.size()
 			_struck.clear()
 			_lunge()
@@ -245,6 +253,22 @@ func _lunge() -> void:
 	var gap := _flat_length(target.global_position - body.global_position) - MELEE_GAP
 	if gap > 0.05:
 		body.push(_flat(target.global_position - body.global_position) * minf(gap * 6.0, 9.0))
+
+
+## Lo que hay que sumar a la velocidad del cuerpo mientras pega con la espada: frena al llegar a distancia de tajo y da un
+## paso atrás si se ha metido encima. La piden Player y Rival en cada fotograma.
+func keep_off(speed: Vector3, delta: float) -> Vector3:
+	var c := _combat()
+	var want := Vector3.ZERO
+	var target := _near() if c != null and c.kind == "espada" and c.move() in SWINGS else null
+	if target != null:
+		var to := target.global_position - body.global_position
+		var most := maxf((_flat_length(to) - MELEE_GAP) * KEEP_OFF, -KEEP_BACK)
+		want = _flat(to) * minf(most - speed.dot(_flat(to)), 0.0)
+	_keep = _keep.lerp(want, 1.0 - exp(-delta * KEEP_RATE))
+	if want == Vector3.ZERO and _keep.length() < 0.02:
+		_keep = Vector3.ZERO
+	return _keep
 
 
 static func _flat(v: Vector3) -> Vector3:
