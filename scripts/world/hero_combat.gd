@@ -32,34 +32,38 @@ signal finished(move: String)
 const CUT := Vector3.ZERO
 const MOVES := {
 	"guardia": {"hold": true, "keys": [
-		[0.26, Vector3(-0.24, -0.66, 0.50), Vector3(0.34, 0.76, 0.56), Vector3(0.10, -0.60, 0.80), Vector3(9, -32, 0), 0.0, Vector3(0, -0.02, 0)]]},
-	"tajo1": {"cut": [0.26, 0.41], "chain": 0.56, "axis": Vector3(0.50, 0.87, 0.0), "keys": [
-		[0.19, Vector3(-0.6, 0.36, -0.06), Vector3(-0.24, 0.6, -0.76), CUT, Vector3(-16, -74, -22), -0.4, Vector3(-0.08, 0.03, -0.14)],
-		[0.262, Vector3(-0.6, 0.24, 0.36), Vector3(-0.6, 0.6, -0.52), CUT, Vector3(0, -32, -9), 0.7, Vector3(-0.02, -0.02, 0.02)],
-		[0.325, Vector3(0.02, -0.2, 0.96), Vector3(-0.32, 0.26, 0.91), CUT, Vector3(20, 16, 7), 1.1, Vector3(0.03, -0.07, 0.14)],
-		[0.35, Vector3(0.3, -0.3, 0.82), Vector3(0.25, -0.03, 0.97), CUT, Vector3(25, 32, 11), 1.2, Vector3(0.04, -0.09, 0.16)],
-		[0.38, Vector3(0.5, -0.3, 0.6), Vector3(0.69, -0.2, 0.7), CUT, Vector3(28, 50, 14), 1.3, Vector3(0.05, -0.1, 0.17)],
-		[0.47, Vector3(0.6, -0.18, 0.28), Vector3(0.99, 0.06, 0.04), CUT, Vector3(20, 82, 16), 1.2, Vector3(0.08, -0.09, 0.15)],
-		[0.62, Vector3(0.62, -0.24, 0.2), Vector3(0.99, -0.02, -0.02), CUT, Vector3(15, 84, 12), 1.0, Vector3(0.09, -0.08, 0.05)],
-		[1.08, Vector3(-0.24, -0.66, 0.50), Vector3(0.34, 0.76, 0.56), Vector3(0.10, -0.60, 0.80), Vector3(9, -32, 0), 0.0, Vector3(0, -0.02, 0)]]},
-	"tajo2": {"cut": [0.23, 0.39], "chain": 0.56, "axis": Vector3(0.30, 0.95, 0.0), "keys": [
-		[0.1, Vector3(0.62, -0.26, 0.17), Vector3(0.99, -0.06, -0.04), CUT, Vector3(14, 84, 12), 0.6, Vector3(0.1, -0.07, -0.05)],
-		[0.21, Vector3(0.56, -0.3, 0.36), Vector3(0.9, -0.28, 0.34), CUT, Vector3(20, 52, 10), 1.0, Vector3(0.04, -0.1, 0.06)],
-		[0.285, Vector3(0.08, -0.22, 1.0), Vector3(0.08, 0.0, 1.0), CUT, Vector3(16, -8, -4), 1.2, Vector3(0.0, -0.11, 0.16)],
-		[0.345, Vector3(-0.55, 0.04, 0.7), Vector3(-0.8, 0.25, 0.54), CUT, Vector3(8, -46, -14), 1.2, Vector3(-0.04, -0.07, 0.16)],
-		[0.41, Vector3(-0.74, 0.16, 0.4), Vector3(-0.8, 0.6, 0.0), CUT, Vector3(0, -66, -20), 1.0, Vector3(-0.08, -0.04, 0.13)],
-		[0.5, Vector3(-0.6, 0.3, 0.1), Vector3(-0.5, 0.62, -0.6), CUT, Vector3(-8, -76, -22), 0.8, Vector3(-0.11, -0.01, 0.05)],
-		[0.66, Vector3(-0.56, 0.3, 0.06), Vector3(-0.42, 0.64, -0.64), CUT, Vector3(-7, -72, -18), 0.6, Vector3(-0.11, -0.01, 0.0)],
-		[1.08, Vector3(-0.24, -0.66, 0.50), Vector3(0.34, 0.76, 0.56), Vector3(0.10, -0.60, 0.80), Vector3(9, -32, 0), 0.0, Vector3(0, -0.02, 0)]]},
-	"tajo3": {"cut": [0.35, 0.50], "chain": 0.76, "axis": Vector3(1, 0, 0), "keys": [
-		[0.16, Vector3(-0.26, 0.66, 0.1), Vector3(-0.2, 0.66, -0.72), CUT, Vector3(-18, -34, -12), -0.4, Vector3(-0.04, 0.03, -0.12)],
-		[0.28, Vector3(-0.06, 0.9, 0.02), Vector3(-0.05, 0.3, -0.95), CUT, Vector3(-32, -12, -3), -0.1, Vector3(0.0, 0.05, -0.13)],
-		[0.375, Vector3(0.06, 0.68, 0.62), Vector3(-0.05, 0.97, -0.22), CUT, Vector3(-10, -4, 0), 1.0, Vector3(0.0, 0.0, 0.06)],
-		[0.425, Vector3(-0.07, -0.02, 1.05), Vector3(0.0, 0.86, 0.5), CUT, Vector3(24, 2, 2), 1.5, Vector3(0.0, -0.1, 0.17)],
-		[0.48, Vector3(-0.1, -0.74, 0.8), Vector3(0.02, -0.35, 0.94), CUT, Vector3(46, 6, 5), 1.7, Vector3(0.0, -0.17, 0.2)],
-		[0.58, Vector3(-0.1, -0.86, 0.62), Vector3(0.02, -0.5, 0.86), CUT, Vector3(52, 6, 6), 1.7, Vector3(0.0, -0.2, 0.2)],
-		[0.78, Vector3(-0.14, -0.78, 0.58), Vector3(0.03, -0.28, 0.96), CUT, Vector3(36, -6, -2), 1.2, Vector3(0.0, -0.14, 0.12)],
-		[1.24, Vector3(-0.24, -0.66, 0.50), Vector3(0.34, 0.76, 0.56), Vector3(0.10, -0.60, 0.80), Vector3(9, -32, 0), 0.0, Vector3(0, -0.02, 0)]]},
+		[0.26, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"tajo1": {"cut": [0.19, 0.32], "chain": 0.46, "axis": Vector3(0.50, 0.87, 0.0), "keys": [
+		[0.13, Vector3(-0.58, 0.36, 0.0), Vector3(-0.24, 0.64, -0.72), CUT, Vector3(-7, -66, -14), -0.3, Vector3(-0.06, 0.03, -0.11)],
+		[0.195, Vector3(-0.6, 0.24, 0.38), Vector3(-0.6, 0.62, -0.48), CUT, Vector3(0, -30, -6), 0.8, Vector3(-0.01, 0.0, 0.03)],
+		[0.26, Vector3(0.02, -0.16, 1.0), Vector3(-0.32, 0.26, 0.91), CUT, Vector3(8, 14, 4), 1.2, Vector3(0.03, -0.03, 0.15)],
+		[0.283, Vector3(0.3, -0.28, 0.9), Vector3(0.25, 0.0, 0.97), CUT, Vector3(13, 30, 6), 1.3, Vector3(0.04, -0.04, 0.17)],
+		[0.312, Vector3(0.52, -0.32, 0.68), Vector3(0.69, -0.14, 0.7), CUT, Vector3(14, 46, 8), 1.3, Vector3(0.05, -0.05, 0.17)],
+		[0.4, Vector3(0.6, -0.24, 0.36), Vector3(0.99, 0.06, 0.1), CUT, Vector3(10, 70, 11), 1.25, Vector3(0.07, -0.04, 0.15)],
+		[0.5, Vector3(0.6, -0.25, 0.33), Vector3(0.99, 0.05, 0.07), CUT, Vector3(9, 72, 10), 1.1, Vector3(0.07, -0.03, 0.1)],
+		[0.86, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"tajo2": {"cut": [0.16, 0.29], "chain": 0.46, "axis": Vector3(0.30, 0.95, 0.0), "keys": [
+		[0.08, Vector3(0.6, -0.26, 0.28), Vector3(0.99, 0.0, 0.02), CUT, Vector3(9, 72, 9), 0.6, Vector3(0.08, -0.03, -0.02)],
+		[0.165, Vector3(0.54, -0.24, 0.46), Vector3(0.86, -0.18, 0.46), CUT, Vector3(9, 46, 5), 1.0, Vector3(0.04, -0.04, 0.07)],
+		[0.22, Vector3(0.08, -0.18, 1.02), Vector3(0.08, 0.05, 1.0), CUT, Vector3(7, -8, -2), 1.2, Vector3(0.0, -0.05, 0.16)],
+		[0.265, Vector3(-0.52, 0.06, 0.74), Vector3(-0.8, 0.28, 0.52), CUT, Vector3(3, -42, -8), 1.2, Vector3(-0.04, -0.03, 0.16)],
+		[0.315, Vector3(-0.72, 0.18, 0.46), Vector3(-0.8, 0.6, 0.04), CUT, Vector3(-2, -60, -12), 1.05, Vector3(-0.07, 0.0, 0.13)],
+		[0.39, Vector3(-0.62, 0.3, 0.18), Vector3(-0.5, 0.64, -0.56), CUT, Vector3(-6, -68, -14), 0.8, Vector3(-0.09, 0.02, 0.06)],
+		[0.5, Vector3(-0.58, 0.32, 0.12), Vector3(-0.4, 0.66, -0.63), CUT, Vector3(-6, -66, -12), 0.6, Vector3(-0.09, 0.02, 0.02)],
+		[0.86, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"tajo3": {"cut": [0.27, 0.38], "chain": 0.62, "axis": Vector3(1, 0, 0), "keys": [
+		[0.12, Vector3(-0.26, 0.66, 0.12), Vector3(-0.2, 0.68, -0.7), CUT, Vector3(-12, -32, -8), -0.4, Vector3(-0.04, 0.04, -0.1)],
+		[0.22, Vector3(-0.06, 0.9, 0.06), Vector3(-0.05, 0.4, -0.91), CUT, Vector3(-22, -12, -2), -0.1, Vector3(0.0, 0.06, -0.11)],
+		[0.29, Vector3(0.06, 0.68, 0.64), Vector3(-0.05, 0.97, -0.22), CUT, Vector3(-8, -4, 0), 1.0, Vector3(0.0, 0.03, 0.06)],
+		[0.33, Vector3(-0.05, 0.1, 1.08), Vector3(0.0, 0.82, 0.57), CUT, Vector3(10, 2, 1), 1.5, Vector3(0.0, -0.03, 0.17)],
+		[0.37, Vector3(-0.08, -0.36, 1.02), Vector3(0.02, 0.06, 1.0), CUT, Vector3(19, 4, 2), 1.7, Vector3(0.0, -0.07, 0.2)],
+		[0.45, Vector3(-0.09, -0.44, 0.94), Vector3(0.02, -0.07, 1.0), CUT, Vector3(21, 4, 2), 1.65, Vector3(0.0, -0.08, 0.19)],
+		[0.62, Vector3(-0.1, -0.43, 0.88), Vector3(0.02, -0.02, 1.0), CUT, Vector3(16, 0, 0), 1.35, Vector3(0.0, -0.06, 0.14)],
+		[1.0, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"molinete": {"chain": 0.0, "axis": Vector3(1, 0, 0), "keys": [
+		[0.12, Vector3(-0.66, -0.20, 0.62), Vector3(-0.10, 0.80, 0.60), CUT, Vector3(2, -24, -3), 0.6, Vector3(-0.02, 0.0, 0.05)],
+		[0.36, Vector3(-0.70, -0.12, 0.52), Vector3(-0.10, 0.92, 0.38), CUT, Vector3(0, -36, -4), 0.2, Vector3(-0.03, 0.01, 0.0)],
+		[0.68, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(2, -30, 0), 0.0, Vector3(0, 0, 0)]]},
 	"tensar": {"hold": true, "keys": [
 		[0.22, Vector3(0.20, -0.10, 1.05), Vector3(0.10, 1.0, 0.05), Vector3(0.0, 0.0, 1.0), Vector3(1, -52, 0), 0.3, Vector3.ZERO],
 		[0.50, Vector3(0.0, 0.18, 1.30), Vector3(-0.08, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(-2, -72, 0), 0.5, Vector3.ZERO],
@@ -69,14 +73,23 @@ const MOVES := {
 		[0.38, Vector3(0.0, 0.14, 1.28), Vector3(-0.08, 0.95, 0.20), Vector3(0.0, -0.20, 1.0), Vector3(-3, -80, 0), 0.5, Vector3.ZERO],
 		[0.86, Vector3(0.40, -0.62, 0.62), Vector3(0.0, 0.70, 0.70), Vector3(0.0, -0.70, 0.70), Vector3(2, -18, 0), 0.0, Vector3.ZERO]]},
 }
+## El molinete: al acabar el combo sin seguir atacando, hace girar la espada con una mano. Cuándo sale en el último tajo (s),
+## entre qué segundos da la vuelta, cuándo suelta y vuelve a coger el mango la izquierda, y alrededor de qué gira la hoja.
+const WHIRL_FROM := 0.70
+const WHIRL := Vector2(0.05, 0.47)
+const WHIRL_LET := Vector2(0.0, 0.09)
+const WHIRL_TAKE := Vector2(0.44, 0.60)
+const WHIRL_AXIS := Vector3(0.97, -0.25, 0.0)
+## Si lo corta otro movimiento, lo que acelera y lo que frena para acabar la vuelta cuanto antes (vueltas/s²).
+const WHIRL_RUSH := Vector2(42.0, 38.0)
 ## Mano que lleva cada arma y mano que ayuda (la otra).
 const MAIN := {"espada": "Right", "varita": "Right", "arco": "Left"}
-## Corriendo con la espada en la mano: cruzada, con la hoja sobre el hombro derecho.
-const GUARD_RUN := [0.0, Vector3(-0.30, -0.50, 0.52), Vector3(-0.42, 0.86, -0.26), Vector3(-0.10, 0.24, 0.96), Vector3(4, -8, 0), 0.0, Vector3.ZERO]
+## Corriendo con la espada en la mano: en alto junto al hombro derecho, lista para el tajo y sin apoyarla en él.
+const GUARD_RUN := [0.0, Vector3(-0.32, -0.40, 0.52), Vector3(-0.22, 0.96, 0.10), Vector3(-0.10, -0.12, 0.96), Vector3(2, -10, 0), 0.0, Vector3.ZERO]
 ## Corriendo, lo que se mueven con cada paso las manos (largos de brazo: de lado y atrás, por lo que se abren las piernas;
 ## arriba, por cada metro que bota la cadera), la hoja (radianes, igual) y el pecho (grados), y la rapidez con la que siguen.
-const RUN_HANDS := Vector3(0.10, 2.2, -0.07)
-const RUN_BLADE := Vector2(0.30, 5.0)
+const RUN_HANDS := Vector3(0.10, 1.0, -0.07)
+const RUN_BLADE := Vector2(0.14, 1.6)
 const RUN_CHEST := 16.0
 const RUN_RATE := 16.0
 ## Codos con la espada: rapidez con la que cambian de lado y lo más deprisa que giran (grados por segundo).
@@ -90,10 +103,10 @@ const SWAY := Vector2(0.030, 0.012)
 const SWAY_RATE := 0.62
 ## Y a la mitad de ese ritmo, el peso pasa de un pie al otro: tronco (grados: adelante, giro, ladeo), cadera (m), manos
 ## (largos de brazo) y punta (radianes).
-const SHIFT := Vector3(2.0, 6.0, 4.0)
+const SHIFT := Vector3(1.5, 6.0, 3.0)
 const SHIFT_HIPS := 0.016
 const SHIFT_HANDS := 0.028
-const SHIFT_BLADE := 0.07
+const SHIFT_BLADE := 0.025
 ## Dónde va la mano izquierda en la espada, por debajo de la derecha (m).
 const SECOND_HAND := 0.165
 ## Arco: de la empuñadura a la cuerda y lo que sube la flecha sobre la mano (m).
@@ -158,7 +171,7 @@ const LOOSE_STEP := 26.0
 const COIL_HIPS := 0.055
 const COIL_LEAD := [0.053, 0.042, 0.030]
 const COIL := [46.0, 38.0, 30.0]
-const COIL_DAMP := 0.56
+const COIL_DAMP := 0.72
 ## Parte de lo que se ladea el tronco que hace la cadera al revés: así la espalda hace curva y no es una tabla.
 const COIL_HIP_TILT := 0.25
 ## Parte de lo que el pecho se adelanta o se retrasa en la que lo acompañan las manos: sin ella, las muñecas se fuerzan.
@@ -251,6 +264,10 @@ var _spin := {"Left": 0.0, "Right": 0.0}
 var _delta := 0.0
 ## Con las manos rodando este fotograma; si no, el arma vuelve poco a poco a su sitio en la mano.
 var _rolling := false
+## Molinete: la parte de la vuelta que lleva la espada (0 a 1; 1 y 0 es lo mismo) y cuánto coge el mango la izquierda.
+var _whirl := 0.0
+var _whirl_speed := 0.0
+var _second := 1.0
 var _roll := 0.0
 
 
@@ -337,7 +354,7 @@ func is_striding() -> bool:
 	return MOVES.has(_move) or wand["moves"].has(_move)
 
 
-## En guardia y corriendo: lleva la espada sobre el hombro (GUARD_RUN).
+## En guardia y corriendo: lleva la espada en alto junto al hombro (GUARD_RUN).
 func is_running() -> bool:
 	return _move == "guardia" and stride.weight < 0.5 and idle < 0.5
 
@@ -371,20 +388,47 @@ func reset() -> void:
 	_last = []
 	_last_step = 0.0
 	_elbows.clear()
+	_whirl = 0.0
+	_second = 1.0
 	_weight = 0.0
 	stride.weight = 0.0
 	cutting = false
 	pull = 0.0
 
 
-## Lo que gira la espada en la mano derecha, que ha rodado alrededor del mango (radianes). Para después de los
+## Lo que gira la espada en la mano derecha, que ha rodado alrededor del mango o la hace girar en el molinete. Para después de los
 ## modificadores.
-func weapon_roll() -> float:
+func weapon_turn() -> Basis:
 	if not _rolling:
 		_roll *= exp(-_delta * 14.0)
 		_spin["Left"] = 0.0
 		_spin["Right"] = -_roll
-	return _roll
+	var turn := Basis(Vector3.UP, _roll)
+	if _whirl <= 0.0 or _whirl >= 1.0:
+		return turn
+	var held := (get_skeleton().get_bone_global_pose(_bones["RightHand"]).basis.orthonormalized() * (holds["Right"] as Transform3D).basis).orthonormalized()
+	return held.inverse() * Basis(WHIRL_AXIS.normalized(), _whirl * TAU) * held * turn
+
+
+## La espada da vueltas en la mano: deja estela, pero no corta.
+func is_whirling() -> bool:
+	return _move == "molinete" and _whirl > 0.0 and _whirl < 1.0
+
+
+## Lleva la vuelta del molinete y la mano izquierda, que lo suelta y lo vuelve a coger.
+func _twirl(delta: float) -> void:
+	if _move == "molinete":
+		var next := smoothstep(WHIRL.x, WHIRL.y, _time)
+		_whirl_speed = maxf(next - _whirl, 0.0) / maxf(delta, 0.001)
+		_whirl = next
+		_second = 1.0 - smoothstep(WHIRL_LET.x, WHIRL_LET.y, _time) + smoothstep(WHIRL_TAKE.x, WHIRL_TAKE.y, _time)
+		return
+	if _whirl > 0.0 and _whirl < 1.0:
+		_whirl_speed = minf(_whirl_speed + WHIRL_RUSH.x * delta, sqrt(2.0 * WHIRL_RUSH.y * (1.0 - _whirl)) + 0.2)
+		_whirl = minf(_whirl + _whirl_speed * delta, 1.0)
+	else:
+		_whirl = 0.0
+	_second = move_toward(_second, 1.0, delta * 9.0)
 
 
 ## Postura de los dedos de cada mano ("": la de siempre).
@@ -392,7 +436,7 @@ func hand_pose(side: String) -> String:
 	if not drawn and _grab == "":
 		return ""
 	if kind == "espada":
-		return sword_hand if side == MAIN[kind] or (drawn and _weight > 0.2) else ""
+		return sword_hand if side == MAIN[kind] or (drawn and _weight > 0.2 and _second > 0.5) else ""
 	if side == MAIN.get(kind, ""):
 		return wand["hand"] if kind == "varita" else "agarre"
 	if kind == "arco" and _move == "tensar":
@@ -424,6 +468,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_last = _now
 	_last_step = delta
 	_advance(delta)
+	_twirl(delta)
 	if _move == "" or _last.is_empty():
 		_last_step = 0.0
 	_weight = move_toward(_weight, 1.0 if _move != "" or _grab != "" else 0.0, delta * (FADE_IN if _move != "" or _grab != "" else FADE_OUT))
@@ -501,12 +546,12 @@ func _wand_elbow(move: String) -> Vector3:
 func _two_hands(skeleton: Skeleton3D, goal: Transform3D, w: float) -> void:
 	var second := Transform3D(Basis.IDENTITY, Vector3(0, -SECOND_HAND, 0))
 	_shrug(skeleton, "Right", goal.origin, w)
-	_shrug(skeleton, "Left", (goal * second).origin, w)
+	_shrug(skeleton, "Left", (goal * second).origin, w * _second)
 	var held := _hold(skeleton, "Right", goal, _swivel(skeleton, "Right", goal.origin), w, SPIN.x)
 	_rolling = true
 	_roll = -_spin["Right"] * w
 	# La izquierda va a donde ha quedado de verdad la empuñadura.
-	_hold(skeleton, "Left", held * second, _swivel(skeleton, "Left", (held * second).origin), w, SPIN.y)
+	_hold(skeleton, "Left", held * second, _swivel(skeleton, "Left", (held * second).origin), w * _second, SPIN.y)
 
 
 ## La mano que no lleva la varita equilibra el cuerpo, y se mueve con el paso.
@@ -703,7 +748,10 @@ func _advance(delta: float) -> void:
 		_fired = true
 		_emit.call_deferred("fired")
 		stride.kick(_loosed if kind == "arco" else float(wand["body"]["kick"]))
-	if _time >= keys[-1][0] and not data.has("hold"):
+	if _move == "tajo3" and _time >= WHIRL_FROM:
+		play("molinete")
+		finished.emit("tajo3")
+	elif _time >= keys[-1][0] and not data.has("hold"):
 		var done := _move
 		_move = {"espada": "guardia", "varita": "duelo"}.get(kind, "")
 		_begin_from_now()

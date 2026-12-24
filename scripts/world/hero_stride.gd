@@ -74,7 +74,7 @@ const SETTLE_TIME := 0.24
 const SWORD_SETTLE_TIME := 0.17
 ## Lo que baja la cadera quieto y andando, y lo que se estira la pierna como mucho.
 const CROUCH := Vector2(0.035, 0.066)
-const SWORD_CROUCH := Vector2(0.095, 0.10)
+const SWORD_CROUCH := Vector2(0.05, 0.08)
 const STRETCH := 0.95
 ## Una pierna o un brazo frenan antes de quedar rectos, que si no la rodilla o el codo dan un tirón: desde y hasta qué
 ## parte de su largo.

@@ -846,7 +846,7 @@ func _carry() -> void:
 ## La mano rueda un poco alrededor del mango y la hoja no va con ella.
 func _roll_sword() -> void:
 	if _weapon and _combat.kind == "espada" and _combat.drawn and _weapon_hold.bone_name == "mixamorig_RightHand":
-		_weapon.transform = _combat.holds["Right"] * Transform3D(Basis(Vector3.UP, _combat.weapon_roll()), Vector3.ZERO) * HANDLE["espada"]
+		_weapon.transform = _combat.holds["Right"] * Transform3D(_combat.weapon_turn(), Vector3.ZERO) * HANDLE["espada"]
 
 
 func combat() -> HeroCombat:
