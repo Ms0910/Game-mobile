@@ -54,6 +54,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/sword_test.gd
 # Botín: el rival lo suelta al morir y los cuatro cuerpos lo recogen (al final, «-- gesto» o «-- mundo» hace solo esa mitad)
 godot --headless --path . --fixed-fps 60 -s res://tests/loot_test.gd
 
+# Sonido y opciones: una pisada por paso y según el suelo, el arco, las voces, la música de cada momento y las opciones
+godot --headless --path . --fixed-fps 60 -s res://tests/sound_test.gd
+
 # Equipo: cada objeto se ve puesto con los cuatro cuerpos, y la capa no atraviesa la espalda
 godot --headless --path . --fixed-fps 60 -s res://tests/gear_test.gd
 
@@ -151,6 +154,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Cómo se nota un golpe:** el sonido de la espada, en `scripts/world/sword_sound.gd`; cómo cede el cuerpo, en
   `scripts/world/hero_react.gd`; hacia dónde empuja cada tajo, `ways` en `sword_moves.gd`; y cuánto se tambalea el rival,
   `stagger` en `RIVAL` (`scripts/game_data.gd`)
+- **Opciones:** lo que vale cada una de entrada y lo que cambia cada calidad, `scripts/settings.gd`; la pantalla,
+  `scripts/ui/options_panel.gd`
+- **Pisadas, arco, voces y música:** cuándo y a qué volumen, en `scripts/world/footsteps.gd`, `bow_sound.gd`, `voice.gd` y
+  `music.gd`; los sonidos, en `art/sonidos/`
 - **Cómo se ve el equipo:** colores y hojas de armas y armaduras, `scripts/world/gear_look.gd`; cascos, colgantes, capas, alas
   y demás, `scripts/world/hero_gear.gd`; el peso y el vuelo de las capas, `scripts/world/hero_cape.gd`
 - **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la

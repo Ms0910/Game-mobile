@@ -82,6 +82,11 @@ static func build() -> Theme:
 	theme.set_color("font_hovered_color", "TabContainer", TEXT)
 	theme.set_font_size("font_size", "TabContainer", FONT_SIZE_SMALL + 2)
 
+	# Barra deslizante (las opciones).
+	theme.set_stylebox("slider", "HSlider", box(Color(0.05, 0.04, 0.1, 0.9), 5, PANEL_BORDER, 1, 5))
+	theme.set_stylebox("grabber_area", "HSlider", box(ACCENT.darkened(0.2), 5, Color.TRANSPARENT, 0, 5))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", box(ACCENT, 5, Color.TRANSPARENT, 0, 5))
+
 	# Barras de desplazamiento finas y discretas.
 	theme.set_stylebox("scroll", "VScrollBar", box(Color(0, 0, 0, 0.2), 6, Color.TRANSPARENT, 0, 4))
 	theme.set_stylebox("grabber", "VScrollBar", box(PANEL_BORDER, 6, Color.TRANSPARENT, 0, 4))

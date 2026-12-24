@@ -43,4 +43,14 @@ Cuándo se tocan y a qué volumen, en `scripts/world/sword_sound.gd`.
 
 Dónde, cada cuánto y a qué volumen suenan, en `scripts/world/ambience.gd`.
 
+- `pasos.js`: cuatro pisadas de cada suelo (`hierba`, `tierra`, `hojas`, `barro`, `agua`, `ceniza`) en `assets/sounds/pasos/`.
+  Cuándo suenan, en `scripts/world/footsteps.gd`.
+- `arco.js`: el arco (`tensar`, `soltar_*`) y dónde se clava la flecha (`cuerpo_*`, `paja_*`, `suelo_*`), en
+  `assets/sounds/arco/`. Los toca `scripts/world/bow_sound.gd`.
+- `voces.js`: el esfuerzo de los golpes, el dolor y la caída, de hombre y de mujer, en `assets/sounds/voces/`. Los toca
+  `scripts/world/voice.gd`.
+- `musica.js`: una pieza por zona (`zona_0` … `zona_4`), la del combate y la del jefe, en `assets/sounds/musica/`. Con
+  nombres detrás, solo esas. Tarda cerca de un minuto. Todas parten del tema del Claro, que se va haciendo más oscuro. Las
+  notas están escritas en `SONGS`; cuándo suena cada una, en `scripts/world/music.gd`.
+
 - `piezas.js`: lo que usan todos (ruido, filtros, chispas, trueno, eco, escribir el archivo).

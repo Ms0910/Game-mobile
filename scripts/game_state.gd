@@ -60,6 +60,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	Settings.load_from()
 	load_game()
 
 

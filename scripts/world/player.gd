@@ -100,6 +100,7 @@ func _ready() -> void:
 		combat = FighterCombat.new()
 		add_child(combat)
 		combat.setup(self, _hero)
+		combat.voice.who = Game.character.appearance["cuerpo"]
 		_apply_bolt_rank()
 		_hero.loot_taken.connect(_on_loot_taken)
 		_hero.loot_stashed.connect(_on_loot_stashed)
@@ -227,6 +228,8 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	if _hero:
 		_hero.flinch(way, force)
 	hurt.emit(lost)
+	if combat and health > 0.0:
+		combat.voice.say("dolor")
 	_faint()
 	return true
 
@@ -237,6 +240,7 @@ func _faint() -> void:
 		_down = GameData.PLAYER_DOWN_TIME
 		if combat:
 			combat.interrupt()
+			combat.voice.say("caida")
 		if _hero:
 			_hero.fall()
 		downed.emit()
@@ -424,6 +428,8 @@ func celebrate() -> void:
 ## Pone el aspecto del personaje (el de la creación, o el que se cambie en el Espejo).
 func _apply_appearance() -> void:
 	_hero.apply_profile(Game.character)
+	if combat:
+		combat.voice.who = Game.character.appearance["cuerpo"]
 
 
 ## Le pone encima lo que lleva equipado.

@@ -65,6 +65,8 @@ var _struck: Array[Node3D] = []
 var _keep := Vector3.ZERO
 ## El tajo de ahora ya ha silbado.
 var _heard := false
+## Ya ha crujido el arco al tensarlo.
+var _creaked := false
 ## Y ha levantado el polvo del pisotón (el fuerte).
 var _stomped := true
 ## Mantiene pulsado bloquear; cómo ha parado el último golpe que ha recibido («», «bloqueo» o «parada»); y segundos desde que
@@ -94,6 +96,9 @@ var _arcs: MagicBolt.Strips
 var _loaded := false
 var _hum: MagicSound.Hum
 var _linked: HeroCombat
+## La voz y las pisadas de quien pelea.
+var voice := Voice.new()
+var steps := Footsteps.new()
 
 
 func setup(fighter: CharacterBody3D, hero: HeroModel, against := FOES) -> void:
@@ -114,6 +119,9 @@ func setup(fighter: CharacterBody3D, hero: HeroModel, against := FOES) -> void:
 	add_child(_glow)
 	_hum = MagicSound.Hum.new()
 	add_child(_hum)
+	body.add_child(voice)
+	add_child(steps)
+	steps.setup(body, hero)
 
 
 func _combat() -> HeroCombat:
@@ -299,6 +307,9 @@ func _process(delta: float) -> void:
 		c.play("guardia")
 	if c.kind == "arco" and c.move() == "tensar":
 		_power = c.pull
+		if not _creaked and c.pull > 0.02:
+			_creaked = true
+			BowSound.draw(body.get_parent(), _hero.weapon_node().global_position)
 		if not _held and c.pull >= float(GameData.ATTACKS["arco"]["min_pull"]):
 			c.play("soltar")
 	elif c.kind == "varita" and c.move() == "cargar":
@@ -362,6 +373,7 @@ func _begin(c: HeroCombat, swing := -1) -> void:
 			_heard = false
 			_lunge()
 		"arco":
+			_creaked = false
 			c.play("tensar")
 		"varita":
 			_power = 0.0
@@ -465,6 +477,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 		_heard = true
 		_stomped = not _is_heavy()
 		SwordSound.swing(body.get_parent(), tip, _is_heavy())
+		voice.say("fuerte" if _is_heavy() else "golpe")
 	if not _stomped and c.cutting:
 		# Descarga todo el peso sobre el pie de delante.
 		_stomped = true
@@ -482,13 +495,18 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var cut: Vector2 = _swing["way"]
 			way += way.cross(Vector3.UP) * cut.x + Vector3.UP * cut.y
 			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"]) * might):
-				var shield: FighterCombat = target.get("combat")
-				if shield == null or shield.stopped == "":
+				if not _shielded(target):
 					SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
-				elif shield.stopped == "parada":
+				elif target.combat.stopped == "parada":
 					body.recoil(-way)
 					return
 			c.bite(float(_swing["bite"]))
+
+
+## Ha parado el último golpe, del todo o en parte.
+static func _shielded(target: Node3D) -> bool:
+	var shield: FighterCombat = target.get("combat")
+	return shield != null and shield.stopped != ""
 
 
 ## El último tajo del combo, el fuerte.
@@ -538,12 +556,13 @@ func _shoot_arrow(weapon: Node3D, power: float) -> void:
 	var shot := Projectile.arrow(way * speed, weapon.global_basis.get_scale().x)
 	var mult := lerpf(data["mult"].x, data["mult"].y, power)
 	shot.struck.connect(func(target: Node3D, at: Vector3):
-		if target:
-			_damage(target, mult, way, at, 0.5 + power * 0.7))
+		if target and _damage(target, mult, way, at, 0.5 + power * 0.7) and not _shielded(target):
+			BowSound.hit(target.get_parent(), at, target.stuff))
 	shot.foes = foes
 	body.get_parent().add_child(shot)
 	shot.global_position = from
 	shot._face()
+	BowSound.loose(body.get_parent(), from, power)
 
 
 ## El rayo da a uno; cargado del todo estalla y da también a los de alrededor.

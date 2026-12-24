@@ -55,6 +55,7 @@ var _character: CharacterPanel
 var _character_button: Button
 var _refresh_timer := 0.0
 var _menu_close: Button
+var _options: OptionsPanel
 var _popup_ok: Button
 
 
@@ -134,9 +135,14 @@ func _ready() -> void:
 	_root.add_child(_character)
 	_character.closed.connect(func(): _margin.visible = true)
 	_build_menu()
+	_options = OptionsPanel.new()
+	_root.add_child(_options)
+	_options.closed.connect(func():
+		_save_options()
+		_toggle_menu())
 	_build_popup()
 
-	camera_drag.blockers = [_style_panel, _menu_panel, _menu_button, _character_button, _loot_button,
+	camera_drag.blockers = [_style_panel, _menu_panel, _options, _menu_button, _character_button, _loot_button,
 		_character, _popup_overlay]
 
 
@@ -251,6 +257,11 @@ func _build_menu() -> void:
 	box.add_child(title)
 	_menu_stats = _label("", UITheme.FONT_SIZE_SMALL + 2)
 	box.add_child(_menu_stats)
+	var options := Button.new()
+	options.custom_minimum_size = Vector2(0, 70)
+	options.text = "Opciones"
+	options.pressed.connect(open_options)
+	box.add_child(options)
 	_reset_button = Button.new()
 	_reset_button.custom_minimum_size = Vector2(0, 70)
 	_reset_button.text = "Reiniciar partida"
@@ -431,7 +442,13 @@ func show_popup(title: String, body: String) -> void:
 
 
 func is_blocking_input() -> bool:
-	return _popup_overlay.visible or _menu_panel.visible or _character.visible
+	return _popup_overlay.visible or _menu_panel.visible or _options.visible or _character.visible
+
+
+## Abre las opciones, en el sitio del menú. Al cerrarlas se vuelve a él.
+func open_options() -> void:
+	_menu_panel.visible = false
+	_options.open()
 
 
 ## Abre la pantalla del personaje. Tapa la barra de arriba y cierra el Espejo (el mundo lo
@@ -473,6 +490,9 @@ func _process(delta: float) -> void:
 
 
 func _toggle_menu() -> void:
+	if _options.visible:
+		_options.close()
+		return
 	_menu_panel.visible = not _menu_panel.visible
 	if _menu_panel.visible:
 		_menu_close.grab_focus()
@@ -497,6 +517,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventKey and event.is_action_pressed("ui_cancel")) or start:
 		if _popup_overlay.visible:
 			_popup_overlay.visible = false
+		elif _options.visible:
+			_options.close()
 		elif _character.visible and not _menu_panel.visible:
 			_character.close()
 		else:
@@ -516,10 +538,14 @@ func _is_fullscreen_key(event: InputEvent) -> bool:
 
 
 func _toggle_fullscreen() -> void:
-	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	Settings.change("completa", not Settings.is_fullscreen())
+	_options.refresh()
+	_save_options()
+
+
+func _save_options() -> void:
+	if Game.save_enabled:
+		Settings.save()
 
 
 func _label(text: String, font_size: int, color := UITheme.TEXT) -> Label:

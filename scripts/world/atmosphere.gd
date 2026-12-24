@@ -10,8 +10,6 @@ var follow: Node3D
 ## Lo que tarda en ponerse al día (cuánto se acerca por segundo), y desde qué cambio se vuelve a pintar el cielo, que es caro.
 const CATCH_UP := 0.8
 const SKY_STEP := 0.02
-## Hasta dónde se ven las sombras.
-const SHADOWS := 110.0
 ## Por dónde está el sol o la luna (altura y rumbo, en grados).
 const SUN := Vector2(-48.0, 35.0)
 
@@ -47,7 +45,6 @@ func _ready() -> void:
 	add_child(node)
 	_sun.rotation = Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0)
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = SHADOWS
 	add_child(_sun)
 	_dome.shader = load("res://assets/shaders/cielo.gdshader")
 	Terrain.dress(_dome)
@@ -81,6 +78,7 @@ func jump() -> void:
 
 
 func _process(delta: float) -> void:
+	_sun.directional_shadow_max_distance = Settings.quality()["shadows"]
 	if follow == null:
 		return
 	var want := Terrain.zone_at(follow.global_position)

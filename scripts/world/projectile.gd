@@ -77,5 +77,6 @@ func _hit(target: Node3D, at: Vector3) -> void:
 
 func _land() -> void:
 	_stuck = true
+	BowSound.hit(get_parent(), global_position, "suelo")
 	global_position = Terrain.on_ground(global_position, 0.03)
 	_life = GROUND_TIME

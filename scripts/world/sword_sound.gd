@@ -15,16 +15,6 @@ const LEAD := 0.05
 ## Lo que varía el tono de un golpe a otro, para que no canse.
 const VARY := 0.07
 
-## Los que ya han sonado.
-static var _kept := {}
-
-
-static func stream(what: String) -> AudioStream:
-	if not _kept.has(what):
-		_kept[what] = load(PATH % what)
-	return _kept[what]
-
-
 ## La hoja corta el aire.
 static func swing(world: Node, at: Vector3, heavy: bool) -> void:
 	_play(world, at, _pick("tajo", heavy), SWING)
@@ -60,4 +50,4 @@ static func _pick(what: String, heavy: bool) -> String:
 
 
 static func _play(world: Node, at: Vector3, what: String, volume: float) -> void:
-	MagicSound._play(world, at, stream(what), volume, randf_range(1.0 - VARY, 1.0 + VARY))
+	Sound.play(world, at, Sound.stream(PATH % what), volume, VARY)

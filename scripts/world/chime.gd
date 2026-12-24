@@ -12,6 +12,7 @@ static func play(world: Node, what: String) -> void:
 	var player := AudioStreamPlayer.new()
 	player.stream = load(PATH % what)
 	player.volume_db = VOLUME
+	player.bus = Sound.EFFECTS
 	player.finished.connect(player.queue_free)
 	world.add_child(player)
 	player.play()

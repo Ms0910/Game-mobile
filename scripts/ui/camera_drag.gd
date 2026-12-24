@@ -36,7 +36,7 @@ func take_zoom() -> float:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		_rotation += event.relative * SENSITIVITY
+		_rotation += event.relative * SENSITIVITY * float(Settings.value("camara"))
 	elif event is InputEventMouseButton and event.pressed and not _is_blocked(event.position):
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom -= ZOOM_STEP

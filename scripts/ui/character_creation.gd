@@ -71,6 +71,7 @@ func _ready() -> void:
 	_rng.randomize()
 	draft = Game.character.duplicate_profile()
 	_build_stage()
+	add_child(Music.new())
 	_build_ui()
 	_apply_layout()
 	_name_edit.text = draft.name

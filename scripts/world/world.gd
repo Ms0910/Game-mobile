@@ -66,6 +66,7 @@ var scenery: Scenery
 var atmosphere: Atmosphere
 var birds: Birds
 var ambience: Ambience
+var music: Music
 var camera: Camera3D
 ## Giro de la cámara alrededor del eje Y; «adelante» en el mando es hacia donde mira.
 var camera_yaw := CAMERA_START_YAW
@@ -185,10 +186,22 @@ func _process(delta: float) -> void:
 		hud.set_boss("%s  ·  Nivel %d" % [boss.data["name"], boss.level], boss.health / boss.full_health)
 	else:
 		hud.set_boss("")
+	_update_music()
 	_place_timer -= delta
 	if _place_timer <= 0.0:
 		_place_timer = 0.5
 		Game.mission_event("llegar", "", roundi(Terrain.zone_at(player.global_position)))
+
+
+## La de la zona, o la de la pelea si alguien va a por él.
+func _update_music() -> void:
+	music.zone = atmosphere.zone
+	music.fight = ""
+	for enemy in enemies:
+		if enemy.mood == Rival.Mood.FIGHT and not enemy.is_down():
+			music.fight = "jefe" if enemy == boss or enemy in helpers else "combate"
+			if music.fight == "jefe":
+				return
 
 
 func _update_camera(delta: float) -> void:
@@ -208,7 +221,7 @@ func _update_camera(delta: float) -> void:
 	# Giro: arrastre con clic derecho, teclas Q/E y stick derecho del mando.
 	if not hud.is_blocking_input():
 		var drag := hud.camera_drag.take_rotation()
-		var turn := Controls.camera_vector() * CAMERA_TURN_SPEED * delta
+		var turn := Controls.camera_vector() * CAMERA_TURN_SPEED * float(Settings.value("camara")) * delta
 		camera_yaw = wrapf(camera_yaw - drag.x - turn.x, -PI, PI)
 		camera_pitch = clampf(camera_pitch + drag.y + turn.y, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX)
 		camera_distance = clampf(camera_distance + hud.camera_drag.take_zoom(), CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX)
@@ -654,6 +667,8 @@ func _build_map() -> void:
 	ambience.birds = birds
 	ambience.lamps = scenery.lamps
 	add_child(ambience)
+	music = Music.new()
+	add_child(music)
 
 
 func _on_zone_entered(zone: int) -> void:

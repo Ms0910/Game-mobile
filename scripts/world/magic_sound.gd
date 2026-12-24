@@ -5,54 +5,26 @@ extends RefCounted
 ## volumen. Cada uno se borra solo.
 
 const PATH := "res://assets/sounds/rayo/%s_%d%s.ogg"
-## A qué distancia de la cámara suenan a su volumen (m): lo que hay más o menos hasta el personaje.
-const NEAR := 6.0
 ## Volumen (dB) del relámpago y del aviso.
 const STRIKE := -1.0
 const READY := -4.0
 ## Lo que varía el tono de un rayo a otro, para que no canse.
 const VARY := 0.06
 
-## Los que ya han sonado, para no volver a leerlos del disco en cada rayo.
-static var _kept := {}
-
-
 ## Sonido de ese rango: «toque» (variantes _a y _b), «cargado», «carga» o «listo».
 static func stream(kind: String, rank: int, variant := "") -> AudioStream:
-	var path := PATH % [kind, clampi(rank, 1, GameData.BOLT_RANKS.size()), variant]
-	if not _kept.has(path):
-		_kept[path] = load(path)
-	return _kept[path]
+	return Sound.stream(PATH % [kind, clampi(rank, 1, GameData.BOLT_RANKS.size()), variant])
 
 
 ## El rayo sale.
 static func strike(world: Node, at: Vector3, rank: int, full: bool) -> void:
 	var sound := stream("cargado", rank) if full else stream("toque", rank, ["_a", "_b"].pick_random())
-	_play(world, at, sound, STRIKE, randf_range(1.0 - VARY, 1.0 + VARY))
+	Sound.play(world, at, sound, STRIKE, VARY)
 
 
 ## Ya está cargado del todo.
 static func ready(world: Node, at: Vector3, rank: int) -> void:
-	_play(world, at, stream("listo", rank), READY, 1.0)
-
-
-static func _play(world: Node, at: Vector3, sound: AudioStream, volume: float, pitch: float) -> void:
-	var player := AudioStreamPlayer3D.new()
-	_place(player)
-	player.stream = sound
-	player.volume_db = volume
-	player.pitch_scale = pitch
-	player.finished.connect(player.queue_free)
-	world.add_child(player)
-	player.global_position = at
-	player.play()
-
-
-static func _place(player: AudioStreamPlayer3D) -> void:
-	player.unit_size = NEAR
-	player.max_db = 0.0
-	# Sin apagar los agudos con la distancia: el chasquido se perdería.
-	player.attenuation_filter_cutoff_hz = 20500.0
+	Sound.play(world, at, stream("listo", rank), READY)
 
 
 ## El zumbido de la varita mientras se carga: sube de volumen y de tono, y se calla poco a poco para no dar un chasquido.
@@ -68,7 +40,7 @@ class Hum extends AudioStreamPlayer3D:
 	var _loud := 0.0
 
 	func _init() -> void:
-		MagicSound._place(self)
+		Sound.place(self)
 		top_level = true
 
 	func charge(rank: int, power: float, at: Vector3) -> void:

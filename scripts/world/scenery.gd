@@ -51,10 +51,9 @@ const SPACING := 6.0
 ## Lado de las casillas en las que se juntan, y hasta dónde se dibujan.
 const CELL := 32.0
 const FAR := 260.0
-## Hierba: lado de cada parcela, matas en cada una y hasta dónde llega.
+## Hierba: lado de cada parcela y matas en cada una. Hasta dónde llega lo dice la calidad (Settings).
 const PATCH := 8.0
 const TUFTS := 90
-const GRASS_FAR := 34.0
 ## Capa de choque de lo que no deja ver a la cámara.
 const CAMERA_LAYER := 2
 
@@ -67,6 +66,8 @@ var light_map: ImageTexture
 var _bodies := {}
 var _patches := {}
 var _pending: Array[Vector2i] = []
+## Hasta dónde llega la hierba ahora (m).
+var _grass_far := 0.0
 var _here := Vector2i(99999, 0)
 var _grass: Mesh
 var count := 0
@@ -310,7 +311,7 @@ func _process(_delta: float) -> void:
 			_samples = null
 	_update_bodies(Vector2i(floori(at.x / CELL), floori(at.z / CELL)))
 	var here := Vector2i(floori(at.x / PATCH), floori(at.z / PATCH))
-	if here != _here:
+	if here != _here or _grass_far != float(Settings.quality()["grass"]):
 		# Al aparecer en otro sitio, toda la hierba de golpe; andando, unas pocas parcelas por fotograma.
 		var jumped := Vector2(here - _here).length() > 3.0
 		_here = here
@@ -353,13 +354,14 @@ func _update_bodies(cell: Vector2i) -> void:
 
 
 func _plan_grass(at: Vector3) -> void:
-	var reach := ceili(GRASS_FAR / PATCH)
+	_grass_far = Settings.quality()["grass"]
+	var reach := ceili(_grass_far / PATCH)
 	var wanted := {}
 	for dy in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
 			var key := _here + Vector2i(dx, dy)
 			var middle := (Vector2(key) + Vector2(0.5, 0.5)) * PATCH
-			if middle.distance_to(Vector2(at.x, at.z)) < GRASS_FAR + PATCH * 0.7:
+			if middle.distance_to(Vector2(at.x, at.z)) < _grass_far + PATCH * 0.7:
 				wanted[key] = true
 	for key: Vector2i in _patches.keys():
 		if not wanted.has(key):

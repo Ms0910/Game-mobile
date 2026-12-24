@@ -154,6 +154,10 @@ func _wake() -> void:
 		combat.setup(self, _hero, FighterCombat.HEROES)
 		combat.can_parry = false
 		combat.might = data.get("might", 1.0)
+		combat.voice.who = traits["cuerpo"]
+		# Cada uno tiene la suya; los más grandes, más grave.
+		combat.voice.tone = lerpf(0.9, 1.06, absf(sin(home.z * 7.0))) / float(data.get("size", 1.0))
+		combat.steps.volume = -4.0
 		_set_pace()
 		if data.get("crown", false):
 			_crown()
@@ -162,6 +166,7 @@ func _wake() -> void:
 func _sleep() -> void:
 	if combat == null:
 		return
+	combat.voice.queue_free()
 	combat.queue_free()
 	combat = null
 	_hero.queue_free()
@@ -255,6 +260,8 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	if health <= 0.0:
 		_fall()
 		return true
+	if combat and combat.stopped == "":
+		combat.voice.say("dolor")
 	if data.has("rage") and not raging and health <= full_health * float(data["rage"]["at"]):
 		raging = true
 		_quake_wait = 1.5
@@ -306,6 +313,7 @@ func _fall() -> void:
 	mood = Mood.WAIT
 	_uncover()
 	combat.interrupt()
+	combat.voice.say("caida")
 	_swinging = 0.0
 	if _hero:
 		_hero.fall()

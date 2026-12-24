@@ -174,11 +174,9 @@ los árboles secos son de Meshy (`art/meshy/`). El muñeco y el fondo de la crea
 
 ## 8. Lo siguiente (ideas)
 
-1. Decidir la premisa, el nombre y los objetivos.
-2. Rivales con arco y con varita, y varios a la vez.
-3. Esquivar o bloquear.
-4. Enemigos por zonas, cada uno con su botín.
-5. Sonido de los pasos, la espada, el arco y los golpes; música; y un ajuste de volumen.
+1. Un mundo con motivos: hogueras en el camino, un campamento con mercader, personajes que dan las misiones y la historia.
+2. Los enemigos del mapa: con arco y con varita, en grupos, y uno especial por zona.
+3. Habilidades en las teclas 1 a 4.
 
 ## 9. Arquitectura técnica
 
@@ -203,6 +201,9 @@ scripts/
     lamps.gd               Faroles, velas, setas y braseros: qué luces son de verdad en cada momento
     air.gd                 Lo que se mueve en el aire: niebla baja, rayos, partículas, mariposas, ojos, humo
     birds.gd               Pájaros y cuervos que huyen del jugador
+    footsteps.gd           Las pisadas, según el suelo
+    voice.gd               La voz de quien pelea
+    music.gd               La música de cada zona, del combate y del jefe
     ambience.gd            Lo que se oye en cada zona: el fondo y los sonidos sueltos
     player.gd              El jugador: movimiento, vida y golpes que recibe
     hero_model.gd          Modelo de los personajes: qué se ve y qué animación toca
@@ -226,6 +227,7 @@ scripts/
     props.gd               Piezas 3D provisionales (formas simples)
   ui/
     hud.gd                 Interfaz: vida, Espejo, menú, avisos
+    options_panel.gd       Las opciones: volúmenes, calidad, cámara y pantalla completa
     character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
     appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
     character_panel.gd     Pantalla del personaje: huecos de equipo, estadísticas y mochila
@@ -237,6 +239,7 @@ tests/
   run_tests.gd             Pruebas del personaje, el equipo, el daño y el guardado
   world_smoke_test.gd      Prueba del mundo 3D: movimiento, Espejo, equipo, muñeco y rival
   loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
+  sound_test.gd            Prueba de las pisadas, el arco, las voces, la música y las opciones
   gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje
 ```
