@@ -11,6 +11,9 @@ signal bolt_rank_changed
 ## Ha ganado experiencia, y ha subido a ese nivel.
 signal experience_changed
 signal leveled_up(level: int)
+## Ha avanzado la misión, y se ha cumplido esa.
+signal mission_changed
+signal mission_completed(done: Dictionary)
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
@@ -33,6 +36,9 @@ var victories := 0
 ## Nivel (de 1 a GameData.MAX_LEVEL) y experiencia que lleva hacia el siguiente.
 var level := 1
 var experience := 0
+## Por qué misión va (GameData.MISSIONS) y lo que lleva hecho de ella.
+var mission := 0
+var mission_count := 0
 ## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Sube con el nivel (LEVELS_PER_BOLT), así que no se guarda.
 var bolt_rank := 1
 ## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
@@ -73,6 +79,8 @@ func reset_state() -> void:
 	victories = 0
 	level = 1
 	experience = 0
+	mission = 0
+	mission_count = 0
 	_match_bolt()
 	character = CharacterProfile.new()
 	equipment = Equipment.starter()
@@ -181,6 +189,38 @@ func gain_experience(amount: int) -> void:
 	save_game()
 
 
+# --- Misiones -------------------------------------------------------------------
+
+## La misión que toca. Acabadas todas, la última, que se repite.
+func mission_data() -> Dictionary:
+	return GameData.MISSIONS[mission] if mission < GameData.MISSIONS.size() else GameData.LAST_MISSION
+
+
+## Lo que hay que hacer, con lo que se lleva hecho.
+func mission_text() -> String:
+	var data := mission_data()
+	return data["text"] + (" (%d de %d)" % [mission_count, data["count"]] if int(data["count"]) > 1 else "")
+
+
+## Ha pasado algo que puede contar: «derribar» (a `who`), «evitar» un golpe o «llegar» (a la zona `zone`).
+func mission_event(what: String, who := "", zone := 0) -> void:
+	var data := mission_data()
+	if data["do"] != what:
+		return
+	if (what == "derribar" and data["who"] != "" and data["who"] != who) or (what == "llegar" and zone < int(data["zone"])):
+		return
+	mission_count += 1
+	if mission_count < int(data["count"]):
+		mission_changed.emit()
+		return
+	mission_count = 0
+	mission = mini(mission + 1, GameData.MISSIONS.size())
+	mission_changed.emit()
+	mission_completed.emit(data)
+	gain_experience(int(data["xp"]))
+	save_game()
+
+
 ## El rayo de la varita, al rango que toca por el nivel.
 func _match_bolt() -> void:
 	@warning_ignore("integer_division")
@@ -252,6 +292,8 @@ func to_save_dict() -> Dictionary:
 		"victories": victories,
 		"level": level,
 		"experience": experience,
+		"mission": mission,
+		"mission_count": mission_count,
 		"character": character.to_dict(),
 		"equipment": equipment.to_dict(),
 	}
@@ -268,6 +310,8 @@ func from_save_dict(data: Dictionary) -> void:
 	level = clampi(int(data.get("level", 1)), 1, GameData.MAX_LEVEL)
 	experience = clampi(int(data.get("experience", 0)), 0, maxi(experience_needed() - 1, 0))
 	_match_bolt()
+	mission = clampi(int(data.get("mission", 0)), 0, GameData.MISSIONS.size())
+	mission_count = clampi(int(data.get("mission_count", 0)), 0, int(mission_data()["count"]) - 1)
 	# Las partidas de antes del equipo (v2 y v3) se quedan con el equipo inicial.
 	if version >= 4:
 		equipment = Equipment.from_dict(data.get("equipment", {}))

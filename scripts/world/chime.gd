@@ -7,7 +7,7 @@ const PATH := "res://assets/sounds/avisos/%s.ogg"
 const VOLUME := -5.0
 
 
-## `what`: «nivel», «mision» o «jefe».
+## `what`: «nivel», «mision», «jefe» o «temblor».
 static func play(world: Node, what: String) -> void:
 	var player := AudioStreamPlayer.new()
 	player.stream = load(PATH % what)

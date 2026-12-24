@@ -7,6 +7,12 @@ extends CharacterBody3D
 
 ## Lo han derribado.
 signal defeated
+## El jefe: empieza a pelear, se enfurece y lo deja (vuelve a su sitio y se cura).
+signal roused
+signal raged
+signal settled
+## El jefe ha golpeado el suelo.
+signal quaked
 
 enum Mood { WAIT, FIGHT, BACK }
 
@@ -15,6 +21,8 @@ const LOOK := {"cuerpo": "masculino", "constitucion": "normal", "pelo": "guerrer
 const GAP := 1.5
 const STRIKE := 2.1
 const GRAVITY_PUSH := 26.0
+## Dónde va la corona del jefe, desde el hueso de la cabeza.
+const CROWN_AT := Vector3(0, 0.115, 0.0)
 
 ## Más lejos de esto (m) y en su sitio, ni se ve ni gasta; y aún más lejos, se le quita el cuerpo.
 const FAR := 65.0
@@ -70,6 +78,11 @@ var _cover := 0.0
 var _dodging := 0.0
 var _down := 0.0
 var _truce := false
+## Jefe: segundos hasta el próximo golpe al suelo, su círculo y lo que tarda en caer; y si ya está furioso.
+var _quake_wait := 0.0
+var _danger: CombatFx.Danger
+var _danger_time := 1.0
+var raging := false
 
 
 ## `at_level`: 0, el suyo.
@@ -141,8 +154,9 @@ func _wake() -> void:
 		combat.setup(self, _hero, FighterCombat.HEROES)
 		combat.can_parry = false
 		combat.might = data.get("might", 1.0)
-		combat.windup = data["windup"]
-		combat.tempo = data["tempo"]
+		_set_pace()
+		if data.get("crown", false):
+			_crown()
 
 
 func _sleep() -> void:
@@ -152,6 +166,37 @@ func _sleep() -> void:
 	combat = null
 	_hero.queue_free()
 	_hero = null
+
+
+## Su ritmo de pelea; furioso, más rápido.
+func _set_pace() -> void:
+	var haste: float = data["rage"]["tempo"] if raging else 1.0
+	combat.windup = data["windup"] * haste
+	combat.tempo = data["tempo"] * haste
+
+
+## Corona de puntas, encendida.
+func _crown() -> void:
+	var head := _hero.get("_head") as Node3D
+	if head == null:
+		return
+	var crown := Node3D.new()
+	crown.name = "Corona"
+	var metal := Props.mat(Color("3a2420"), 0.0)
+	var ember := Props.mat(Color("ff5a26"), 2.2)
+	crown.add_child(Props.ring(0.118, 0.016, Color("3a2420"), 0.0, 0.0))
+	for i in 9:
+		var spike := CylinderMesh.new()
+		var tall := 0.10 if i % 2 == 0 else 0.065
+		spike.top_radius = 0.0
+		spike.bottom_radius = 0.014
+		spike.height = tall
+		spike.radial_segments = 5
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 9.0)
+		var node := Props.mesh_node(spike, ember if i % 2 == 0 else metal, way * 0.112 + Vector3(0, tall * 0.5, 0), false)
+		crown.add_child(node)
+	head.add_child(crown)
+	crown.position = CROWN_AT
 
 
 ## Tiñe la armadura, solo la suya.
@@ -209,7 +254,14 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	_push = Vector3(way.x, 0, way.z).normalized() * force * (3.0 if hard else 2.2)
 	if health <= 0.0:
 		_fall()
-	elif hard:
+		return true
+	if data.has("rage") and not raging and health <= full_health * float(data["rage"]["at"]):
+		raging = true
+		_quake_wait = 1.5
+		if _danger == null:
+			_set_pace()
+		raged.emit()
+	if hard:
 		# Un golpe fuerte le corta lo que esté haciendo y lo hace tambalearse unos pasos.
 		_stumble()
 	return true
@@ -217,6 +269,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 
 ## Se tambalea: suelta lo que estuviera haciendo y no ataca en un rato.
 func _stumble() -> void:
+	_drop_danger()
 	_uncover()
 	_reel = data["stagger"]
 	combat.stagger(_reel)
@@ -239,6 +292,8 @@ func recoil(way: Vector3) -> void:
 
 func _fall() -> void:
 	_down = data["down_time"]
+	raging = false
+	_drop_danger()
 	mood = Mood.WAIT
 	_uncover()
 	combat.interrupt()
@@ -310,11 +365,13 @@ func _process(delta: float) -> void:
 	if _hero:
 		_hero.travel = walk * full * combat_slow + _shove + _keep
 		_hero.animate(delta, _walk.length() / GameData.PLAYER_SPEED)
-	_plate.visible = not is_down() and foe != null and foe.global_position.distance_to(global_position) < PLATE_FROM
+	_plate.visible = not is_down() and not (mood == Mood.FIGHT and data.get("boss", false)) and foe != null and foe.global_position.distance_to(global_position) < PLATE_FROM
 	if _plate.visible:
 		var gap := level - Game.level
 		_plate.modulate = PLATE["hard" if gap >= 3 else "easy" if gap < -int(GameData.XP["fair"]) else "even"]
-	_bar.show_part(health / full_health)
+	# La vida del jefe va en la pantalla (Hud.set_boss).
+	if not data.get("boss", false):
+		_bar.show_part(health / full_health)
 
 
 func _face(delta: float, walk: Vector3) -> void:
@@ -342,12 +399,18 @@ func _think(delta: float) -> Vector3:
 	if mood != Mood.FIGHT and not _truce and not calm and not foe.is_down() and distance < float(data["see"]):
 		mood = Mood.FIGHT
 		_rest = 0.5
+		_quake_wait = 4.0
+		roused.emit()
 	if mood == Mood.FIGHT and (foe.is_down() or from_post > float(data["leash"])):
 		_truce = foe.is_down()
 		_swinging = 0.0
 		_uncover()
+		_drop_danger()
 		combat.release()
 		mood = Mood.BACK
+		raging = false
+		_set_pace()
+		settled.emit()
 	match mood:
 		Mood.FIGHT:
 			return _fight(delta, to, distance)
@@ -367,7 +430,10 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	combat.aim = foe.center()
 	if calm:
 		_uncover()
+		_drop_danger()
 		combat.release()
+		return Vector3.ZERO
+	if data.has("quake") and _pound(delta, distance):
 		return Vector3.ZERO
 	if _defend(delta, to, distance):
 		return Vector3.ZERO
@@ -380,7 +446,7 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 		if _swinging <= 0.0:
 			combat.release()
 			var rest: Vector2 = data["rest"]
-			_rest = randf_range(rest.x, rest.y)
+			_rest = randf_range(rest.x, rest.y) * (float(data["rage"]["rest"]) if raging else 1.0)
 			_side = -_side
 		return to.normalized() if distance > GAP else Vector3.ZERO
 	if combat.is_attacking():
@@ -397,6 +463,44 @@ func _fight(delta: float, to: Vector3, distance: float) -> Vector3:
 	# Entre ataques, da vueltas alrededor sin perder la distancia.
 	var around := to.normalized().cross(Vector3.UP) * _side * 0.4
 	return around - to.normalized() * 0.35 if distance < GAP else around
+
+
+## El jefe golpea el suelo: carga el tajo de arriba abajo mientras se llena un círculo rojo y, al caer, da a todo lo que haya
+## dentro que no esté saltando ni esquivando. Devuelve true mientras está en ello.
+func _pound(delta: float, distance: float) -> bool:
+	var quake: Dictionary = data["quake"]
+	if _danger == null:
+		_quake_wait -= delta
+		if _quake_wait > 0.0 or distance > float(quake["reach"]) * 0.8 or _swinging > 0.0 or _cover > 0.0 or not combat.slam(quake["warn"]):
+			return false
+		_danger = CombatFx.Danger.new(quake["reach"])
+		add_child(_danger)
+		_danger_time = combat.time_to_cut()
+		combat.warn()
+		return true
+	var left := combat.time_to_cut()
+	if left == INF:
+		_drop_danger()
+		return false
+	_danger.fill(1.0 - left / _danger_time)
+	if left > 0.0:
+		return true
+	_drop_danger()
+	CombatFx.quake(get_parent(), global_position, quake["reach"])
+	quaked.emit()
+	if distance < float(quake["reach"]) and not foe.is_jumping():
+		var way := foe.global_position - global_position
+		foe.take_hit(roll_damage(quake["mult"])["amount"], false, way.normalized(), foe.center(), FighterCombat.HEAVY)
+	return true
+
+
+func _drop_danger() -> void:
+	if _danger == null:
+		return
+	_danger.queue_free()
+	_danger = null
+	_quake_wait = data["quake"]["every"]
+	_set_pace()
 
 
 ## Se defiende de los tajos del jugador. Devuelve true mientras está en ello.

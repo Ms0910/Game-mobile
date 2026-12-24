@@ -10,6 +10,8 @@ extends CharacterBody3D
 signal hurt(amount: int)
 ## Ha parado un golpe justo a tiempo.
 signal parried
+## Ha esquivado un golpe que le habría dado.
+signal avoided
 signal downed
 ## Ha recogido un botín: sus objetos, y si no le caben.
 signal looted(items: Array[String])
@@ -210,6 +212,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	if is_stunned():
 		return false
 	if _dodging > 0.0:
+		avoided.emit()
 		return false
 	var part := combat.defend(way, at, force) if combat else 1.0
 	if part < 1.0:

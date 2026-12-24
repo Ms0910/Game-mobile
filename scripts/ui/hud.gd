@@ -13,6 +13,8 @@ const PANEL_WIDTH_WIDE := 600.0
 const LOW_HEALTH := 0.3
 ## Dónde va el botón de recoger (partes de la pantalla), en horizontal y en vertical.
 const LOOT_AT_WIDE := Vector2(0.70, 0.62)
+## Avisos con menos de estos milisegundos entre ellos salen juntos.
+const TOAST_TOGETHER := 250
 const LOOT_AT := Vector2(0.5, 0.42)
 
 var joystick: TouchJoystick
@@ -30,11 +32,17 @@ var _health_fill: StyleBoxFlat
 var _hurt: ColorRect
 var _hurt_tween: Tween
 var _hint_label: Label
+var _mission_label: Label
+## Nombre y vida del jefe, mientras se pelea con él.
+var _boss: VBoxContainer
+var _boss_name: Label
+var _boss_bar: ProgressBar
 ## Nivel y experiencia, con la vida.
 var _level_label: Label
 var _level_bar: ProgressBar
 var _loot_button: Button
 var _toast_label: Label
+var _toast_at := -10000
 var _toast_tween: Tween
 ## Panel del Espejo: cambia el aspecto, dividido en ventanas (ver AppearanceEditor).
 var _style_panel: PanelContainer
@@ -93,6 +101,15 @@ func _ready() -> void:
 	_margin.add_child(column)
 
 	_build_top_bar(column)
+
+	_mission_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.TEXT)
+	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mission_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
+	_mission_label.add_theme_constant_override("outline_size", 8)
+	column.add_child(_mission_label)
+	Game.mission_changed.connect(_refresh_mission)
+	_refresh_mission()
+	_build_boss(column)
 
 	_toast_label = _label("", UITheme.FONT_SIZE, UITheme.GLOW)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -396,6 +413,41 @@ func set_health(health: float, full: float) -> void:
 	_health_fill.bg_color = HealthBar.EMPTY if health < full * LOW_HEALTH else HealthBar.FULL
 
 
+func _refresh_mission() -> void:
+	_mission_label.text = "%s: %s" % [Game.mission_data()["name"], Game.mission_text()]
+
+
+func _build_boss(parent: Control) -> void:
+	_boss = VBoxContainer.new()
+	_boss.visible = false
+	_boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss.custom_minimum_size = Vector2(520, 0)
+	_boss.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(_boss)
+	_boss_name = _label("", UITheme.FONT_SIZE, Color("ff9a78"))
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
+	_boss_name.add_theme_constant_override("outline_size", 8)
+	_boss.add_child(_boss_name)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.show_percentage = false
+	_boss_bar.max_value = 1.0
+	_boss_bar.step = 0.001
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.custom_minimum_size = Vector2(0, 18)
+	_boss_bar.add_theme_stylebox_override("background", UITheme.box(Color(0.05, 0.04, 0.1, 0.9), 8, Color("5a2a24"), 2, 0))
+	_boss_bar.add_theme_stylebox_override("fill", UITheme.box(Color("d8442a"), 8, Color.TRANSPARENT, 0, 0))
+	_boss.add_child(_boss_bar)
+
+
+## Enseña la vida del jefe (`part`, de 0 a 1), o la quita con «».
+func set_boss(boss_name: String, part := 0.0) -> void:
+	_boss.visible = boss_name != ""
+	if _boss.visible:
+		_boss_name.text = boss_name
+		_boss_bar.value = part
+
+
 ## Nivel, y la barra de lo que falta para el siguiente (llena en el último).
 func _refresh_level() -> void:
 	_level_label.text = "Nivel %d" % Game.level
@@ -411,8 +463,12 @@ func flash_hurt() -> void:
 	_hurt_tween.tween_property(_hurt, "color:a", 0.0, 0.35)
 
 
+## Aviso. Los que llegan casi a la vez (derribar, cumplir la misión, subir de nivel) salen juntos, uno debajo de otro.
 func toast(text: String) -> void:
-	_toast_label.text = text
+	var now := Time.get_ticks_msec()
+	var together := now - _toast_at < TOAST_TOGETHER and _toast_label.modulate.a > 0.0
+	_toast_at = now
+	_toast_label.text = _toast_label.text + "\n" + text if together else text
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_label.modulate.a = 1.0
@@ -467,7 +523,7 @@ func _process(delta: float) -> void:
 		return
 	_refresh_timer = 0.0
 	if _menu_panel.visible:
-		_menu_stats.text = "Personaje: %s, nivel %d\nEnemigos derribados: %d" % [Game.character.name, Game.level, Game.victories]
+		_menu_stats.text = "Personaje: %s, nivel %d\nEnemigos derribados: %d\nMisión: %s" % [Game.character.name, Game.level, Game.victories, Game.mission_text()]
 
 
 func _toggle_menu() -> void:

@@ -46,6 +46,39 @@ static func _forget(node: Node, seconds: float) -> void:
 	tween.tween_callback(node.queue_free)
 
 
+## Círculo rojo en el suelo que avisa de un golpe que va a caer ahí. Se llena con Danger.fill hasta que cae.
+class Danger extends Node3D:
+	var _disc: MeshInstance3D
+
+	func _init(reach: float) -> void:
+		position.y = 0.07
+		add_child(Props.ring(reach, 0.12, Color("ff3b20"), 0.0, 2.0))
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = reach
+		mesh.bottom_radius = reach
+		mesh.height = 0.02
+		mesh.radial_segments = 40
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.albedo_color = Color(1.0, 0.16, 0.06, 0.36)
+		_disc = Props.mesh_node(mesh, paint, Vector3.ZERO, false)
+		add_child(_disc)
+		fill(0.0)
+
+	func fill(part: float) -> void:
+		var size := maxf(clampf(part, 0.0, 1.0), 0.02)
+		_disc.scale = Vector3(size, 1.0, size)
+
+
+## El suelo salta: polvo y piedras alrededor, hasta `reach` metros.
+static func quake(parent: Node, at: Vector3, reach: float) -> void:
+	for i in 10:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 10.0)
+		burst(parent, at + way * reach * 0.62 + Vector3(0, 0.1, 0), Color("7a5a44"), 9, 3.6, 0.0, 0.07)
+	burst(parent, at + Vector3(0, 0.2, 0), Color("ff7a3a"), 26, 5.0, 2.5, 0.05)
+
+
 ## Sube de nivel: un anillo de luz que se abre en el suelo y chispas que suben alrededor de `who`.
 static func rise(who: Node3D, color := Color("ffe08a")) -> void:
 	var ring := Props.ring(1.0, 0.12, color, 0.08, 2.5)

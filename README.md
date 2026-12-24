@@ -165,6 +165,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   cerca del jugador (`FAR` y `GONE` en `scripts/world/rival.gd`)
 - **Niveles:** lo que cuesta subir y lo que da cada enemigo, `XP`; lo que se gana, `LEVEL_GROWTH`; lo que crecen los enemigos,
   `FOE_GROWTH`; y los objetos, `GEAR_GROWTH` (todo en `scripts/game_data.gd`). Cada `LEVELS_PER_BOLT` niveles sube la varita de rango
+- **Misiones:** la lista, en orden, con lo que piden y lo que dan, `MISSIONS` en `scripts/game_data.gd`; la que se repite al
+  final, `LAST_MISSION`; cómo avanzan, `mission_event` en `scripts/game_state.gd`
+- **El jefe final (Rey de Ceniza):** `rey` en `ENEMIES` (el golpe al suelo, `quake`; la furia a media vida, `rage`) y su sitio,
+  `BOSS`; cómo pelea, `_pound` en `scripts/world/rival.gd`
 - **Avisos sonoros** (subir de nivel, misión, jefe): `scripts/world/chime.gd` y `art/sonidos/avisos.js`
 - **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`
   (`scripts/game_data.gd`); qué hace en cada momento, `scripts/world/rival.gd`

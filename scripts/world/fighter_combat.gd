@@ -326,13 +326,34 @@ func _can_guard(c: HeroCombat) -> bool:
 	return not c.is_busy() or c.can_chain() or (_cut_in and c.move() in SWINGS and c.time() < float(c._data(c.move())["cut"][0]) - 0.04)
 
 
-func _begin(c: HeroCombat) -> void:
+## Golpe de arriba abajo cargado más o menos durante `seconds` (el del jefe contra el suelo). Devuelve false si ahora no puede.
+func slam(seconds: float) -> bool:
+	var c := _combat()
+	if c == null or not c.drawn or c.kind != "espada" or c.is_busy() or not body.can_fight():
+		return false
+	_held = false
+	windup = float(c._data("tajo3")["cut"][0]) / seconds
+	c.windup = windup
+	_begin(c, 2)
+	return true
+
+
+## Segundos que le faltan al tajo para empezar a cortar (0 si ya corta; INF si no está dando ninguno).
+func time_to_cut() -> float:
+	var c := _combat()
+	if c == null or not c.move() in SWINGS:
+		return INF
+	return maxf(float(c._data(c.move())["cut"][0]) - c.time(), 0.0) / windup
+
+
+## `swing`: qué tajo; -1, el que toca.
+func _begin(c: HeroCombat, swing := -1) -> void:
 	_wanted = false
 	_cut_in = false
 	match c.kind:
 		"espada":
 			# Corriendo lleva la espada sobre el hombro derecho, que es donde se carga el primero.
-			_next = 0 if c.is_running() else _next % SWINGS.size()
+			_next = swing if swing >= 0 else 0 if c.is_running() else _next % SWINGS.size()
 			c.play(SWINGS[_next])
 			_swing = GameData.ATTACKS["espada"]["swings"][_next].duplicate()
 			_swing["way"] = c.sword["ways"][_next]

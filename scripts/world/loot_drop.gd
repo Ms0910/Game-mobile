@@ -44,21 +44,25 @@ static var _mesh: ArrayMesh
 
 ## Suelta el botín de `table` (GameData.LOOT) del que ha caído en `at`, hacia `toward`. Devuelve null si no ha tocado nada.
 static func spawn(parent: Node, at: Vector3, toward: Vector3, table: String, from_level := 1) -> LootDrop:
-	var found := roll(table)
+	return drop(parent, at, toward, roll(table), from_level)
+
+
+## Deja en el suelo esos objetos.
+static func drop(parent: Node, at: Vector3, toward: Vector3, found: Array[String], from_level := 1) -> LootDrop:
 	if found.is_empty():
 		return null
 	var way := Vector3(toward.x - at.x, 0, toward.z - at.z)
 	way = way.normalized() if way.length() > 0.05 else Vector3.BACK
-	var drop := LootDrop.new()
-	drop.items = found
-	drop.level = from_level
-	drop._from = at + Vector3(0, POP_FROM, 0)
+	var pouch := LootDrop.new()
+	pouch.items = found
+	pouch.level = from_level
+	pouch._from = at + Vector3(0, POP_FROM, 0)
 	# A un lado: si cayera entre los dos, el jugador lo taparía.
 	var aside := randf_range(POP_SIDE.x, POP_SIDE.y) * (1.0 if randf() < 0.5 else -1.0)
-	drop._to = Terrain.on_ground(Terrain.walk(at, at + way.rotated(Vector3.UP, aside) * POP_OUT))
-	drop.position = drop._from
-	parent.add_child(drop)
-	return drop
+	pouch._to = Terrain.on_ground(Terrain.walk(at, at + way.rotated(Vector3.UP, aside) * POP_OUT))
+	pouch.position = pouch._from
+	parent.add_child(pouch)
+	return pouch
 
 
 ## Lo que toca esta vez: ids de GameData.GEAR.

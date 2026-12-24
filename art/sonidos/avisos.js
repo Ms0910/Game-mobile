@@ -1,7 +1,7 @@
 // Avisos de la partida, hechos por síntesis (sin grabaciones ni nada de terceros). Uso, desde la raíz del proyecto:
 //   node art/sonidos/avisos.js
 // Escribe assets/sounds/avisos/*.ogg (hace falta ffmpeg). Con la misma semilla salen siempre iguales.
-// nivel (se sube de nivel), mision (se cumple una misión) y jefe (te ha visto el jefe final).
+// nivel (se sube de nivel), mision (se cumple una misión), jefe (te ha visto el jefe final) y temblor (golpea el suelo).
 const fs = require('fs'), path = require('path');
 const { RATE, plant, dice, noise, track, mix, sub, hall, finish, save, all } = require('./piezas.js');
 
@@ -53,6 +53,17 @@ function boss() {
 	return finish(hall(x, 0.16), 40, -6, 1.1, 0.5);
 }
 
+/** El suelo retumba: un golpe muy grave y piedras que ruedan. */
+function quake() {
+	const seconds = 1.5, x = track(seconds), stones = track(seconds);
+	drum(x, 0, 1.6);
+	mix(x, sub(1.2, 38, 0.35), 1.2, 0.02);
+	let low = 0;
+	for (let i = 0; i < stones.length; i++) { const t = i / RATE; low += (noise() - low) * 0.09; stones[i] = low * Math.exp(-t / 0.4) * (0.6 + 0.4 * Math.sin(t * 47)); }
+	mix(x, stones, 1.6);
+	return finish(hall(x, 0.1), 32, -4, 1.3, 0.3);
+}
+
 fs.mkdirSync(OUT, { recursive: true });
 const todo = [];
 let next = 300;
@@ -61,4 +72,5 @@ const make = (name, sound) => { const from = next++; todo.push(() => { plant(fro
 make('nivel', () => chord(2.6, [[293.7, 0, 0.5], [370, 0.09, 0.5], [440, 0.18, 0.5], [587.3, 0.30, 0.75], [880, 0.42, 0.4], [146.8, 0.30, 0.6]], 0.75, 0.12));
 make('mision', () => chord(1.8, [[440, 0, 0.6], [587.3, 0.12, 0.7], [220, 0.12, 0.35]], 0.55, 0.10));
 make('jefe', boss);
+make('temblor', quake);
 all(todo).then(() => console.log('listo:', fs.readdirSync(OUT).filter(f => f.endsWith('.ogg')).length, 'avisos'));

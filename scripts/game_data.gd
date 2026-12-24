@@ -237,7 +237,7 @@ const ENEMIES := {
 	"vigia": {
 		"name": "Vigía", "fallen": "al vigía", "level": 1, "worth": 1.1,
 		"health": 135, "attack": 9, "crit": 5.0, "speed": 3.0,
-		"see": 6.5, "leash": 12.0, "rest": Vector2(0.8, 1.5), "swings": Vector2i(1, 2), "windup": 0.38, "tempo": 0.9,
+		"see": 6.5, "leash": 12.0, "rest": Vector2(0.45, 0.9), "swings": Vector2i(2, 3), "windup": 0.4, "tempo": 0.95,
 		"down_time": 25.0, "stagger": 0.9,
 		"wits": {"block": 0.72, "dodge": 0.04, "react": Vector2(0.02, 0.08), "hold": 0.7},
 		"look": {"cuerpo": "masculino", "constitucion": "normal", "pelo": "vikingo", "barba": "completa", "pelo_n": 1, "piel_n": 2},
@@ -276,6 +276,21 @@ const ENEMIES := {
 			"cicatriz": "ceja", "marca": "extendida", "marca_n": 3},
 		"size": 1.07, "might": 1.5, "weight": 1.7, "cloth": Color(0.75, 0.28, 0.22),
 	},
+	# El jefe, al final del camino. «quake»: cada cuántos segundos golpea el suelo, lo que tarda (avisa con un círculo rojo),
+	# hasta dónde llega y las veces que vale su ataque; se evita saliendo, saltando o esquivando. «rage»: con esa parte de la vida se
+	# enfurece: va más deprisa, descansa menos y llama a otros.
+	"rey": {
+		"name": "Rey de Ceniza", "fallen": "al Rey de Ceniza", "level": 1, "worth": 8.0, "boss": true, "crown": true,
+		"health": 420, "attack": 7, "crit": 5.0, "speed": 3.1,
+		"see": 13.0, "leash": 26.0, "rest": Vector2(0.7, 1.3), "swings": Vector2i(2, 4), "windup": 0.34, "tempo": 0.85,
+		"down_time": 90.0, "stagger": 0.25,
+		"wits": {"block": 0.2, "dodge": 0.0, "react": Vector2(0.03, 0.1), "hold": 0.45},
+		"quake": {"every": 8.0, "warn": 1.25, "reach": 4.6, "mult": 2.0},
+		"rage": {"at": 0.5, "tempo": 1.2, "rest": 0.55, "call": "caido", "count": 2, "level": 8},
+		"look": {"cuerpo": "masculino", "constitucion": "grande", "pelo": "bohemio", "barba": "mago", "pelo_n": 8, "piel_n": 6,
+			"marca": "extendida", "marca_n": 3},
+		"size": 1.36, "might": 1.8, "weight": 5.0, "cloth": Color(0.42, 0.20, 0.18),
+	},
 }
 ## Dónde está cada uno, por el camino: quién, a qué z, a cuántos metros del centro y de qué nivel. Los que van a menos de
 ## unos 8 m atacan juntos. Al entrar en una zona hay un rato sin nadie.
@@ -290,6 +305,30 @@ const ENEMY_SPOTS := [
 	["caido", -1094.0, -1.5, 18], ["bruto", -1140.0, 0.0, 19], ["caido", -1190.0, 1.0, 20],
 	["quemado", -1312.0, 1.0, 21], ["caido", -1343.0, -1.0, 22], ["quemado", -1374.0, 0.0, 23], ["bruto", -1408.0, 1.0, 24],
 ]
+## El jefe, en la explanada del final del camino, y su nivel.
+const BOSS := ["rey", Vector3(44.0, 0, -1478.0), 25]
+
+# --- Misiones ---------------------------------------------------------------------------
+
+## Una detrás de otra. «do»: «derribar» (a «who»; "" vale cualquiera), «evitar» (esquivar o parar a tiempo un golpe) o «llegar» (a la
+## zona «zone»); «count»: cuántas veces; «xp» y «item»: lo que da al cumplirla (el objeto, del nivel que tenga el jugador).
+const MISSIONS := [
+	{"name": "Primer duelo", "text": "Derriba al rival del claro", "do": "derribar", "who": "rival", "count": 1, "xp": 40},
+	{"name": "Buenos reflejos", "text": "Esquiva o para a tiempo un golpe", "do": "evitar", "count": 3, "xp": 50, "item": "farolillo_luciernaga"},
+	{"name": "Manos rápidas", "text": "Derriba salteadoras en el camino", "do": "derribar", "who": "salteadora", "count": 2, "xp": 80},
+	{"name": "Cosa de brutos", "text": "Derriba a un bruto", "do": "derribar", "who": "bruto", "count": 1, "xp": 100, "item": "yelmo_corteza"},
+	{"name": "Hacia el norte", "text": "Sigue el camino hasta el Bosque Viejo", "do": "llegar", "zone": 1, "count": 1, "xp": 120},
+	{"name": "Romper la guardia", "text": "Derriba vigías: el tajo fuerte rompe su bloqueo", "do": "derribar", "who": "vigia", "count": 3, "xp": 300, "item": "espadon_vigia"},
+	{"name": "Entre la niebla", "text": "Llega a la Ciénaga de la Niebla", "do": "llegar", "zone": 2, "count": 1, "xp": 300},
+	{"name": "Ojos en el agua", "text": "Derriba acechadoras", "do": "derribar", "who": "acechadora", "count": 4, "xp": 650, "item": "capa_cuervo"},
+	{"name": "Donde nadie descansa", "text": "Llega al Bosque de los Muertos", "do": "llegar", "zone": 3, "count": 1, "xp": 500},
+	{"name": "Descansad en paz", "text": "Derriba caídos", "do": "derribar", "who": "caido", "count": 5, "xp": 1100, "item": "collar_colmillos"},
+	{"name": "El aire quema", "text": "Llega a la Tierra Quemada", "do": "llegar", "zone": 4, "count": 1, "xp": 800},
+	{"name": "La guardia del rey", "text": "Derriba quemados", "do": "derribar", "who": "quemado", "count": 3, "xp": 1500, "item": "coraza_ceniza"},
+	{"name": "El Rey de Ceniza", "text": "Vence al rey, al final del camino", "do": "derribar", "who": "rey", "count": 1, "xp": 2500, "item": "corona_rey"},
+]
+## La que queda al acabarlas todas, que se repite.
+const LAST_MISSION := {"name": "Guardián del camino", "text": "Derriba enemigos", "do": "derribar", "who": "", "count": 12, "xp": 1000, "item": "yelmo_ceniza"}
 
 ## Botín que suelta cada enemigo al morir (LootDrop.spawn). «chance»: probabilidad de que suelte algo; «count»: cuántos
 ## objetos, de mínimo a máximo; «items»: qué puede tocar y con cuántas papeletas (los raros, con pocas).
@@ -316,6 +355,8 @@ const LOOT := {
 	"quemado": {"chance": 1.0, "count": Vector2i(1, 1), "items": {
 		"espadon_ceniza": 12, "yelmo_ceniza": 12, "coraza_ceniza": 12, "arco_sombra": 10, "varita_tormenta": 10, "collar_colmillos": 10,
 		"anillo_ambar": 8, "hoz_cristal": 4}},
+	"rey": {"chance": 1.0, "count": Vector2i(2, 2), "items": {"espadon_rey": 10, "hoz_cristal": 10, "coraza_ceniza": 6, "varita_tormenta": 6,
+		"arco_sombra": 6}},
 }
 
 ## Objetos de equipo. «stats»: lo que suma cada uno a nivel 1 (en % las que tienen «percent»); con más nivel, más (GEAR_GROWTH).
@@ -376,6 +417,10 @@ const GEAR := {
 		"stats": {"vida": 40, "critico": 4}, "desc": "Mejor no preguntar de quién son.", "model": ""},
 	"yelmo_ceniza": {"name": "Yelmo de ceniza", "slot": "cabeza", "rarity": "epica",
 		"stats": {"defensa": 10, "vida": 50}, "desc": "El fuego ya no puede con él.", "model": ""},
+	"espadon_rey": {"name": "Espadón del rey", "slot": "arma", "rarity": "legendaria",
+		"stats": {"ataque": 18, "critico": 5, "vida": 20}, "desc": "Quien lo empuña ya no vuelve a tener frío.", "model": "espada"},
+	"corona_rey": {"name": "Corona de ceniza", "slot": "cabeza", "rarity": "legendaria",
+		"stats": {"defensa": 14, "vida": 90, "critico": 4}, "desc": "Pesa menos de lo que parece.", "model": ""},
 	"coraza_ceniza": {"name": "Coraza de ceniza", "slot": "armadura", "rarity": "epica",
 		"stats": {"defensa": 16, "vida": 80}, "desc": "Negra por fuera, caliente por dentro.", "model": "armadura"},
 }

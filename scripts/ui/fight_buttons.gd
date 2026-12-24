@@ -1,7 +1,7 @@
 class_name FightButtons
 extends Control
 ## Botones para pelear con el dedo, abajo a la derecha: atacar (mantener, para tensar el arco, cargar la varita o encadenar
-## tajos), bloquear (mantener) y esquivar. Hacen lo mismo que las teclas: lanzan las acciones de Controls. Cada uno sigue a su
+## tajos), bloquear (mantener), esquivar y saltar. Hacen lo mismo que las teclas: lanzan las acciones de Controls. Cada uno sigue a su
 ## dedo, así que se puede andar, girar la cámara y pelear a la vez.
 
 ## Acción, tamaño (radio) y dónde va, desde la esquina de abajo a la derecha.
@@ -9,6 +9,7 @@ const SPOTS := [
 	[Controls.ATTACK, 78.0, Vector2(-112, -128)],
 	[Controls.BLOCK, 54.0, Vector2(-262, -92)],
 	[Controls.DODGE, 54.0, Vector2(-206, -240)],
+	[Controls.JUMP, 46.0, Vector2(-82, -276)],
 ]
 
 ## Se usan (se juega con el dedo). Con una pantalla abierta se esconden igual (lo hace el mundo).
@@ -99,6 +100,9 @@ func _paint(zone: Control, action: StringName, r: float) -> void:
 			for p: Vector2 in [Vector2(-20, -22), Vector2(0, -28), Vector2(20, -22), Vector2(19, 4), Vector2(11, 18), Vector2(0, 28), Vector2(-11, 18), Vector2(-19, 4)]:
 				shape.append(center + p * k)
 			zone.draw_colored_polygon(shape, ink)
+		Controls.JUMP:
+			for y: float in [14.0, -6.0]:
+				zone.draw_polyline([center + Vector2(-18, y) * k, center + Vector2(0, y - 16.0) * k, center + Vector2(18, y) * k], ink, 7.0 * k, true)
 		Controls.DODGE:
 			# Dos puntas de flecha.
 			for x: float in [-14.0, 6.0]:

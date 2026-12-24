@@ -20,6 +20,7 @@ func _init() -> void:
 	test_equipment_save()
 	test_levels()
 	test_foes_and_gear_levels()
+	test_missions()
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -579,6 +580,47 @@ func test_foes_and_gear_levels() -> void:
 	check(loaded.equipment.level_of(1) == 1 and loaded.equipment.level_of(2) == GameData.MAX_LEVEL, "uno de antes es de nivel 1, y uno imposible se recorta")
 	check(not g.drop_item(high) and gear.has_item(high), "lo puesto no se tira")
 	check(g.drop_item(low) and not gear.has_item(low), "lo de la mochila, sí")
+	g.free()
+	loaded.free()
+
+
+## Las misiones: solo avanza lo que toca, dan experiencia, se guardan y la última se repite.
+func test_missions() -> void:
+	for data: Dictionary in GameData.MISSIONS + [GameData.LAST_MISSION]:
+		check(int(data["count"]) >= 1 and int(data["xp"]) > 0 and data["do"] in ["derribar", "evitar", "llegar"], "la misión «%s» está completa" % data["name"])
+		check(not data.has("item") or GameData.GEAR.has(data["item"]), "y su premio existe")
+		if data["do"] == "derribar" and data["who"] != "":
+			check(GameData.ENEMIES.has(data["who"]), "y su enemigo también")
+		if data["do"] == "llegar":
+			check(int(data["zone"]) < GameData.ZONES.size(), "y su zona también")
+	var g := new_game()
+	var done: Array[String] = []
+	g.mission_completed.connect(func(data: Dictionary): done.append(data["name"]))
+	g.mission_event("derribar", "bruto")
+	g.mission_event("llegar", "", 4)
+	check(g.mission == 0 and g.mission_count == 0, "lo que no toca no cuenta")
+	g.mission_event("derribar", "rival")
+	check(g.mission == 1 and done.size() == 1 and g.experience == int(GameData.MISSIONS[0]["xp"]), "cumplirla da experiencia y pasa a la siguiente")
+	g.mission_event("evitar")
+	check(g.mission_count == 1 and g.mission_text().contains("1 de 3"), "se ve por dónde va")
+	var loaded := new_game()
+	loaded.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))
+	check(loaded.mission == 1 and loaded.mission_count == 1, "se guarda por dónde va")
+	loaded.from_save_dict({"version": 6})
+	check(loaded.mission == 0, "una partida de antes empieza por la primera")
+	loaded.from_save_dict({"version": 6, "mission": 77, "mission_count": 500})
+	check(loaded.mission == GameData.MISSIONS.size() and loaded.mission_count < int(GameData.LAST_MISSION["count"]), "y una imposible se recorta")
+	# De principio a fin.
+	g.reset_state()
+	done.clear()
+	for i in GameData.MISSIONS.size():
+		var data: Dictionary = g.mission_data()
+		for n in int(data["count"]):
+			g.mission_event(data["do"], data.get("who", ""), data.get("zone", 0))
+	check(done.size() == GameData.MISSIONS.size() and g.mission == GameData.MISSIONS.size(), "se pueden cumplir todas")
+	for n in int(GameData.LAST_MISSION["count"]):
+		g.mission_event("derribar", "caido")
+	check(done.size() == GameData.MISSIONS.size() + 1 and g.mission_data() == GameData.LAST_MISSION and g.mission_count == 0, "y la última se repite")
 	g.free()
 	loaded.free()
 

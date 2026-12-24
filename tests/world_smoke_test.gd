@@ -1008,11 +1008,130 @@ func test_level_up() -> void:
 	await until(func(): return rival.can_fight(), 8.0)
 
 
+## Las misiones en el mundo: esquivar cuenta, llegar cuenta, y el premio va a la mochila.
+func test_missions() -> void:
+	var player = world.player
+	game.mission = 1
+	game.mission_count = 0
+	var label: Label = world.hud.get("_mission_label")
+	var had: int = game.equipment.items.size()
+	for i in 3:
+		player._dodging = 0.2
+		player.take_hit(5, false, Vector3.FORWARD, player.center())
+	check(game.mission == 2 and game.equipment.items.size() == had + 1, "esquivar tres golpes cumple la misión y da su premio")
+	check(label.text.contains("0 de 2") and world.hud.get("_toast_label").text.contains("Misión cumplida"), "y se ve en pantalla (%s)" % label.text)
+	# Con la mochila llena, el premio se queda en el suelo.
+	while not game.equipment.is_full():
+		game.add_gear("anillo_raiz")
+	game.mission = 3
+	game.mission_event("derribar", "bruto")
+	var drops := get_nodes_in_group(LootDrop.GROUP)
+	check(drops.size() == 1 and drops[0].items == ["yelmo_corteza"], "con la mochila llena, el premio cae al suelo")
+	for drop in drops:
+		drop.queue_free()
+	check(game.mission == 4, "y la misión se cumple igual")
+	world.visit(1)
+	await wait(1.0)
+	check(game.mission == 5, "llegar a la zona cumple la suya")
+	game.reset_state()
+	wear("espada_iniciado")
+	await go(GameData.PLAYER_SPAWN, 0.3)
+
+
+## El jefe: avisa, golpea el suelo (se puede saltar y esquivar), se enfurece y llama a dos, y al perder se queda en su sitio.
+func test_boss() -> void:
+	var player = world.player
+	var boss = world.boss
+	var hud = world.hud
+	game.level = GameData.MAX_LEVEL
+	check(boss.level == GameData.MAX_LEVEL and Terrain.height(boss.home.x, boss.home.z) == Terrain.height(boss.home.x + 6.0, boss.home.z + 6.0), "el jefe está en la explanada")
+	player.global_position = Terrain.on_ground(boss.home + Vector3(0, 0, 9.0))
+	player.health = player.max_health()
+	await wait(0.6)
+	check(boss.mood == 1 and hud.get("_boss").visible, "te ve y sale su vida en pantalla")
+	check(boss.combat != null and boss.model().get("_head").has_node("Corona"), "lleva corona")
+
+	# El golpe al suelo: tres veces, quieto, saltando y lejos.
+	var pounds := [0]
+	boss.quaked.connect(func(): pounds[0] += 1)
+	var lost := {}
+	for how: String in ["quieto", "saltando", "lejos"]:
+		boss._quake_wait = 0.0
+		check(await until(func():
+			player.health = player.max_health()
+			return boss._danger != null, 12.0), "prepara el golpe al suelo (%s)" % how)
+		var from := Time.get_ticks_msec()
+		var frames := [0]
+		# Solo cuenta el temblor: el tajo, que también da de cerca, se evita apartándose.
+		player.global_position = Terrain.on_ground(boss.global_position + Vector3(0, 0, 8.0 if how == "lejos" else 3.9))
+		var count: int = pounds[0]
+		var jumped := false
+		while pounds[0] == count and frames[0] < 240:
+			frames[0] += 1
+			player.health = player.max_health()
+			if how == "saltando" and not jumped and boss.combat.time_to_cut() < 0.3:
+				jumped = player.jump()
+			await process_frame
+		if how == "quieto":
+			check(frames[0] > 45 and frames[0] < 130, "avisa con tiempo (%.2f s)" % (frames[0] / 60.0))
+		check(pounds[0] == count + 1, "golpea el suelo (%s)" % how)
+		lost[how] = player.max_health() - player.health
+		player.health = player.max_health()
+		await wait(1.2)
+	check(lost["quieto"] > 0.0, "quedarse quieto dentro duele (%.0f)" % lost["quieto"])
+	check(lost["saltando"] == 0.0 and lost["lejos"] == 0.0, "saltando o fuera, no (%.0f y %.0f)" % [lost["saltando"], lost["lejos"]])
+
+	# A media vida se enfurece y llama a dos.
+	var many: int = world.enemies.size()
+	var slow: float = boss.combat.tempo
+	player.health = player.max_health()
+	await until(func():
+		player.health = player.max_health()
+		return boss._danger == null, 5.0)
+	boss._dodging = 0.0
+	boss._uncover()
+	check(boss.take_hit(int(boss.full_health * 0.55), false, Vector3.FORWARD, boss.center()), "se le puede dar")
+	await wait(0.2)
+	check(boss.raging and boss.combat.tempo > slow and world.enemies.size() == many + 2, "a media vida se enfurece y llama a dos")
+	check(hud.get("_boss_bar").value < 0.5, "su barra baja")
+	# Uno de los llamados no se vuelve a levantar.
+	var helper = world.helpers[0]
+	helper._dodging = 0.0
+	helper.take_hit(99999, false, Vector3.FORWARD, helper.center())
+	player.global_position = Terrain.on_ground(boss.home + Vector3(0, 0, 60.0))
+	check(await until(func(): return boss.mood != 1, 6.0), "si te vas, lo deja")
+	check(not boss.raging and world.helpers.is_empty(), "se calma y se van los suyos")
+	check(await until(func(): return world.enemies.size() == many, 6.0), "y no queda ninguno")
+	check(await until(func(): return boss.mood == 0 and boss.health == boss.full_health, 25.0), "y vuelve a su sitio curado")
+	await wait(0.2)
+	check(not hud.get("_boss").visible, "sin su barra")
+
+	# Y se le vence.
+	game.mission = GameData.MISSIONS.size() - 1
+	player.global_position = Terrain.on_ground(boss.home + Vector3(0, 0, 3.0))
+	player.health = player.max_health()
+	await wait(0.3)
+	boss.take_hit(int(boss.full_health * 0.6), false, Vector3.FORWARD, boss.center())
+	boss.take_hit(99999, false, Vector3.FORWARD, boss.center())
+	check(boss.is_down() and world.helpers.is_empty(), "se le puede vencer, y los suyos se van")
+	check(game.mission == GameData.MISSIONS.size(), "cumple la última misión")
+	await wait(4.0)
+	check(hud.get("_popup_overlay").visible, "sale el mensaje del final")
+	hud.get("_popup_overlay").visible = false
+	var loot: Array = get_nodes_in_group(LootDrop.GROUP).filter(func(drop) -> bool: return drop.level == boss.level)
+	check(loot.size() == 1 and loot[0].items.size() == 2, "suelta dos objetos de su nivel")
+	for drop in get_nodes_in_group(LootDrop.GROUP):
+		drop.queue_free()
+	game.reset_state()
+	wear("espada_iniciado")
+	await go(GameData.PLAYER_SPAWN, 0.5)
+
+
 ## Los del camino: una rápida y floja, y uno lento y fuerte.
 func test_enemies() -> void:
 	var player = world.player
 	wear("espada_iniciado")
-	check(world.enemies.size() == 1 + GameData.ENEMY_SPOTS.size(), "están todos los enemigos")
+	check(world.enemies.size() == 2 + GameData.ENEMY_SPOTS.size(), "están todos los enemigos")
 	var found := {}
 	for enemy in world.enemies:
 		if not found.has(enemy.kind):
@@ -1230,6 +1349,8 @@ func _run() -> void:
 		await test_wits()
 		await test_enemies()
 		await test_level_up()
+		await test_missions()
+		await test_boss()
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

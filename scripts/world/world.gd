@@ -61,6 +61,9 @@ var dummy: TrainingDummy
 var rival: Rival
 ## El rival y los del camino.
 var enemies: Array[Rival] = []
+## El jefe del final del camino, y los que llama.
+var boss: Rival
+var helpers: Array[Rival] = []
 var hud: Hud
 var scenery: Scenery
 var atmosphere: Atmosphere
@@ -83,6 +86,7 @@ var _camera_return := 0.0
 
 var _mirror_label: Label3D
 var _look_timer := 0.0
+var _place_timer := 0.0
 var _has_moved := false
 ## Se ataca con el ratón (se apunta donde esté el puntero) o con teclado o mando (hacia donde mira la cámara).
 var _aim_by_mouse := false
@@ -113,7 +117,17 @@ func _ready() -> void:
 	rival = _add_enemy("rival", GameData.RIVAL_POS)
 	for spot: Array in GameData.ENEMY_SPOTS:
 		_add_enemy(spot[0], Terrain.on_ground(Vector3(Terrain.road_x(spot[1]) + float(spot[2]), 0, spot[1])), spot[3])
+	boss = _add_enemy(GameData.BOSS[0], Terrain.on_ground(GameData.BOSS[1]), GameData.BOSS[2])
+	boss.roused.connect(_on_boss_roused)
+	boss.raged.connect(_on_boss_raged)
+	boss.settled.connect(_send_away)
+	boss.quaked.connect(func():
+		_shake = maxf(_shake, 0.12)
+		Chime.play(self, "temblor"))
 	player.hurt.connect(_on_player_hurt)
+	player.avoided.connect(Game.mission_event.bind("evitar"))
+	player.parried.connect(Game.mission_event.bind("evitar"))
+	Game.mission_completed.connect(_on_mission_completed)
 	player.downed.connect(func(): hud.toast("Te han derribado. Respira hondo…"))
 	player.looted.connect(_on_looted)
 	Game.leveled_up.connect(_on_leveled_up)
@@ -177,6 +191,14 @@ func _process(delta: float) -> void:
 	var calm: bool = hud.is_blocking_input() or hud.is_style_open()
 	for enemy in enemies:
 		enemy.calm = calm
+	if boss.mood == Rival.Mood.FIGHT and not boss.is_down():
+		hud.set_boss("%s  ·  Nivel %d" % [boss.data["name"], boss.level], boss.health / boss.full_health)
+	else:
+		hud.set_boss("")
+	_place_timer -= delta
+	if _place_timer <= 0.0:
+		_place_timer = 0.5
+		Game.mission_event("llegar", "", roundi(Terrain.zone_at(player.global_position)))
 	hud.fight_buttons.visible = hud.fight_buttons.on and not calm
 
 
@@ -527,6 +549,55 @@ func _add_enemy(kind: String, at: Vector3, level := 0) -> Rival:
 	return enemy
 
 
+func _on_mission_completed(done: Dictionary) -> void:
+	Chime.play(self, "mision")
+	var text := "Misión cumplida: %s. +%d de experiencia" % [done["name"], done["xp"]]
+	if done.has("item"):
+		var gear: Dictionary = GameData.GEAR[done["item"]]
+		if Game.add_gear(done["item"], Game.level) > 0:
+			text += "\nTe dan: %s (%s)" % [gear["name"], GameData.RARITIES[gear["rarity"]]["name"]]
+		else:
+			# No cabe: se queda en el suelo.
+			LootDrop.drop(self, player.global_position, player.global_position, [done["item"]] as Array[String], Game.level)
+			text += "\nTe dan: %s, pero la mochila está llena. Lo tienes a los pies" % gear["name"]
+	hud.toast(text)
+	if done.get("who", "") == boss.kind:
+		get_tree().create_timer(3.5, false).timeout.connect(func():
+			hud.show_popup("¡El Rey de Ceniza ha caído!", "%s ha recorrido el camino entero y el bosque vuelve a respirar.\n\nEl rey volverá a levantarse, y el camino siempre necesita quien lo guarde." % Game.character.name))
+
+
+func _on_boss_roused() -> void:
+	Chime.play(self, "jefe")
+	hud.toast("El Rey de Ceniza te ha visto. Cuando el suelo se ponga rojo, sal de ahí o salta")
+
+
+## A media vida llama a dos más, que se van si la pelea acaba.
+func _on_boss_raged() -> void:
+	var rage: Dictionary = boss.data["rage"]
+	hud.toast("¡El Rey de Ceniza se enfurece y llama a los suyos!")
+	_send_away()
+	for i in int(rage["count"]):
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var helper := _add_enemy(rage["call"], Terrain.on_ground(boss.global_position + Vector3(side * 5.0, 0, -2.0)), rage["level"])
+		helper.data = helper.data.duplicate()
+		helper.data["see"] = 30.0
+		helper.data["leash"] = 60.0
+		helpers.append(helper)
+		CombatFx.burst(self, helper.center(), Color("ff7a3a"), 30, 3.0, 2.5, 0.05)
+
+
+func _send_away() -> void:
+	for helper in helpers:
+		_dismiss(helper)
+	helpers.clear()
+
+
+func _dismiss(helper: Rival) -> void:
+	enemies.erase(helper)
+	CombatFx.burst(self, helper.center(), Color("8a8078"), 24, 2.0)
+	helper.queue_free()
+
+
 ## Sube de nivel: se cura del todo y se nota.
 func _on_leveled_up(level: int) -> void:
 	player.health = player.max_health()
@@ -545,6 +616,15 @@ func _on_enemy_defeated(enemy: Rival) -> void:
 	hud.toast("¡Has derribado %s! +%d de experiencia" % [enemy.data["fallen"], gained] if Game.level < GameData.MAX_LEVEL else "¡Has derribado %s!" % enemy.data["fallen"])
 	player.celebrate()
 	Game.gain_experience(gained)
+	Game.mission_event("derribar", enemy.kind)
+	if enemy == boss:
+		_send_away()
+	elif enemy in helpers:
+		# No se vuelve a levantar.
+		helpers.erase(enemy)
+		var away := create_tween()
+		away.tween_interval(3.0)
+		away.tween_callback(_dismiss.bind(enemy))
 	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind, enemy.level)
 
 
