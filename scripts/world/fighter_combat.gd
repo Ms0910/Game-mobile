@@ -26,6 +26,8 @@ const RADIUS := 0.32
 const SWINGS := ["tajo1", "tajo2", "tajo3"]
 ## Segundos sin atacar para guardar el arma, y para volver al primer tajo.
 const STOW_AFTER := 7.0
+## Lo que tiene delante el pie con el que descarga el tajo fuerte (m).
+const STOMP := 0.75
 const COMBO_TIME := 0.9
 ## Hoja de la espada (m desde la empuñadura) y punta de la varita.
 const BLADE := Vector2(0.18, 1.10)
@@ -63,6 +65,8 @@ var _struck: Array[Node3D] = []
 var _keep := Vector3.ZERO
 ## El tajo de ahora ya ha silbado.
 var _heard := false
+## Y ha levantado el polvo del pisotón (el fuerte).
+var _stomped := true
 ## Mantiene pulsado bloquear; cómo ha parado el último golpe que ha recibido («», «bloqueo» o «parada»); y segundos desde que
 ## empezó a bloquear por última vez.
 var _guarding := false
@@ -438,7 +442,13 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	_streak = [delta, c.cutting, Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
 	if not _heard and c.move() in SWINGS and c.time() >= float(c._data(c.move())["cut"][0]) - SwordSound.LEAD:
 		_heard = true
+		_stomped = not _is_heavy()
 		SwordSound.swing(body.get_parent(), tip, _is_heavy())
+	if not _stomped and c.cutting:
+		# Descarga todo el peso sobre el pie de delante.
+		_stomped = true
+		var ahead := c.get_skeleton().global_basis.z.normalized() * STOMP
+		CombatFx.burst(body.get_parent(), body.global_position + ahead + Vector3(0, 0.06, 0), Color("a08a68"), 14, 2.0)
 	if not c.cutting:
 		return
 	for target: Node3D in get_tree().get_nodes_in_group(foes):
