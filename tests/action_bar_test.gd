@@ -100,7 +100,7 @@ func _run() -> void:
 func test_data() -> void:
 	check(GameData.SKILL_BAR.size() == Controls.SKILLS.size(), "hay una tecla por casilla")
 	for id: String in GameData.SKILL_BAR:
-		check(id == "" or GameData.SKILLS.has(id), "la habilidad «%s» existe" % id)
+		check(id == "" or not GameData.skill(id).is_empty(), "la habilidad «%s» existe" % id)
 	for id: String in GameData.SYSTEMS:
 		check(ResourceLoader.exists("res://assets/textures/barra/%s.png" % id) and bar.button(id) != null, "el acceso «%s» tiene emblema y botón" % id)
 	check(bar.core.slots.map(func(slot: Node) -> String: return slot.key_text()) == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], "las casillas van del 1 al 0")
@@ -265,9 +265,13 @@ func test_skills(how: String) -> void:
 	await tap(KEY_SHIFT)
 	check(player.is_dodging(), "Mayús sigue esquivando")
 	await wait(1.0)
+	# Con la espada no hay hechizos: solo avisa.
+	await tap(KEY_6)
+	await wait(0.2)
+	check(not fight.is_attacking() and not slots[5].is_usable(), "sin varita, el orbe de brasa se ve apagado y no sale")
 	# Las libres no hacen nada.
 	var at: Vector3 = player.global_position
-	for code: Key in [KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]:
+	for code: Key in [KEY_7, KEY_8, KEY_9, KEY_0]:
 		await tap(code)
 	check(player.global_position.distance_to(at) < 0.1 and not fight.is_attacking(), "las casillas libres no hacen nada")
 	# Lo que no se puede usar se apaga.

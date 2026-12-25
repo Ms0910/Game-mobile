@@ -38,6 +38,11 @@ const CROWN_AT := Vector3(0, 0.115, 0.0)
 ## Más lejos de esto (m) y en su sitio, ni se ve ni gasta; y aún más lejos, se le quita el cuerpo.
 const FAR := 65.0
 const GONE := 80.0
+## Herido desde fuera de su zona («leash», o menos de estos metros antes de salir), con el arco o un hechizo, no se da por vencido:
+## durante estos segundos va a por el jugador hasta esos metros más allá. Si no, volvería y se curaría entre golpe y golpe.
+const GRUDGE := 7.0
+const GRUDGE_NEAR := 1.0
+const GRUDGE_FAR := 26.0
 ## Desde dónde se lee su nombre (m), y de qué color según lo que saca de nivel al jugador: más, parecido o mucho menos.
 const PLATE_FROM := 13.0
 const PLATE := {"hard": Color("ff8a70"), "even": Color("f4ecd8"), "easy": Color("9aa39a")}
@@ -59,6 +64,8 @@ var wits: Dictionary = GameData.RIVAL["wits"]
 var foe: Player
 ## Quieto y sin atacar (con una pantalla abierta).
 var calm := false
+## Lo que le queda de rencor (s).
+var _grudge := 0.0
 var combat: FighterCombat
 ## Los pone FighterCombat (como en Player).
 var combat_face: Variant = null
@@ -272,6 +279,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	if is_down() or _dodging > 0.0:
 		return false
 	_truce = false
+	_hold_grudge()
 	_rouse()
 	var hard := force >= FighterCombat.HEAVY or crit
 	var part := combat.defend(way, at) if combat else 1.0
@@ -297,16 +305,47 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 		return true
 	if combat and combat.stopped == "":
 		combat.voice.say("dolor")
+	_check_rage()
+	if hard:
+		# Un golpe fuerte le corta lo que esté haciendo y lo hace tambalearse unos pasos.
+		_stumble()
+	return true
+
+
+## Pierde vida poco a poco (Ailments, y los hechizos que duran): no lo mueve ni le corta lo que hace.
+func suffer(amount: int, color: Color) -> bool:
+	if is_down():
+		return false
+	_truce = false
+	_hold_grudge()
+	_rouse()
+	health = maxf(health - amount, 0.0)
+	CombatFx.number(get_parent(), center() + Vector3(randf_range(-0.3, 0.3), 0.5, 0), amount, false, color)
+	if health <= 0.0:
+		_fall()
+	else:
+		_check_rage()
+	return true
+
+
+## Lo que le hacen el frío, las raíces y el vórtice (1 = todo). Con el jefe pueden poco.
+func yielding() -> float:
+	return 0.35 if data.get("boss", false) else 1.0 / maxf(float(data.get("weight", 1.0)), 1.0)
+
+
+func _check_rage() -> void:
 	if data.has("rage") and not raging and health <= full_health * float(data["rage"]["at"]):
 		raging = true
 		_quake_wait = 1.5
 		if _danger == null:
 			_set_pace()
 		raged.emit()
-	if hard:
-		# Un golpe fuerte le corta lo que esté haciendo y lo hace tambalearse unos pasos.
-		_stumble()
-	return true
+
+
+## Le han dado desde el borde de su zona o desde fuera.
+func _hold_grudge() -> void:
+	if foe != null and foe.global_position.distance_to(home) > float(data["leash"]) - GRUDGE_NEAR:
+		_grudge = GRUDGE
 
 
 ## Va a por el jugador.
@@ -413,6 +452,9 @@ func _process(delta: float) -> void:
 	var full: float = data["speed"]
 	if _hero:
 		full *= _hero.lurch()
+	full *= Ailments.pace_of(self)
+	if combat:
+		combat.drag = Ailments.drag_of(self)
 	_walk = _walk.lerp(walk * full * combat_slow, 1.0 - exp(-delta * Player.PICK_UP))
 	if walk == Vector3.ZERO and _walk.length() < 0.08:
 		_walk = Vector3.ZERO
@@ -462,7 +504,8 @@ func _think(delta: float) -> Vector3:
 	if mood != Mood.FIGHT and not _truce and not calm and not foe.is_down() and distance < float(data["see"]):
 		_rouse()
 		_rest = 0.5
-	if mood == Mood.FIGHT and (foe.is_down() or from_post > float(data["leash"])):
+	_grudge -= delta
+	if mood == Mood.FIGHT and (foe.is_down() or from_post > float(data["leash"]) + (GRUDGE_FAR if _grudge > 0.0 else 0.0)):
 		_truce = foe.is_down()
 		_swinging = 0.0
 		_flee = 0.0

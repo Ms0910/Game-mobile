@@ -16,6 +16,8 @@ signal downed
 ## Ha recogido un botín: sus objetos, y si no le caben.
 signal looted(items: Array[String])
 signal bag_full
+## Ha lanzado ese hechizo.
+signal spell_cast(id: String)
 
 ## Rapidez con la que coge y pierde velocidad al andar, y con la que entra un empujón: sin esto arranca y frena en seco.
 const PICK_UP := 16.0
@@ -26,8 +28,13 @@ const SHOVE_RATE := 32.0
 const PUSH_BRAKE := 28.0
 ## Si se pide esquivar un poco antes de poder, se hace en cuanto se puede (s).
 const DODGE_EARLY := 0.25
-## Y lo mismo con saltar.
+## Y lo mismo con saltar, y con los hechizos.
 const JUMP_EARLY := 0.2
+const SPELL_EARLY := 0.45
+const DRAW_EARLY := 1.6
+## Paso de luz: el trozo con el que se prueba el camino (m), y lo que tarda en poder darle un golpe (s).
+const BLINK_STEP := 0.25
+const BLINK_SAFE := 0.3
 ## Al esquivar no pierde la cara a un enemigo que esté a menos de esto (m), durante estos segundos.
 const DODGE_WATCH := Vector2(5.0, 0.42)
 ## Lo más deprisa que se da la vuelta (radianes por segundo).
@@ -55,6 +62,11 @@ var combat_slow := 1.0
 
 var combat: FighterCombat
 var health := 1.0
+var energy := 1.0
+## Lo que aún para la égida, de cuánto era, y los segundos que le quedan.
+var ward := 0.0
+var ward_full := 0.0
+var ward_time := 0.0
 ## De qué es, para cómo suena al darle (SwordSound).
 var stuff := "cuerpo"
 ## Segundos que le quedan en el suelo, y sin curarse desde el último golpe.
@@ -76,6 +88,12 @@ var _dodge_asked := 0.0
 var _jump_asked := 0.0
 var _jump_slow := 1.0
 var _airborne := false
+## Segundos que le faltan a cada hechizo para poder repetirse; y el que se ha pedido antes de tiempo, dónde y lo que le queda (s).
+var _spell_wait := {}
+var _spell_asked := ""
+var _spell_at := Vector3.ZERO
+var _spell_left := 0.0
+var _ward_look: Spells.Ward
 var _watched: Node3D
 var _watching := 0.0
 ## Hacia dónde empujaba el último golpe.
@@ -93,6 +111,7 @@ func _ready() -> void:
 	Controls.setup()
 	add_to_group(FighterCombat.HEROES)
 	health = max_health()
+	energy = Game.max_energy()
 	# Antes que el mundo, para que la cámara siga al sitio donde está en este fotograma.
 	process_priority = -1
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -119,6 +138,10 @@ func _ready() -> void:
 		add_child(combat)
 		combat.setup(self, _hero)
 		combat.voice.who = Game.character.appearance["cuerpo"]
+		combat.spell_out.connect(_spend)
+		combat.bolt_hit.connect(func(power: float):
+			var back: Vector2 = GameData.ENERGY["bolt"]
+			energy = minf(energy + lerpf(back.x, back.y, power), Game.max_energy()))
 		_apply_bolt_rank()
 		_hero.loot_taken.connect(_on_loot_taken)
 		_hero.loot_stashed.connect(_on_loot_stashed)
@@ -141,6 +164,7 @@ func _process(delta: float) -> void:
 	_dodging = maxf(_dodging - delta, 0.0)
 	_dodge_wait = maxf(_dodge_wait - delta, 0.0)
 	_watching -= delta
+	_mind_spells(delta)
 	if _dodge_asked > 0.0:
 		_dodge_asked -= delta
 		if _can_dodge():
@@ -258,7 +282,10 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	var part := combat.defend(way, at, force) if combat else 1.0
 	if part < 1.0:
 		return _hold_off(amount, part, way, at, force)
-	var lost := Game.damage_taken(amount)
+	var lost := _soak(Game.damage_taken(amount), at)
+	if lost <= 0:
+		# Se lo ha llevado entero la égida: ni lo mueve.
+		return true
 	health = maxf(health - lost, 0.0)
 	_heal_wait = GameData.PLAYER_HEAL_AFTER
 	CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), lost, crit, Color("ff8a80"))
@@ -278,6 +305,8 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 func _faint() -> void:
 	if health <= 0.0:
 		_down = GameData.PLAYER_DOWN_TIME
+		_spell_asked = ""
+		_drop_ward()
 		if combat:
 			combat.interrupt()
 			combat.voice.say("caida")
@@ -292,7 +321,9 @@ func _hold_off(amount: int, part: float, way: Vector3, at: Vector3, force: float
 	push(flat * (2.2 * force if part > 0.0 else 0.8))
 	_hero.flinch(way, 0.33 * force if part > 0.0 else 0.15)
 	if part > 0.0:
-		var lost := maxi(1, roundi(Game.damage_taken(amount) * part))
+		var lost := _soak(maxi(1, roundi(Game.damage_taken(amount) * part)), at)
+		if lost <= 0:
+			return true
 		health = maxf(health - lost, 0.0)
 		_heal_wait = GameData.PLAYER_HEAL_AFTER
 		CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), lost, false, Color("c9c2d6"))
@@ -314,7 +345,7 @@ func _can_dodge() -> bool:
 			and not (_hero.combat() != null and _hero.combat().cutting)
 
 
-## Cómo está una habilidad de la barra (GameData.SKILLS): los segundos que le faltan para poder repetirse («wait») de los que tarda
+## Cómo está una habilidad de la barra (GameData.SKILLS y SPELLS): los segundos que le faltan para poder repetirse («wait») de los que tarda
 ## («every»), si se puede usar («usable») y si está en marcha («active»).
 func skill_state(id: String) -> Dictionary:
 	var arms := _hero.combat() if _hero else null
@@ -329,7 +360,143 @@ func skill_state(id: String) -> Dictionary:
 			return {"usable": _hero != null and can_fight(), "active": is_jumping()}
 		"arma":
 			return {"usable": arms != null and arms.kind != "varita" and can_fight()}
+	if GameData.SPELLS.has(id):
+		var spell: Dictionary = GameData.SPELLS[id]
+		return {"wait": spell_wait(id), "every": spell["every"], "usable": has_wand() and can_fight() and energy >= float(spell["cost"]) and Game.knows_spell(id),
+			"active": (combat != null and combat.casting() == id) or (id == "egida" and ward > 0.0)}
 	return {}
+
+
+# --- Hechizos ----------------------------------------------------------------------
+
+func has_wand() -> bool:
+	var arms := _hero.combat() if _hero else null
+	return arms != null and arms.kind == "varita"
+
+
+func spell_wait(id: String) -> float:
+	return _spell_wait.get(id, 0.0)
+
+
+## Por qué no puede lanzar ese hechizo ahora ("" si puede).
+func spell_trouble(id: String) -> String:
+	var spell: Dictionary = GameData.SPELLS[id]
+	if not Game.knows_spell(id):
+		return "Aprenderás «%s» en el nivel %d" % [spell["name"], spell["level"]]
+	if not has_wand():
+		return "Para lanzar hechizos hace falta una varita"
+	if spell_wait(id) > 0.0:
+		return "«%s» aún no está listo" % spell["name"]
+	if energy < float(spell["cost"]):
+		return "No te queda energía para «%s»" % spell["name"]
+	return ""
+
+
+## Lanza un hechizo del libro; los del suelo, en `at`. Devuelve false si no puede; si solo le falta acabar el gesto de antes, sale
+## entonces.
+func cast(id: String, at := Vector3.ZERO) -> bool:
+	if spell_trouble(id) != "" or not can_fight():
+		return false
+	_spell_asked = ""
+	if GameData.SPELLS[id]["move"] == "":
+		_blink(id)
+		return true
+	combat.spot = at
+	_loot = null
+	if combat.cast(id):
+		return true
+	_spell_asked = id
+	_spell_at = at
+	_spell_left = SPELL_EARLY if combat.is_drawn() else DRAW_EARLY
+	return false
+
+
+## Ha salido: cuesta energía y empieza a recargarse.
+func _spend(id: String) -> void:
+	var spell: Dictionary = GameData.SPELLS[id]
+	energy = maxf(energy - float(spell["cost"]), 0.0)
+	_spell_wait[id] = float(spell["every"])
+	spell_cast.emit(id)
+
+
+func _mind_spells(delta: float) -> void:
+	for id: String in _spell_wait:
+		_spell_wait[id] = maxf(float(_spell_wait[id]) - delta, 0.0)
+	energy = Game.max_energy() if is_down() else minf(energy + float(GameData.ENERGY["regen"]) * delta, Game.max_energy())
+	if _spell_asked != "":
+		_spell_left -= delta
+		if _spell_left <= 0.0:
+			_spell_asked = ""
+		else:
+			var left := _spell_left
+			cast(_spell_asked, _spell_at)
+			_spell_left = left
+	if ward > 0.0:
+		ward_time -= delta
+		if ward_time <= 0.0:
+			_drop_ward()
+
+
+## Desaparece y sale unos metros más allá, hacia donde anda o hacia donde mira. No atraviesa lo que no se puede andar, pero sí a los
+## enemigos.
+func _blink(id: String) -> void:
+	var spell: Dictionary = GameData.SPELLS[id]
+	var way := _going.normalized()
+	if way == Vector3.ZERO:
+		way = -Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y))
+	var from := global_position
+	var passed: Array[Node] = get_tree().get_nodes_in_group(FighterCombat.FOES)
+	for foe in passed:
+		add_collision_exception_with(foe)
+	for i in roundi(float(spell["range"]) / BLINK_STEP):
+		var before := position
+		move_and_collide(way * BLINK_STEP)
+		position = Terrain.walk(before, position)
+	for foe in passed:
+		remove_collision_exception_with(foe)
+	_loot = null
+	_dodging = maxf(_dodging, BLINK_SAFE)
+	_spend(id)
+	Spells.blink(combat, from, global_position)
+
+
+## Recupera vida de un hechizo.
+func mend(amount: int) -> void:
+	if is_down() or health >= max_health():
+		return
+	health = minf(health + amount, max_health())
+	CombatFx.number(get_parent(), center() + Vector3(0, 0.7, 0), amount, false, Spells.LEAF)
+
+
+## Le pone la égida.
+func shield(amount: float, seconds: float) -> void:
+	ward = amount
+	ward_full = amount
+	ward_time = seconds
+	if _ward_look == null:
+		_ward_look = Spells.Ward.new()
+		add_child(_ward_look)
+	_ward_look.raise()
+
+
+## Lo que pasa de un golpe después de la égida.
+func _soak(lost: int, at: Vector3) -> int:
+	if ward <= 0.0:
+		return lost
+	var held := mini(lost, ceili(ward))
+	ward -= held
+	CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), held, false, GameData.SPELLS["egida"]["color"])
+	_ward_look.ripple(at)
+	if ward <= 0.0:
+		_drop_ward()
+		Spells.shatter(combat)
+	return lost - held
+
+
+func _drop_ward() -> void:
+	ward = 0.0
+	if _ward_look:
+		_ward_look.lower()
 
 
 ## Paso rápido hacia donde anda (o hacia atrás si está quieto): mientras dura no le dan. Devuelve false si no puede; si le

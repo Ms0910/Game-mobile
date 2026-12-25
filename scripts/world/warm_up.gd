@@ -136,6 +136,7 @@ func _show_effects() -> void:
 	MagicBolt.cast(self, self, Vector3(0, 1, 0), at + Vector3(1, -1, 0), 4.0, &"", 1.0, 1.0, GameData.BOLT_RANKS.size())
 	MagicBolt.star(self, at, 1.0, 5.0, Color.WHITE)
 	MagicBolt.wave(self, at, Vector3.UP, 1.0, 5.0, 9.0, Color.WHITE)
+	Spells.show_all(self, at)
 	var loot := LootDrop.new()
 	loot.items = [GameData.GEAR.keys()[0]] as Array[String]
 	add_child(loot)

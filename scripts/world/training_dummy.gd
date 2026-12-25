@@ -114,6 +114,28 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 	return true
 
 
+## Pierde vida poco a poco (Ailments, y los hechizos que duran).
+func suffer(amount: int, color: Color) -> bool:
+	if is_down():
+		return false
+	health = maxf(health - amount, 0.0)
+	_rest = HEAL_AFTER
+	CombatFx.number(get_parent(), center() + Vector3(randf_range(-0.3, 0.3), 0.5, 0), amount, false, color)
+	if health <= 0.0:
+		_down = DOWN_TIME
+		_speed = Vector2.RIGHT.rotated(randf() * TAU) * 5.0
+	return true
+
+
+## Está clavado en el suelo: el vórtice solo lo inclina.
+func push(speed: Vector3) -> void:
+	_speed += Vector2(speed.x, speed.z) * 0.05
+
+
+func yielding() -> float:
+	return 1.0
+
+
 ## Se queda clavado por un golpe.
 func freeze(time: float, _shove := Vector3.ZERO) -> void:
 	_frozen = maxf(_frozen, time + FighterCombat.GIVE)

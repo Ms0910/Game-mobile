@@ -175,6 +175,53 @@ const ATTACKS := {
 }
 ## Rangos del rayo de la varita, del primero al último. Cómo se ve cada uno, en MagicBolt.RANKS.
 const BOLT_RANKS: Array[String] = ["Chispa", "Centella", "Relámpago", "Tormenta", "Ira del cielo"]
+## Energía, lo que gastan los hechizos. «base» y lo que sube con cada nivel («level»); «regen», la que vuelve por segundo; y «bolt», la
+## que devuelve cada rayo de la varita que da a alguien, de un toque a cargado.
+const ENERGY := {"base": 100.0, "level": 4.0, "regen": 4.0, "bolt": Vector2(4.0, 12.0)}
+## Los hechizos, por el nivel con el que se aprenden. Hace falta una varita. Cómo se ven y qué hacen, en scripts/world/spells.gd.
+## - «cost»: energía; «every»: segundos hasta poder repetirlo; «mult»: veces el Ataque que quita.
+## - «how»: cómo se apunta. «mira», a donde se apunta; «suelo», se mantiene la tecla para poner el círculo y sale al soltarla;
+##   «propio», alrededor de quien lo lanza.
+## - «range», hasta dónde llega (m); «reach», el radio de lo que abarca (m); «time», lo que dura (s); «tick», cada cuánto hiere (s).
+## - «move»: el gesto (WandMoves); "" = sale al momento, sin gesto. «force»: lo que empuja (1.5 o más hace tambalearse).
+## - «school» y «color»: de qué es. «icon»: su emblema en assets/textures/barra. «lore»: lo que cuenta el libro.
+const SPELLS := {
+	"brasa": {"name": "Orbe de brasa", "icon": "brasa", "level": 1, "school": "Fuego", "color": Color("ff8a3c"), "how": "mira", "move": "hechizo4",
+		"cost": 20.0, "every": 4.0, "mult": 1.7, "force": 1.6, "range": 26.0, "reach": 2.8, "speed": 19.0,
+		"burn": {"mult": 0.2, "tick": 0.5, "time": 3.0},
+		"text": "Lanza un orbe que estalla al chocar. Hiere a todos los que pille y los deja ardiendo 3 segundos.",
+		"lore": "Un ascua del primer invierno, que nunca se dejó apagar."},
+	"escarcha": {"name": "Nova de escarcha", "icon": "escarcha", "level": 2, "school": "Hielo", "color": Color("8fdcff"), "how": "propio", "move": "invocar",
+		"cost": 30.0, "every": 10.0, "mult": 1.2, "force": 1.0, "reach": 5.0,
+		"chill": {"pace": 0.4, "time": 4.0},
+		"text": "El hielo brota a tu alrededor. Hiere a los que te rodean y los deja lentos 4 segundos, también al atacar.",
+		"lore": "El bosque recuerda el frío, y a veces lo presta."},
+	"egida": {"name": "Égida lunar", "icon": "egida", "level": 4, "school": "Luz", "color": Color("a9c8ff"), "how": "propio", "move": "alzar",
+		"cost": 35.0, "every": 18.0, "mult": 1.0, "force": 1.8, "reach": 3.4, "ward": 0.35, "time": 8.0,
+		"text": "Una esfera de luz para por ti los golpes hasta el 35 % de tu vida. Si la rompen, estalla y echa atrás a los que estén cerca.",
+		"lore": "Media luna en la mano, la otra media en el cielo."},
+	"cadena": {"name": "Cadena de centellas", "icon": "cadena", "level": 6, "school": "Rayo", "color": Color("5fd0ff"), "how": "mira", "move": "hechizo2",
+		"cost": 35.0, "every": 8.0, "mult": 1.6, "force": 0.9, "range": 22.0, "reach": 7.0, "jumps": 5, "fade": 0.85,
+		"text": "Un rayo que salta de un enemigo a otro, hasta cinco. Cada salto quita un poco menos.",
+		"lore": "A la centella le gusta la compañía."},
+	"raices": {"name": "Abrazo del micelio", "icon": "raices", "level": 9, "school": "Micelio", "color": Color("9be36a"), "how": "suelo", "move": "hechizo3",
+		"cost": 45.0, "every": 15.0, "mult": 0.35, "force": 0.2, "range": 16.0, "reach": 3.8, "time": 5.0, "tick": 0.5, "root": 2.5, "leech": 0.3,
+		"text": "Raíces que brotan donde señales: atrapan a los enemigos, los hieren mientras sigan dentro y te devuelven parte de esa vida.",
+		"lore": "Todo lo que cae al suelo del bosque acaba siendo bosque."},
+	"paso": {"name": "Paso de luz", "icon": "paso", "level": 12, "school": "Luz", "color": Color("ffe9a0"), "how": "propio", "move": "",
+		"cost": 25.0, "every": 7.0, "mult": 1.0, "force": 1.0, "range": 8.0, "reach": 2.4,
+		"text": "Apareces 8 metros más allá, hacia donde vayas, aunque haya enemigos en medio. Donde estabas queda un fogonazo que hiere.",
+		"lore": "No es correr deprisa. Es que el camino se encoja."},
+	"vortice": {"name": "Vórtice umbrío", "icon": "vortice", "level": 15, "school": "Sombra", "color": Color("b57aff"), "how": "suelo", "move": "hechizo4",
+		"cost": 55.0, "every": 20.0, "mult": 0.3, "last": 2.2, "force": 1.9, "range": 18.0, "reach": 6.0, "time": 3.0, "tick": 0.4, "pull": 5.5,
+		"text": "Abre un vacío que arrastra a los enemigos hacia el centro y los hiere. A los 3 segundos se cierra de golpe.",
+		"lore": "Hay huecos entre las raíces a los que nadie se asoma dos veces."},
+	"estrellas": {"name": "Lluvia de estrellas", "icon": "estrellas", "level": 19, "school": "Cielo", "color": Color("ffb4f0"), "how": "suelo", "move": "invocar",
+		"cost": 80.0, "every": 32.0, "mult": 1.5, "force": 1.6, "range": 22.0, "reach": 6.0, "count": 12, "time": 3.2, "blast": 2.4,
+		"text": "Doce estrellas caen sobre la zona que señales, una detrás de otra. Cada una estalla donde da.",
+		"lore": "El cielo también suelta sus frutos cuando están maduros."},
+}
+
 ## Lo que multiplican los críticos, y lo que varía cada golpe hacia arriba y hacia abajo.
 const CRIT_MULT := 2.0
 const DAMAGE_SPREAD := 0.15
@@ -192,8 +239,9 @@ const SKILLS := {
 	"salto": {"name": "Saltar", "icon": "salto", "key": "Espacio", "text": "Salta. En el aire también se puede atacar."},
 	"arma": {"name": "Sacar o guardar el arma", "icon": "arma", "key": "X", "text": "Desenvaina, o deja el arma a la espalda."},
 }
-## Lo que hay en cada casilla, de la tecla 1 a la 0 ("" = libre).
-const SKILL_BAR: Array[String] = ["ataque", "bloqueo", "esquiva", "salto", "arma", "", "", "", "", ""]
+## Lo que hay en cada casilla al empezar, de la tecla 1 a la 0 ("" = libre). También se pueden poner hechizos (SPELLS). Lo que ponga
+## el jugador va en Game.skill_bar.
+const SKILL_BAR: Array[String] = ["ataque", "bloqueo", "esquiva", "salto", "arma", "brasa", "", "", "", ""]
 ## Los accesos de las alas, de izquierda a derecha, y en cuál van. Los que no están «ready» salen apagados. Lo que abre cada uno
 ## está en Hud.open_system.
 const SYSTEMS := {
@@ -202,12 +250,18 @@ const SYSTEMS := {
 	"equipo": {"name": "Equipo", "side": "left", "ready": true, "key": "", "text": "Lo que llevas puesto y tus atributos."},
 	"talentos": {"name": "Talentos", "side": "left", "ready": false, "key": "", "text": "Ramas para mejorar a tu personaje."},
 	"menu": {"name": "Menú", "side": "left", "ready": true, "key": "Tecla Esc", "text": "La partida, las teclas y las opciones."},
-	"hechizos": {"name": "Libro de hechizos", "side": "right", "ready": false, "key": "", "text": "Las habilidades que podrás poner en la barra."},
+	"hechizos": {"name": "Libro de hechizos", "side": "right", "ready": true, "key": "Tecla H", "text": "Tus hechizos, y lo que va en cada casilla de la barra."},
 	"misiones": {"name": "Misiones", "side": "right", "ready": true, "key": "", "text": "Lo que tienes entre manos y lo que te darán."},
 	"grupo": {"name": "Grupo", "side": "right", "ready": false, "key": "", "text": "Juntarte con otros para pelear."},
 	"amigos": {"name": "Amigos", "side": "right", "ready": false, "key": "", "text": "La gente a la que conoces."},
 	"opciones": {"name": "Configuración", "side": "right", "ready": true, "key": "", "text": "Sonido, imagen y cámara."},
 }
+
+
+## Una habilidad de la barra: de SKILLS o de SPELLS ({} si no existe).
+static func skill(id: String) -> Dictionary:
+	return SPELLS.get(id, SKILLS.get(id, {}))
+
 
 # --- Niveles ---------------------------------------------------------------------------
 

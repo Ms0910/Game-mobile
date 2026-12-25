@@ -4,6 +4,8 @@ extends Button
 ## pulsada con el ratón o con su número. Vacía, no hace nada.
 
 signal used(id: String, on: bool)
+## Con el libro de hechizos abierto, han hecho clic en ella.
+signal picked(place: int)
 
 const SIDE := 60.0
 ## El hueco del marco, y el lado del dibujo entero (px del dibujo).
@@ -14,7 +16,10 @@ const BACK := Color("2b2119")
 const EMPTY := Color("120f0d")
 const MAGIC := Color("6fe0a0")
 
-## Habilidad que hay (GameData.SKILLS), "" si ninguna, y su sitio en la barra, desde 0.
+## Con el libro de hechizos abierto: las casillas no se usan, se cambian. Se arrastra de una a otra; fuera de la barra, se quita.
+static var editing := false
+
+## Habilidad que hay (GameData.SKILLS o SPELLS), "" si ninguna, y su sitio en la barra, desde 0.
 var id := ""
 var place := 0
 
@@ -27,6 +32,8 @@ var _active := false
 ## Destello al volver a estar lista, de 1 a 0.
 var _flash := 0.0
 var _flash_tween: Tween
+## Se la están llevando.
+var _dragged := false
 
 static var _fade: GradientTexture2D
 
@@ -59,6 +66,9 @@ func put(skill: String) -> void:
 
 ## Pulsa o suelta la casilla.
 func hold(on: bool) -> void:
+	if on and editing:
+		picked.emit(place)
+		return
 	if on == _held or (on and id == ""):
 		return
 	_held = on
@@ -99,8 +109,12 @@ func is_usable() -> bool:
 ## El texto de su tarjeta.
 func about() -> Array:
 	if id == "":
-		return ["Casilla libre", "Tecla %s" % key_text(), "Aquí irá una habilidad."]
-	var data: Dictionary = GameData.SKILLS[id]
+		return ["Casilla libre", "Tecla %s" % key_text(), "Pon aquí una habilidad desde el libro de hechizos (tecla H)."]
+	var data := GameData.skill(id)
+	if editing:
+		return [data["name"], "Tecla %s" % key_text(), "Arrástrala a otra casilla para cambiarla de sitio. Clic derecho: la quita."]
+	if GameData.SPELLS.has(id):
+		return [data["name"], "Tecla %s  ·  %d de energía  ·  %s s" % [key_text(), data["cost"], SpellBook.number(data["every"])], data["text"]]
 	return [data["name"], "Tecla %s  ·  %s" % [key_text(), data["key"]], data["text"]]
 
 
@@ -111,10 +125,61 @@ func key_text() -> String:
 func _find_icon() -> void:
 	_icon = null
 	if id != "":
-		var piece: String = GameData.SKILLS[id]["icon"]
-		# Atacar enseña el arma que se lleva.
-		_icon = ActionBar.art(piece) if piece != "" else ItemSlot.icon_of(Game.equipment.id_of(Game.equipment.equipped_uid("arma")))
+		_icon = icon_of(id)
 	queue_redraw()
+
+
+## El dibujo de una habilidad. Atacar enseña el arma que se lleva.
+static func icon_of(skill: String) -> Texture2D:
+	var piece: String = GameData.skill(skill)["icon"]
+	return ActionBar.art(piece) if piece != "" else ItemSlot.icon_of(Game.equipment.id_of(Game.equipment.equipped_uid("arma")))
+
+
+# --- Cambiarla de sitio, con el libro abierto --------------------------------------------
+
+func _gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if editing and id != "" and click and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
+		accept_event()
+		Game.set_skill(place, "")
+
+
+func _get_drag_data(_at: Vector2) -> Variant:
+	if not editing or id == "":
+		return null
+	_dragged = true
+	set_drag_preview(ghost(id))
+	return {"skill": id}
+
+
+func _can_drop_data(_at: Vector2, what: Variant) -> bool:
+	return editing and what is Dictionary and what.has("skill")
+
+
+func _drop_data(_at: Vector2, what: Variant) -> void:
+	Game.set_skill(place, what["skill"])
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END and _dragged:
+		_dragged = false
+		if not is_drag_successful():
+			Game.set_skill(place, "")
+
+
+## Lo que se ve en el puntero al arrastrarla.
+static func ghost(skill: String) -> Control:
+	var holder := Control.new()
+	var picture := TextureRect.new()
+	picture.texture = icon_of(skill)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.size = Vector2.ONE * 46.0
+	picture.position = -picture.size * 0.5
+	picture.modulate = Color(1.2, 1.2, 1.2, 0.9)
+	holder.add_child(picture)
+	return holder
 
 
 func _shine() -> void:
@@ -142,7 +207,7 @@ func _draw() -> void:
 			_write(str(ceili(_wait)), inside.get_center() + Vector2(0, 8), 22, IronTheme.TEXT)
 	if _held:
 		draw_rect(inside, Color(0, 0, 0, 0.25))
-	elif is_hovered() and id != "":
+	elif is_hovered() and (id != "" or editing):
 		draw_rect(inside, Color(1.0, 0.92, 0.7, 0.14))
 	if _flash > 0.0:
 		draw_rect(inside, Color(1.0, 0.93, 0.75, _flash * 0.5))

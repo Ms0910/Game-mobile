@@ -1319,7 +1319,11 @@ func test_character_panel() -> void:
 	hud.set_health(10.0, 100.0)
 	check(is_equal_approx(sword.part, 0.1) and sword.color == hud.LIFE_LOW, "con poca vida se pone roja")
 	hud.set_health(world.player.health, world.player.max_health())
-	check(hud.get("_energy_bar").part == 0.0, "la energía aún está vacía")
+	hud.set_energy(25.0, 100.0)
+	check(is_equal_approx(hud.get("_energy_bar").part, 0.25) and hud.get("_energy_label").text == "25 / 100", "la hoja de debajo enseña la energía")
+	hud.set_health(75.0, 100.0, 20.0)
+	check("+20" in hud.get("_health_label").text, "y lo que para la égida se suma a la vida")
+	hud.set_health(world.player.health, world.player.max_health())
 
 	# El retrato: nadie lo enseña, pero si se pide se hace, se rehace al cambiar de equipo y vuelve a pararse.
 	check(stage.portrait() != null and stage.process_mode != Node.PROCESS_MODE_DISABLED, "si se pide el retrato, se hace")

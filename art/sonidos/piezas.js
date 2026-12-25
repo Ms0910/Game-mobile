@@ -93,6 +93,15 @@ function finish(x, low, peak, drive = 1.6, tail = 0.12) {
 	return x;
 }
 
+/** Donde está Blender: sabe escribir .ogg, por si no hay ffmpeg. */
+const BLENDER = process.env.BLENDER || 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe';
+
+function encodeByBlender(wav, file, many, quality) {
+	const kbps = Math.round((40 + quality * 16) * many);
+	const code = `import aud,sys\na=sys.argv[sys.argv.index("--")+1:]\naud.Sound.file(a[0]).write(a[1],${RATE},${many === 1 ? 'aud.CHANNELS_MONO' : 'aud.CHANNELS_STEREO'},aud.FORMAT_FLOAT32,aud.CONTAINER_OGG,aud.CODEC_VORBIS,${kbps * 1000})`;
+	return new Promise((done, fail) => execFile(BLENDER, ['-b', '--factory-startup', '--python-exit-code', '1', '--python-expr', code, '--', wav, file + '.ogg'], error => error ? fail(error) : done()));
+}
+
 /** Escribe un .ogg con un canal por pista (una, mono; dos, estéreo). */
 function save(file, tracks, quality = 5) {
 	const many = tracks.length, length = tracks[0].length, data = Buffer.alloc(44 + length * 2 * many);
@@ -103,6 +112,7 @@ function save(file, tracks, quality = 5) {
 	const wav = path.join(os.tmpdir(), `sonido_${process.pid}_${path.basename(file)}.wav`);
 	fs.writeFileSync(wav, data);
 	return new Promise((done, fail) => execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-serial_offset', '1', '-c:a', 'libvorbis', '-q:a', String(quality), file + '.ogg'], error => {
+		if (error && error.code === 'ENOENT') { encodeByBlender(wav, file, many, quality).then(done, fail).finally(() => fs.unlinkSync(wav)); return; }
 		fs.unlinkSync(wav);
 		if (error) fail(error); else done();
 	}));

@@ -15,6 +15,8 @@ signal leveled_up(level: int)
 signal mission_changed
 signal mission_completed(done: Dictionary)
 signal coins_changed
+## Ha cambiado lo que hay en la barra de habilidades, o los hechizos que se saben.
+signal skills_changed
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
@@ -49,6 +51,10 @@ var fire := 0
 ## Qué género del mercader se ha comprado ya, y de cuál era (shop_items).
 var _shop_key := ""
 var _shop_sold: Array[int] = []
+## Lo que hay en cada casilla de la barra de habilidades ("" = libre), y si se saben todos los hechizos (solo al probar el juego; no
+## se guarda).
+var skill_bar: Array[String] = []
+var all_spells := false
 ## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Sube con el nivel (LEVELS_PER_BOLT), así que no se guarda.
 var bolt_rank := 1
 ## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
@@ -98,6 +104,8 @@ func reset_state() -> void:
 	fire = 0
 	_shop_key = ""
 	_shop_sold = []
+	skill_bar = GameData.SKILL_BAR.duplicate()
+	all_spells = false
 	_match_bolt()
 	character = CharacterProfile.new()
 	equipment = Equipment.starter()
@@ -201,9 +209,88 @@ func gain_experience(amount: int) -> void:
 		experience = 0
 	if level > before:
 		_match_bolt()
+		_learn(before)
 		leveled_up.emit(level)
 	experience_changed.emit()
 	save_game()
+
+
+# --- Hechizos y barra de habilidades ----------------------------------------------
+
+func max_energy() -> float:
+	return float(GameData.ENERGY["base"]) + float(GameData.ENERGY["level"]) * (level - 1)
+
+
+func knows_spell(id: String) -> bool:
+	return GameData.SPELLS.has(id) and (all_spells or level >= int(GameData.SPELLS[id]["level"]))
+
+
+## Los que se han aprendido al pasar de ese nivel al de ahora.
+func spells_since(before: int) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in GameData.SPELLS:
+		var at := int(GameData.SPELLS[id]["level"])
+		if at > before and at <= level:
+			out.append(id)
+	return out
+
+
+## Los nuevos van solos a las casillas libres.
+func _learn(before: int) -> void:
+	var fresh := spells_since(before)
+	for id in fresh:
+		_fill_slot(id)
+	if not fresh.is_empty():
+		skills_changed.emit()
+
+
+func _fill_slot(id: String) -> void:
+	var free := skill_bar.find("")
+	if free >= 0 and not id in skill_bar:
+		skill_bar[free] = id
+
+
+## Sabe todos los hechizos, o solo los de su nivel (para probar).
+func set_all_spells(on: bool) -> void:
+	all_spells = on
+	if on:
+		for id: String in GameData.SPELLS:
+			_fill_slot(id)
+	skills_changed.emit()
+
+
+## Pone una habilidad en esa casilla ("" la vacía). Si ya estaba en otra, se cambian el sitio. Devuelve false si no se sabe o no existe.
+func set_skill(place: int, id: String) -> bool:
+	if place < 0 or place >= skill_bar.size() or not (id == "" or GameData.SKILLS.has(id) or knows_spell(id)):
+		return false
+	var other := skill_bar.find(id) if id != "" else -1
+	if other >= 0:
+		skill_bar[other] = skill_bar[place]
+	skill_bar[place] = id
+	skills_changed.emit()
+	return true
+
+
+## Vuelve a como estaba al empezar, con los hechizos que se saben en las casillas libres.
+func reset_skill_bar() -> void:
+	skill_bar = GameData.SKILL_BAR.duplicate()
+	for id: String in GameData.SPELLS:
+		if knows_spell(id):
+			_fill_slot(id)
+	skills_changed.emit()
+
+
+## La barra guardada. Lo que no exista, no se sepa o esté repetido, se quita; una partida de antes de los hechizos los encuentra puestos.
+func _load_skill_bar(saved: Variant) -> void:
+	if not saved is Array:
+		reset_skill_bar()
+		return
+	for i in skill_bar.size():
+		var id := str(saved[i]) if i < (saved as Array).size() else ""
+		skill_bar[i] = ""
+		if (GameData.SKILLS.has(id) or knows_spell(id)) and not id in skill_bar.slice(0, i):
+			skill_bar[i] = id
+	skills_changed.emit()
 
 
 # --- Misiones -------------------------------------------------------------------
@@ -459,6 +546,7 @@ func to_save_dict() -> Dictionary:
 		"fire": fire,
 		"shop_key": _shop_key,
 		"shop_sold": _shop_sold.duplicate(),
+		"skill_bar": skill_bar.duplicate(),
 		"character": character.to_dict(),
 		"equipment": equipment.to_dict(),
 	}
@@ -475,6 +563,7 @@ func from_save_dict(data: Dictionary) -> void:
 	level = clampi(int(data.get("level", 1)), 1, GameData.MAX_LEVEL)
 	experience = clampi(int(data.get("experience", 0)), 0, maxi(experience_needed() - 1, 0))
 	_match_bolt()
+	_load_skill_bar(data.get("skill_bar"))
 	mission = clampi(int(data.get("mission", 0)), 0, GameData.MISSIONS.size())
 	mission_count = clampi(int(data.get("mission_count", 0)), 0, int(mission_data()["count"]) - 1)
 	# Las de antes de que hubiera personajes ya la tenían en marcha.

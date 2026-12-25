@@ -29,6 +29,16 @@ BONE = ((0.50, 0.40, 0.26), 0.0, 0.45, 0.0)
 HORN = ((0.085, 0.066, 0.052), 0.35, 0.36, 0.0)
 DARK = ((0.012, 0.010, 0.009), 0.0, 0.85, 0.0)
 EYE = ((0.13, 0.62, 0.30), 0.0, 0.3, 0.75)
+# Las de los hechizos, que se encienden.
+FIRE = ((0.95, 0.16, 0.02), 0.0, 0.4, 0.75)
+FLAME = ((1.0, 0.58, 0.12), 0.0, 0.4, 1.1)
+ICE = ((0.22, 0.62, 0.95), 0.1, 0.22, 0.55)
+MOON = ((0.50, 0.66, 1.0), 0.1, 0.25, 0.75)
+SPARK = ((0.12, 0.62, 1.0), 0.0, 0.3, 1.0)
+MOSS = ((0.24, 0.72, 0.14), 0.0, 0.4, 0.65)
+SUN = ((1.0, 0.72, 0.26), 0.0, 0.3, 0.9)
+SHADE = ((0.36, 0.10, 0.80), 0.1, 0.3, 0.75)
+ROSE = ((1.0, 0.36, 0.78), 0.0, 0.3, 0.85)
 
 
 # --- Ruido y mezclas -------------------------------------------------------------------
@@ -705,6 +715,92 @@ def em_arma(r):
     r.lay(r.cone(p(9, 0), p(21, 0), 2.4, 2.2), BRONZE, 3, 4, 2.4, 0.8 * np.sin((r.x - r.y) * 1.6))
     r.lay(r.cone(p(9.5, -10), p(9.5, 10), 2.3, 2.3), GOLD, 5, 4, 2.3)
     r.lay(r.circle(*p(24, 0), 4.2), GOLD, 4, 5, 4.2)
+
+
+# --- Emblemas de los hechizos ------------------------------------------------------------------
+
+def em_brasa(r):
+    out = curve([(24, 1), (30, 12), (39, 17), (42, 29), (35, 42), (24, 46)], 6) + curve([(24, 46), (13, 42), (6, 30), (10, 18), (16, 21), (17, 10), (24, 1)], 6)
+    r.lay(r.shape(out), FIRE, 0, 6, 9, 0.9 * fbm(r.x / 4, r.y / 6))
+    r.lay(r.shape(curve([(25, 15), (31, 24), (34, 32), (29, 41), (23, 43)], 6) + curve([(23, 43), (15, 38), (15, 29), (21, 27), (25, 15)], 6)), FLAME, 4, 4, 6)
+    r.lay(r.circle(24, 35, 5.4), SUN, 7, 5, 5, 0.0, 1.5)
+
+
+def em_escarcha(r):
+    for i in range(6):
+        a = np.radians(60 * i - 90)
+        p = lambda far, side=0.0: (24 + far * np.cos(a) - side * np.sin(a), 24 + far * np.sin(a) + side * np.cos(a))
+        r.lay(r.cone(p(2), p(21), 2.3, 1.5), ICE, 0, 5, 2.2)
+        for far, long in ((9, 6), (15, 5)):
+            for s in (-1, 1):
+                r.lay(r.cone(p(far), p(far + long * 0.75, s * long), 1.7, 0.6), ICE, 0, 4, 1.8)
+        r.lay(r.shape([p(23.5), p(20, 2.4), p(16.5), p(20, -2.4)]), MOON, 3, 4, 2)
+    r.lay(r.shape([(24 + 6.4 * np.cos(np.radians(60 * i)), 24 + 6.4 * np.sin(np.radians(60 * i))) for i in range(6)]), MOON, 4, 5, 5, 0.0, 1.3)
+
+
+def em_egida(r):
+    d = r.circle(24, 24, 21)
+    r.lay(d, SHADE, -2, 1, 1, 0.0, 0.10)
+    r.lay(np.abs(d + 2) - 2, GOLD, 0, 5, 2)
+    r.lay(np.maximum(r.circle(22.5, 24, 14), -r.circle(29.5, 20.5, 11.8)), MOON, 1, 6, 5)
+    r.lay(r.shape(star(32, 21, 6.5, 2.2, 4)), SUN, 2, 5, 3)
+    for i in range(8):
+        a = np.radians(45 * i + 22.5)
+        r.lay(r.circle(24 + 19 * np.cos(a), 24 + 19 * np.sin(a), 2.1), MOON, 4, 3, 2)
+
+
+def em_cadena(r):
+    knots = [(9, 10), (37, 17), (12, 31), (40, 39)]
+    for (ax, ay), (bx, by) in zip(knots, knots[1:]):
+        dx, dy = bx - ax, by - ay
+        n = np.hypot(dx, dy)
+        px, py = -dy / n, dx / n
+        path = [(ax, ay)] + [(ax + dx * t + px * o, ay + dy * t + py * o) for t, o in ((0.30, 3.6), (0.42, -3.6), (0.62, 3.2), (0.74, -2.6))] + [(bx, by)]
+        r.lay(r.stroke(path, [2.0] * len(path)), SPARK, 0, 4, 2)
+    for x, y in knots:
+        r.lay(r.circle(x, y, 6.2), IRON, 2, 3, 3, 0.0, 2.0)
+        r.lay(r.circle(x, y, 4.2), SPARK, 4, 5, 4, 0.0, 1.35)
+
+
+def em_raices(r):
+    for line, a in (([(24, 47), (14, 41), (7, 30), (10, 18), (18, 15), (19, 22)], 3.8), ([(24, 47), (34, 41), (41, 30), (38, 18), (30, 15), (29, 22)], 3.8),
+                    ([(24, 47), (18, 38), (15, 31), (18, 27)], 2.6), ([(24, 47), (30, 38), (33, 31), (30, 27)], 2.6)):
+        c = curve(line, 8)
+        r.lay(r.stroke(c, list(np.linspace(a, 0.8, len(c)))), ROOT, 0, 5, 3, 0.8 * fbm(r.x / 2, r.y / 5), 2.6)
+    r.lay(r.cone((24, 39), (24, 27), 3.0, 2.2), BONE, 2, 4, 2.4)
+    r.lay(np.maximum(r.box(24, 25, 24, 26, 12), r.y - 26), MOSS, 3, 7, 8)
+    for x, y, k in ((20, 19, 1.9), (28, 17.5, 2.3), (24, 23, 1.6)):
+        r.lay(r.circle(x, y, k), SUN, 10, 2, 1.6)
+    for x, y in ((8, 9), (40, 8), (24, 5)):
+        r.lay(r.circle(x, y, 1.7), MOSS, 0, 3, 1.7, 0.0, 1.5)
+
+
+def em_paso(r):
+    for i, y in enumerate((14, 21, 28, 35)):
+        c = curve([(2 + 3 * abs(i - 1.5), y + 1.5), (14, y + 0.8), (27, y - (i - 1.5) * 1.6)], 8)
+        r.lay(r.stroke(c, list(np.linspace(0.4, 2.1, len(c)))), SUN, 0, 3, 1.8, 0.0, 0.5 + 0.12 * i)
+    r.lay(r.shape(star(32, 24, 16, 4.6, 4)), SUN, 2, 7, 6)
+    r.lay(r.shape(star(32, 24, 9.5, 4.2, 4, -45.0)), GOLD, 1, 5, 4)
+    r.lay(r.circle(32, 24, 3.8), SUN, 8, 4, 4, 0.0, 1.6)
+
+
+def em_vortice(r):
+    for i in range(3):
+        c = []
+        for t in np.linspace(0, 1, 26):
+            a = np.radians(120 * i + 300 * t)
+            far = 22.0 * (1 - t) ** 0.9 + 5.0 * t
+            c.append((24 + far * np.cos(a), 24 + far * np.sin(a)))
+        r.lay(r.stroke(c, list(4.4 * np.sin(np.linspace(0.12, 2.6, len(c))) + 0.5)), SHADE, 0, 5, 4, 0.0, 0.7 + 0.3 * i)
+    r.lay(np.abs(r.circle(24, 24, 7.6)) - 1.6, ROSE, 4, 4, 1.6)
+    r.lay(r.circle(24, 24, 6.2), DARK, 3, 1, 2)
+
+
+def em_estrellas(r):
+    for x, y, k, tint in ((31, 32, 11.5, ROSE), (12, 27, 7.0, SPARK), (35, 11, 6.0, SUN)):
+        for o in (-0.42, 0.0, 0.42):
+            r.lay(r.cone((x + o * k, y - o * k * 0.6), (x + o * k - k * 1.25 * (1 - abs(o)), y - o * k * 0.6 - k * 2.0 * (1 - abs(o) * 0.8)), k * 0.24, 0.3), tint, 0, 3, 1.8, 0.0, 0.55)
+        r.lay(r.shape(star(x, y, k, k * 0.45, 5, -100.0)), tint, 3, 5, 4)
 
 
 def emblem(name):

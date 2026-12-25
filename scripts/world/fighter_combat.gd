@@ -7,6 +7,7 @@ extends Node
 ## - Arco: se tensa al mantener y dispara al soltar; cuanto más tensado, más fuerte.
 ## - Varita: un toque lanza un rayo (MagicBolt), con un gesto distinto cada vez (WandMoves.SPELLS); manteniendo se carga, y
 ##   el rayo sale más fuerte; del todo, cambia de tono y estalla.
+## - Hechizos del libro (cast): también con la varita. Aquí está el gesto y cuándo sale; lo que hace cada uno, en Spells.
 
 ## Ha dado a algo: cuánto y si ha sido crítico.
 signal landed(amount: int, crit: bool)
@@ -16,6 +17,9 @@ signal thunder(force: float)
 signal struck(way: Vector3, force: float)
 ## Pide un aviso en pantalla.
 signal notice(text: String)
+## Ha salido ese hechizo (GameData.SPELLS), y un rayo de la varita ha dado a alguien, así de cargado (0 a 1).
+signal spell_out(id: String)
+signal bolt_hit(power: float)
 
 ## Grupos de a quién se ataca: contra los que lucha el jugador, y el jugador.
 const FOES := &"blancos"
@@ -72,6 +76,10 @@ var body: CharacterBody3D
 var foes := FOES
 ## A dónde apunta (lo pone el mundo mientras se ataca).
 var aim := Vector3.ZERO
+## Dónde caen los hechizos que se ponen en el suelo.
+var spot := Vector3.ZERO
+## Lo que le frena el frío al moverse y atacar (1 = nada).
+var drag := 1.0
 
 var _hero: HeroModel
 var _held := false
@@ -117,6 +125,9 @@ var _arcs: MagicBolt.Strips
 var _loaded := false
 var _hum: MagicSound.Hum
 var _linked: HeroCombat
+## El hechizo que está lanzando ("" = ninguno), y si ya ha salido y solo queda acabar el gesto.
+var _spell := ""
+var _spell_gone := false
 ## Segundos que le quedan clavado por un golpe, los que eran y hacia dónde lo sacude (m).
 var _frozen := 0.0
 var _frozen_for := 0.0
@@ -162,8 +173,8 @@ func _combat() -> HeroCombat:
 		c.grabbed.connect(_on_grabbed)
 		c.get_skeleton().skeleton_updated.connect(_draw_streak)
 	if c != null:
-		c.windup = windup
-		c.tempo = tempo
+		c.windup = windup * drag
+		c.tempo = tempo * drag
 	return c
 
 
@@ -314,8 +325,36 @@ func warn() -> void:
 	SwordSound.warn(body.get_parent(), weapon.global_position)
 
 
+## Lanza un hechizo del libro: empieza el gesto, y sale a la mitad. Devuelve false si ahora no puede.
+func cast(id: String) -> bool:
+	var c := _combat()
+	if c == null or c.kind != "varita" or not body.can_fight():
+		return false
+	if not c.drawn:
+		# Primero la saca; quien lo pide lo vuelve a intentar.
+		if not c.is_busy():
+			c.grab("sacar")
+		return false
+	if _poise > 0.0 or not (c.can_chain() or c.move() == "cargar"):
+		return false
+	_held = false
+	_wanted = false
+	_since = 0.0
+	_power = 0.0
+	_spell = id
+	_spell_gone = false
+	c.play(GameData.SPELLS[id]["move"])
+	return true
+
+
+## El hechizo que está preparando ("" = ninguno).
+func casting() -> String:
+	return "" if _spell_gone else _spell
+
+
 ## Un golpe le corta el ataque (o se cae): baja los brazos sin guardar el arma.
 func interrupt() -> void:
+	_spell = ""
 	_held = false
 	_wanted = false
 	_next = 0
@@ -407,6 +446,8 @@ func _process(delta: float) -> void:
 		c.grab("guardar")
 	if _since > COMBO_TIME:
 		_next = 0
+	if _spell != "" and not c.is_busy():
+		_spell = ""
 	_steer(c)
 	_blade(c, delta)
 	_charge_glow(c)
@@ -434,13 +475,14 @@ func time_to_cut() -> float:
 	var c := _combat()
 	if c == null or not c.move() in SWINGS:
 		return INF
-	return maxf(float(c._data(c.move())["cut"][0]) - c.time(), 0.0) / windup
+	return maxf(float(c._data(c.move())["cut"][0]) - c.time(), 0.0) / (windup * drag)
 
 
 ## `swing`: qué tajo; -1, el que toca.
 func _begin(c: HeroCombat, swing := -1) -> void:
 	_wanted = false
 	_cut_in = false
+	_spell = ""
 	match c.kind:
 		"espada":
 			# Corriendo lleva la espada sobre el hombro derecho, que es donde se carga el primero.
@@ -535,6 +577,8 @@ func _steer(c: HeroCombat) -> void:
 		var target := _near()
 		if target:
 			to = target.global_position
+	elif _spell != "" and GameData.SPELLS[_spell]["how"] == "suelo":
+		to = spot + Vector3(0, 1.2, 0)
 	# Guardando el arma no ataca a nadie: sigue mirando hacia donde iba.
 	body.combat_face = null if c.is_stowing() else to
 	body.combat_slow = GameData.DEFENSE["block"]["slow"] if c.move() == "bloqueo" else GameData.ATTACKS[c.kind]["slow"]
@@ -629,6 +673,12 @@ func _on_fired() -> void:
 		return
 	if c.kind == "arco":
 		_shoot_arrow(weapon, _power)
+	elif _spell != "":
+		if not _spell_gone:
+			_spell_gone = true
+			var id := _spell
+			spell_out.emit(id)
+			Spells.launch(id, self, weapon.global_transform * Vector3(0, WAND_TIP, 0))
 	else:
 		_cast_bolt(weapon, _power)
 
@@ -666,7 +716,39 @@ func _cast_bolt(weapon: Node3D, power: float) -> void:
 			thunder.emit((0.03 if reach <= 0.0 else 0.07) * (rank - 3))
 		for other: Node3D in get_tree().get_nodes_in_group(foes):
 			if other == target or (reach > 0.0 and other.nearest(at, at)[1] <= reach + RADIUS):
-				_damage(other, mult, way, at, 0.7 + power * 1.1, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power)))
+				_damage(other, mult, way, at, 0.7 + power * 1.1, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power))
+		if target:
+			bolt_hit.emit(power))
+
+
+## Hiere a todos los que haya a menos de `reach` metros de `at`, y los empuja hacia fuera. Devuelve a quiénes.
+func blast(at: Vector3, reach: float, mult: float, force: float) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for target in around(at, reach):
+		if hurt(target, mult, force, at):
+			out.append(target)
+	return out
+
+
+## Los que siguen en pie a menos de `reach` metros de `at`.
+func around(at: Vector3, reach: float) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for target: Node3D in get_tree().get_nodes_in_group(foes):
+		if not target.is_down() and target.nearest(at, at)[1] <= reach + RADIUS:
+			out.append(target)
+	return out
+
+
+## Hiere a uno con un hechizo que le llega desde `from`.
+func hurt(target: Node3D, mult: float, force: float, from: Vector3) -> bool:
+	var way := _flat(target.global_position - from)
+	return _damage(target, mult, way, target.nearest(from, from)[0], force, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, clampf(force * 0.5, 0.0, 1.0)))
+
+
+## Herida pequeña de las que siguen quitando vida (arder, las raíces): ni empuja ni se para con la espada. Devuelve cuánto.
+func bleed(target: Node3D, mult: float, color: Color) -> int:
+	var amount: int = body.roll_damage(mult)["amount"]
+	return amount if target.suffer(amount, color) else 0
 
 
 ## `hold`: lo que se queda clavado el que lo recibe (s), y `both`, también el que pega.
@@ -690,37 +772,42 @@ func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: floa
 
 # --- Varita: cargando, el cristal chisporrotea ---------------------------------------
 
-## El color de la varita: el de su rango, que cambia de tono al cargarse del todo.
+## El color de la varita: el del hechizo que lanza o el de su rango, que cambia de tono al cargarse del todo.
 func _magic() -> Color:
+	if _spell != "":
+		return GameData.SPELLS[_spell]["color"]
 	return MagicBolt.color_of(rank, _power >= 1.0)
 
 
 func _charge_glow(c: HeroCombat) -> void:
 	var weapon := _hero.weapon_node()
-	if c.kind != "varita" or c.move() != "cargar" or weapon == null:
+	var spell := casting()
+	if c.kind != "varita" or (c.move() != "cargar" and spell == "") or weapon == null:
 		_calm()
 		return
+	var power := _power if spell == "" else clampf(c.time() / float(c._data(c.move())["fire"]), 0.0, 1.0)
 	_glow.visible = true
 	var now := Time.get_ticks_msec() * 0.001
 	var tip: Vector3 = weapon.global_transform * Vector3(0, WAND_TIP, 0)
 	_glow.global_position = tip
-	_hum.charge(rank, _power, tip)
+	if spell == "":
+		_hum.charge(rank, power, tip)
 	var look := MagicBolt.look_of(rank)
 	var size := sqrt(look["size"])
 	var star := _glow.get_child(0) as MeshInstance3D
-	star.scale = Vector3.ONE * lerpf(0.12, 0.42, _power) * size * (1.0 + 0.10 * sin(now * 23.0))
+	star.scale = Vector3.ONE * lerpf(0.12, 0.42, power) * size * (1.0 + 0.10 * sin(now * 23.0))
 	(star.material_override as ShaderMaterial).set_shader_parameter("turn", now * 0.9)
-	(star.material_override as ShaderMaterial).set_shader_parameter("strength", lerpf(0.45, 0.95, _power))
+	(star.material_override as ShaderMaterial).set_shader_parameter("strength", lerpf(0.45, 0.95, power))
 	(star.material_override as ShaderMaterial).set_shader_parameter("tint", _magic())
-	(_glow.get_child(1) as OmniLight3D).light_energy = 0.6 + _power * 2.0
+	(_glow.get_child(1) as OmniLight3D).light_energy = 0.6 + power * 2.0
 	(_glow.get_child(1) as OmniLight3D).light_color = _magic()
 	# Descargas que bajan por la varita y saltan alrededor, más cuanto más cargada. Empiezan a 1 m: al principio la cinta es
 	# más fina, y estas son muy cortas.
 	_arcs.begin(int(now / MagicBolt.FLICKER))
 	var low: Vector3 = weapon.global_transform * Vector3(0, WAND_TIP * 0.35, 0)
-	for i in int(lerpf(0.0, 3.0 + 1.5 * rank, _power)):
-		var out := _arcs.any().normalized() * lerpf(0.10, 0.24, _power) * size
-		_arcs.ink = _magic() if i % 4 < 2 else look["second"]
+	for i in int(lerpf(0.0, 3.0 + 1.5 * rank, power)):
+		var out := _arcs.any().normalized() * lerpf(0.10, 0.24, power) * size
+		_arcs.ink = _magic() if i % 4 < 2 or spell != "" else look["second"]
 		if i % 2 == 0:
 			_arcs.line(tip, tip + out, 0.022, 0.05, 0.9, true, 1.0)
 		else:

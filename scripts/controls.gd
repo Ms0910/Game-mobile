@@ -3,7 +3,7 @@ extends RefCounted
 ## Controles: movimiento con WASD, flechas y mando; saltar con Espacio o el
 ## botón A; cámara con Q/E y el stick derecho; atacar con el clic izquierdo, J o el botón X, y sacar o guardar el arma con
 ## X o el botón Y; bloquear con V, K o LB (manteniendo) y esquivar con Mayúsculas, L o RB; recoger el botín con G o el
-## botón B; la ficha del personaje con C o el botón Atrás; las casillas de la barra de habilidades con los números, del 1 al 0. El clic derecho y la rueda, que giran y acercan la cámara, van aparte (scripts/ui/camera_drag.gd).
+## botón B; la ficha del personaje con C o el botón Atrás; el libro de hechizos con H; las casillas de la barra de habilidades con los números, del 1 al 0. El clic derecho y la rueda, que giran y acercan la cámara, van aparte (scripts/ui/camera_drag.gd).
 
 const MOVE_LEFT := &"move_left"
 const MOVE_RIGHT := &"move_right"
@@ -20,6 +20,7 @@ const LOOT := &"loot"
 const BLOCK := &"block"
 const DODGE := &"dodge"
 const CHARACTER := &"character"
+const BOOK := &"spell_book"
 ## Las casillas de la barra de habilidades, en orden (GameData.SKILL_BAR).
 const SKILLS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4", &"skill_5", &"skill_6", &"skill_7", &"skill_8", &"skill_9", &"skill_10"]
 const DEADZONE := 0.2
@@ -44,6 +45,7 @@ const KEYS := {
 	BLOCK: [KEY_V, KEY_K],
 	DODGE: [KEY_SHIFT, KEY_L],
 	CHARACTER: [KEY_C],
+	BOOK: [KEY_H],
 	&"skill_1": [KEY_1],
 	&"skill_2": [KEY_2],
 	&"skill_3": [KEY_3],

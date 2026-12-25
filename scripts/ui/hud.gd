@@ -29,8 +29,9 @@ var camera_drag: CameraDrag
 var _root: Control
 var _margin: MarginContainer
 var _health_bar: SwordBar
-## El sitio de la energía. Aún no hay nada que la gaste: se queda vacío.
+## La energía de los hechizos, y su cifra.
 var _energy_bar: SwordBar
+var _energy_label: Label
 var _health_label: Label
 var _name_label: Label
 ## Destello rojo al recibir un golpe.
@@ -59,6 +60,8 @@ var _popup_body: Label
 var _menu_button: Button
 ## Ficha del personaje (equipo, atributos y mochila).
 var _character: CharacterPanel
+## Libro de hechizos, con el que también se cambia la barra.
+var _book: SpellBook
 var _refresh_timer := 0.0
 var _menu_close: Button
 var _options: OptionsPanel
@@ -153,10 +156,14 @@ func _ready() -> void:
 	_character = CharacterPanel.new()
 	_root.add_child(_character)
 	_character.closed.connect(func(): _margin.visible = true)
-	# Encima de la ficha, para pasar de una pantalla a otra, y debajo de lo demás.
+	_book = SpellBook.new()
+	_root.add_child(_book)
+	_book.closed.connect(func(): _margin.visible = true)
+	# Encima de la ficha y del libro, para pasar de una pantalla a otra, y debajo de lo demás.
 	_action_bar = ActionBar.new()
 	_action_bar.system_asked.connect(open_system)
 	_root.add_child(_action_bar)
+	_action_bar.core.picked.connect(_book.pick_slot)
 	_build_life()
 	_build_menu()
 	_options = OptionsPanel.new()
@@ -177,7 +184,7 @@ func _ready() -> void:
 	_root.add_child(_black)
 
 	camera_drag.blockers = [_talk, _shop, _style_panel, _menu_panel, _options, _menu_button, _loot_button,
-		_character, _popup_overlay]
+		_character, _book, _popup_overlay]
 
 
 # --- Construcción -------------------------------------------------------------
@@ -221,7 +228,6 @@ func _build_life() -> void:
 	_health_bar.size = Vector2(LIFE_SIZE.x, 62)
 	life.add_child(_health_bar)
 	_energy_bar = SwordBar.new(ENERGY, 7.0, false)
-	_energy_bar.part = 0.0
 	_energy_bar.position = Vector2(SwordBar.HILT + 10.0, 72)
 	_energy_bar.size = Vector2(LIFE_SIZE.x - SwordBar.HILT - 70.0, 20)
 	life.add_child(_energy_bar)
@@ -229,7 +235,8 @@ func _build_life() -> void:
 	_name_label = IronTheme.label("", 20, IronTheme.GOLD, true)
 	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_health_label = IronTheme.label("", 16, IronTheme.TEXT, true)
-	for one: Array in [[_name_label, 8.0, 28.0], [_health_label, 40.0, 26.0]]:
+	_energy_label = IronTheme.label("", 14, Color("cfe2ff"), true)
+	for one: Array in [[_name_label, 8.0, 28.0], [_health_label, 40.0, 26.0], [_energy_label, 70.0, 24.0]]:
 		var label: Label = one[0]
 		label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.02, 0.9))
 		label.add_theme_constant_override("outline_size", 6)
@@ -311,7 +318,7 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger, hablar y descansar"
-	version_text += "\nV (mantener): bloquear  ·  Mayús: esquivar  ·  C: personaje"
+	version_text += "\nV (mantener): bloquear  ·  Mayús: esquivar  ·  C: personaje  ·  H: hechizos"
 	version_text += "\nEspacio: saltar  ·  1 a 0: barra de habilidades  ·  Rueda: acercar la cámara"
 	version_text += "\nClic derecho o Q/E: girar la cámara"
 	version_text += "\nEsc: menú  ·  F11: pantalla completa"
@@ -398,10 +405,19 @@ func set_action(title: String, color := Color.WHITE) -> void:
 		_loot_button.add_theme_color_override(state, color)
 
 
-func set_health(health: float, full: float) -> void:
+## `ward`: lo que aún para la égida.
+func set_health(health: float, full: float, ward := 0.0) -> void:
 	_health_bar.part = health / maxf(full, 1.0)
 	_health_bar.color = LIFE_LOW if health < full * LOW_HEALTH else LIFE_FULL
 	_health_label.text = "%d / %d" % [ceili(health), roundi(full)]
+	if ward > 0.0:
+		_health_label.text += "  +%d" % ceili(ward)
+	_health_label.add_theme_color_override("font_color", IronTheme.TEXT if ward <= 0.0 else GameData.SPELLS["egida"]["color"])
+
+
+func set_energy(energy: float, full: float) -> void:
+	_energy_bar.part = energy / maxf(full, 1.0)
+	_energy_label.text = "%d / %d" % [floori(energy), roundi(full)]
 
 
 func _refresh_mission() -> void:
@@ -509,7 +525,7 @@ func show_popup(title: String, body: String) -> void:
 
 
 func is_blocking_input() -> bool:
-	return _popup_overlay.visible or _menu_panel.visible or _options.visible or _character.visible or _talk.visible or _shop.visible or is_black()
+	return _popup_overlay.visible or _menu_panel.visible or _options.visible or _character.visible or _book.visible or _talk.visible or _shop.visible or is_black()
 
 
 ## Abre las opciones, en el sitio del menú. Al cerrarlas se vuelve a él, si se venía de ahí.
@@ -541,6 +557,19 @@ func character_panel() -> CharacterPanel:
 	return _character
 
 
+## Abre el libro de hechizos, si no hay otra pantalla.
+func open_book() -> void:
+	if is_blocking_input():
+		return
+	set_style_open(false)
+	_margin.visible = false
+	_book.open()
+
+
+func spell_book() -> SpellBook:
+	return _book
+
+
 func action_bar() -> ActionBar:
 	return _action_bar
 
@@ -557,12 +586,15 @@ func open_system(id: String) -> void:
 	elif shown == "opciones":
 		_from_menu = false
 		_options.close()
+	elif shown == "hechizos":
+		_book.close()
 	elif shown != "":
 		_character.close()
 	if shown == id or is_blocking_input():
 		return
 	match id:
 		"inventario", "personaje", "equipo": open_character(id)
+		"hechizos": open_book()
 		"misiones": _show_mission()
 		"opciones": open_options()
 		"menu": _toggle_menu()
@@ -572,6 +604,8 @@ func open_system(id: String) -> void:
 func _shown_system() -> String:
 	if _character.visible:
 		return _character.view
+	if _book.visible:
+		return "hechizos"
 	if _options.visible:
 		return "opciones"
 	return "menu" if _menu_panel.visible else ""
@@ -633,6 +667,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_talk.close()
 		elif _character.visible and not _menu_panel.visible:
 			_character.close()
+		elif _book.visible and not _menu_panel.visible:
+			_book.close()
 		else:
 			_toggle_menu()
 		get_viewport().set_input_as_handled()
@@ -640,7 +676,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _character.visible:
 			_character.close()
 		else:
+			_book.close()
 			open_character()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(Controls.BOOK):
+		if _book.visible:
+			_book.close()
+		else:
+			_character.close()
+			open_book()
 		get_viewport().set_input_as_handled()
 	elif _is_fullscreen_key(event):
 		_toggle_fullscreen()

@@ -9,7 +9,8 @@ solo usa los PNG: Blender no hace falta para jugar ni para exportar.
 - **nucleo, ala, casilla, medallon, experiencia:** relieves. Las medidas van en píxeles de la interfaz (1600x900), y son las mismas que usan
   los scripts de `scripts/ui/`: si cambia el tamaño de un dibujo, hay que cambiarlo allí. El ala es la izquierda; la derecha se refleja.
 - **Emblemas** (`em_…`): los de las alas llevan el nombre de su acceso (`GameData.SYSTEMS`), y los de las habilidades, el de su «icon»
-  (`GameData.SKILLS`). Para uno nuevo, basta una función `em_nombre`.
+  (`GameData.SKILLS` y `SPELLS`). Para uno nuevo, basta una función `em_nombre`. Los de los hechizos usan materias que se encienden
+  (`FIRE`, `ICE`, `SPARK`…).
 
 Todo lleva el mismo metal, los mismos cantos gastados y las mismas luces (`metal`, `worn` y `shoot`). Los PNG se importan con mipmaps
 (`mipmaps/generate=true` en su `.import`), para que se vean bien pequeños.

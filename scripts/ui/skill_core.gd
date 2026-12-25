@@ -4,6 +4,8 @@ extends PanelContainer
 ## experiencia. Los números del teclado (Controls.SKILLS) las usan, estén como estén las alas.
 
 signal used(id: String, on: bool)
+## Han hecho clic en esa casilla con el libro de hechizos abierto.
+signal picked(place: int)
 
 ## Sitio que se deja para la cabeza.
 const GAP := 116.0
@@ -32,19 +34,31 @@ func _init() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 0)
 	box.add_child(row)
-	var count := GameData.SKILL_BAR.size()
+	var count := Game.skill_bar.size()
 	for i in count:
 		if i == ceili(count / 2.0):
 			var gap := Control.new()
 			gap.custom_minimum_size.x = GAP
 			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(gap)
-		var slot := SkillSlot.new(i, GameData.SKILL_BAR[i])
+		var slot := SkillSlot.new(i, Game.skill_bar[i])
 		slot.used.connect(used.emit)
+		slot.picked.connect(picked.emit)
 		slots.append(slot)
 		row.add_child(slot)
 	experience = ExperienceBar.new()
 	box.add_child(experience)
+
+
+func _ready() -> void:
+	Game.skills_changed.connect(_refresh)
+
+
+## Pone lo que diga Game.skill_bar.
+func _refresh() -> void:
+	for slot in slots:
+		if slot.id != Game.skill_bar[slot.place]:
+			slot.put(Game.skill_bar[slot.place])
 
 
 ## Cómo está una habilidad: ver Player.skill_state.
@@ -68,6 +82,9 @@ func _draw() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Con el libro abierto, los números son suyos: ponen el hechizo elegido.
+	if SkillSlot.editing:
+		return
 	for slot in slots:
 		if event.is_action_pressed(Controls.SKILLS[slot.place]):
 			slot.hold(true)

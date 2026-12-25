@@ -26,6 +26,8 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Recoger, hablar y descansar | **G**, botón **B** del mando o el botón que sale en pantalla |
 | Ficha del personaje | **C** o botón **Atrás** del mando: arrastra para girarlo, rueda para acercarlo, clic derecho o doble clic para ponerse o quitarse algo, **X** para sacar el arma |
 | Barra de habilidades | **1** a **0**, o clic en su casilla (mantén para bloquear o cargar) |
+| Hechizos (con la varita) | Su número en la barra. Los que se ponen en el suelo: mantén la tecla para mover el círculo con el ratón y suéltala para lanzarlo |
+| Libro de hechizos | **H**, o el libro del ala derecha: elige un hechizo y pulsa un número, o arrástralo a su casilla; clic derecho en la casilla, o arrastrarlo fuera, lo quita |
 | Plegar o desplegar las alas | Clic en la cabeza del dragón |
 | Menú | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | **F11** o **Alt+Intro** |
@@ -92,6 +94,10 @@ godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
 
 # Barra de habilidades: las alas, los números, la recarga y los accesos
 godot --headless --path . --fixed-fps 60 -s res://tests/action_bar_test.gd
+
+# Hechizos y su libro: lo que hace cada uno, la energía, el círculo y cambiar la barra
+# (al final, «-- fuego control» hace solo esas partes: base, fuego, control, luz, libro)
+godot --headless --path . --fixed-fps 60 -s res://tests/spells_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -143,6 +149,12 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `GameData.ATTACKS`. Tiene cinco rangos (`GameData.BOLT_RANKS`), cada uno con su color y su forma (`MagicBolt.RANKS`): al
   probar el juego, **Ctrl + 1 a 5** cambia de rango (no en el exportado). Jugando, sube con el nivel.
   Cómo suena cada rango, en `scripts/world/magic_sound.gd` (volúmenes) y `art/sonidos/` (el script que hace los sonidos).
+- **Hechizos:** sus números (nivel, energía, recarga, daño, alcance y radio) y sus textos, en `GameData.SPELLS`; la energía, en
+  `GameData.ENERGY`. Lo que hace y cómo se ve cada uno, en `scripts/world/spells.gd`; lo que dejan puesto (arder, frío y raíces), en
+  `scripts/world/ailments.gd`; los shaders, `sello`, `orbe`, `egida` y `vortice`. Para uno nuevo: su ficha en `SPELLS`, un caso en
+  `Spells.launch`, su emblema (`art/barra/README.md`) y su sonido (`art/sonidos/hechizos.js`). El gesto se elige con «move» (`WandMoves`).
+  Al probar el juego, **Ctrl + H** los enseña todos (no en el exportado). Tras cambiarlos, pasa `tests/spells_test.gd`
+- **Libro de hechizos:** `scripts/ui/spell_book.gd` y el pergamino, `assets/shaders/libro.gdshader`
 - **Sonido ambiente:** qué suena en cada zona, cada cuánto, desde dónde y a qué volumen, en `scripts/world/ambience.gd`
   (`BEDS` y `CALLS`, al principio). Los sonidos se hacen con `art/sonidos/ambiente.js`. Sale por el bus «Ambiente»
   (`default_bus_layout.tres`): su volumen sube o baja todo a la vez.
@@ -233,7 +245,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Que no dé tirones al pelear o equiparse:** al entrar en el mundo, `scripts/world/warm_up.gd` lo dibuja todo una vez detrás de
   un telón. El equipo, los enemigos y los sonidos nuevos entran solos; un efecto nuevo se añade en `_show_effects`. La caché de shaders
   de Godot está quitada a propósito en `project.godot`: con una tarjeta AMD, leerla tardaba diez veces más que no tenerla
-- **Barra de habilidades:** qué hay en cada casilla, `SKILL_BAR` en `scripts/game_data.gd`; las habilidades, `SKILLS`; y los accesos de las
+- **Barra de habilidades:** lo que hay al empezar, `SKILL_BAR` en `scripts/game_data.gd` (lo que ponga el jugador, `Game.skill_bar`, se guarda); las habilidades, `SKILLS`; y los accesos de las
   alas, `SYSTEMS` (los que aún no están en el juego llevan `ready: false` y salen apagados). Para una habilidad nueva: su ficha en
   `SKILLS`, lo que hace en `World._use_skill` y cuándo se puede en `Player.skill_state`. Para un acceso nuevo o al terminar uno: `SYSTEMS` y
   `Hud.open_system`. Lo que tardan las alas, `FOLD_TIME` en `scripts/ui/action_bar.gd`, y su tamaño, `SCALE` (el de la vida, `LIFE_SCALE` en `hud.gd`). El dibujo se hace con Blender: `art/barra/README.md`.

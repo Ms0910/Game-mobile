@@ -175,11 +175,12 @@ func test_options() -> void:
 	check(panel.visible and not hud.get("_menu_panel").visible and hud.is_blocking_input(), "las opciones se abren en el sitio del menú")
 	check(root.get_visible_rect().encloses(panel.get_global_rect()), "caben en la pantalla (%s)" % panel.get_global_rect())
 	var slider: HSlider = panel.get("_sliders")["musica"]
+	var general := AudioServer.get_bus_volume_db(0)
 	slider.value = 0.0
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "a cero, la música se calla")
 	slider.value = 0.4
 	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")) and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Musica")) < -8.0, "y al subirla vuelve, más baja")
-	check(AudioServer.get_bus_volume_db(0) == 0.0, "el resto no cambia")
+	check(AudioServer.get_bus_volume_db(0) == general, "el resto no cambia")
 	for quality in 3:
 		(panel.get("_quality")[quality] as Button).pressed.emit()
 		await wait(0.1)

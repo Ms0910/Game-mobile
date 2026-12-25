@@ -103,7 +103,13 @@ var _has_moved := false
 ## Se ataca con el ratón (se apunta donde esté el puntero) o con teclado o mando (hacia donde mira la cámara).
 var _aim_by_mouse := false
 var _pointer := Vector2.ZERO
+## El hechizo del suelo que se está poniendo ("" = ninguno), dónde, y el círculo con el que se ve.
+var _placing := ""
+var _spot := Vector3.ZERO
+var _mark: Spells.Seal
 var _has_attacked := false
+## El nivel que tenía la última vez que se avisó de los hechizos nuevos.
+var _known_level := 1
 var _has_fought := false
 var _shake := 0.0
 ## Tirón de la vista con cada golpe (m, a la derecha y arriba), su velocidad, y lo que se acerca con los fuertes (grados).
@@ -113,6 +119,7 @@ var _punch := 0.0
 
 
 func _ready() -> void:
+	_known_level = Game.level
 	_build_mirror()
 
 	player = Player.new()
@@ -156,6 +163,7 @@ func _ready() -> void:
 	if player.combat:
 		player.combat.notice.connect(hud.toast)
 		player.combat.struck.connect(_kick_view)
+		player.spell_cast.connect(func(_id: String): _has_attacked = true)
 		player.combat.thunder.connect(func(force: float): _shake = maxf(_shake, force))
 
 	camera = Camera3D.new()
@@ -170,7 +178,7 @@ func _ready() -> void:
 
 
 ## Solo al probar el juego, no en el exportado: con Ctrl, 1 a 5 cambian el rango del rayo, y 6 a 0 llevan
-## al principio de cada zona del mapa. Sin Ctrl, los números son de la barra de habilidades.
+## al principio de cada zona del mapa; H enseña todos los hechizos, o los vuelve a quitar. Sin Ctrl, los números son de la barra de habilidades.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not OS.is_debug_build() or key == null or not key.pressed or key.echo or not key.ctrl_pressed:
@@ -179,6 +187,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.physical_keycode in [KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]:
 		visit(posmod(rank - 6, 10))
 		get_viewport().set_input_as_handled()
+	elif key.physical_keycode == KEY_H:
+		Game.set_all_spells(not Game.all_spells)
+		get_viewport().set_input_as_handled()
+		hud.toast("Hechizos: %s" % ("todos" if Game.all_spells else "los de tu nivel"))
 	elif rank >= 1 and rank <= GameData.BOLT_RANKS.size():
 		Game.set_bolt_rank(rank)
 		get_viewport().set_input_as_handled()
@@ -190,6 +202,7 @@ func _process(delta: float) -> void:
 	if Controls.jump_pressed() and not hud.is_blocking_input():
 		player.jump()
 	_handle_combat()
+	_handle_placing()
 	_handle_action()
 	if player.is_moving():
 		_has_moved = true
@@ -198,16 +211,18 @@ func _process(delta: float) -> void:
 	_settle_view(delta)
 	camera.h_offset = _jolt.x + randf_range(-_shake, _shake)
 	camera.v_offset = _jolt.y + randf_range(-_shake, _shake)
-	if hud.is_character_open():
+	if hud.is_character_open() or hud.spell_book().visible:
 		# El Espejo se queda cerrado.
 		player.face_target = null
 	else:
 		_handle_mirror()
 	_update_look(delta)
 	_update_hint()
-	hud.set_health(player.health, player.max_health())
-	for id: String in GameData.SKILLS:
-		hud.action_bar().core.set_state(id, player.skill_state(id))
+	hud.set_health(player.health, player.max_health(), player.ward)
+	hud.set_energy(player.energy, Game.max_energy())
+	for id: String in Game.skill_bar:
+		if id != "":
+			hud.action_bar().core.set_state(id, player.skill_state(id))
 	# Con una pantalla abierta no se puede uno defender.
 	var calm: bool = hud.is_blocking_input() or hud.is_style_open()
 	for enemy in enemies:
@@ -361,9 +376,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_skill("esquiva", true)
 
 
-## Hace una habilidad (GameData.SKILLS), con su tecla o desde la barra. `on` = false: la suelta, que cuenta siempre.
+## Hace una habilidad (GameData.SKILLS o SPELLS), con su tecla o desde la barra. `on` = false: la suelta, que cuenta siempre.
 func _use_skill(id: String, on: bool) -> void:
 	if player.combat == null or (on and hud.is_blocking_input()):
+		return
+	if on:
+		_stop_placing()
+	if GameData.SPELLS.has(id):
+		_use_spell(id, on)
 		return
 	match id:
 		"ataque":
@@ -381,8 +401,66 @@ func _use_skill(id: String, on: bool) -> void:
 			player.combat.toggle()
 
 
+## Los del suelo enseñan el círculo mientras se mantiene la tecla y salen al soltarla; los demás, al pulsarla.
+func _use_spell(id: String, on: bool) -> void:
+	var how: Dictionary = GameData.SPELLS[id]
+	if not on:
+		if _placing == id:
+			_spot = _spell_spot(how["range"])
+			_stop_placing()
+			player.cast(id, _spot)
+		return
+	if player.spell_trouble(id) != "":
+		hud.toast(player.spell_trouble(id))
+		return
+	if how["how"] == "suelo" and player.can_fight():
+		_placing = id
+		_mark = Spells.Seal.new(how["color"], how["reach"])
+		add_child(_mark)
+		_mark.settle(_spell_spot(how["range"]))
+		_mark.open(0.15)
+		return
+	_aim_by_mouse = _points_at_world()
+	player.combat.aim = _aim_point()
+	player.cast(id)
+
+
+## El círculo sigue al puntero. Con una pantalla delante o en el suelo, se quita sin lanzar nada.
+func _handle_placing() -> void:
+	if _placing == "":
+		return
+	if hud.is_blocking_input() or hud.is_style_open() or not player.can_fight():
+		_stop_placing()
+		return
+	_spot = _spell_spot(GameData.SPELLS[_placing]["range"])
+	_mark.settle(_spot)
+
+
+func _stop_placing() -> void:
+	_placing = ""
+	if _mark:
+		_mark.queue_free()
+		_mark = null
+
+
+## Si el puntero está en el mundo, y no encima de la barra (o aún no se ha movido).
+func _points_at_world() -> bool:
+	return _pointer != Vector2.ZERO and not hud.action_bar().covers(_pointer)
+
+
+## Dónde se pone un hechizo del suelo: donde señala el puntero o, con él en la barra, donde mira la cámara. Nunca más lejos de `far`.
+func _spell_spot(far: float) -> Vector3:
+	var point := _pointer if _points_at_world() else get_viewport().get_visible_rect().size * Vector2(0.5, 0.42)
+	var from := camera.project_ray_origin(point)
+	var way := camera.project_ray_normal(point)
+	var ground := from + way * Terrain.hit(from, way, 60.0)
+	var me := player.global_position
+	return Terrain.on_ground(me + Vector3(ground.x - me.x, 0, ground.z - me.z).limit_length(far))
+
+
 ## `by_mouse`: apunta a donde está el puntero; si no, hacia donde mira la cámara.
 func _attack(by_mouse: bool) -> void:
+	_stop_placing()
 	_aim_by_mouse = by_mouse
 	player.combat.aim = _aim_point()
 	player.combat.press()
@@ -813,11 +891,15 @@ func _dismiss(helper: Rival) -> void:
 func _on_leveled_up(level: int) -> void:
 	if not player.is_down():
 		player.health = player.max_health()
+		player.energy = Game.max_energy()
 	CombatFx.rise(player)
 	Chime.play(self, "nivel")
 	var text := "¡Nivel %d! +%d de vida y +%d de ataque" % [level, GameData.LEVEL_GROWTH["vida"], GameData.LEVEL_GROWTH["ataque"]]
 	if (level - 1) % GameData.LEVELS_PER_BOLT == 0:
 		text += "\nTu varita lanza ahora: %s" % GameData.BOLT_RANKS[Game.bolt_rank - 1]
+	for id in Game.spells_since(_known_level):
+		text += "\nHechizo nuevo: %s (libro: tecla H)" % GameData.SPELLS[id]["name"]
+	_known_level = level
 	hud.toast(text)
 
 

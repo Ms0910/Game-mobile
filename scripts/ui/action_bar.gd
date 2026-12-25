@@ -4,7 +4,8 @@ extends Control
 ## dragón con los accesos a las pantallas (ActionWing); y en medio, la cabeza (DragonToggle), que al pulsarla las pliega o las
 ## despliega.
 ##
-## Aquí no se hace nada de lo que se pide: solo se avisa. Lo que hay en cada sitio está en GameData (SKILL_BAR, SKILLS y SYSTEMS).
+## Aquí no se hace nada de lo que se pide: solo se avisa. Lo que hay en cada casilla está en Game.skill_bar (GameData.SKILLS y SPELLS), y se cambia
+## en el libro de hechizos (SpellBook); los accesos, en GameData.SYSTEMS.
 ## El arte se hace con art/barra/crear_barra.py.
 
 ## Han pulsado (`on`) o soltado una habilidad, con el ratón o con su número.
@@ -140,6 +141,14 @@ func button(id: String) -> WingButton:
 			if one.id == id:
 				return one
 	return null
+
+
+## Si ese punto de la pantalla cae encima de las casillas, la cabeza o un acceso.
+func covers(at: Vector2) -> bool:
+	if core.get_global_rect().has_point(at) or dragon.get_global_rect().has_point(at):
+		return true
+	return unfolded and _wings.any(func(wing: ActionWing) -> bool:
+		return wing.buttons.any(func(one: WingButton) -> bool: return one.get_global_rect().has_point(at)))
 
 
 func wings() -> Array[ActionWing]:

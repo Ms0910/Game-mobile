@@ -109,7 +109,7 @@ Clic derecho o doble clic se lo pone o se lo quita. Mientras está abierta el pe
 enemigos no atacan. Se guarda al cerrarla.
 
 Arriba a la izquierda, siempre a la vista, está la **vida**: una espada con el nombre encima, que se vacía de la punta a la
-guarda y se pone roja cuando queda poca. Debajo, una hoja más estrecha guarda el sitio de la **energía**, que aún no existe. Las
+guarda y se pone roja cuando queda poca. Debajo, una hoja más estrecha es la **energía** de los hechizos. Las
 monedas y la experiencia se ven en el menú.
 
 **Huecos (7):** Cabeza, Collar, Capa / alas, Armadura (pecho y piernas, una pieza), Arma,
@@ -211,7 +211,34 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
 - **Salto** (`hero_jump.gd`): también en guardia, bloqueando, apuntando o preparando un tajo, y en el aire se puede atacar. Corriendo es
   una zancada larga que no pierde el paso. En el aire no se esquiva, y a medio corte espera a que la hoja acabe.
 
-Números en `GameData.ATTACKS`. `FighterCombat` sirve para cualquiera con el cuerpo del protagonista; a quién puede atacar lo dice
+### Hechizos
+
+El hechicero es quien lleva una **varita**: no hay que elegir clase. Los hechizos se aprenden al subir de nivel, gastan **energía** (100, y
+4 más por nivel) y tardan en volver. La energía sube sola (4 por segundo) y con cada rayo de la varita que da, más cuanto más cargado: el
+rayo es lo que se hace entre hechizo y hechizo.
+
+| Nivel | Hechizo | Cómo | Qué hace |
+|---|---|---|---|
+| 1 | Orbe de brasa | Se apunta | Estalla al chocar (área de 2,8 m) y deja ardiendo |
+| 2 | Nova de escarcha | Alrededor | Área de 5 m: hiere y deja lentos a los que te rodean |
+| 4 | Égida lunar | En ti | Para golpes hasta el 35 % de tu vida; si la rompen, estalla |
+| 6 | Cadena de centellas | Se apunta | Salta de enemigo en enemigo, hasta cinco |
+| 9 | Abrazo del micelio | En el suelo | Área de 3,8 m: atrapa, hiere y te devuelve vida |
+| 12 | Paso de luz | En ti | Apareces 8 m más allá y dejas un fogonazo |
+| 15 | Vórtice umbrío | En el suelo | Área de 6 m: arrastra al centro y se cierra de golpe |
+| 19 | Lluvia de estrellas | En el suelo | Área de 6 m: doce estrellas que estallan |
+
+- **Se combinan:** el vórtice junta a los enemigos para el orbe o las estrellas; las raíces y el frío dan tiempo a cargar el rayo.
+- **Al jefe y a los grandes** el frío, las raíces y el vórtice les hacen menos (`yielding`).
+- **Libro de hechizos** (H): lo que hace cada uno, los que faltan y su nivel, y qué va en cada casilla de la barra. Los que se aprenden van
+  solos a las casillas libres.
+- Un enemigo al que hieren desde fuera de su zona ya no vuelve a curarse: persigue unos segundos a quien le ha dado (`Rival.GRUDGE`).
+
+Números en `GameData.SPELLS` y `GameData.ENERGY`.
+
+### Para quien programa
+
+Números de las armas en `GameData.ATTACKS`. `FighterCombat` sirve para cualquiera con el cuerpo del protagonista; a quién puede atacar lo dice
 un grupo: `FighterCombat.FOES` (muñeco y rival) o `FighterCombat.HEROES` (el jugador).
 
 ## 6. Creación y guardado
@@ -249,7 +276,7 @@ los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puen
 ## 8. Lo siguiente (ideas)
 
 1. Los enemigos del mapa: con varita, y uno especial por zona.
-2. Habilidades nuevas para las casillas libres de la barra (6 a 0), con su libro de hechizos y sus talentos.
+2. Talentos, y habilidades para la espada y el arco como las que ya tiene la varita con su libro de hechizos.
 
 ## 9. Arquitectura técnica
 
@@ -296,6 +323,10 @@ scripts/
     hero_dodge.gd          Esquivar hacia cualquier lado
     hero_jump.gd           Saltar, parado, corriendo o peleando
     hero_react.gd          Encogerse por un golpe, caer y levantarse
+    wand_moves.gd          Los gestos de la varita
+    magic_bolt.gd          El rayo de la varita
+    spells.gd              Los hechizos del libro: qué hace y cómo se ve cada uno
+    ailments.gd            Lo que dejan puesto a un enemigo: arder, el frío y las raíces
     fighter_combat.gd      Qué hace el ataque con cada arma, a quién da y cuánto quita
     rival.gd               Rival humano: cuándo se acerca, ataca y se retira
     training_dummy.gd      Muñeco de práctica
@@ -310,6 +341,7 @@ scripts/
     action_bar.gd          Barra de abajo: junta el centro, las alas y la cabeza, y las pliega
     skill_core.gd          El centro: las casillas, sus teclas y la experiencia
     skill_slot.gd          Casilla de una habilidad: icono, tecla y recarga
+    spell_book.gd          Libro de hechizos, con el que se cambia la barra
     experience_bar.gd      La experiencia hacia el nivel siguiente
     action_wing.gd         Un ala con sus accesos
     wing_button.gd         Acceso a una pantalla
@@ -340,6 +372,7 @@ tests/
   gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje
   action_bar_test.gd       Prueba de la barra de habilidades: las alas, las teclas, la recarga y los accesos
+  spells_test.gd           Prueba de los hechizos, la energía y el libro
 ```
 
 Lo que se guarda vive en `game_state.gd`, separado del mundo 3D, para poder probarlo
