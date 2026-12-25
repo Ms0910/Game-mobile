@@ -6,7 +6,8 @@ extends SceneTree
 const OUT := "res://assets/models/entorno/"
 const TEXTURES := "res://assets/textures/entorno/"
 ## `high`: alto en metros. `sink`: lo que se hunde. `trunk`: el centro es el del pie, no el de la caja. `turn`: giro. `hard`: el
-## trozo macizo. `leaves`: si lleva láminas; `light`, lo que se aclaran; `sway`, lo que las mueve el viento, y `through`, la luz que las atraviesa.
+## trozo macizo. `from` y `cards`: un arbusto se hace con esas láminas de la copa de ese árbol.
+##  `leaves`: si lleva láminas; `light`, lo que se aclaran; `sway`, lo que las mueve el viento, y `through`, la luz que las atraviesa.
 const LIST := {
 	"abeto": {"high": 12.0, "sink": 0.25, "trunk": true, "hard": "abeto_tronco", "leaves": true, "sway": 0.10, "through": 0.35, "light": 2.1},
 	"pino_alto": {"high": 13.0, "sink": 0.45, "trunk": true, "hard": "pino_alto_tronco", "leaves": true, "sway": 0.10, "through": 0.35, "light": 1.85},
@@ -18,6 +19,8 @@ const LIST := {
 	"setas": {"high": 0.95, "sink": 0.10, "hard": "setas", "glow": 2, "power": 0.45},
 	"puente": {"high": 4.6, "sink": 0.0, "hard": "puente", "bright": 0.7},
 	"hoguera": {"high": 0.34, "sink": 0.03, "hard": "hoguera", "glow": 3, "power": 0.0},
+	"arbusto": {"high": 1.7, "sink": 0.22, "leaves": true, "from": "frondoso", "cards": 26, "sway": 0.05, "through": 0.4, "light": 1.75},
+	"enebro": {"high": 1.5, "sink": 0.20, "leaves": true, "from": "abeto", "cards": 24, "sway": 0.04, "through": 0.3, "light": 1.9},
 	"mata_hojas": {"high": 0.95, "sink": 0.04, "leaves": true, "sway": 0.12, "through": 0.35, "grass": true},
 	"mata_espigas": {"high": 1.25, "sink": 0.04, "leaves": true, "sway": 0.12, "through": 0.35, "grass": true},
 	"hierba_alta": {"high": 1.4, "sink": 0.05, "leaves": true, "sway": 0.14, "through": 0.35, "grass": true},
@@ -49,7 +52,9 @@ func _make(id: String, plan: Dictionary) -> void:
 		for p: Vector3 in hard[Mesh.ARRAY_VERTEX]:
 			box = AABB(p, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(p)
 	if plan.has("leaves"):
-		cards = JSON.parse_string(FileAccess.get_file_as_string("%s/%s_hojas.json" % [from, id]))
+		cards = JSON.parse_string(FileAccess.get_file_as_string("%s/%s_hojas.json" % [from, plan.get("from", id)]))
+		if plan.has("cards"):
+			cards = _bush(cards, plan["cards"])
 		for p: Array in cards["v"]:
 			var at := Vector3(p[0], p[1], p[2])
 			box = AABB(at, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(at)
@@ -98,6 +103,61 @@ func _make(id: String, plan: Dictionary) -> void:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _leaf_material(id, plan))
 		said += "láminas %d triángulos, de lejos %d " % [cards["i"].size() / 3, cards["far"].size() / 3]
 	print(id, " ", error_string(ResourceSaver.save(mesh, OUT + id + ".res", ResourceSaver.FLAG_COMPRESS)), " ", said, mesh.get_aabb())
+
+
+## Un arbusto con unas cuantas láminas de la copa: se arriman al centro sin encoger, miran hacia fuera y se oscurecen por abajo.
+func _bush(cards: Dictionary, many: int) -> Dictionary:
+	# Cada lámina son nueve puntos seguidos. Lo que se arriman al centro, y lo que encogen.
+	const CARD := 9
+	const PULL := 0.30
+	const SHRINK := 0.72
+	var middles: Array[Vector3] = []
+	var center := Vector3.ZERO
+	for card in cards["v"].size() / CARD:
+		var middle := Vector3.ZERO
+		for k in CARD:
+			var p: Array = cards["v"][card * CARD + k]
+			middle += Vector3(p[0], p[1], p[2]) / CARD
+		middles.append(middle)
+		center += middle
+	center /= middles.size()
+	# Las de la mitad de arriba, bien repartidas: cada vez, la que mira más lejos de las ya cogidas.
+	var picked: Array[int] = []
+	while picked.size() < many:
+		var best := -1
+		var most := -1.0
+		for card in middles.size():
+			var way := (middles[card] - center).normalized()
+			if card in picked or way.y < -0.25:
+				continue
+			var gap := 4.0
+			for other in picked:
+				gap = minf(gap, way.distance_to((middles[other] - center).normalized()))
+			if gap > most:
+				most = gap
+				best = card
+		picked.append(best)
+	var out := {"v": [], "n": [], "uv": [], "uv2": [], "i": [], "far": []}
+	var top := 0.0
+	for card in picked:
+		top = maxf(top, (middles[card] - center).y * PULL)
+	for card in picked:
+		var place := (middles[card] - center) * PULL
+		for k in CARD:
+			var i: int = card * CARD + k
+			var p := place + (Vector3(cards["v"][i][0], cards["v"][i][1], cards["v"][i][2]) - middles[card]) * SHRINK
+			var high := clampf(p.y / top * 0.5 + 0.4, 0.0, 1.0)
+			var n := (p + Vector3(0, top * 0.6, 0)).normalized()
+			out["v"].append([p.x, p.y, p.z])
+			out["n"].append([n.x, n.y, n.z])
+			out["uv"].append(cards["uv"][i])
+			out["uv2"].append([high, lerpf(0.40, 1.0, high)])
+	for part: String in ["i", "far"]:
+		for i: float in cards[part]:
+			var at := picked.find(int(i) / CARD)
+			if at >= 0:
+				out[part].append(at * CARD + int(i) % CARD)
+	return out
 
 
 ## Centro del tronco: lo que hay cerca del pie, subiendo hasta encontrar bastantes puntos.
@@ -177,7 +237,7 @@ func _hard_material(id: String, plan: Dictionary) -> Material:
 func _leaf_material(id: String, plan: Dictionary) -> Material:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/follaje.gdshader")
-	m.set_shader_parameter("leaf", load(TEXTURES + id + "_hojas.webp"))
+	m.set_shader_parameter("leaf", load(TEXTURES + str(plan.get("from", id)) + "_hojas.webp"))
 	m.set_shader_parameter("cut", 0.35)
 	m.set_shader_parameter("sway", plan["sway"])
 	m.set_shader_parameter("through", plan["through"])
@@ -185,6 +245,8 @@ func _leaf_material(id: String, plan: Dictionary) -> Material:
 	m.set_shader_parameter("near_only", 34.0 if plan.has("grass") else 0.0)
 	if plan.has("grass"):
 		m.set_shader_parameter("melt", Vector2.ZERO)
+	elif plan.has("cards"):
+		m.set_shader_parameter("melt", Vector2(0.8, 2.2))
 	return _keep(m, id + "_hojas")
 
 

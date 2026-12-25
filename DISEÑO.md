@@ -17,13 +17,16 @@ Tercera persona, con la cámara detrás del personaje. Los controles están en e
 
 ## 3. El mapa
 
-Mide 500 × 1.650 m y va de sur a norte: cuanto más se avanza, más nivel tienen los enemigos y más tenebroso es. Las zonas
-están separadas por sierras con un paso por el que cruza el camino. Recorrerlo entero andando lleva unos 6 minutos y medio.
+Mide 760 × 2.550 m y va de sur a norte: cuanto más se avanza, más nivel tienen los enemigos y más tenebroso es. Las zonas
+están separadas por sierras con un paso por el que cruza el camino. Recorrerlo entero andando lleva casi 10 minutos.
+
+Cada zona tiene además un sitio apartado, al final de una senda y guardado por enemigos: la Laguna del Alba, el Círculo de Piedra,
+la Isla del Sauce, el Árbol de los Cuervos y la Boca del Fuego.
 
 | Zona | Nivel | Cómo es |
 |---|---|---|
 | 1. Claro del Alba | 1–5 | Prado con sol, árboles sueltos |
-| 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa. Al final, un arroyo y un puente de piedra |
+| 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa. Al final, un río ancho y un puente de piedra |
 | 3. Ciénaga de la Niebla | 11–15 | Agua estancada, niebla, sauces, primeros árboles secos |
 | 4. Bosque de los Muertos | 16–20 | Noche, árboles secos y cementerio. |
 | 5. Tierra Quemada | 21–25 | Cielo rojo, lava, troncos quemados. Al final, una explanada para el jefe |
@@ -38,8 +41,14 @@ burbujas en la ciénaga; viento que silba, cuervos, un búho, una campana y lame
 erupciones en la Tierra Quemada. Al andar, el fondo de una zona se funde con el de la siguiente. Los braseros crepitan y los
 pájaros que huyen se oyen.
 
-Nombres, niveles, límites, luz y niebla: `ZONES` y `PLACES` en `game_data.gd`. Qué crece en cada una: `PLANTING` en
-`scenery.gd`. El relieve se hace con `art/mapa/` (ver su [README](art/mapa/README.md)).
+El río baja en cascada de la sierra del este, cruza el mapa de lado a lado y acaba en un lago al oeste. En la orilla se hace pie; en
+medio cubre, así que solo se pasa por el puente. Se oye desde la orilla más cercana, y la cascada, desde lejos.
+
+La vegetación va por grupos: arboledas y claros, cada arboleda sobre todo de una especie; los árboles grandes en el centro y los
+jóvenes y los arbustos en el borde; setas en corros a la sombra, rocas agrupadas y juncos junto al agua.
+
+Nombres, niveles, límites, luz y niebla: `ZONES` y `PLACES` en `game_data.gd`. Qué crece en cada una: `PLAN` en
+`planting.gd`. El relieve se hace con `art/mapa/` (ver su [README](art/mapa/README.md)).
 
 Cada zona tiene su música, y otra el jefe; las demás peleas no la cambian (`scripts/world/music.gd`).
 
@@ -86,10 +95,22 @@ nivel o cumplir una misión. Compra lo que sobre por la cuarta parte. Precios: `
 
 ## 4. Equipo y estadísticas del personaje
 
-Se abre con el botón **Equipo** de la barra de arriba. La cámara se pone delante del
-personaje y lo encuadra entero entre los huecos de equipo. A la derecha está la hoja con el detalle del objeto elegido, las **Estadísticas** y la **Mochila**.
-Mientras está abierta el personaje no se mueve, el Espejo no se abre y el rival no ataca.
-Se guarda al cerrarla.
+Se abre y se cierra con **C**. Son dos marcos pequeños de piedra y bronce, uno a cada lado del juego, al estilo del visor de
+personaje del WoW:
+
+- **El personaje**, a la derecha, en 3D y con todo lo que lleva puesto, sobre negro. Se gira arrastrando, se acerca con la rueda y
+  saca el arma con X. A los lados y debajo, los huecos del equipo con su icono; arriba, el nombre y el nivel (al pasar el ratón,
+  la experiencia); abajo, los **atributos** (en verde, los que sube el equipo) y lo que significan en **combate**.
+- **La mochila**, a la izquierda y apaisada, con un icono por objeto y el canto del color de su rareza. Al elegir uno salen
+  debajo los botones de ponérselo y tirarlo.
+
+Al pasar el ratón por un objeto sale su tarjeta, con lo que se gana o se pierde al ponérselo; por un atributo, de dónde sale.
+Clic derecho o doble clic se lo pone o se lo quita. Mientras está abierta el personaje no se mueve, el Espejo no se abre y los
+enemigos no atacan. Se guarda al cerrarla.
+
+Arriba a la izquierda, siempre a la vista, está la **vida**: una espada con el nombre encima, que se vacía de la punta a la
+guarda y se pone roja cuando queda poca. Debajo, una hoja más estrecha guarda el sitio de la **energía**, que aún no existe. Las
+monedas y la experiencia se ven en el menú.
 
 **Huecos (7):** Cabeza, Collar, Capa / alas, Armadura (pecho y piernas, una pieza), Arma,
 Anillo y Abalorio. Al elegir un hueco, la mochila enseña solo lo que va en él.
@@ -228,7 +249,7 @@ los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puen
 ## 8. Lo siguiente (ideas)
 
 1. Los enemigos del mapa: con varita, y uno especial por zona.
-2. Habilidades en las teclas 1 a 4.
+2. Habilidades nuevas para las casillas libres de la barra (6 a 0), con su libro de hechizos y sus talentos.
 
 ## 9. Arquitectura técnica
 
@@ -248,7 +269,9 @@ scripts/
   world/
     world.gd               Junta el escenario, la cámara y las interacciones
     terrain.gd             El suelo: a qué altura está, por dónde se puede andar y cómo se dibuja
-    scenery.gd             Árboles, rocas, tumbas y hierba, repartidos por zonas
+    planting.gd            Qué crece y dónde: arboledas, claros, arbustos, setas y rocas
+    scenery.gd             Dibuja lo que reparte planting.gd, las tumbas, la hierba y las luces
+    river.gd               El río, la laguna y el puente: cauce, agua y tablero
     atmosphere.gd          Cielo, niebla y luz de cada zona
     lamps.gd               Faroles, velas, setas y braseros: qué luces son de verdad en cada momento
     air.gd                 Lo que se mueve en el aire: niebla baja, rayos, partículas, mariposas, ojos, humo
@@ -259,7 +282,6 @@ scripts/
     footsteps.gd           Las pisadas, según el suelo
     voice.gd               La voz de quien pelea
     music.gd               La música de cada zona y la del jefe
-    stream.gd              El arroyo y el puente: cauce, agua y tablero
     ambience.gd            Lo que se oye en cada zona: el fondo y los sonidos sueltos
     player.gd              El jugador: movimiento, vida y golpes que recibe
     hero_model.gd          Modelo de los personajes: qué se ve y qué animación toca
@@ -285,12 +307,25 @@ scripts/
     props.gd               Piezas 3D provisionales (formas simples)
   ui/
     hud.gd                 Interfaz: vida, Espejo, menú, avisos
+    action_bar.gd          Barra de abajo: junta el centro, las alas y la cabeza, y las pliega
+    skill_core.gd          El centro: las casillas, sus teclas y la experiencia
+    skill_slot.gd          Casilla de una habilidad: icono, tecla y recarga
+    experience_bar.gd      La experiencia hacia el nivel siguiente
+    action_wing.gd         Un ala con sus accesos
+    wing_button.gd         Acceso a una pantalla
+    dragon_toggle.gd       La cabeza del dragón, que pliega las alas
     talk_panel.gd          Conversación con un personaje o en una hoguera
     shop_panel.gd          La tienda
     options_panel.gd       Las opciones: volúmenes, calidad, cámara y pantalla completa
     character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
     appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
-    character_panel.gd     Pantalla del personaje: huecos de equipo, estadísticas y mochila
+    character_panel.gd     Ficha del personaje: huecos de equipo, atributos y mochila
+    hero_stage.gd          El personaje en 3D de la ficha
+    item_slot.gd           Casilla con el icono de un objeto
+    item_card.gd           Tarjeta que sale al pasar el ratón por un objeto o un atributo
+    forged_panel.gd        Panel de piedra con canto de bronce
+    iron_theme.gd          Colores y letra de la ficha
+    sword_bar.gd           Barra con forma de espada: la vida y la energía
     camera_drag.gd         Girar la cámara con clic derecho y acercarla con la rueda
 docs/arte/                 Ficha del protagonista y especificaciones de arte
 art/amanita/               Fuente del protagonista: script de Blender, .blend, .glb y renders
@@ -300,11 +335,12 @@ tests/
   world_smoke_test.gd      Prueba del mundo 3D: movimiento, Espejo, equipo, muñeco y rival
   loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
   camp_test.gd             Prueba de las hogueras, el mercader, las monedas y quien da las misiones
+  scenery_test.gd          Prueba de los modelos del entorno, lo que se planta, el río y el puente
   sound_test.gd            Prueba de las pisadas, el arco, las voces, la música y las opciones
   gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje
+  action_bar_test.gd       Prueba de la barra de habilidades: las alas, las teclas, la recarga y los accesos
 ```
 
 Lo que se guarda vive en `game_state.gd`, separado del mundo 3D, para poder probarlo
 sin pantalla y equilibrar números editando solo `game_data.gd`.
-  scenery_test.gd          Prueba de los modelos del entorno, el arroyo y el puente

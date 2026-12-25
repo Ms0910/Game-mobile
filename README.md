@@ -20,10 +20,13 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Acercar / alejar | Rueda del ratón |
 | Saltar | **Espacio** o botón **A** del mando |
 | Atacar | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
-| Bloquear (con la espada) | Mantener **C** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
+| Bloquear (con la espada) | Mantener **V** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
 | Esquivar | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
 | Sacar / guardar el arma | **X** o botón **Y** del mando |
 | Recoger, hablar y descansar | **G**, botón **B** del mando o el botón que sale en pantalla |
+| Ficha del personaje | **C** o botón **Atrás** del mando: arrastra para girarlo, rueda para acercarlo, clic derecho o doble clic para ponerse o quitarse algo, **X** para sacar el arma |
+| Barra de habilidades | **1** a **0**, o clic en su casilla (mantén para bloquear o cargar) |
+| Plegar o desplegar las alas | Clic en la cabeza del dragón |
 | Menú | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | **F11** o **Alt+Intro** |
 
@@ -81,11 +84,14 @@ godot --headless --path . --fixed-fps 60 -s res://tests/draw_test.gd
 # un muerto (cojea sin patinar, a tirones, y cae de bruces)
 godot --headless --path . --fixed-fps 60 -s res://tests/archer_test.gd
 
-# Preparación del mundo: el maniquí se prueba todo el equipo, y el juego sigue al acabar
-# Entorno: los modelos cargan, se cruza el puente sin escalones ni mojarse y del arroyo se sale por cualquier orilla
+# Entorno: los modelos cargan, hay bosque y claros, y el río solo se cruza por el puente, sin escalones ni mojarse
 godot --headless --path . -s res://tests/scenery_test.gd
 
+# Preparación del mundo: el maniquí se prueba todo el equipo, y el juego sigue al acabar
 godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
+
+# Barra de habilidades: las alas, los números, la recarga y los accesos
+godot --headless --path . --fixed-fps 60 -s res://tests/action_bar_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -107,8 +113,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 ## Dónde cambiar cosas
 
 - **Números y posiciones del mapa:** `scripts/game_data.gd`. Zonas (nivel, luz, niebla y límites), `ZONES`; qué crece en cada
-  una, `PLANTING` en `scripts/world/scenery.gd`; relieve y camino, `art/mapa/README.md`. Luces, `_light_up`
-  y `MUSHROOMS` en el mismo `scenery.gd`; partículas, niebla baja y rayos, las listas de `scripts/world/air.gd`; pájaros,
+  una, `PLAN` en `scripts/world/planting.gd`; relieve y camino, `art/mapa/README.md`. Luces, `_light_up`
+  en `scripts/world/scenery.gd`; partículas, niebla baja y rayos, las listas de `scripts/world/air.gd`; pájaros,
   `scripts/world/birds.gd`. Al probar desde el editor, las teclas
   6, 7, 8, 9 y 0 llevan al principio de cada zona
 - **Rival:** vida, daño, ritmo y distancias en `RIVAL`, en `scripts/game_data.gd`; cómo se comporta, en `scripts/world/rival.gd`
@@ -135,7 +141,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Rayo de la varita (poder básico de los hechiceros):** a qué da y cómo se ve, en `scripts/world/magic_bolt.gd` (constantes al
   principio) con los shaders `rayo`, `destello` y `onda` de `assets/shaders/`. Alcance, daño y carga, en
   `GameData.ATTACKS`. Tiene cinco rangos (`GameData.BOLT_RANKS`), cada uno con su color y su forma (`MagicBolt.RANKS`): al
-  probar el juego, las teclas **1 a 5** cambian de rango (no en el exportado). Jugando, sube con el nivel.
+  probar el juego, **Ctrl + 1 a 5** cambia de rango (no en el exportado). Jugando, sube con el nivel.
   Cómo suena cada rango, en `scripts/world/magic_sound.gd` (volúmenes) y `art/sonidos/` (el script que hace los sonidos).
 - **Sonido ambiente:** qué suena en cada zona, cada cuánto, desde dónde y a qué volumen, en `scripts/world/ambience.gd`
   (`BEDS` y `CALLS`, al principio). Los sonidos se hacen con `art/sonidos/ambiente.js`. Sale por el bus «Ambiente»
@@ -179,6 +185,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/ui/options_panel.gd`
 - **Pisadas, arco, voces y música:** cuándo y a qué volumen, en `scripts/world/footsteps.gd`, `bow_sound.gd`, `voice.gd` y
   `music.gd`; los sonidos, en `art/sonidos/`
+- **Ficha del personaje:** lo que sale en ella, `scripts/ui/character_panel.gd`; el visor en 3D (luces, fondo y encuadre),
+  `scripts/ui/hero_stage.gd`; la espada de la vida y la energía, `_build_life` en
+  `scripts/ui/hud.gd` y `assets/shaders/espada.gdshader`; colores y letra, `scripts/ui/iron_theme.gd`; el marco, `assets/shaders/marco.gdshader`; y los iconos,
+  `art/iconos/README.md`
 - **Cómo se ve el equipo:** colores y hojas de armas y armaduras, `scripts/world/gear_look.gd`; cascos, colgantes, capas, alas
   y demás, `scripts/world/hero_gear.gd`; el peso y el vuelo de las capas, `scripts/world/hero_cape.gd`
 - **Bloquear, parar y esquivar:** cuánto protege, los tiempos y cada cuánto se puede, `DEFENSE` en `scripts/game_data.gd`; la
@@ -199,13 +209,13 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `BOSS`; cómo pelea, `_pound` en `scripts/world/rival.gd`
 - **Historia y personajes:** lo que dicen, su aspecto y dónde están, `PEOPLE` y `MISSIONS` en `scripts/game_data.gd`.
 - **Hogueras:** dónde están, `CAMPFIRES` en el mismo archivo. **Monedas y tienda:** `COINS` y `SHOP`.
+- **Árboles, rocas y matas:** cuáles salen en cada zona, cuántos y lo juntos que van, `PLAN` en `scripts/world/planting.gd`; de dónde salen
+  los modelos y cómo se cambian, `art/meshy/README.md`. **Río, laguna y puente:** `WATERS` y `BRIDGE` en `scripts/world/river.gd`.
+  Tras cambiarlos, vuelve a hacer el relieve (`art/mapa/README.md`) y pasa `tests/scenery_test.gd`
 - **Avisos sonoros** (subir de nivel, misión, hoguera, monedas, jefe): `scripts/world/chime.gd` y `art/sonidos/avisos.js`
 - **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`
   (`scripts/game_data.gd`); qué hace en cada momento, `scripts/world/rival.gd`
 - **Cómo corre el protagonista:** `STYLES` en `scripts/world/hero_run.gd`, uno por complexión y constitución (ritmo,
-- **Árboles, rocas y matas:** cuáles salen en cada zona y cuántos, `PLANTING` y `LOOSE` en `scripts/world/scenery.gd`; de dónde salen
-  los modelos y cómo se cambian, `art/meshy/README.md`. **Arroyo y puente:** `COURSE` y `BRIDGE` en `scripts/world/stream.gd`. Tras
-  cambiarlos, pasa `tests/scenery_test.gd`
   zancada, inclinación, bote, balanceo de la cadera, brazos, muñecas); la soltura, en `LATE` (lo que tarda el movimiento en
   llegar a cada parte) y `UNEVEN`. El pie que pisa va siempre a la velocidad del cuerpo. Tras
   cambiarlo, pasa `tests/stride_test.gd`
@@ -223,4 +233,9 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Que no dé tirones al pelear o equiparse:** al entrar en el mundo, `scripts/world/warm_up.gd` lo dibuja todo una vez detrás de
   un telón. El equipo, los enemigos y los sonidos nuevos entran solos; un efecto nuevo se añade en `_show_effects`. La caché de shaders
   de Godot está quitada a propósito en `project.godot`: con una tarjeta AMD, leerla tardaba diez veces más que no tenerla
+- **Barra de habilidades:** qué hay en cada casilla, `SKILL_BAR` en `scripts/game_data.gd`; las habilidades, `SKILLS`; y los accesos de las
+  alas, `SYSTEMS` (los que aún no están en el juego llevan `ready: false` y salen apagados). Para una habilidad nueva: su ficha en
+  `SKILLS`, lo que hace en `World._use_skill` y cuándo se puede en `Player.skill_state`. Para un acceso nuevo o al terminar uno: `SYSTEMS` y
+  `Hud.open_system`. Lo que tardan las alas, `FOLD_TIME` en `scripts/ui/action_bar.gd`, y su tamaño, `SCALE` (el de la vida, `LIFE_SCALE` en `hud.gd`). El dibujo se hace con Blender: `art/barra/README.md`.
+  Tras cambiarlo, pasa `tests/action_bar_test.gd`
 - **Interfaz:** `scripts/ui/hud.gd` y `scripts/ui_theme.gd`

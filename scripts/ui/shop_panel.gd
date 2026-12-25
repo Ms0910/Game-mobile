@@ -176,7 +176,7 @@ func _show_detail(items: Array[Dictionary]) -> void:
 	var changes: Array[String] = []
 	var diff := Game.equipment.compare_new(id, level)
 	for stat: String in diff:
-		var tone: Color = CharacterPanel.BETTER if diff[stat] > 0.0 else CharacterPanel.WORSE
+		var tone: Color = IronTheme.BETTER if diff[stat] > 0.0 else IronTheme.WORSE
 		changes.append("[color=#%s]%s[/color]" % [tone.to_html(false), CharacterPanel.stat_change(stat, diff[stat])])
 	_about.text = "%s\nPuesto en vez de lo que llevas: %s\n[color=#%s]%s[/color]" % [", ".join(own),
 		", ".join(changes) if not changes.is_empty() else "igual", UITheme.TEXT_DIM.to_html(false), gear["desc"]]

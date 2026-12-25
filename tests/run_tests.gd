@@ -355,6 +355,8 @@ func test_gear_data() -> void:
 			printerr("Objeto mal definido: " + id)
 		all_valid = all_valid and valid
 	check(all_valid, "todos los objetos están bien definidos")
+	for id: String in GameData.GEAR:
+		check(ResourceLoader.exists("res://assets/textures/iconos/%s.png" % id), "«%s» tiene icono (art/iconos/crear_iconos.gd)" % id)
 	for slot in GameData.GEAR_SLOTS:
 		var has_one := false
 		for id in GameData.GEAR:

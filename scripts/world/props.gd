@@ -85,8 +85,7 @@ static func ring(radius: float, thickness: float, color: Color, y := 0.05, emiss
 	return node
 
 
-## Capa de render de los letreros (bit 2): la cámara la oculta cuando no deben verse,
-## como en la pantalla del personaje, donde se pintarían encima de él.
+## Capa de render de los letreros (bit 2): se pintan encima de todo, y una cámara que no deba verlos la puede quitar.
 const LABEL_LAYER := 2
 
 

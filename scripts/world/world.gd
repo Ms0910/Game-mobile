@@ -41,8 +41,8 @@ const HURT_KICK := 1.3
 ## Lo que se acerca la vista con un golpe fuerte (grados): por su fuerza y como mucho; y lo rápido que se le pasa.
 const PUNCH := Vector2(0.9, 3.0)
 const PUNCH_FADE := 9.0
-## Con la pantalla del personaje abierta: ángulo de visión vertical, parte del hueco libre
-## que llena el personaje, y cuánto mira la cámara desde arriba (y por x/z, hacia atrás).
+## En el Espejo: ángulo de visión vertical, parte del hueco libre que llena el personaje, y cuánto mira la cámara desde arriba
+## (y por x/z, hacia atrás).
 const CHARACTER_FOV := 50.0
 const CHARACTER_FILL := 0.9
 const CHARACTER_CAMERA_RISE := 0.2
@@ -51,7 +51,7 @@ const CHARACTER_CAMERA_RISE := 0.2
 const BODY_FRAME := Vector2(0.55, 1.0) * HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 1.12
 const FACE_FRAME := HeroModel.FACE_VIEW
 const FACE_FRAME_ABOVE := HeroModel.FACE_VIEW_ABOVE
-## Rapidez con la que la cámara va y vuelve de la pantalla del personaje.
+## Rapidez con la que la cámara va y vuelve del Espejo.
 const CHARACTER_CAMERA_SMOOTH := 7.0
 const CHARACTER_RETURN_TIME := 0.6
 ## El personaje mira lo que tiene cerca: hasta qué distancia, y cada cuánto elige otra cosa.
@@ -91,14 +91,9 @@ var camera: Camera3D
 var camera_yaw := CAMERA_START_YAW
 var camera_pitch := CAMERA_PITCH
 var camera_distance := CAMERA_DISTANCE
-## Ángulo de visión vertical actual: va poco a poco al que toque (normal o pantalla del
-## personaje), así el cambio no da un salto.
+## Ángulo de visión vertical actual: va poco a poco al que toque (normal o Espejo), así el cambio no da un salto.
 var camera_fov := -1.0
-## Dirección (horizontal) del personaje a la cámara con su pantalla abierta: se elige al
-## abrirla, del lado en que ya estaba la cámara.
-var _character_camera_dir := Vector3.ZERO
-## Segundos que le quedan a la cámara para volver girando poco a poco tras cerrar la
-## pantalla del personaje.
+## Segundos que le quedan a la cámara para volver girando poco a poco al salir del Espejo.
 var _camera_return := 0.0
 
 var _mirror_label: Label3D
@@ -134,6 +129,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.reset_requested.connect(_on_reset_requested)
 	hud.action_requested.connect(_act)
+	hud.action_bar().skill_used.connect(_use_skill)
 	dummy = TrainingDummy.new()
 	add_child(dummy)
 	dummy.position = GameData.DUMMY_POS
@@ -173,17 +169,19 @@ func _ready() -> void:
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
 
 
-## Solo al probar el juego, no en el exportado: 1 a 5 cambian el rango del rayo, y 6 a 0 llevan
-## al principio de cada zona del mapa.
+## Solo al probar el juego, no en el exportado: con Ctrl, 1 a 5 cambian el rango del rayo, y 6 a 0 llevan
+## al principio de cada zona del mapa. Sin Ctrl, los números son de la barra de habilidades.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if not OS.is_debug_build() or key == null or not key.pressed or key.echo:
+	if not OS.is_debug_build() or key == null or not key.pressed or key.echo or not key.ctrl_pressed:
 		return
 	var rank := key.physical_keycode - KEY_0
 	if key.physical_keycode in [KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]:
 		visit(posmod(rank - 6, 10))
+		get_viewport().set_input_as_handled()
 	elif rank >= 1 and rank <= GameData.BOLT_RANKS.size():
 		Game.set_bolt_rank(rank)
+		get_viewport().set_input_as_handled()
 		hud.toast("Rayo de rango %d: %s" % [rank, GameData.BOLT_RANKS[rank - 1]])
 
 
@@ -201,13 +199,15 @@ func _process(delta: float) -> void:
 	camera.h_offset = _jolt.x + randf_range(-_shake, _shake)
 	camera.v_offset = _jolt.y + randf_range(-_shake, _shake)
 	if hud.is_character_open():
-		# El Espejo se queda cerrado; el personaje mira a la cámara.
-		player.face_target = camera.global_position
+		# El Espejo se queda cerrado.
+		player.face_target = null
 	else:
 		_handle_mirror()
 	_update_look(delta)
 	_update_hint()
 	hud.set_health(player.health, player.max_health())
+	for id: String in GameData.SKILLS:
+		hud.action_bar().core.set_state(id, player.skill_state(id))
 	# Con una pantalla abierta no se puede uno defender.
 	var calm: bool = hud.is_blocking_input() or hud.is_style_open()
 	for enemy in enemies:
@@ -236,25 +236,20 @@ func _update_music() -> void:
 
 func _update_camera(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
-	var want_fov := CHARACTER_FOV if hud.is_character_open() or hud.is_style_open() else CAMERA_FOV
+	var want_fov := CHARACTER_FOV if hud.is_style_open() else CAMERA_FOV
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera_fov = want_fov if camera_fov < 0.0 else lerpf(camera_fov, want_fov, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH))
 	camera.fov = camera_fov - _punch
-	# Los letreros no tienen profundidad: con la pantalla del personaje se le pintarían encima.
-	camera.set_cull_mask_value(Props.LABEL_LAYER, not hud.is_character_open())
-	if hud.is_character_open():
-		_update_character_camera(delta, view)
-		_camera_return = CHARACTER_RETURN_TIME
-		return
-	_character_camera_dir = Vector3.ZERO
 
 	# Giro: arrastre con clic derecho, teclas Q/E y stick derecho del mando.
+	# Lo que se arrastre con una pantalla abierta (girar al personaje en su ficha) no cuenta.
+	var drag := hud.camera_drag.take_rotation()
+	var zoom := hud.camera_drag.take_zoom()
 	if not hud.is_blocking_input():
-		var drag := hud.camera_drag.take_rotation()
 		var turn := Controls.camera_vector() * CAMERA_TURN_SPEED * float(Settings.value("camara")) * delta
 		camera_yaw = wrapf(camera_yaw - drag.x - turn.x, -PI, PI)
 		camera_pitch = clampf(camera_pitch + drag.y + turn.y, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX)
-		camera_distance = clampf(camera_distance + hud.camera_drag.take_zoom(), CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX)
+		camera_distance = clampf(camera_distance + zoom, CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX)
 	player.camera_yaw = camera_yaw
 
 	# Detrás del personaje (hacia +Z del giro) y por encima, según la inclinación.
@@ -275,7 +270,7 @@ func _update_camera(delta: float) -> void:
 	camera.global_position = _above_ground(camera.global_position.lerp(target, minf(1.0, delta * 12.0)))
 	var look := Basis.looking_at(pivot + Vector3(0, CAMERA_LOOK_ABOVE, 0) - camera.global_position, Vector3.UP)
 	if _camera_return > 0.0:
-		# Al volver de la pantalla del personaje o del Espejo la cámara gira poco a poco, no de golpe.
+		# Al volver del Espejo la cámara gira poco a poco, no de golpe.
 		_camera_return -= delta
 		look = camera.global_basis.slerp(look, minf(1.0, delta * CHARACTER_CAMERA_SMOOTH * 1.5)).orthonormalized()
 	camera.global_basis = look
@@ -297,17 +292,6 @@ func _clear_view(pivot: Vector3, target: Vector3) -> Vector3:
 
 func _above_ground(at: Vector3) -> Vector3:
 	return Vector3(at.x, maxf(at.y, Terrain.height(at.x, at.z) + CAMERA_ABOVE), at.z)
-
-
-## Pantalla del personaje: la cámara se pone delante de él (del lado en que ya estaba) y
-## lo encuadra entero en el hueco que dejan libre los huecos de equipo y la hoja.
-func _update_character_camera(delta: float, view: Vector2) -> void:
-	if view.x <= 0.0 or view.y <= 0.0:
-		return
-	var free := hud.character_free_rect()
-	if _character_camera_dir == Vector3.ZERO:
-		_character_camera_dir = _pick_character_camera_dir(_body_center(), _frame_distance(view, free, BODY_FRAME))
-	_frame_player(delta, view, free, _character_camera_dir, _body_center(), BODY_FRAME)
 
 
 func _body_center() -> Vector3:
@@ -344,22 +328,6 @@ func _frame_player(delta: float, view: Vector2, free: Rect2, dir: Vector3, focus
 	camera.global_basis = camera.global_basis.slerp(Basis.looking_at(forward, Vector3.UP), k).orthonormalized()
 
 
-## Del lado en que está la cámara si ahí cabe; si no (pegado a los árboles),
-## hacia el centro del mapa.
-func _pick_character_camera_dir(focus: Vector3, distance: float) -> Vector3:
-	var back := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
-	var needed := distance * cos(atan(CHARACTER_CAMERA_RISE))
-	var room := _camera_room(focus, back)
-	if room >= needed:
-		return back
-	var to_center := Vector3(GameData.BOUNDS.get_center().x, 0, GameData.BOUNDS.get_center().y) - focus
-	to_center.y = 0.0
-	if to_center.length() < 0.01:
-		return back
-	to_center = to_center.normalized()
-	return to_center if _camera_room(focus, to_center) > room else back
-
-
 ## Distancia en planta que cabe desde `from` en la dirección `dir` sin salir del
 ## mapa: dentro del borde de árboles.
 func _camera_room(from: Vector3, dir: Vector3) -> float:
@@ -384,16 +352,41 @@ func _unhandled_input(event: InputEvent) -> void:
 	if player.combat == null or hud.is_blocking_input():
 		return
 	if event.is_action_pressed(Controls.ATTACK):
-		_aim_by_mouse = event is InputEventMouseButton
-		player.combat.aim = _aim_point()
-		player.combat.press()
-		_has_attacked = _has_attacked or player.combat.is_drawn()
+		_attack(event is InputEventMouseButton)
 	elif event.is_action_pressed(Controls.STOW):
-		player.combat.toggle()
+		_use_skill("arma", true)
 	elif event.is_action_pressed(Controls.BLOCK):
-		player.combat.guard(true)
+		_use_skill("bloqueo", true)
 	elif event.is_action_pressed(Controls.DODGE):
-		player.dodge()
+		_use_skill("esquiva", true)
+
+
+## Hace una habilidad (GameData.SKILLS), con su tecla o desde la barra. `on` = false: la suelta, que cuenta siempre.
+func _use_skill(id: String, on: bool) -> void:
+	if player.combat == null or (on and hud.is_blocking_input()):
+		return
+	match id:
+		"ataque":
+			if on:
+				_attack(false)
+			else:
+				player.combat.release()
+		"bloqueo":
+			player.combat.guard(on)
+		"esquiva" when on:
+			player.dodge()
+		"salto" when on:
+			player.jump()
+		"arma" when on:
+			player.combat.toggle()
+
+
+## `by_mouse`: apunta a donde está el puntero; si no, hacia donde mira la cámara.
+func _attack(by_mouse: bool) -> void:
+	_aim_by_mouse = by_mouse
+	player.combat.aim = _aim_point()
+	player.combat.press()
+	_has_attacked = _has_attacked or player.combat.is_drawn()
 
 
 ## Sigue al puntero para apuntar. Soltar cuenta aunque esté ya encima de un botón.
@@ -538,9 +531,9 @@ func _update_mirror_camera(delta: float, view: Vector2) -> void:
 		_frame_player(delta, view, free, dir, player.face_position() + Vector3(0, FACE_FRAME_ABOVE, 0), FACE_FRAME)
 
 
-## Qué mira el personaje: a la cámara en su pantalla y en el Espejo; en el bosque, al rival o al muñeco si están cerca.
+## Qué mira el personaje: a la cámara en el Espejo; en el bosque, al rival o al muñeco si están cerca.
 func _update_look(delta: float) -> void:
-	if hud.is_character_open() or hud.is_style_open():
+	if hud.is_style_open():
 		player.look_at_point(camera.global_position)
 		_look_timer = 0.0
 		return
@@ -584,7 +577,7 @@ func _update_hint() -> void:
 	elif not _has_attacked:
 		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
 	elif not _has_fought:
-		text = "El rival del norte te atacará si te acercas · C bloquea · Mayús esquiva"
+		text = "El rival del norte te atacará si te acercas · V bloquea · Mayús esquiva"
 	hud.set_hint(text)
 
 

@@ -314,6 +314,24 @@ func _can_dodge() -> bool:
 			and not (_hero.combat() != null and _hero.combat().cutting)
 
 
+## Cómo está una habilidad de la barra (GameData.SKILLS): los segundos que le faltan para poder repetirse («wait») de los que tarda
+## («every»), si se puede usar («usable») y si está en marcha («active»).
+func skill_state(id: String) -> Dictionary:
+	var arms := _hero.combat() if _hero else null
+	match id:
+		"ataque":
+			return {"usable": arms != null and can_fight(), "active": arms != null and arms.is_busy()}
+		"bloqueo":
+			return {"usable": arms != null and arms.kind == "espada" and can_fight(), "active": combat != null and combat.is_guarding()}
+		"esquiva":
+			return {"wait": _dodge_wait, "every": GameData.DEFENSE["dodge"]["every"], "usable": can_fight() and not is_jumping(), "active": is_dodging()}
+		"salto":
+			return {"usable": _hero != null and can_fight(), "active": is_jumping()}
+		"arma":
+			return {"usable": arms != null and arms.kind != "varita" and can_fight()}
+	return {}
+
+
 ## Paso rápido hacia donde anda (o hacia atrás si está quieto): mientras dura no le dan. Devuelve false si no puede; si le
 ## falta muy poco para poder, lo hace entonces.
 func dodge() -> bool:

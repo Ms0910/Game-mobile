@@ -8,8 +8,8 @@ extends Node3D
 
 ## Metros entre dos alturas, cuántas hay (ancho y largo) y dónde está la primera (x y z).
 const CELL := 2.0
-const SIZE := Vector2i(257, 833)
-const ORIGIN := Vector2(-256.0, -1568.0)
+const SIZE := Vector2i(385, 1281)
+const ORIGIN := Vector2(-384.0, -2464.0)
 ## Altura del agua de la ciénaga.
 const WATER := 0.35
 ## Cuesta más empinada que se puede subir (metros de subida por metro andado).
@@ -28,32 +28,18 @@ var ground := ShaderMaterial.new()
 
 static func _load() -> void:
 	_heights = (load("res://assets/mapa/alturas.res") as Image).get_data().to_float32_array()
-	_zones = (load("res://assets/mapa/zonas.res") as Image).duplicate()
-	for fire: Dictionary in GameData.CAMPFIRES:
-		_tread(fire["at"], fire["clear"])
-	Stream.carve(_heights, _zones)
-
-
-## Tierra pisada alrededor de una hoguera, y la senda que la une al camino.
-static func _tread(at: Vector2, clear: float) -> void:
-	var road := Vector2(road_x(at.y), at.y)
-	var wide := clear * 0.55
-	for j in range(row(at.y - clear), row(at.y + clear) + 1):
-		var z := ORIGIN.y + j * CELL
-		for i in range(floori((minf(at.x, road.x) - clear - ORIGIN.x) / CELL), ceili((maxf(at.x, road.x) + clear - ORIGIN.x) / CELL) + 1):
-			var p := Vector2(ORIGIN.x + i * CELL, z)
-			var path := p.distance_to(Geometry2D.get_closest_point_to_segment(p, at, road))
-			var worn := maxf(smoothstep(wide + 1.6, wide - 1.2, p.distance_to(at)), smoothstep(3.0, 0.8, path))
-			var tone := _zones.get_pixel(i, j)
-			tone.r = maxf(tone.r, worn)
-			_zones.set_pixel(i, j, tone)
+	_zones = load("res://assets/mapa/zonas.res")
 
 
 # --- Consultas ------------------------------------------------------------------------
 
-## Por dónde va el camino a esa altura del mapa: recto en el claro y con curvas después.
+## Por dónde va el camino a esa altura del mapa: recto en el claro y en el puente, y con curvas en lo demás.
 static func road_x(z: float) -> float:
-	return smoothstep(-25.0, -130.0, z) * (72.0 * sin(z / 92.0) + 34.0 * sin(z / 39.0 + 1.0))
+	var free := smoothstep(-25.0, -150.0, z) * (118.0 * sin(z / 150.0) + 46.0 * sin(z / 61.0 + 1.0))
+	var over := z - River.BRIDGE.y
+	if absf(over) > 120.0:
+		return free
+	return lerpf(free, River.BRIDGE.x + over * River.LEAN, smoothstep(120.0, 45.0, absf(over)))
 
 
 static func row(z: float) -> int:
@@ -62,7 +48,7 @@ static func row(z: float) -> int:
 
 ## Altura a la que se pisa: el suelo, o el tablero del puente.
 static func height(x: float, z: float) -> float:
-	return maxf(_ground(x, z), Stream.deck(x, z))
+	return maxf(_ground(x, z), River.deck(x, z))
 
 
 ## Sigue los mismos triángulos que se dibujan, así que los pies tocan.
@@ -112,12 +98,20 @@ static func zone_at(p: Vector3) -> float:
 	return paint(p.x, p.z).b * (GameData.ZONES.size() - 1)
 
 
-## A dónde se llega andando de `from` a `to`: sobre el suelo, sin salir del mapa ni trepar por lo muy empinado
-## (se resbala de lado).
+## A dónde se llega andando de `from` a `to`: sobre el suelo, sin salir del mapa, meterse en lo hondo del río ni trepar por lo muy
+## empinado (se resbala de lado).
 static func walk(from: Vector3, to: Vector3) -> Vector3:
 	var area := GameData.BOUNDS
 	to.x = clampf(to.x, area.position.x, area.end.x)
 	to.z = clampf(to.z, area.position.y, area.end.y)
+	if _too_deep(from, to):
+		# Por la orilla, en la dirección que se pueda.
+		var along := Vector3(to.x, 0, from.z)
+		if _too_deep(from, along):
+			along = Vector3(from.x, 0, to.z)
+		if _too_deep(from, along):
+			return on_ground(from)
+		to = along
 	var move := Vector2(to.x - from.x, to.z - from.z)
 	var start := height(from.x, from.z)
 	if height(to.x, to.z) - start <= move.length() * CLIMB + 0.001:
@@ -126,6 +120,12 @@ static func walk(from: Vector3, to: Vector3) -> Vector3:
 	move -= up * maxf(move.dot(up), 0.0)
 	var side := Vector3(from.x + move.x, 0, from.z + move.y)
 	return on_ground(side if height(side.x, side.z) - start <= move.length() * CLIMB + 0.001 else from)
+
+
+## Si ese paso lleva a donde cubre demasiado. De lo hondo siempre se puede salir.
+static func _too_deep(from: Vector3, to: Vector3) -> bool:
+	var deep := River.depth(to.x, to.z)
+	return deep > River.WADE and deep >= River.depth(from.x, from.z)
 
 
 ## A qué distancia da en el suelo algo que va recto desde `from` hacia `way` (`far` si no da).
@@ -166,7 +166,7 @@ func _ready() -> void:
 	ground.shader = load("res://assets/shaders/suelo.gdshader")
 	dress(ground)
 	dress(_build_water())
-	add_child(Stream.new())
+	add_child(River.new())
 	ground.set_shader_parameter("colors", load("res://assets/textures/suelo/suelo_color.webp"))
 	ground.set_shader_parameter("reliefs", load("res://assets/textures/suelo/suelo_relieve.webp"))
 	var mesh := _grid()

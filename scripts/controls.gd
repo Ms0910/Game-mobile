@@ -2,8 +2,8 @@ class_name Controls
 extends RefCounted
 ## Controles: movimiento con WASD, flechas y mando; saltar con Espacio o el
 ## botón A; cámara con Q/E y el stick derecho; atacar con el clic izquierdo, J o el botón X, y sacar o guardar el arma con
-## X o el botón Y; bloquear con C, K o LB (manteniendo) y esquivar con Mayúsculas, L o RB; recoger el botín con G o el
-## botón B. El clic derecho y la rueda, que giran y acercan la cámara, van aparte (scripts/ui/camera_drag.gd).
+## X o el botón Y; bloquear con V, K o LB (manteniendo) y esquivar con Mayúsculas, L o RB; recoger el botín con G o el
+## botón B; la ficha del personaje con C o el botón Atrás; las casillas de la barra de habilidades con los números, del 1 al 0. El clic derecho y la rueda, que giran y acercan la cámara, van aparte (scripts/ui/camera_drag.gd).
 
 const MOVE_LEFT := &"move_left"
 const MOVE_RIGHT := &"move_right"
@@ -19,6 +19,9 @@ const STOW := &"stow"
 const LOOT := &"loot"
 const BLOCK := &"block"
 const DODGE := &"dodge"
+const CHARACTER := &"character"
+## Las casillas de la barra de habilidades, en orden (GameData.SKILL_BAR).
+const SKILLS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4", &"skill_5", &"skill_6", &"skill_7", &"skill_8", &"skill_9", &"skill_10"]
 const DEADZONE := 0.2
 
 ## Teclas físicas (misma posición en cualquier distribución de teclado) por acción.
@@ -38,8 +41,19 @@ const KEYS := {
 	ATTACK: [KEY_J],
 	STOW: [KEY_X],
 	LOOT: [KEY_G],
-	BLOCK: [KEY_C, KEY_K],
+	BLOCK: [KEY_V, KEY_K],
 	DODGE: [KEY_SHIFT, KEY_L],
+	CHARACTER: [KEY_C],
+	&"skill_1": [KEY_1],
+	&"skill_2": [KEY_2],
+	&"skill_3": [KEY_3],
+	&"skill_4": [KEY_4],
+	&"skill_5": [KEY_5],
+	&"skill_6": [KEY_6],
+	&"skill_7": [KEY_7],
+	&"skill_8": [KEY_8],
+	&"skill_9": [KEY_9],
+	&"skill_10": [KEY_0],
 }
 ## Botones del mando por acción (la cruceta mueve, como el stick izquierdo).
 const PAD_BUTTONS := {
@@ -53,6 +67,7 @@ const PAD_BUTTONS := {
 	LOOT: JOY_BUTTON_B,
 	BLOCK: JOY_BUTTON_LEFT_SHOULDER,
 	DODGE: JOY_BUTTON_RIGHT_SHOULDER,
+	CHARACTER: JOY_BUTTON_BACK,
 }
 ## Botones del ratón por acción.
 const MOUSE_BUTTONS := {ATTACK: MOUSE_BUTTON_LEFT}

@@ -1,6 +1,6 @@
 class_name Hud
 extends CanvasLayer
-## Interfaz sobre el mundo 3D: vida, consejos, Espejo, menú y avisos.
+## Interfaz sobre el mundo 3D: vida, barra de habilidades, consejos, Espejo, menú y avisos.
 
 signal reset_requested
 ## Ha pulsado el botón de lo que tiene cerca (recoger, hablar o descansar).
@@ -10,6 +10,14 @@ signal action_requested
 const PANEL_WIDTH := 600.0
 ## Vida por debajo de la cual la barra se pone roja (parte del total).
 const LOW_HEALTH := 0.3
+## El marcador de arriba a la izquierda: el nombre, la espada de la vida y la hoja de la energía.
+const LIFE_SIZE := Vector2(440, 104)
+## Tamaño al que se ve el marcador (el de la barra de abajo, en ActionBar.SCALE), y lado del botón del menú.
+const LIFE_SCALE := 0.75
+const MENU_SIDE := 52.0
+const LIFE_FULL := Color("3c8f3a")
+const LIFE_LOW := Color("b02a22")
+const ENERGY := Color("3a6fb8")
 ## Dónde va el botón de lo que se tiene cerca (partes de la pantalla): a un lado del personaje, que va en el centro y abajo.
 const LOOT_AT := Vector2(0.70, 0.62)
 ## Avisos con menos de estos milisegundos entre ellos salen juntos.
@@ -20,9 +28,11 @@ var camera_drag: CameraDrag
 
 var _root: Control
 var _margin: MarginContainer
-var _health_bar: ProgressBar
+var _health_bar: SwordBar
+## El sitio de la energía. Aún no hay nada que la gaste: se queda vacío.
+var _energy_bar: SwordBar
 var _health_label: Label
-var _health_fill: StyleBoxFlat
+var _name_label: Label
 ## Destello rojo al recibir un golpe.
 var _hurt: ColorRect
 var _hurt_tween: Tween
@@ -32,9 +42,6 @@ var _mission_label: Label
 var _boss: VBoxContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
-## Nivel y experiencia, con la vida.
-var _level_label: Label
-var _level_bar: ProgressBar
 var _loot_button: Button
 var _toast_label: Label
 var _toast_at := -10000
@@ -50,13 +57,15 @@ var _popup_overlay: ColorRect
 var _popup_title: Label
 var _popup_body: Label
 var _menu_button: Button
-## Pantalla del personaje (equipo y estadísticas) y el botón que la abre.
+## Ficha del personaje (equipo, atributos y mochila).
 var _character: CharacterPanel
-var _character_button: Button
 var _refresh_timer := 0.0
 var _menu_close: Button
 var _options: OptionsPanel
-var _coins_label: Label
+## Se ha llegado a las opciones desde el menú: al cerrarlas se vuelve a él.
+var _from_menu := false
+## Las habilidades, la experiencia y los accesos, abajo.
+var _action_bar: ActionBar
 ## Conversación, y la tienda.
 var _talk: TalkPanel
 var _shop: ShopPanel
@@ -67,6 +76,7 @@ var _popup_ok: Button
 
 
 func _ready() -> void:
+	Controls.setup()
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,7 +96,7 @@ func _ready() -> void:
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		_margin.add_theme_constant_override("margin_" + side, {"top": 20, "bottom": 24}.get(side, 18))
+		_margin.add_theme_constant_override("margin_" + side, {"top": 20, "bottom": int(ActionBar.HEIGHT) + 6}.get(side, 18))
 	_root.add_child(_margin)
 
 	var column := VBoxContainer.new()
@@ -96,7 +106,7 @@ func _ready() -> void:
 
 	_build_top_bar(column)
 
-	_mission_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.TEXT)
+	_mission_label = _label("", UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT)
 	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mission_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
 	_mission_label.add_theme_constant_override("outline_size", 8)
@@ -130,23 +140,31 @@ func _ready() -> void:
 	_loot_button.anchor_bottom = LOOT_AT.y
 	_root.add_child(_loot_button)
 
-	_hint_label = _label("", UITheme.FONT_SIZE, UITheme.TEXT)
+	_hint_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.TEXT)
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
 	_hint_label.add_theme_constant_override("outline_size", 10)
 	column.add_child(_hint_label)
+	# Arriba: abajo taparía las piernas del personaje.
+	column.move_child(_hint_label, spacer.get_index())
 
 	_build_style()
 	_character = CharacterPanel.new()
 	_root.add_child(_character)
 	_character.closed.connect(func(): _margin.visible = true)
+	# Encima de la ficha, para pasar de una pantalla a otra, y debajo de lo demás.
+	_action_bar = ActionBar.new()
+	_action_bar.system_asked.connect(open_system)
+	_root.add_child(_action_bar)
+	_build_life()
 	_build_menu()
 	_options = OptionsPanel.new()
 	_root.add_child(_options)
 	_options.closed.connect(func():
 		_save_options()
-		_toggle_menu())
+		if _from_menu:
+			_toggle_menu())
 	_talk = TalkPanel.new()
 	_root.add_child(_talk)
 	_shop = ShopPanel.new()
@@ -158,7 +176,7 @@ func _ready() -> void:
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_black)
 
-	camera_drag.blockers = [_talk, _shop, _style_panel, _menu_panel, _options, _menu_button, _character_button, _loot_button,
+	camera_drag.blockers = [_talk, _shop, _style_panel, _menu_panel, _options, _menu_button, _loot_button,
 		_character, _popup_overlay]
 
 
@@ -170,62 +188,58 @@ func _build_top_bar(parent: Control) -> void:
 	bar.add_theme_constant_override("separation", 10)
 	parent.add_child(bar)
 
-	var life := PanelContainer.new()
-	life.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	life.custom_minimum_size = Vector2(330, 0)
-	bar.add_child(life)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	life.add_child(box)
-	var row := HBoxContainer.new()
-	box.add_child(row)
-	_level_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.ACCENT_LIGHT)
-	_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_level_label)
-	_coins_label = _label("", UITheme.FONT_SIZE_SMALL, ShopPanel.COIN)
-	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_coins_label)
-	Game.coins_changed.connect(_refresh_coins)
-	_refresh_coins()
-	_health_label = _label("", UITheme.FONT_SIZE_SMALL)
-	row.add_child(_health_label)
-	_health_bar = ProgressBar.new()
-	_health_bar.show_percentage = false
-	_health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_health_bar.custom_minimum_size = Vector2(0, 16)
-	_health_bar.add_theme_stylebox_override("background", UITheme.box(Color(0.05, 0.04, 0.1, 0.9), 8, Color.TRANSPARENT, 0, 0))
-	_health_fill = UITheme.box(HealthBar.FULL, 8, Color.TRANSPARENT, 0, 0)
-	_health_bar.add_theme_stylebox_override("fill", _health_fill)
-	box.add_child(_health_bar)
-	_level_bar = ProgressBar.new()
-	_level_bar.show_percentage = false
-	_level_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_level_bar.custom_minimum_size = Vector2(0, 7)
-	_level_bar.add_theme_stylebox_override("background", UITheme.box(Color(0.05, 0.04, 0.1, 0.9), 4, Color.TRANSPARENT, 0, 0))
-	_level_bar.add_theme_stylebox_override("fill", UITheme.box(UITheme.ACCENT, 4, Color.TRANSPARENT, 0, 0))
-	box.add_child(_level_bar)
-	Game.experience_changed.connect(_refresh_level)
-	_refresh_level()
+	# El sitio de la vida, que va aparte: ver _build_life.
+	var room := Control.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.custom_minimum_size = LIFE_SIZE * LIFE_SCALE
+	bar.add_child(room)
 
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(gap)
 
-	_character_button = Button.new()
-	_character_button.text = "Equipo"
-	_character_button.focus_mode = Control.FOCUS_NONE
-	_character_button.custom_minimum_size = Vector2(104, 76)
-	_character_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL)
-	_character_button.pressed.connect(open_character)
-	bar.add_child(_character_button)
-
 	_menu_button = Button.new()
 	_menu_button.text = "≡"
-	_menu_button.custom_minimum_size = Vector2(76, 76)
-	_menu_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_BIG)
+	_menu_button.custom_minimum_size = Vector2.ONE * MENU_SIDE
+	_menu_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_menu_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE)
 	_menu_button.pressed.connect(_toggle_menu)
 	bar.add_child(_menu_button)
+
+
+## Arriba a la izquierda: el nombre, y debajo la vida, con forma de espada, y la energía. Se sigue viendo con la ficha abierta.
+func _build_life() -> void:
+	var life := Control.new()
+	life.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	life.position = Vector2(18, 12)
+	life.size = LIFE_SIZE
+	life.scale = Vector2.ONE * LIFE_SCALE
+	_root.add_child(life)
+	_health_bar = SwordBar.new(LIFE_FULL, 13.0)
+	_health_bar.position = Vector2(0, 22)
+	_health_bar.size = Vector2(LIFE_SIZE.x, 62)
+	life.add_child(_health_bar)
+	_energy_bar = SwordBar.new(ENERGY, 7.0, false)
+	_energy_bar.part = 0.0
+	_energy_bar.position = Vector2(SwordBar.HILT + 10.0, 72)
+	_energy_bar.size = Vector2(LIFE_SIZE.x - SwordBar.HILT - 70.0, 20)
+	life.add_child(_energy_bar)
+	# El nombre y la cifra, en el centro de la hoja.
+	_name_label = IronTheme.label("", 20, IronTheme.GOLD, true)
+	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_health_label = IronTheme.label("", 16, IronTheme.TEXT, true)
+	for one: Array in [[_name_label, 8.0, 28.0], [_health_label, 40.0, 26.0]]:
+		var label: Label = one[0]
+		label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.02, 0.9))
+		label.add_theme_constant_override("outline_size", 6)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.position = Vector2(SwordBar.HILT, one[1])
+		label.size = Vector2(LIFE_SIZE.x - SwordBar.HILT - 20.0, one[2])
+		life.add_child(label)
+	Game.appearance_changed.connect(_refresh_name)
+	_refresh_name()
 
 
 ## Panel del Espejo: las ventanas del editor de aspecto. Su alto es el del contenido.
@@ -297,8 +311,8 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger, hablar y descansar"
-	version_text += "\nC (mantener): bloquear  ·  Mayús: esquivar"
-	version_text += "\nEspacio: saltar  ·  Rueda: acercar la cámara"
+	version_text += "\nV (mantener): bloquear  ·  Mayús: esquivar  ·  C: personaje"
+	version_text += "\nEspacio: saltar  ·  1 a 0: barra de habilidades  ·  Rueda: acercar la cámara"
 	version_text += "\nClic derecho o Q/E: girar la cámara"
 	version_text += "\nEsc: menú  ·  F11: pantalla completa"
 	var version := _label(version_text, UITheme.FONT_SIZE_SMALL - 3, UITheme.TEXT_DIM)
@@ -361,12 +375,12 @@ func style_shows_body() -> bool:
 	return _style_editor.current_window() == "cuerpo"
 
 
-## Parte de la pantalla que dejan libre la barra de arriba y el panel del Espejo.
+## Parte de la pantalla que dejan libre la barra de arriba, la de habilidades y el panel del Espejo.
 func style_free_rect() -> Rect2:
 	var view := _root.get_viewport_rect().size
 	var panel := _style_panel.get_global_rect()
 	var top := _menu_button.get_global_rect().end.y + 12.0
-	return Rect2(0.0, top, maxf(panel.position.x - 12.0, 100.0), maxf(view.y - 24.0 - top, 100.0))
+	return Rect2(0.0, top, maxf(panel.position.x - 12.0, 100.0), maxf(view.y - ActionBar.HEIGHT - top, 100.0))
 
 
 func set_hint(text: String) -> void:
@@ -385,10 +399,9 @@ func set_action(title: String, color := Color.WHITE) -> void:
 
 
 func set_health(health: float, full: float) -> void:
-	_health_bar.max_value = full
-	_health_bar.value = health
+	_health_bar.part = health / maxf(full, 1.0)
+	_health_bar.color = LIFE_LOW if health < full * LOW_HEALTH else LIFE_FULL
 	_health_label.text = "%d / %d" % [ceili(health), roundi(full)]
-	_health_fill.bg_color = HealthBar.EMPTY if health < full * LOW_HEALTH else HealthBar.FULL
 
 
 func _refresh_mission() -> void:
@@ -426,15 +439,8 @@ func set_boss(boss_name: String, part := 0.0) -> void:
 		_boss_bar.value = part
 
 
-## Nivel, y la barra de lo que falta para el siguiente (llena en el último).
-func _refresh_level() -> void:
-	_level_label.text = "Nivel %d" % Game.level
-	_level_bar.max_value = maxi(Game.experience_needed(), 1)
-	_level_bar.value = Game.experience if Game.experience_needed() > 0 else 1
-
-
-func _refresh_coins() -> void:
-	_coins_label.text = "%d monedas" % Game.coins
+func _refresh_name() -> void:
+	_name_label.text = Game.character.name
 
 
 ## Conversación: ver TalkPanel.open.
@@ -506,20 +512,21 @@ func is_blocking_input() -> bool:
 	return _popup_overlay.visible or _menu_panel.visible or _options.visible or _character.visible or _talk.visible or _shop.visible or is_black()
 
 
-## Abre las opciones, en el sitio del menú. Al cerrarlas se vuelve a él.
+## Abre las opciones, en el sitio del menú. Al cerrarlas se vuelve a él, si se venía de ahí.
 func open_options() -> void:
+	_from_menu = _menu_panel.visible
 	_menu_panel.visible = false
 	_options.open()
 
 
-## Abre la pantalla del personaje. Tapa la barra de arriba y cierra el Espejo (el mundo lo
-## deja cerrado mientras esté abierta).
-func open_character() -> void:
-	if _character.visible or _talk.visible or _shop.visible:
+## Abre la ficha del personaje, si no hay otra pantalla. Quita la barra de arriba, menos la vida, y cierra el Espejo (el mundo lo deja cerrado
+## mientras esté abierta). `part`: ver CharacterPanel.open.
+func open_character(part := "personaje") -> void:
+	if is_blocking_input():
 		return
 	set_style_open(false)
 	_margin.visible = false
-	_character.open()
+	_character.open(part)
 
 
 func close_character() -> void:
@@ -530,13 +537,50 @@ func is_character_open() -> bool:
 	return _character.visible
 
 
-## Dónde debe verse el personaje con su pantalla abierta (ver CharacterPanel.free_rect).
-func character_free_rect() -> Rect2:
-	return _character.free_rect()
-
-
 func character_panel() -> CharacterPanel:
 	return _character
+
+
+func action_bar() -> ActionBar:
+	return _action_bar
+
+
+## La pantalla de un acceso de la barra (GameData.SYSTEMS): la abre, cambia a ella desde otra o, si ya estaba, la cierra. Con una
+## conversación, la tienda o un aviso delante no hace nada.
+func open_system(id: String) -> void:
+	if not GameData.SYSTEMS[id]["ready"]:
+		toast("%s: aún no está en el juego" % GameData.SYSTEMS[id]["name"])
+		return
+	var shown := _shown_system()
+	if shown == "menu":
+		_toggle_menu()
+	elif shown == "opciones":
+		_from_menu = false
+		_options.close()
+	elif shown != "":
+		_character.close()
+	if shown == id or is_blocking_input():
+		return
+	match id:
+		"inventario", "personaje", "equipo": open_character(id)
+		"misiones": _show_mission()
+		"opciones": open_options()
+		"menu": _toggle_menu()
+
+
+## El acceso cuya pantalla está abierta ("" = ninguno).
+func _shown_system() -> String:
+	if _character.visible:
+		return _character.view
+	if _options.visible:
+		return "opciones"
+	return "menu" if _menu_panel.visible else ""
+
+
+## La misión que se tiene entre manos, y lo que dará.
+func _show_mission() -> void:
+	var data := Game.mission_data()
+	show_popup(data["name"], "%s\n\nRecompensa: %d de experiencia y %d monedas" % [Game.mission_text(), int(data["xp"]), Game.mission_coins(data)])
 
 
 # --- Actualización -----------------------------------------------------------
@@ -546,8 +590,11 @@ func _process(delta: float) -> void:
 	if _refresh_timer < 0.1:
 		return
 	_refresh_timer = 0.0
+	_action_bar.mark(_shown_system())
 	if _menu_panel.visible:
-		_menu_stats.text = "Personaje: %s, nivel %d\nEnemigos derribados: %d\nMisión: %s" % [Game.character.name, Game.level, Game.victories, Game.mission_text()]
+		var needed := Game.experience_needed()
+		_menu_stats.text = "Personaje: %s, nivel %d%s\nMonedas: %d\nEnemigos derribados: %d\nMisión: %s" % [Game.character.name, Game.level,
+			" (experiencia: %d de %d)" % [Game.experience, needed] if needed > 0 else "", Game.coins, Game.victories, Game.mission_text()]
 
 
 func _toggle_menu() -> void:
@@ -588,6 +635,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_character.close()
 		else:
 			_toggle_menu()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(Controls.CHARACTER):
+		if _character.visible:
+			_character.close()
+		else:
+			open_character()
 		get_viewport().set_input_as_handled()
 	elif _is_fullscreen_key(event):
 		_toggle_fullscreen()

@@ -2,7 +2,8 @@ class_name Ambience
 extends Node3D
 ## Lo que se oye en cada zona: un fondo que no para y se funde con el de la siguiente al andar, y sonidos sueltos que llegan
 ## de algún sitio alrededor del jugador (pájaros, ranas, cuervos, lamentos…). Los braseros crepitan y los pájaros que huyen
-## se oyen. Los sonidos los hace art/sonidos/ambiente.js; aquí, dónde, cada cuánto y a qué volumen. Todo sale por el bus
+## se oyen, y el río suena desde el trozo de orilla más cercano. Los sonidos los hace art/sonidos/ambiente.js; aquí, dónde, cada
+## cuánto y a qué volumen. Todo sale por el bus
 ## «Ambiente».
 
 ## A quién rodean los sonidos.
@@ -46,10 +47,16 @@ const VARY := 0.07
 const FIRES := 2
 const FIRE_REACH := 24.0
 const FIRE := -3.0
+## El río y su cascada: hasta dónde llegan (m), a qué distancia suenan a su volumen, y a qué volumen (dB).
+const WATER := {"rio": [75.0, 9.0, -3.0], "cascada": [170.0, 22.0, 3.0]}
 
 var _beds: Array[AudioStreamPlayer] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _fires: Array[AudioStreamPlayer3D] = []
+var _river: AudioStreamPlayer3D
+var _fall: AudioStreamPlayer3D
+## El cauce del río, y por qué punto de él va el sonido.
+var _course := []
 ## Dónde hay fuego.
 var _burning: Array[Vector3] = []
 ## Segundos que le quedan a cada sonido suelto, y la última variante que sonó.
@@ -76,6 +83,10 @@ func _ready() -> void:
 		fire.stream = _looped("fuego")
 		fire.volume_db = FIRE
 		_fires.append(fire)
+	_course = River.course(0)
+	_river = _water_voice("rio")
+	_fall = _water_voice("cascada")
+	_fall.position = _fall_at()
 	for lamp in lamps:
 		if lamp.has("fire"):
 			_burning.append(lamp["at"])
@@ -87,6 +98,45 @@ func _ready() -> void:
 			_sound(one["sound"], n + 1)
 	if birds:
 		birds.fled.connect(_on_birds_fled)
+
+
+func _water_voice(id: String) -> AudioStreamPlayer3D:
+	var voice := _speaker(WATER[id][0], WATER[id][1])
+	voice.stream = _looped(id)
+	voice.volume_db = WATER[id][2]
+	return voice
+
+
+## Al pie de la cascada: donde el agua más baja de un punto al siguiente.
+func _fall_at() -> Vector3:
+	var best := 1
+	for i in range(1, _course.size()):
+		if _course[i - 1][1] - _course[i][1] >= _course[best - 1][1] - _course[best][1]:
+			best = i
+	return Vector3(_course[best][0].x, _course[best][1] + 1.0, _course[best][0].y)
+
+
+## El río se oye desde la orilla más cercana, y se para cuando no llega.
+func _follow_river(here: Vector3, delta: float) -> void:
+	var flat := Vector2(here.x, here.z)
+	var near := INF
+	var at := Vector3.ZERO
+	for one: Array in _course:
+		var away := flat.distance_to(one[0]) - float(one[2])
+		if away < near:
+			near = away
+			# De pie en la orilla viene de delante; en el puente, de debajo.
+			var middle: Vector2 = one[0]
+			var shore := middle + (flat - middle).limit_length(float(one[2]) * 0.8)
+			at = Vector3(shore.x, one[1], shore.y)
+	_river.position = at if not _river.playing else _river.position.lerp(at, 1.0 - exp(-delta * 4.0))
+	for one: Array in [[_river, near, "rio"], [_fall, here.distance_to(_fall.position), "cascada"]]:
+		var voice: AudioStreamPlayer3D = one[0]
+		var heard: bool = one[1] < WATER[one[2]][0]
+		if heard and not voice.playing:
+			voice.play(_rng.randf() * voice.stream.get_length())
+		elif not heard and voice.playing:
+			voice.stop()
 
 
 func _speaker(reach: float, near: float) -> AudioStreamPlayer3D:
@@ -127,6 +177,7 @@ func _process(delta: float) -> void:
 			var at := _place(one, here)
 			if at != Vector3.INF:
 				play(one["sound"], one["many"], at, one["volume"])
+	_follow_river(here, delta)
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = 0.4

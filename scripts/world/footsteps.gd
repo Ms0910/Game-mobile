@@ -46,7 +46,7 @@ class Foot:
 static func ground_at(p: Vector3) -> String:
 	if Terrain.height(p.x, p.z) < Terrain.WATER - 0.03 and roundi(Terrain.zone_at(p)) in [1, 2]:
 		return "agua"
-	if Stream.wet(p.x, p.z):
+	if River.wet(p.x, p.z):
 		return "agua"
 	return "tierra" if Terrain.paint(p.x, p.z).r > 0.4 else GROUNDS[roundi(Terrain.zone_at(p))]
 

@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/follaje.gdshader" id="1_ci6us"]
+[ext_resource type="Texture2D" path="res://assets/textures/entorno/abeto_hojas.webp" id="2_it6ha"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ci6us")
+shader_parameter/leaf = ExtResource("2_it6ha")
+shader_parameter/cut = 0.35
+shader_parameter/sway = 0.04
+shader_parameter/through = 0.3
+shader_parameter/bright = 1.9
+shader_parameter/near_only = 0.0
+shader_parameter/shade = null
+shader_parameter/origin = null
+shader_parameter/melt = Vector2(0.8, 2.2)

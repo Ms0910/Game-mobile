@@ -40,6 +40,7 @@ Cuándo se tocan y a qué volumen, en `scripts/world/sword_sound.gd`.
 | `rana`, `burbujas`, `chapuzon` | Ciénaga |
 | `cuervo`, `alas`, `buho`, `lamento`, `campana` | Bosque de los Muertos (los cuervos, también en la Ciénaga) |
 | `lava`, `erupcion`, `fuego` | Tierra Quemada (`fuego`, en bucle, el de los braseros) |
+| `rio`, `cascada` | El agua que corre, en bucle de 12 s |
 
 Dónde, cada cuánto y a qué volumen suenan, en `scripts/world/ambience.gd`.
 

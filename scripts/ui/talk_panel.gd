@@ -6,7 +6,8 @@ extends PanelContainer
 signal closed
 
 const WIDTH := 980.0
-const BELOW := 36.0
+## Por encima de la barra de habilidades.
+const BELOW := ActionBar.HEIGHT + 14.0
 
 var _name: Label
 var _text: Label

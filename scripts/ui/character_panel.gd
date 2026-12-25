@@ -1,26 +1,33 @@
 class_name CharacterPanel
 extends Control
-## Pantalla del personaje: los huecos de equipo a los lados del personaje, y una hoja con
-## el detalle del objeto elegido, las estadísticas y la mochila.
+## Ficha del personaje, con la tecla C: dos marcos de piedra y bronce encima del juego, que espera detrás. A la derecha, el
+## personaje en 3D (HeroStage) entre los huecos de su equipo, con sus atributos debajo; a la izquierda, la mochila.
 ##
-## El personaje que se ve es el del mundo: mientras está abierta, el mundo pone la cámara
-## delante de él y lo encuadra en free_rect(), el hueco que dejan libre los huecos de
-## equipo y la hoja, que va a la derecha.
+## Clic en un hueco: la mochila enseña solo lo que va ahí. Clic en un objeto: lo elige. Clic derecho o doble clic: se lo pone o se
+## lo quita. Al pasar por encima sale su tarjeta (ItemCard).
+##
+## Se puede abrir solo una parte (`open`): la mochila («inventario») o el personaje con su equipo («equipo»). Al elegir ahí un hueco,
+## sale también la mochila.
 ##
 ## Solo cambia Game (equip_item, unequip_slot); Game avisa con equipment_changed y la
 ## pantalla se vuelve a dibujar. Se guarda al cerrarla.
 
 signal closed
 
-## Ancho de la hoja.
-const SHEET_WIDTH := 620.0
-const SLOT_SIZE := Vector2(150, 112)
-const SLOT_GAP := 10
-const MARGIN := 18.0
-const BAG_COLUMNS := 3
-const SELECTED_BORDER := UITheme.GLOW
-const BETTER := Color("8dffb0")
-const WORSE := Color("ff8f7a")
+## Lo que miden los dos marcos (la interfaz mide como poco 1600×900) y lo que se separan del borde de la pantalla.
+const HERO_SIZE := Vector2(380, 560)
+const BAG_WIDTH := 440.0
+## Dónde empieza la mochila, desde media altura: crece hacia abajo al elegir un objeto, y las casillas no se mueven.
+const BAG_TOP := -120.0
+const MARGIN := 26.0
+const SLOT_SIDE := 50.0
+const CELL_SIDE := 40.0
+const CELL_GAP := 5
+const BAG_COLUMNS := 9
+## Filas que se ven sin bajar, aunque estén vacías.
+const BAG_ROWS := 4
+const SHADE := Color(0.02, 0.02, 0.03, 0.35)
+const TEXT := 14
 
 ## Objeto elegido (0 = ninguno) o, si no hay objeto, hueco vacío elegido.
 var _selected_uid := 0
@@ -28,60 +35,70 @@ var _selected_slot := ""
 ## Hueco por el que se filtra la mochila ("" = todo).
 var _filter := ""
 
-var _header: HBoxContainer
+## Lo que se enseña: «personaje» (todo), «inventario» o «equipo».
+var view := "personaje"
+
+var _stage: HeroStage
+var _hero_frame: Control
+var _bag_frame: Control
+var _card: ItemCard
 var _name_label: Label
 var _level_label: Label
-var _columns := {}
 var _slot_buttons := {}
-var _sheet: PanelContainer
+var _stat_values := {}
+var _bag_title: Label
+var _bag_all: Button
+var _bag_grid: GridContainer
+## Lo que se puede hacer con el objeto elegido: solo sale si hay alguno.
+var _detail: Control
 var _detail_title: Label
 var _detail_sub: Label
-var _detail_body: RichTextLabel
 var _detail_button: Button
 ## Tira el objeto elegido; pide tocarlo dos veces. `_drop_armed`: el objeto que ya se ha tocado una.
 var _drop_button: Button
 var _drop_armed := -1
-var _tabs: TabContainer
-var _stats_box: VBoxContainer
-var _bag_title: Label
-var _bag_all: Button
-var _bag_grid: GridContainer
-var _bag_empty: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = IronTheme.build()
 	visible = false
-	_build_header()
-	for side in ["left", "right"]:
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", SLOT_GAP)
-		add_child(column)
-		_columns[side] = column
-	for slot in GameData.GEAR_SLOTS:
-		var button := _slot_button(slot)
-		_columns[GameData.GEAR_SLOTS[slot]["side"]].add_child(button)
-		_slot_buttons[slot] = button
-	_build_sheet()
-	Game.equipment_changed.connect(func():
+	var shade := ColorRect.new()
+	shade.color = SHADE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var hero := _frame(HERO_SIZE, 1.0)
+	_hero_frame = hero.get_parent()
+	_build_hero(hero)
+	var bag := _frame(Vector2(BAG_WIDTH, 0), 0.0)
+	_build_bag(bag)
+	_bag_frame = bag.get_parent()
+	_bag_frame.grow_vertical = Control.GROW_DIRECTION_END
+	_bag_frame.offset_top = BAG_TOP
+	_bag_frame.offset_bottom = BAG_TOP
+	_card = ItemCard.new()
+	add_child(_card)
+	Game.equipment_changed.connect(_on_changed)
+	Game.appearance_changed.connect(func():
 		if visible:
-			refresh())
-	get_viewport().size_changed.connect(_apply_layout)
-	_apply_layout()
+			_stage.wear_look())
+	Game.experience_changed.connect(_on_changed)
 
 
 # --- API (la usan la interfaz, el mundo y las pruebas) -------------------------------
 
-func open() -> void:
+func open(part := "personaje") -> void:
 	if visible:
 		return
 	visible = true
+	view = part
+	_hero_frame.visible = view != "inventario"
+	_bag_frame.visible = view != "equipo"
 	_selected_uid = 0
 	_selected_slot = ""
 	_filter = ""
-	_tabs.current_tab = 0
-	_apply_layout()
+	_drop_armed = -1
+	_stage.set_on(_hero_frame.visible)
 	refresh()
 
 
@@ -89,6 +106,8 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	_card.visible = false
+	_stage.set_on(false)
 	Game.save_game()
 	closed.emit()
 
@@ -97,24 +116,17 @@ func is_open() -> bool:
 	return visible
 
 
-## Parte de la pantalla donde debe verse el personaje: entre las dos columnas de huecos,
-## bajo la cabecera.
-func free_rect() -> Rect2:
-	var view := get_viewport_rect().size
-	var left: float = _columns["left"].get_global_rect().end.x + 8.0
-	var right: float = _columns["right"].get_global_rect().position.x - 8.0
-	var top := _header.get_global_rect().end.y + 8.0
-	var bottom := view.y - MARGIN
-	return Rect2(left, top, maxf(right - left, 100.0), maxf(bottom - top, 100.0))
+func stage() -> HeroStage:
+	return _stage
 
 
-## Elige un hueco: se ve lo que lleva y la mochila enseña lo que se puede poner ahí.
+## Elige un hueco: se ve lo que lleva y la mochila enseña lo que se puede poner ahí. Si ya lo estaba, vuelve a enseñarlo todo.
 func select_slot(slot: String) -> void:
 	_drop_armed = -1
 	_selected_uid = Game.equipment.equipped_uid(slot)
 	_selected_slot = slot
-	_filter = slot
-	_tabs.current_tab = 1
+	_filter = "" if _filter == slot else slot
+	_bag_frame.visible = true
 	refresh()
 
 
@@ -125,7 +137,7 @@ func select_item(uid: int) -> void:
 	refresh()
 
 
-## El botón del detalle: se pone el objeto elegido o se lo quita.
+## El botón de abajo: se pone el objeto elegido o se lo quita.
 func toggle_selected() -> bool:
 	if _selected_uid == 0:
 		return false
@@ -153,341 +165,329 @@ func refresh() -> void:
 	if not Game.equipment.has_item(_selected_uid):
 		_selected_uid = 0
 	_name_label.text = Game.character.name if Game.character.name != "" else "Tu personaje"
-	var needed := Game.experience_needed()
-	_level_label.text = "Nivel %d" % Game.level + ("  ·  faltan %d de experiencia" % (needed - Game.experience) if needed > 0 else "  ·  el más alto")
-	for slot in _slot_buttons:
-		_refresh_slot(slot)
-	_refresh_detail()
+	_level_label.text = "Nivel %d" % Game.level
+	for slot: String in _slot_buttons:
+		var button: ItemSlot = _slot_buttons[slot]
+		button.put(Game.equipment.find(Game.equipment.equipped_uid(slot)), _selected_slot == slot and (_selected_uid == 0 or _selected_uid == button.uid))
 	_refresh_stats()
 	_refresh_bag()
+	_refresh_detail()
 
 
-# --- Construcción -------------------------------------------------------------------
-
-func _build_header() -> void:
-	_header = HBoxContainer.new()
-	_header.add_theme_constant_override("separation", 12)
-	add_child(_header)
-	var titles := VBoxContainer.new()
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	titles.add_theme_constant_override("separation", 0)
-	_header.add_child(titles)
-	_name_label = _label("", UITheme.FONT_SIZE_BIG, UITheme.ACCENT_LIGHT)
-	titles.add_child(_name_label)
-	_level_label = _label("", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
-	titles.add_child(_level_label)
-	for label: Label in titles.get_children():
-		label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
-		label.add_theme_constant_override("outline_size", 8)
-	var close_button := Button.new()
-	close_button.text = "Cerrar"
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.custom_minimum_size = Vector2(140, 72)
-	UITheme.style_buy_button(close_button)
-	close_button.pressed.connect(close)
-	_header.add_child(close_button)
-
-
-func _build_sheet() -> void:
-	_sheet = PanelContainer.new()
-	add_child(_sheet)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	_sheet.add_child(box)
-
-	var detail := PanelContainer.new()
-	detail.add_theme_stylebox_override("panel", UITheme.box(Color(0.05, 0.04, 0.1, 0.85), 12, UITheme.PANEL_BORDER, 2, 14))
-	box.add_child(detail)
-	var detail_box := VBoxContainer.new()
-	detail_box.add_theme_constant_override("separation", 4)
-	detail.add_child(detail_box)
-	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation", 10)
-	detail_box.add_child(title_row)
-	var titles := VBoxContainer.new()
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", 0)
-	title_row.add_child(titles)
-	_detail_title = _label("", UITheme.FONT_SIZE + 2, UITheme.TEXT)
-	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	titles.add_child(_detail_title)
-	_detail_sub = _label("", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
-	titles.add_child(_detail_sub)
-	_detail_button = Button.new()
-	_detail_button.focus_mode = Control.FOCUS_NONE
-	_detail_button.custom_minimum_size = Vector2(150, 68)
-	_detail_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_detail_button.pressed.connect(toggle_selected)
-	_drop_button = Button.new()
-	_drop_button.focus_mode = Control.FOCUS_NONE
-	_drop_button.custom_minimum_size = Vector2(110, 68)
-	_drop_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_drop_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL)
-	_drop_button.pressed.connect(drop_selected)
-	title_row.add_child(_drop_button)
-	title_row.add_child(_detail_button)
-	_detail_body = RichTextLabel.new()
-	_detail_body.bbcode_enabled = true
-	_detail_body.fit_content = true
-	_detail_body.scroll_active = false
-	_detail_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_detail_body.add_theme_font_size_override("normal_font_size", UITheme.FONT_SIZE_SMALL)
-	_detail_body.add_theme_font_size_override("italics_font_size", UITheme.FONT_SIZE_SMALL - 1)
-	_detail_body.add_theme_color_override("default_color", UITheme.TEXT)
-	detail_box.add_child(_detail_body)
-
-	_tabs = TabContainer.new()
-	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(_tabs)
-
-	var stats_scroll := ScrollContainer.new()
-	stats_scroll.name = "Estadísticas"
-	stats_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tabs.add_child(stats_scroll)
-	_stats_box = VBoxContainer.new()
-	_stats_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stats_box.add_theme_constant_override("separation", 4)
-	stats_scroll.add_child(_stats_box)
-
-	var bag_box := VBoxContainer.new()
-	bag_box.name = "Mochila"
-	bag_box.add_theme_constant_override("separation", 8)
-	_tabs.add_child(bag_box)
-	var bag_head := HBoxContainer.new()
-	bag_box.add_child(bag_head)
-	_bag_title = _label("", UITheme.FONT_SIZE_SMALL, UITheme.ACCENT_LIGHT)
-	_bag_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bag_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bag_head.add_child(_bag_title)
-	_bag_all = Button.new()
-	_bag_all.text = "Ver todo"
-	_bag_all.focus_mode = Control.FOCUS_NONE
-	_bag_all.custom_minimum_size = Vector2(130, 52)
-	_bag_all.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL)
-	_bag_all.pressed.connect(show_all)
-	bag_head.add_child(_bag_all)
-	var bag_scroll := ScrollContainer.new()
-	bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bag_box.add_child(bag_scroll)
-	var bag_inner := VBoxContainer.new()
-	bag_inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bag_scroll.add_child(bag_inner)
-	_bag_grid = GridContainer.new()
-	_bag_grid.columns = BAG_COLUMNS
-	_bag_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bag_grid.add_theme_constant_override("h_separation", 8)
-	_bag_grid.add_theme_constant_override("v_separation", 8)
-	bag_inner.add_child(_bag_grid)
-	_bag_empty = _label("", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
-	_bag_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bag_inner.add_child(_bag_empty)
-
-
-## Botón de un hueco: el nombre del hueco arriba y, debajo, lo que lleva (con el color de
-## su rareza en el borde).
-func _slot_button(slot: String) -> Button:
-	var button := Button.new()
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = SLOT_SIZE
-	button.pressed.connect(select_slot.bind(slot))
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 8
-	box.offset_right = -8
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 2)
-	button.add_child(box)
-	var slot_label := _label(GameData.GEAR_SLOTS[slot]["name"], UITheme.FONT_SIZE_SMALL - 4, UITheme.TEXT_DIM)
-	slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(slot_label)
-	var item_label := _label("", UITheme.FONT_SIZE_SMALL - 1, UITheme.TEXT)
-	item_label.name = "Item"
-	item_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	item_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(item_label)
-	return button
-
-
-## Botón de un objeto de la mochila.
-func _bag_button(item: Dictionary) -> Button:
-	var def := Equipment.definition(item["id"])
-	var uid: int = item["uid"]
-	var button := Button.new()
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0, 100)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(select_item.bind(uid))
-	_style_item_button(button, GameData.RARITIES[def["rarity"]]["color"], uid == _selected_uid, 0.9)
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 6
-	box.offset_right = -6
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 2)
-	button.add_child(box)
-	var name_label := _label(def["name"], UITheme.FONT_SIZE_SMALL - 2, GameData.RARITIES[def["rarity"]]["color"])
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(name_label)
-	var slot_label := _label("%s · Nv %d" % [GameData.GEAR_SLOTS[def["slot"]]["name"], item["level"]], UITheme.FONT_SIZE_SMALL - 5, UITheme.TEXT_DIM)
-	slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(slot_label)
-	return button
-
-
-func _style_item_button(button: Button, rarity_color: Color, selected: bool, fill := 0.95) -> void:
-	var border := SELECTED_BORDER if selected else rarity_color.darkened(0.25)
-	var width := 4 if selected else 2
-	var base := Color(0.07, 0.06, 0.13, fill)
-	button.add_theme_stylebox_override("normal", UITheme.box(base, 12, border, width, 8))
-	button.add_theme_stylebox_override("hover", UITheme.box(base.lightened(0.08), 12, border.lightened(0.15), width, 8))
-	button.add_theme_stylebox_override("pressed", UITheme.box(base.darkened(0.2), 12, border, width, 8))
-
-
-# --- Actualización -------------------------------------------------------------------
-
-func _refresh_slot(slot: String) -> void:
-	var button: Button = _slot_buttons[slot]
-	var def := Game.equipment.equipped_def(slot)
-	var item_label: Label = button.find_child("Item", true, false)
-	var selected := _selected_slot == slot and (_selected_uid == 0 or Game.equipment.is_equipped(_selected_uid))
-	if def.is_empty():
-		item_label.text = "Vacío"
-		item_label.add_theme_color_override("font_color", UITheme.TEXT_DIM.darkened(0.3))
-		_style_item_button(button, UITheme.PANEL_BORDER, selected, 0.88)
-	else:
-		var color: Color = GameData.RARITIES[def["rarity"]]["color"]
-		item_label.text = def["name"]
-		item_label.add_theme_color_override("font_color", color)
-		_style_item_button(button, color, selected)
-
-
-func _refresh_detail() -> void:
-	var gear: Equipment = Game.equipment
-	_drop_button.visible = _selected_uid != 0 and not gear.is_equipped(_selected_uid)
-	_drop_button.text = "¿Seguro?" if _drop_armed == _selected_uid else "Tirar"
-	if _selected_uid == 0:
-		_detail_button.visible = false
-		_detail_title.add_theme_color_override("font_color", UITheme.TEXT)
-		if _selected_slot == "":
-			_detail_title.text = "Elige un hueco o un objeto"
-			_detail_sub.text = ""
-			_detail_body.text = "[color=#%s]Lo que te pongas cambia tus estadísticas.[/color]" % UITheme.TEXT_DIM.to_html(false)
-		else:
-			_detail_title.text = "%s: vacío" % GameData.GEAR_SLOTS[_selected_slot]["name"]
-			_detail_sub.text = ""
-			var options := gear.bag(_selected_slot).size()
-			_detail_body.text = "[color=#%s]%s[/color]" % [UITheme.TEXT_DIM.to_html(false),
-				"Elige qué ponerte en la mochila." if options > 0 else "Aún no tienes nada para este hueco."]
+func _on_changed() -> void:
+	if not visible:
 		return
-	var def := gear.def_of(_selected_uid)
-	var worn := gear.is_equipped(_selected_uid)
-	var rarity: Dictionary = GameData.RARITIES[def["rarity"]]
-	_detail_title.text = def["name"]
-	_detail_title.add_theme_color_override("font_color", rarity["color"])
-	_detail_sub.text = "%s · %s · Nivel %d%s" % [rarity["name"], GameData.GEAR_SLOTS[def["slot"]]["name"], gear.level_of(_selected_uid), " · Puesto" if worn else ""]
-	var lines: Array[String] = []
-	var own: Array[String] = []
-	var stats := gear.stats_of(_selected_uid)
-	for stat: String in stats:
-		own.append(stat_change(stat, float(stats[stat])))
-	lines.append(", ".join(own))
-	if not worn:
-		var diff := gear.compare(_selected_uid)
-		var changes: Array[String] = []
-		for stat in diff:
-			var color := BETTER if diff[stat] > 0.0 else WORSE
-			changes.append("[color=#%s]%s[/color]" % [color.to_html(false), stat_change(stat, diff[stat])])
-		var replacing := gear.equipped_def(def["slot"])
-		if not replacing.is_empty():
-			lines.append("En vez de %s: %s" % [replacing["name"], ", ".join(changes) if not changes.is_empty() else "igual"])
-	lines.append("[i][color=#%s]%s[/color][/i]" % [UITheme.TEXT_DIM.to_html(false), def["desc"]])
-	_detail_body.text = "\n".join(lines)
-	_detail_button.visible = true
-	_detail_button.text = "Quitarse" if worn else "Ponerse"
-	if worn:
-		for state in ["normal", "hover", "pressed"]:
-			_detail_button.remove_theme_stylebox_override(state)
-	else:
-		UITheme.style_buy_button(_detail_button)
+	_card.visible = false
+	_stage.dress()
+	refresh()
+
+
+## Marco pegado a un lado de la pantalla (`side`: 0 izquierda, 1 derecha), a media altura. Devuelve dónde va lo de dentro.
+func _frame(least: Vector2, side: float) -> VBoxContainer:
+	var frame := ForgedPanel.new(14, 5.0, 13.0)
+	frame.custom_minimum_size = least
+	frame.anchor_left = side
+	frame.anchor_right = side
+	frame.anchor_top = 0.5
+	frame.anchor_bottom = 0.5
+	frame.grow_horizontal = Control.GROW_DIRECTION_BEGIN if side > 0.5 else Control.GROW_DIRECTION_END
+	frame.grow_vertical = Control.GROW_DIRECTION_BOTH
+	frame.offset_left = lerpf(MARGIN, -MARGIN, side)
+	frame.offset_right = frame.offset_left
+	add_child(frame)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	frame.add_child(box)
+	return box
+
+
+# --- El personaje -------------------------------------------------------------------
+
+func _build_hero(box: Control) -> void:
+	# El nombre y debajo el nivel, centrados; la cruz, en la esquina.
+	var head := Control.new()
+	head.custom_minimum_size = Vector2(0, 50)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(head)
+	var titles := VBoxContainer.new()
+	titles.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	titles.alignment = BoxContainer.ALIGNMENT_CENTER
+	titles.add_theme_constant_override("separation", -3)
+	head.add_child(titles)
+	_name_label = IronTheme.label("", IronTheme.TITLE - 3, IronTheme.GOLD, true)
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titles.add_child(_name_label)
+	_level_label = IronTheme.label("", TEXT + 1, IronTheme.DIM.lightened(0.25))
+	_level_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_level_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_level_label.mouse_entered.connect(_hover_level)
+	_level_label.mouse_exited.connect(_unhover)
+	titles.add_child(_level_label)
+	var cross := _button("✕", close, Vector2(28, 26))
+	cross.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	cross.position = Vector2(-28, 0)
+	head.add_child(cross)
+	box.add_child(IronTheme.rule())
+
+	# El visor de lado a lado, con los huecos del equipo por encima.
+	var window := ForgedPanel.new(3, 3.0, 0.0)
+	window.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(window)
+	var layers := Control.new()
+	layers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	window.add_child(layers)
+	_stage = HeroStage.new()
+	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layers.add_child(_stage)
+	var left := _column(layers, 0.0)
+	var right := _column(layers, 1.0)
+	for slot: String in GameData.GEAR_SLOTS:
+		var button := ItemSlot.new(SLOT_SIDE, slot)
+		button.pressed.connect(select_slot.bind(slot))
+		button.used.connect(func(): Game.unequip_slot(slot))
+		button.mouse_entered.connect(_hover_slot.bind(button))
+		button.mouse_exited.connect(_unhover)
+		_slot_buttons[slot] = button
+		match GameData.GEAR_SLOTS[slot]["side"]:
+			"left": left.add_child(button)
+			"right": right.add_child(button)
+			_:
+				# El arma, abajo y en el centro.
+				button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+				button.offset_top = -SLOT_SIDE - 8.0
+				button.offset_bottom = -8.0
+				button.offset_left = -SLOT_SIDE * 0.5
+				button.offset_right = SLOT_SIDE * 0.5
+				layers.add_child(button)
+	# Girar a los lados, junto al arma.
+	for side: float in [-1.0, 1.0]:
+		var spin := _button("‹" if side < 0.0 else "›", func(): _stage.turn(side * PI / 4.0), Vector2(30, 34))
+		spin.add_theme_font_size_override("font_size", 30)
+		for state: Array in IronTheme.BUTTON:
+			spin.add_theme_stylebox_override(state[0], StyleBoxEmpty.new())
+		spin.add_theme_color_override("font_color", IronTheme.BRONZE)
+		spin.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		spin.position = Vector2(side * (SLOT_SIDE * 0.5 + 24.0) - 15.0, -SLOT_SIDE * 0.5 - 27.0)
+		layers.add_child(spin)
+	box.add_child(IronTheme.rule())
+	_build_stats(box)
+
+
+## Los huecos de un lado del visor.
+func _column(layers: Control, side: float) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 18)
+	column.anchor_left = side
+	column.anchor_right = side
+	column.anchor_bottom = 1.0
+	column.grow_horizontal = Control.GROW_DIRECTION_BEGIN if side > 0.5 else Control.GROW_DIRECTION_END
+	column.offset_left = lerpf(8.0, -8.0, side)
+	column.offset_right = column.offset_left
+	layers.add_child(column)
+	return column
+
+
+# --- Los atributos --------------------------------------------------------------------
+
+func _build_stats(parent: Control) -> void:
+	var boxes := HBoxContainer.new()
+	boxes.add_theme_constant_override("separation", 22)
+	parent.add_child(boxes)
+	var groups := {"Atributos": ["vida", "ataque", "defensa", "critico", "velocidad"], "Combate": ["golpe", "fuerte", "aguante", "paso", "caidos"]}
+	var names := {"golpe": "Daño por golpe", "fuerte": "Golpe crítico", "aguante": "Daño que evitas", "paso": "Metros por segundo", "caidos": "Enemigos derribados"}
+	for group: String in groups:
+		var rows := VBoxContainer.new()
+		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rows.add_theme_constant_override("separation", -1)
+		boxes.add_child(rows)
+		var title := IronTheme.label(group, TEXT, IronTheme.GOLD, true)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rows.add_child(title)
+		for key: String in groups[group]:
+			var row := HBoxContainer.new()
+			row.mouse_filter = Control.MOUSE_FILTER_STOP
+			row.mouse_entered.connect(_hover_stat.bind(key, row))
+			row.mouse_exited.connect(_unhover)
+			rows.add_child(row)
+			var label := IronTheme.label(names.get(key, "") if names.has(key) else GameData.STATS[key]["name"], TEXT - 1, IronTheme.DIM.lightened(0.25))
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(label)
+			_stat_values[key] = IronTheme.label("", TEXT - 1, IronTheme.TEXT, true)
+			row.add_child(_stat_values[key])
 
 
 func _refresh_stats() -> void:
-	for child in _stats_box.get_children():
-		child.queue_free()
-	var group := ""
-	for stat in GameData.STATS:
+	for stat: String in GameData.STATS:
 		var def: Dictionary = GameData.STATS[stat]
-		if def["group"] != group:
-			group = def["group"]
-			var header := _label(group, UITheme.FONT_SIZE_SMALL, UITheme.ACCENT_LIGHT)
-			_stats_box.add_child(header)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		_stats_box.add_child(row)
-		var name_label := _label(def["name"], UITheme.FONT_SIZE_SMALL + 1, UITheme.TEXT)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_label)
-		var gear_bonus := Game.equipment.bonus(stat)
-		if gear_bonus != 0.0:
-			var bonus_label := _label("%s equipo" % _signed(stat, gear_bonus), UITheme.FONT_SIZE_SMALL - 3, BETTER if gear_bonus > 0.0 else WORSE)
-			bonus_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(bonus_label)
 		var value := Game.stat_value(stat)
 		var text := _number(value) + (" %" if def.get("percent", false) else "")
 		if def["base"] == 0 and def.get("percent", false):
 			text = _signed(stat, value)
-		var value_label := _label(text, UITheme.FONT_SIZE + 2, UITheme.TEXT)
-		value_label.custom_minimum_size.x = 110
-		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(value_label)
+		var gear := Game.equipment.bonus(stat)
+		_put(stat, text, IronTheme.TEXT if gear == 0.0 else IronTheme.BETTER if gear > 0.0 else IronTheme.WORSE)
+	var hit := hit_range()
+	_put("golpe", "%d – %d" % [hit.x, hit.y] if hit.y > 0 else "Sin arma")
+	_put("fuerte", "%d – %d" % [roundi(hit.x * GameData.CRIT_MULT), roundi(hit.y * GameData.CRIT_MULT)] if hit.y > 0 else "Sin arma")
+	_put("aguante", "%d %%" % roundi(damage_avoided() * 100.0))
+	_put("paso", "%.1f" % Game.player_speed())
+	_put("caidos", str(Game.victories))
+
+
+func _put(key: String, text: String, color := IronTheme.TEXT) -> void:
+	var label: Label = _stat_values[key]
+	label.text = text
+	label.add_theme_color_override("font_color", color)
+
+
+## Lo que quita un golpe sin crítico con el arma que se lleva, del más flojo al más fuerte (cero sin arma).
+static func hit_range() -> Vector2i:
+	var data: Dictionary = GameData.ATTACKS.get(Game.equipment.equipped_def("arma").get("model", ""), {})
+	if data.is_empty():
+		return Vector2i.ZERO
+	var mults: Array = []
+	if data.has("swings"):
+		mults = (data["swings"] as Array).map(func(swing: Dictionary) -> float: return swing["mult"])
+	else:
+		mults = [data["mult"].x, data["mult"].y]
+	var attack := Game.stat_value("ataque")
+	return Vector2i(maxi(1, roundi(attack * mults.min() * (1.0 - GameData.DAMAGE_SPREAD))), maxi(1, roundi(attack * mults.max() * (1.0 + GameData.DAMAGE_SPREAD))))
+
+
+## Parte del daño que quita la Defensa (0 a 1), como en Game.damage_taken.
+static func damage_avoided() -> float:
+	return 1.0 - 100.0 / (100.0 + GameData.DEFENSE_SCALE * Game.stat_value("defensa"))
+
+
+# --- La mochila -----------------------------------------------------------------------
+
+func _build_bag(box: Control) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, BAG_ROWS * (CELL_SIDE + CELL_GAP) - CELL_GAP)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_bag_grid = GridContainer.new()
+	_bag_grid.columns = BAG_COLUMNS
+	_bag_grid.add_theme_constant_override("h_separation", CELL_GAP)
+	_bag_grid.add_theme_constant_override("v_separation", CELL_GAP)
+	scroll.add_child(_bag_grid)
+	_add_cells(BAG_COLUMNS * BAG_ROWS)
+
+	var foot := HBoxContainer.new()
+	foot.custom_minimum_size = Vector2(0, 24)
+	box.add_child(foot)
+	_bag_title = IronTheme.label("", TEXT - 1, IronTheme.DIM)
+	_bag_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(_bag_title)
+	_bag_all = _button("Ver todo", show_all, Vector2(76, 24))
+	foot.add_child(_bag_all)
+
+	_detail = VBoxContainer.new()
+	box.add_child(_detail)
+	_detail.add_child(IronTheme.rule())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_detail.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", -2)
+	row.add_child(words)
+	_detail_title = IronTheme.label("", TEXT + 1, IronTheme.TEXT, true)
+	_detail_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(_detail_title)
+	_detail_sub = IronTheme.label("", TEXT - 1, IronTheme.DIM)
+	words.add_child(_detail_sub)
+	_drop_button = _button("", drop_selected, Vector2(76, 28))
+	_drop_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_drop_button)
+	_detail_button = _button("", toggle_selected, Vector2(84, 28))
+	_detail_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_detail_button)
+
+
+## Casillas hasta que haya `count`.
+func _add_cells(count: int) -> void:
+	while _bag_grid.get_child_count() < count:
+		var cell := ItemSlot.new(CELL_SIDE)
+		cell.pressed.connect(func():
+			if cell.uid != 0:
+				select_item(cell.uid))
+		cell.used.connect(func(): Game.equip_item(cell.uid))
+		cell.mouse_entered.connect(_hover_slot.bind(cell))
+		cell.mouse_exited.connect(_unhover)
+		_bag_grid.add_child(cell)
 
 
 func _refresh_bag() -> void:
 	var gear: Equipment = Game.equipment
 	var items := gear.bag(_filter)
-	for child in _bag_grid.get_children():
-		child.queue_free()
-	for item in items:
-		_bag_grid.add_child(_bag_button(item))
-	var total := gear.bag().size()
-	_tabs.set_tab_title(1, "Mochila (%d)" % total)
+	# Llenas y vacías, y siempre filas enteras.
+	var cells := maxi(BAG_COLUMNS * BAG_ROWS, ceili(items.size() / float(BAG_COLUMNS)) * BAG_COLUMNS)
+	_add_cells(cells)
+	for i in _bag_grid.get_child_count():
+		var cell: ItemSlot = _bag_grid.get_child(i)
+		cell.visible = i < cells
+		cell.put(items[i] if i < items.size() else {}, i < items.size() and items[i]["uid"] == _selected_uid)
 	_bag_all.visible = _filter != ""
 	if _filter == "":
-		_bag_title.text = "Todo lo que llevas encima"
-		_bag_empty.text = "La mochila está vacía."
+		_bag_title.text = "%d de %d objetos, contando lo puesto" % [gear.items.size(), Equipment.MAX_ITEMS]
 	else:
-		_bag_title.text = "Para %s" % GameData.GEAR_SLOTS[_filter]["name"].to_lower()
-		_bag_empty.text = "No tienes nada más para este hueco."
-	_bag_empty.visible = items.is_empty()
+		var where: String = GameData.GEAR_SLOTS[_filter]["name"]
+		_bag_title.text = "%s: %s" % [where, "no tienes nada más" if items.is_empty() else "lo que te puedes poner"]
 
 
-# --- Disposición ----------------------------------------------------------------------
+func _refresh_detail() -> void:
+	var gear: Equipment = Game.equipment
+	var worn := gear.is_equipped(_selected_uid)
+	_detail.visible = _selected_uid != 0
+	if _selected_uid == 0:
+		return
+	_drop_button.visible = not worn
+	_drop_button.text = "¿Seguro?" if _drop_armed == _selected_uid else "Tirar"
+	_detail_button.text = "Quitarse" if worn else "Ponerse"
+	var def := gear.def_of(_selected_uid)
+	_detail_title.text = def["name"]
+	_detail_title.add_theme_color_override("font_color", GameData.RARITIES[def["rarity"]]["color"])
+	_detail_sub.text = "%s · Nivel %d%s" % [GameData.GEAR_SLOTS[def["slot"]]["name"], gear.level_of(_selected_uid), " · Puesto" if worn else ""]
 
-## Cabecera arriba, una columna de huecos a cada lado y la hoja a la derecha.
-func _apply_layout() -> void:
-	var view := get_viewport_rect().size
-	_sheet.anchor_left = 1.0
-	_sheet.anchor_top = 0.0
-	_sheet.anchor_right = 1.0
-	_sheet.anchor_bottom = 1.0
-	_sheet.offset_left = -SHEET_WIDTH - MARGIN
-	_sheet.offset_top = MARGIN
-	_sheet.offset_right = -MARGIN
-	_sheet.offset_bottom = -MARGIN
 
-	var right_edge := view.x - SHEET_WIDTH - MARGIN * 2.0
-	_header.position = Vector2(MARGIN, MARGIN)
-	_header.size = Vector2(right_edge - MARGIN, 0)
-	var columns_top := MARGIN + 96.0
-	_columns["left"].position = Vector2(MARGIN, columns_top)
-	_columns["right"].position = Vector2(right_edge - SLOT_SIZE.x, columns_top)
-	for side in _columns:
-		_columns[side].size = Vector2(SLOT_SIZE.x, 0)
+# --- Tarjetas ---------------------------------------------------------------------------
+
+func _hover_slot(button: ItemSlot) -> void:
+	if button.uid != 0:
+		_card.show_item(button.uid, button)
+	elif button.slot != "":
+		var count := Game.equipment.bag(button.slot).size()
+		_card.show_text(GameData.GEAR_SLOTS[button.slot]["name"], "Vacío",
+			"No tienes nada para este hueco." if count == 0 else "Pulsa para ver lo que te puedes poner (%d)." % count, button)
+
+
+func _hover_level() -> void:
+	var needed := Game.experience_needed()
+	_card.show_text("Nivel %d" % Game.level, "", "Experiencia: %d de %d" % [Game.experience, needed] if needed > 0 else "Es el nivel máximo.", _level_label)
+
+
+func _hover_stat(key: String, row: Control) -> void:
+	var title: String = (row.get_child(0) as Label).text
+	var body := ""
+	match key:
+		"golpe": body = "Con el arma que llevas, del golpe más flojo al más fuerte."
+		"fuerte": body = "Un crítico quita %d veces más. Te sale el %s %% de las veces." % [roundi(GameData.CRIT_MULT), _number(Game.stat_value("critico"))]
+		"aguante": body = "Lo que tu Defensa le quita a cada golpe que recibes."
+		"paso": body = "Lo deprisa que corres."
+		"caidos": body = "Los que has derribado desde que empezaste."
+		_:
+			var parts: Array[String] = ["De base: %s" % _number(GameData.STATS[key]["base"])]
+			if Game.level_bonus(key) != 0.0:
+				parts.append("Por tu nivel: %s" % _signed(key, Game.level_bonus(key)))
+			parts.append("Por el equipo: %s" % _signed(key, Game.equipment.bonus(key)))
+			body = "\n".join(parts)
+	_card.show_text(title, "", body, row)
+
+
+func _unhover() -> void:
+	_card.visible = false
 
 
 # --- Ayudas -----------------------------------------------------------------------------
@@ -506,10 +506,13 @@ static func _number(value: float) -> String:
 	return str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value
 
 
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label
+func _button(text: String, action: Callable, least: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = least
+	button.add_theme_font_size_override("font_size", TEXT)
+	for state: Array in IronTheme.BUTTON:
+		button.add_theme_stylebox_override(state[0], IronTheme.button_box(state, 6))
+	button.pressed.connect(action)
+	return button

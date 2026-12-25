@@ -70,7 +70,7 @@ const MARK_COLORS := [
 ]
 
 ## Límites del mapa (x y z). El norte es -z.
-const BOUNDS := Rect2(-250.0, -1562.0, 500.0, 1650.0)
+const BOUNDS := Rect2(-378.0, -2458.0, 756.0, 2546.0)
 ## El claro donde se empieza: llano y sin árboles.
 const CLEARING := Rect2(-9.5, -21.5, 19.0, 31.0)
 ## Zonas, de sur a norte. «to»: hasta qué z llega. «levels»: de qué nivel son sus enemigos.
@@ -79,31 +79,41 @@ const CLEARING := Rect2(-9.5, -21.5, 19.0, 31.0)
 ## Cielo: cuánto lo tapan las nubes («cover») y su color, cuánto se ven las estrellas, tamaño del sol o la luna («disc») y
 ## cuánto oscurece el suelo la sombra de las nubes («shade»). Color de la niebla baja («mist»).
 const ZONES := [
-	{"name": "Claro del Alba", "levels": Vector2i(1, 5), "to": -280.0,
+	{"name": "Claro del Alba", "levels": Vector2i(1, 5), "to": -440.0,
 		"fog": Color("a9b4b8"), "fog_from": 50.0, "fog_to": 380.0, "sky": Color("5f8fc4"),
 		"fill": Color("a9b4cc"), "fill_power": 0.55, "sun": Color("ffe0b4"), "sun_power": 1.3,
 		"cover": 0.42, "cloud": Color("fff6e6"), "stars": 0.0, "disc": 0.045, "shade": 0.42, "mist": Color("d8dccf")},
-	{"name": "Bosque Viejo", "levels": Vector2i(6, 10), "to": -600.0,
+	{"name": "Bosque Viejo", "levels": Vector2i(6, 10), "to": -930.0,
 		"fog": Color("71836f"), "fog_from": 25.0, "fog_to": 210.0, "sky": Color("4c6474"),
-		"fill": Color("7f9a90"), "fill_power": 0.55, "sun": Color("e2dcae"), "sun_power": 1.0,
+		"fill": Color("7f9a90"), "fill_power": 0.85, "sun": Color("e2dcae"), "sun_power": 1.0,
 		"cover": 0.70, "cloud": Color("b9c4b8"), "stars": 0.0, "disc": 0.04, "shade": 0.30, "mist": Color("a7b49c")},
-	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15), "to": -920.0,
+	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15), "to": -1420.0,
 		"fog": Color("56645a"), "fog_from": 8.0, "fog_to": 115.0, "sky": Color("3b4a4a"),
 		"fill": Color("6f8a80"), "fill_power": 0.55, "sun": Color("b5c7a8"), "sun_power": 0.62,
 		"cover": 0.95, "cloud": Color("7f8f86"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa092")},
-	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20), "to": -1240.0,
+	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20), "to": -1910.0,
 		"fog": Color("262535"), "fog_from": 10.0, "fog_to": 125.0, "sky": Color("12101f"),
 		"fill": Color("6d6a8c"), "fill_power": 0.75, "sun": Color("c3c8ea"), "sun_power": 0.85,
 		"cover": 0.34, "cloud": Color("5a5a80"), "stars": 1.0, "disc": 0.075, "shade": 0.30, "mist": Color("5a5a80")},
-	{"name": "Tierra Quemada", "levels": Vector2i(21, 25), "to": -1568.0,
+	{"name": "Tierra Quemada", "levels": Vector2i(21, 25), "to": -2464.0,
 		"fog": Color("301614"), "fog_from": 14.0, "fog_to": 170.0, "sky": Color("120606"),
-		"fill": Color("80666a"), "fill_power": 0.7, "sun": Color("ffa880"), "sun_power": 0.8,
+		"fill": Color("80666a"), "fill_power": 0.95, "sun": Color("ffa880"), "sun_power": 0.8,
 		"cover": 0.80, "cloud": Color("7a2a1a"), "stars": 0.0, "disc": 0.06, "shade": 0.0, "mist": Color("3a1c18")},
 ]
-## Sitios llanos del mapa: el cementerio y la explanada del final.
+## Sitios llanos del mapa: el cementerio, la explanada del final y, apartado del camino, un lugar en cada zona. «trail»: les llega una
+## senda. «ring» y «middle»: lo que tienen alrededor y en el centro (de Scenery.KINDS): qué, cuántos, a qué distancia y de qué tamaño.
 const PLACES := [
-	{"name": "Cementerio", "at": Vector2(49.0, -1085.0), "radius": 24.0},
-	{"name": "Fin del camino", "at": Vector2(44.0, -1478.0), "radius": 30.0},
+	{"name": "Cementerio", "at": Vector2(72.0, -1673.0), "radius": 25.0},
+	{"name": "Fin del camino", "at": Vector2(-1.3, -2312.0), "radius": 32.0},
+	{"name": "Laguna del Alba", "at": Vector2(-31.0, -262.0), "radius": 7.0, "trail": true, "ring": [["roca", 3, 8.0, 0.8]]},
+	{"name": "Círculo de Piedra", "at": Vector2(5.0, -640.0), "radius": 15.0, "trail": true,
+		"ring": [["lapida", 9, 9.5, 3.0], ["setas", 14, 5.5, 1.1]], "middle": [["roca", 1, 0.0, 1.3]]},
+	{"name": "Isla del Sauce", "at": Vector2(5.0, -1190.0), "radius": 15.0, "trail": true,
+		"ring": [["setas", 8, 5.0, 1.6], ["roca", 5, 13.0, 1.0]], "middle": [["sauce", 1, 0.0, 1.75]]},
+	{"name": "Árbol de los Cuervos", "at": Vector2(20.0, -1560.0), "radius": 16.0, "trail": true,
+		"ring": [["cruz", 11, 10.0, 1.2], ["setas", 7, 4.5, 1.5]], "middle": [["seco_viejo", 1, 0.0, 1.9]]},
+	{"name": "Boca del Fuego", "at": Vector2(-35.0, -2140.0), "radius": 17.0, "trail": true,
+		"ring": [["brasero", 6, 9.0, 1.25], ["roca", 9, 15.0, 1.9]], "middle": [["roca", 1, 0.0, 2.4]]},
 ]
 
 # --- Equipo del personaje -----------------------------------------------------------
@@ -111,13 +121,13 @@ const PLACES := [
 ## La lógica (mochila, equipar, guardado) está en scripts/equipment.gd.
 
 ## Huecos de equipo, en el orden en que salen en la pantalla del personaje. «side» dice en
-## qué columna van, a la izquierda o a la derecha del personaje.
+## qué lado del personaje van: a la izquierda, a la derecha o debajo.
 const GEAR_SLOTS := {
 	"cabeza": {"name": "Cabeza", "side": "left"},
 	"collar": {"name": "Collar", "side": "left"},
 	"espalda": {"name": "Capa / alas", "side": "left"},
-	"armadura": {"name": "Armadura", "side": "left"},
-	"arma": {"name": "Arma", "side": "right"},
+	"armadura": {"name": "Armadura", "side": "right"},
+	"arma": {"name": "Arma", "side": "bottom"},
 	"anillo": {"name": "Anillo", "side": "right"},
 	"abalorio": {"name": "Abalorio", "side": "right"},
 }
@@ -170,6 +180,34 @@ const CRIT_MULT := 2.0
 const DAMAGE_SPREAD := 0.15
 ## Cada punto de Defensa cuenta como un 4 % más de vida: con 25, los golpes quitan la mitad.
 const DEFENSE_SCALE := 4.0
+
+# --- Barra de habilidades ----------------------------------------------------------------
+
+## Lo que se puede poner en la barra. «icon»: su dibujo en assets/textures/barra ("" = el arma que se lleva); «key»: con qué otras
+## teclas se hace. Lo que hace cada una está en World._use_skill, y cuándo se puede, en Player.skill_state.
+const SKILLS := {
+	"ataque": {"name": "Atacar", "icon": "", "key": "clic izquierdo o J", "text": "Golpea o dispara con tu arma. Mantén para tensar el arco, cargar la varita o encadenar tajos."},
+	"bloqueo": {"name": "Bloquear", "icon": "bloqueo", "key": "V", "text": "Mantén para parar los golpes con la espada. Justo a tiempo, los paras del todo."},
+	"esquiva": {"name": "Esquivar", "icon": "esquiva", "key": "Mayús", "text": "Un paso rápido hacia donde vas. Mientras dura, no te dan."},
+	"salto": {"name": "Saltar", "icon": "salto", "key": "Espacio", "text": "Salta. En el aire también se puede atacar."},
+	"arma": {"name": "Sacar o guardar el arma", "icon": "arma", "key": "X", "text": "Desenvaina, o deja el arma a la espalda."},
+}
+## Lo que hay en cada casilla, de la tecla 1 a la 0 ("" = libre).
+const SKILL_BAR: Array[String] = ["ataque", "bloqueo", "esquiva", "salto", "arma", "", "", "", "", ""]
+## Los accesos de las alas, de izquierda a derecha, y en cuál van. Los que no están «ready» salen apagados. Lo que abre cada uno
+## está en Hud.open_system.
+const SYSTEMS := {
+	"inventario": {"name": "Inventario", "side": "left", "ready": true, "key": "", "text": "Lo que llevas en la mochila."},
+	"personaje": {"name": "Personaje", "side": "left", "ready": true, "key": "Tecla C", "text": "Tu ficha entera: equipo, atributos y mochila."},
+	"equipo": {"name": "Equipo", "side": "left", "ready": true, "key": "", "text": "Lo que llevas puesto y tus atributos."},
+	"talentos": {"name": "Talentos", "side": "left", "ready": false, "key": "", "text": "Ramas para mejorar a tu personaje."},
+	"menu": {"name": "Menú", "side": "left", "ready": true, "key": "Tecla Esc", "text": "La partida, las teclas y las opciones."},
+	"hechizos": {"name": "Libro de hechizos", "side": "right", "ready": false, "key": "", "text": "Las habilidades que podrás poner en la barra."},
+	"misiones": {"name": "Misiones", "side": "right", "ready": true, "key": "", "text": "Lo que tienes entre manos y lo que te darán."},
+	"grupo": {"name": "Grupo", "side": "right", "ready": false, "key": "", "text": "Juntarte con otros para pelear."},
+	"amigos": {"name": "Amigos", "side": "right", "ready": false, "key": "", "text": "La gente a la que conoces."},
+	"opciones": {"name": "Configuración", "side": "right", "ready": true, "key": "", "text": "Sonido, imagen y cámara."},
+}
 
 # --- Niveles ---------------------------------------------------------------------------
 
@@ -305,23 +343,28 @@ const ENEMIES := {
 		"size": 1.36, "might": 1.8, "weight": 5.0, "cloth": Color(0.42, 0.20, 0.18),
 	},
 }
-## Dónde está cada uno, por el camino: quién, a qué z, a cuántos metros del centro y de qué nivel. Los que van a menos de
-## unos 8 m atacan juntos. Al entrar en una zona hay un rato sin nadie.
+## Dónde está cada uno, de sur a norte: quién, a qué z, a cuántos metros del centro del camino y de qué nivel. Los que van a menos
+## de unos 8 m atacan juntos. Al entrar en una zona hay un rato sin nadie. Los que están lejos del camino guardan los sitios
+## apartados (PLACES).
 const ENEMY_SPOTS := [
-	["salteadora", -52.0, 1.0, 2], ["bruto", -92.0, -1.0, 3], ["salteadora", -140.0, 1.0, 3], ["vigia", -188.0, 0.0, 4],
-	["bruto", -240.0, 1.0, 5],
-	["vigia", -350.0, -1.0, 6], ["salteadora", -388.0, 1.0, 7], ["vigia", -425.0, 0.0, 7], ["bruto", -464.0, 1.0, 8],
-	["vigia", -500.0, -1.0, 9], ["salteadora", -548.0, 1.5, 10], ["salteadora", -552.0, -1.5, 9],
-	["acechadora", -672.0, 1.0, 11], ["bruto", -708.0, 0.0, 12], ["acechadora", -744.0, -1.0, 12], ["vigia", -782.0, 1.0, 13],
-	["acechadora", -820.0, 1.5, 14], ["acechadora", -824.0, -1.5, 13], ["bruto", -872.0, 0.0, 15],
-	["caido", -990.0, 1.0, 16], ["acechadora", -1024.0, -1.0, 17], ["caido", -1058.0, 0.0, 17], ["caido", -1090.0, 1.5, 18],
-	["caido", -1094.0, -1.5, 18], ["arquero", -1116.0, 1.0, 18], ["bruto", -1140.0, 0.0, 19], ["arquero", -1147.0, -1.5, 19],
-	["caido", -1190.0, 1.0, 20], ["arquero", -1197.0, -1.0, 20],
-	["quemado", -1312.0, 1.0, 21], ["caido", -1343.0, -1.0, 22], ["quemado", -1374.0, 0.0, 23], ["arquero", -1381.0, 1.5, 23],
-	["bruto", -1408.0, 1.0, 24],
+	["salteadora", -78.0, 1.0, 2], ["salteadora", -122.0, -1.0, 2], ["bruto", -168.0, -1.0, 3], ["salteadora", -222.0, 1.0, 3],
+	["salteadora", -256.0, 74.0, 4], ["salteadora", -262.0, 71.0, 4], ["vigia", -296.0, 0.0, 4], ["bruto", -350.0, 1.0, 5],
+	["salteadora", -394.0, -1.0, 5],
+	["vigia", -520.0, -1.0, 6], ["salteadora", -560.0, 1.0, 6], ["vigia", -606.0, 1.0, 7], ["vigia", -633.0, -98.0, 8], ["bruto", -648.0, -100.0, 8],
+	["vigia", -668.0, 0.0, 7], ["bruto", -716.0, 1.0, 8], ["vigia", -764.0, -1.0, 9], ["salteadora", -806.0, 1.5, 10],
+	["salteadora", -810.0, -1.5, 9], ["vigia", -884.0, 0.0, 10],
+	["acechadora", -1020.0, 1.0, 11], ["bruto", -1064.0, 0.0, 12], ["acechadora", -1110.0, -1.0, 12], ["vigia", -1156.0, 1.0, 13],
+	["acechadora", -1183.0, 104.0, 14], ["bruto", -1197.0, 111.0, 14], ["acechadora", -1204.0, -1.0, 13],
+	["acechadora", -1262.0, 1.5, 14], ["acechadora", -1266.0, -1.5, 13], ["bruto", -1310.0, 0.0, 15], ["acechadora", -1352.0, 1.0, 15],
+	["caido", -1505.0, 1.0, 16], ["caido", -1553.0, -99.0, 17], ["arquero", -1569.0, -103.0, 17], ["acechadora", -1572.0, -1.0, 17],
+	["caido", -1624.0, 0.0, 17], ["caido", -1676.0, 1.5, 18], ["caido", -1680.0, -1.5, 18], ["arquero", -1716.0, 1.0, 18],
+	["bruto", -1758.0, 0.0, 19], ["arquero", -1766.0, -1.5, 19], ["caido", -1802.0, -1.0, 19], ["caido", -1842.0, 1.0, 20],
+	["arquero", -1850.0, -1.0, 20],
+	["quemado", -2034.0, 1.0, 21], ["caido", -2078.0, -1.0, 22], ["quemado", -2126.0, 0.0, 22], ["quemado", -2134.0, 98.0, 23],
+	["quemado", -2146.0, 104.0, 23], ["quemado", -2162.0, 0.0, 23], ["arquero", -2170.0, 1.5, 23], ["bruto", -2208.0, 1.0, 24],
 ]
 ## El jefe, en la explanada del final del camino, y su nivel.
-const BOSS := ["rey", Vector3(44.0, 0, -1478.0), 25]
+const BOSS := ["rey", Vector3(-1.3, 0, -2312.0), 25]
 
 # --- Hogueras --------------------------------------------------------------------------
 
@@ -329,11 +372,11 @@ const BOSS := ["rey", Vector3(44.0, 0, -1478.0), 25]
 ## que se descansó, y se puede ir de una encendida a otra. «at»: dónde (x y z); «clear»: metros sin árboles alrededor.
 const CAMPFIRES := [
 	{"name": "Campamento del Claro", "at": Vector2(13.0, -4.0), "clear": 11.0},
-	{"name": "Linde del Bosque Viejo", "at": Vector2(-8.9, -272.0), "clear": 4.5},
-	{"name": "Orilla de la Ciénaga", "at": Vector2(-61.0, -609.0), "clear": 4.5},
-	{"name": "Puerta de los Muertos", "at": Vector2(60.1, -917.0), "clear": 4.5},
-	{"name": "Hoguera de los Quemados", "at": Vector2(-92.4, -1283.0), "clear": 4.5},
-	{"name": "Última hoguera", "at": Vector2(42.8, -1445.0), "clear": 4.5},
+	{"name": "Linde del Bosque Viejo", "at": Vector2(-28.4, -430.0), "clear": 4.5},
+	{"name": "Orilla de la Ciénaga", "at": Vector2(-41.4, -956.0), "clear": 4.5},
+	{"name": "Puerta de los Muertos", "at": Vector2(13.8, -1412.0), "clear": 4.5},
+	{"name": "Hoguera de los Quemados", "at": Vector2(-85.4, -1984.0), "clear": 4.5},
+	{"name": "Última hoguera", "at": Vector2(-14.4, -2262.0), "clear": 4.5},
 ]
 
 # --- Monedas ---------------------------------------------------------------------------
@@ -441,7 +484,7 @@ const MISSIONS := [
 	{"name": "Buenos reflejos", "text": "Esquiva o para a tiempo un golpe", "do": "evitar", "count": 3, "xp": 50, "item": "farolillo_luciernaga",
 		"from": "fresno", "say": [
 			"Te he visto pelear. Pegas bien, pero encajas mejor de lo que esquivas, y eso se paga.",
-			"Apártate con Mayúsculas, o levanta la espada con C justo cuando baje el golpe. Hazlo tres veces y hablamos."]},
+			"Apártate con Mayúsculas, o levanta la espada con V justo cuando baje el golpe. Hazlo tres veces y hablamos."]},
 	{"name": "Manos rápidas", "text": "Derriba salteadoras en el camino", "do": "derribar", "who": "salteadora", "count": 2, "xp": 80,
 		"from": "tomillo", "say": [
 			"¡Eh! Tú sabes usar eso, ¿no? Iba yo tan tranquilo por el camino y me han dejado sin mula y sin queso.",

@@ -50,6 +50,7 @@ func _run() -> void:
 	for enemy: Node in world.enemies:
 		enemy.foe = null
 	await test_steps()
+	await test_water()
 	await test_bow_and_voice()
 	await test_music()
 	await test_options()
@@ -59,12 +60,12 @@ func _run() -> void:
 
 func test_steps() -> void:
 	var road: Vector3 = Vector3(Terrain.road_x(-60.0), 0, -60.0)
-	for spot: Array in [[Vector3(-34, 0, -60), "hierba"], [road, "tierra"], [Vector3(Terrain.road_x(-450.0) + 30.0, 0, -450), "hojas"],
-			[Vector3(Terrain.road_x(-1400.0) + 30.0, 0, -1400), "ceniza"]]:
+	for spot: Array in [[Vector3(-34, 0, -60), "hierba"], [road, "tierra"], [Vector3(Terrain.road_x(-600.0) + 30.0, 0, -600), "hojas"],
+			[Vector3(Terrain.road_x(-2200.0) + 30.0, 0, -2200), "ceniza"], [Vector3(River.BRIDGE.x + 38.0, 0, River.BRIDGE.y - 26.0), "agua"]]:
 		check(Footsteps.ground_at(spot[0]) == spot[1], "en %s se pisa %s (%s)" % [spot[0], spot[1], Footsteps.ground_at(spot[0])])
 	var wet := false
 	for i in 400:
-		wet = wet or Footsteps.ground_at(Vector3(-60 + (i % 20) * 6.0, 0, -650 - (i / 20) * 12.0)) == "agua"
+		wet = wet or Footsteps.ground_at(Vector3(-60 + (i % 20) * 6.0, 0, -1050 - (i / 20) * 12.0)) == "agua"
 	check(wet, "en la ciénaga hay agua que pisar")
 	for ground: String in Footsteps.GROUNDS + ["agua", "tierra"]:
 		for n in Footsteps.MANY:
@@ -89,6 +90,30 @@ func test_steps() -> void:
 		player.jump()
 		await wait(1.6)
 		check(count("pasos/") in [1, 2, 3], "%s: al caer de un salto se oye (%d)" % [body, count("pasos/")])
+
+
+## El río suena desde la orilla más cercana, la cascada desde su pie, y lejos no se oye ninguno.
+func test_water() -> void:
+	print("agua:")
+	var player: Node3D = world.player
+	var before := player.global_position
+	var ambience: Node = world.ambience
+	var river: AudioStreamPlayer3D = ambience._river
+	var fall: AudioStreamPlayer3D = ambience._fall
+	check(river.stream.loop and fall.stream.loop and river.bus == &"Ambiente", "el agua suena en bucle y con el volumen del ambiente")
+	check(fall.position.x > 300.0 and fall.position.y < 12.0, "la cascada suena al pie de la caída (%s)" % fall.position)
+	for spot: Array in [
+		[Vector3(River.BRIDGE.x, 0, River.BRIDGE.y), true, false, "en el puente"],
+		[Vector3(-34, 0, -775), true, false, "en la orilla"],
+		[Vector3(285, 0, -845), true, true, "junto a la cascada"],
+		[Vector3(Terrain.road_x(-500.0), 0, -500), false, false, "en el camino, lejos"],
+	]:
+		player.global_position = Terrain.on_ground(spot[0])
+		await wait(1.2)
+		check(river.playing == spot[1] and fall.playing == spot[2], "%s: río %s, cascada %s" % [spot[3], river.playing, fall.playing])
+		if spot[1]:
+			check(river.position.distance_to(player.global_position) < 25.0, "y el río se oye al lado (%.0f m)" % river.position.distance_to(player.global_position))
+	player.global_position = before
 
 
 func test_bow_and_voice() -> void:

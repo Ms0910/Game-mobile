@@ -373,6 +373,19 @@ function fire() {
 	return level([loop(x, seconds, over)], -22)[0];
 }
 
+/** Agua que corre, en bucle: el rumor de abajo, el siseo de arriba y miles de burbujas. `rush`: 0, un río tranquilo; 1, una cascada. */
+function water(rush) {
+	const seconds = 12, over = 2, whole = seconds + over;
+	const swell = drift(whole, 1.7, 0.7, 1), x = times(band(hiss(whole), 330 - 120 * rush, 0.6), swell);
+	mix(x, times(band(hiss(whole), 900 + 500 * rush, 0.5), drift(whole, 0.45, 0.45, 1)), 0.5 + 0.5 * rush);
+	mix(x, times(filter(filter(hiss(whole), 'high', 2200), 'low', 8500), drift(whole, 0.23, 0.3, 1)), 0.05 + 0.22 * rush);
+	if (rush) mix(x, times(filter(brown(whole), 'low', 120), drift(whole, 0.8, 0.6, 1)), 0.9 * rush);
+	const drops = track(whole);
+	for (let t = 0; t < whole - 0.2; t += -Math.log(1 - dice()) / (60 - 30 * rush)) blop(drops, t, between(380, 1500), Math.pow(dice(), 2.5), between(0.006, 0.028));
+	mix(x, drops, 0.85 - 0.6 * rush);
+	return level([loop(filter(x, 'high', 45), seconds, over)], -22)[0];
+}
+
 // --- Escribir -------------------------------------------------------------------------
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -403,4 +416,6 @@ several('lava', 3, lava);
 several('bandada', 2, () => wings(6, 15, 500, 6500, 1.8));
 several('alas', 2, () => wings(1, 6.5, 160, 2600, 2.0));
 make('fuego', fire);
+make('rio', () => water(0));
+make('cascada', () => water(1));
 all(todo).then(() => console.log('listo:', fs.readdirSync(OUT).filter(f => f.endsWith('.ogg')).length, 'sonidos'));

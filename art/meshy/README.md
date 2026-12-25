@@ -88,7 +88,7 @@ El de las zonas oscuras del mapa (`KINDS` en `scripts/world/scenery.gd`). Costó
    tronco y la hace repetible (`corteza_color.png` y `corteza_relieve.png`, a `assets/textures/arboles/`). Con ella,
    `godot --headless --path . -s res://art/meshy/variantes.gd` construye los árboles de `TREES`: `arbol_seco_alto`,
    `arbol_seco_inclinado` y `arbol_seco_roto`. Para otro, se copia una entrada, se cambian la semilla y las medidas, y se apunta
-   en `KINDS` y en `PLANTING` de `scripts/world/scenery.gd`, que dice cuántos salen en cada zona.
+   en `KINDS`, de `scripts/world/scenery.gd`, y en `PLAN`, de `scripts/world/planting.gd`, que dice cuántos salen en cada zona.
 
 # Esqueleto arquero, de la comunidad de Meshy
 
@@ -123,7 +123,7 @@ Trece modelos de otras personas, todos **CC0**, bajados a mano en glb sin gastar
 | farola | [lamppost-01a19f7e-7238-77c4-a0d1-8f0241119355](https://www.meshy.ai/posts/lamppost-01a19f7e-7238-77c4-a0d1-8f0241119355) | klaf | Los faroles del camino | `farola 5000 2048` |
 | roca | [rock-01a20f07-dfce-7464-b577-9895d1ddd9b6](https://www.meshy.ai/posts/rock-01a20f07-dfce-7464-b577-9895d1ddd9b6) | ctclark49 | Las rocas | `roca 6000 2048` |
 | setas | [019cb013-9606-7475-b489-6156e8065f5f](https://www.meshy.ai/posts/019cb013-9606-7475-b489-6156e8065f5f) | verenysleben | Las setas que brillan | `setas 6000 2048 0.012` |
-| puente | [stone-bridge-01a0acbe-bb78-7506-a7fc-2bddb29dc678](https://www.meshy.ai/posts/stone-bridge-01a0acbe-bb78-7506-a7fc-2bddb29dc678) | chadbarrett42 | El puente del arroyo | `puente 14000 2048` |
+| puente | [stone-bridge-01a0acbe-bb78-7506-a7fc-2bddb29dc678](https://www.meshy.ai/posts/stone-bridge-01a0acbe-bb78-7506-a7fc-2bddb29dc678) | chadbarrett42 | El puente del río (dos veces, espalda con espalda) | `puente 14000 2048` |
 | arbol-viejo | [gnarled-ancient-tree-asset-01a17ed0-3275-7409-87eb-f156e566ad97](https://www.meshy.ai/posts/gnarled-ancient-tree-asset-01a17ed0-3275-7409-87eb-f156e566ad97) | lzandona | Árbol seco grande | `arbol-viejo 16000 2048` |
 | abeto | [01a074ba-c9c1-720e-a6af-59137924ec81](https://www.meshy.ai/posts/01a074ba-c9c1-720e-a6af-59137924ec81) | ae86kuwno | Pino | láminas; tronco 1600 |
 | pino-alto | [kiefer-01a1eab1-a75f-7072-864c-797528d840bd](https://www.meshy.ai/posts/kiefer-01a1eab1-a75f-7072-864c-797528d840bd) | fxoswald | Pino alto | láminas; tronco 4500 |
@@ -144,5 +144,8 @@ Trece modelos de otras personas, todos **CC0**, bajados a mano en glb sin gastar
 4. **Materiales.** `assets/shaders/entorno.gdshader` (lo macizo: también el cristal del farol, las setas y las brasas) y
    `follaje.gdshader` (las hojas).
 
-Cómo se colocan: `KINDS`, `PLANTING` y `LOOSE` en `scripts/world/scenery.gd`; la hoguera, en `campfire.gd`; el puente, en `stream.gd`.
+Los arbustos (`arbusto` y `enebro`) no son modelos aparte: `crear_entorno.gd` los hace con láminas del árbol de hoja y del pino.
+
+Cómo se colocan: `KINDS` y `LOOSE` en `scripts/world/scenery.gd`, y `PLAN` en `planting.gd`; la hoguera, en `campfire.gd`; el puente, en
+`river.gd`.
 Los pinos y rocas de antes siguen en `assets/models/plantas/`: el pino lo usa la ficha del personaje.

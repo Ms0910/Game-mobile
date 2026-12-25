@@ -53,7 +53,7 @@ func test_map() -> void:
 	var p := Vector3.ZERO
 	var steps := 0
 	var seen: Array[int] = []
-	while p.z > end and steps < 12000:
+	while p.z > end and steps < 20000:
 		var goal := Vector3(Terrain.road_x(p.z - 3.0), 0, p.z - 3.0)
 		p = Terrain.walk(p, p + Vector3(goal.x - p.x, 0, goal.z - p.z).normalized() * 0.25)
 		# Con el mismo margen que Atmosphere en las fronteras.
@@ -66,10 +66,10 @@ func test_map() -> void:
 	for i in range(1, GameData.ZONES.size()):
 		check(GameData.ZONES[i]["levels"].x > GameData.ZONES[i - 1]["levels"].y, "cada zona es más difícil que la anterior (%s)" % GameData.ZONES[i]["name"])
 	var out := 0.0
-	for i in 15:
+	for i in 23:
 		for side: float in [-1.0, 1.0]:
 			var q := Vector3(0, 0, -i * 100.0)
-			for f in 1200:
+			for f in 1700:
 				q = Terrain.walk(q, q + Vector3(side * 0.25, 0, 0))
 			out = maxf(out, absf(q.x))
 	check(out < GameData.BOUNDS.end.x - 5.0, "las montañas cierran los lados del mapa (%.0f m)" % out)
@@ -158,7 +158,7 @@ func test_ambience() -> void:
 	for one: Dictionary in Ambience.CALLS:
 		check(range(one["many"]).all(func(n: int) -> bool: return ambience._sound(one["sound"], n + 1) != null), "hay sonido «%s»" % one["sound"])
 	# Las ranas, desde el agua.
-	world.visit(2)
+	world.player.global_position = Terrain.on_ground(Vector3(Terrain.road_x(-1070.0), 0, -1070.0))
 	var frog: Dictionary = Ambience.CALLS.filter(func(one: Dictionary) -> bool: return one["sound"] == "rana")[0]
 	var ponds := range(40).map(func(_n: int) -> Vector3: return ambience._place(frog, world.player.global_position)).filter(func(at: Vector3) -> bool: return at != Vector3.INF)
 	check(not ponds.is_empty() and ponds.all(func(at: Vector3) -> bool: return Terrain.height(at.x, at.z) < Terrain.WATER), "las ranas cantan desde el agua (%d)" % ponds.size())
@@ -419,13 +419,6 @@ func mouse(at: Vector2, pressed: bool) -> void:
 	await wait(0.05)
 
 
-func equip_button() -> Button:
-	for button: Button in world.hud.find_children("*", "Button", true, false):
-		if button.text == "Equipo":
-			return button
-	return null
-
-
 func wear(id: String) -> void:
 	for item in game.equipment.bag("arma"):
 		if item["id"] == id:
@@ -477,6 +470,7 @@ func _test_bolt(dummy: Node3D, way: Vector3) -> void:
 	for rank in range(1, GameData.BOLT_RANKS.size() + 1):
 		var key := InputEventKey.new()
 		key.physical_keycode = KEY_0 + rank
+		key.ctrl_pressed = true
 		key.pressed = true
 		Input.parse_input_event(key)
 		await wait(0.1)
@@ -632,9 +626,11 @@ func test_combat() -> void:
 	# Un clic sobre un botón no ataca, y con una pantalla abierta tampoco.
 	wear("espada_iniciado")
 	await wait(0.2)
-	await click(equip_button())
+	await click(world.hud.get("_menu_button"))
 	await wait(0.1)
-	check(world.hud.is_character_open() and not fight.is_attacking(), "el clic en «Equipo» abre la pantalla y no ataca")
+	check(world.hud.get("_menu_panel").visible and not fight.is_attacking(), "el clic en el botón del menú lo abre y no ataca")
+	world.hud.call("_toggle_menu")
+	world.hud.open_character()
 	attack_key(true)
 	attack_key(false)
 	await wait(0.4)
@@ -674,9 +670,9 @@ func test_defense() -> void:
 		event.physical_keycode = code
 		event.pressed = pressed
 		Input.parse_input_event(event)
-	key.call(KEY_C, true)
+	key.call(KEY_V, true)
 	await wait(1.0)
-	check(fight.is_guarding(), "con C saca la espada y bloquea")
+	check(fight.is_guarding(), "con V saca la espada y bloquea")
 	fight.press()
 	fight.release()
 	await wait(0.2)
@@ -699,21 +695,21 @@ func test_defense() -> void:
 	check(hit.call(-facing) < full * 0.35 and fight.stopped == "bloqueo", "por delante, el bloqueo deja pasar poco daño")
 	check(hit.call(-facing + facing.cross(Vector3.UP)) < full * 0.35, "también si el tajo viene de lado")
 	check(is_equal_approx(hit.call(facing), full) and fight.stopped == "", "por la espalda no para nada")
-	key.call(KEY_C, false)
+	key.call(KEY_V, false)
 	await wait(1.0)
 	check(not fight.is_guarding(), "al soltar deja de bloquear")
 	var parried := [0]
 	var note := func(): parried[0] += 1
 	player.parried.connect(note)
-	key.call(KEY_C, true)
+	key.call(KEY_V, true)
 	await wait(0.1)
 	check(hit.call(-facing) == 0.0 and parried[0] == 1, "justo a tiempo, para el golpe del todo")
-	key.call(KEY_C, false)
+	key.call(KEY_V, false)
 	await wait(0.1)
-	key.call(KEY_C, true)
+	key.call(KEY_V, true)
 	await wait(0.1)
 	check(hit.call(-facing) > 0.0, "machacar el botón no vale: solo bloquea")
-	key.call(KEY_C, false)
+	key.call(KEY_V, false)
 	player.parried.disconnect(note)
 	await wait(0.8)
 
@@ -923,7 +919,7 @@ func test_level_up() -> void:
 	game.gain_experience(game.experience_needed())
 	await process_frame
 	check(game.level == 2 and player.max_health() > life and player.health == player.max_health(), "al subir de nivel se cura del todo")
-	check(world.hud.get("_level_label").text == "Nivel 2" and world.hud.get("_toast_label").text.contains("Nivel 2"), "y se ve en pantalla")
+	check(world.hud.get("_toast_label").text.contains("Nivel 2"), "y se ve en pantalla")
 	# Un enemigo de más nivel aguanta y pega más.
 	var strong = load("res://scripts/world/rival.gd").create("rival", GameData.RIVAL_POS, player, 10)
 	check(strong.health > float(GameData.RIVAL["health"]) * 2.0 and strong.roll_damage(1.0)["amount"] > GameData.RIVAL["attack"] * 1.5, "con más nivel, aguanta y pega más")
@@ -1210,38 +1206,59 @@ func _check_gear_models(panel) -> void:
 	hero.set_build(build)
 
 
-## Pantalla del personaje: se abre con el botón «Equipo», cierra la tienda y el Espejo,
-## para al jugador, encuadra al personaje entre los huecos y
-## permite ponerse y quitarse objetos.
+## Ficha del personaje: se abre con C, cierra el Espejo, para al jugador, enseña al personaje entero
+## en su visor y permite ponerse y quitarse objetos.
 func test_character_panel() -> void:
 	var hud = world.hud
 	var panel = hud.character_panel()
 	await go(GameData.MIRROR_POS, 0.4)
 	check(hud.is_style_open(), "se empieza dentro del Espejo")
-	await click(hud.get("_character_button"))
+	await tap(KEY_C)
 	await wait(0.1)
-	check(hud.is_character_open(), "el botón «Equipo» abre la pantalla del personaje")
+	check(hud.is_character_open(), "C abre la pantalla del personaje")
 	check(not hud.is_style_open(), "la pantalla del personaje cierra el Espejo")
 	check(hud.is_blocking_input(), "con la pantalla abierta el jugador no se mueve")
 	await wait(0.4)
 	check(not hud.is_style_open(), "el Espejo sigue cerrado aunque se esté en su círculo")
 	await go(GameData.PLAYER_SPAWN, 0.1)
 
+	# El visor: el personaje entero, por encima del hueco del arma, y los dos marcos dentro de la pantalla.
+	var stage = panel.stage()
 	for layout in [[Vector2i(1280, 720), "apaisado"], [Vector2i(960, 1080), "a media pantalla"]]:
 		root.size = layout[0]
-		await wait(1.6)
-		var cam: Camera3D = world.camera
-		var free: Rect2 = hud.character_free_rect()
-		var body_height: float = HeroModel.MAX_HEIGHT * world.player.get_script().get_script_constant_map()["WORLD_SCALE"]
-		var feet: Vector3 = world.player.global_position + Vector3(0, 0.05, 0)
-		var head: Vector3 = feet + Vector3(0, body_height * 0.95, 0)
-		var inside := not cam.is_position_behind(feet) and free.grow(4.0).has_point(cam.unproject_position(feet)) \
-			and free.grow(4.0).has_point(cam.unproject_position(head))
-		check(inside, "el personaje se ve entero entre los huecos %s (pies %s, cabeza %s, hueco %s)" % [
-			layout[1], cam.unproject_position(feet), cam.unproject_position(head), free])
-		var span := cam.unproject_position(feet).y - cam.unproject_position(head).y
-		# En una ventana estrecha manda el ancho (unas 0,55 veces su altura).
-		check(span > minf(free.size.y, free.size.x / 0.55) * 0.6, "el personaje llena el hueco %s (%d px de alto en %s)" % [layout[1], span, free.size])
+		await wait(0.5)
+		var framing: Vector2 = stage.framing()
+		var weapon: Control = panel.get("_slot_buttons")["arma"]
+		var top: float = (weapon.get_global_rect().position.y - stage.get_global_rect().position.y) / stage.size.y
+		check(framing.y > 0.02 and framing.x < top, "el personaje se ve entero sobre el hueco del arma %s (cabeza %.2f, pies %.2f, hueco %.2f)" % [layout[1], framing.y, framing.x, top])
+		check(framing.x - framing.y > 0.6, "y llena el visor %s" % layout[1])
+		var view: Rect2 = root.get_visible_rect()
+		for frame: Control in panel.find_children("*", "ForgedPanel", true, false):
+			if frame.is_visible_in_tree():
+				check(view.encloses(frame.get_global_rect()), "los marcos caben en la pantalla %s (%s)" % [layout[1], frame.get_global_rect()])
+	root.size = Vector2i(1280, 720)
+	await wait(0.2)
+
+	# La ficha a la derecha, la mochila a la izquierda y el juego en medio; la vida sigue a la vista.
+	var middle_x: float = root.get_visible_rect().get_center().x
+	var bag: Rect2 = panel.get("_bag_grid").get_global_rect()
+	check(stage.get_global_rect().position.x > middle_x + 200.0 and bag.end.x < middle_x - 200.0, "la ficha va a la derecha y la mochila a la izquierda")
+	var life: Control = hud.get("_health_bar")
+	check(life.is_visible_in_tree() and life.get_global_rect().end.y < bag.position.y and not hud.get("_menu_button").is_visible_in_tree(), "la vida se sigue viendo, encima de la mochila")
+
+	# Arrastrar gira al personaje en el visor, y no la cámara del mundo.
+	var yaw: float = world.camera_yaw
+	var turned: float = stage.get("_turn")
+	var middle := to_window(stage.get_global_rect().get_center())
+	for step in 2:
+		var drag := InputEventMouseMotion.new()
+		drag.position = middle + Vector2(40 * step, 0)
+		drag.global_position = drag.position
+		drag.relative = Vector2(40, 0)
+		drag.button_mask = MOUSE_BUTTON_MASK_RIGHT
+		Input.parse_input_event(drag)
+		await wait(0.05)
+	check(absf(angle_difference(stage.get("_turn"), turned)) > 0.3, "arrastrar gira al personaje (%.2f)" % angle_difference(stage.get("_turn"), turned))
 
 	await _check_gear_models(panel)
 
@@ -1255,19 +1272,88 @@ func test_character_panel() -> void:
 	await click(panel.get("_detail_button"))
 	check(game.equipment.equipped_uid("cabeza") == hats[0]["uid"], "el botón «Ponerse» pone el gorro")
 	check(game.stat_value("defensa") > defense, "ponerse el gorro sube la defensa")
-	var slot_label: Label = panel.get("_slot_buttons")["cabeza"].find_child("Item", true, false)
-	check(slot_label.text == GameData.GEAR["gorro_hongo"]["name"], "el hueco enseña el gorro puesto")
+	var head = panel.get("_slot_buttons")["cabeza"]
+	check(head.item_id() == "gorro_hongo", "el hueco enseña el gorro puesto")
+	check(stage.hero.get("_looks").get("cabeza", "") == "gorro_hongo", "y el personaje del visor lo lleva")
 	await wait(0.1)
 	await click(panel.get("_detail_button"))
 	check(game.equipment.equipped_uid("cabeza") == 0, "el botón «Quitarse» deja la cabeza vacía")
 
-	root.size = Vector2i(1280, 720)
-	hud.close_character()
+	# Con el clic derecho se pone y se quita.
+	panel.show_all()
+	var cell = panel.get("_bag_grid").get_child(0)
+	check(cell.item_id() == "gorro_hongo", "el gorro es lo primero de la mochila")
+	var place: Vector2 = cell.global_position
+	panel.select_item(cell.uid)
+	await wait(0.1)
+	check(panel.get("_detail").visible and cell.global_position == place, "al elegir un objeto salen sus botones y las casillas no se mueven")
+	await right_click(cell)
+	check(game.equipment.equipped_uid("cabeza") == hats[0]["uid"], "el clic derecho lo pone")
+	await right_click(head)
+	check(game.equipment.equipped_uid("cabeza") == 0 and head.item_id() == "", "y sobre el hueco lo quita")
+
+	# Sacar el arma en el visor no toca la del mundo.
+	await tap(KEY_X)
+	await wait(1.5)
+	check(stage.hero.combat().drawn and not world.player.model().combat().drawn, "el arma se saca solo en el visor")
+
+	await tap(KEY_C)
+	check(not hud.is_character_open(), "C cierra la ficha")
+	check(is_equal_approx(world.camera_yaw, yaw), "girar al personaje no ha girado la cámara")
+	await tap(KEY_C)
+	check(hud.is_character_open() and not world.player.combat.is_guarding(), "C la abre, y ya no bloquea")
+	check(not stage.is_armed(), "y se abre con el arma guardada")
+	await tap(KEY_C)
+	hud.call("_toggle_menu")
+	await tap(KEY_C)
+	check(not hud.is_character_open(), "con el menú abierto, C no la abre")
+	hud.call("_toggle_menu")
 	await wait(1.0)
+	check(stage.process_mode == Node.PROCESS_MODE_DISABLED, "cerrada, el visor no gasta nada")
 	check(not hud.is_character_open() and not hud.is_blocking_input(), "la pantalla se cierra")
+
+	# La espada de la vida: se vacía con ella y se pone roja cuando queda poca. La energía, vacía.
+	var sword = hud.get("_health_bar")
+	hud.set_health(75.0, 100.0)
+	check(is_equal_approx(sword.part, 0.75) and sword.color == hud.LIFE_FULL and hud.get("_health_label").text == "75 / 100", "la espada enseña la vida")
+	hud.set_health(10.0, 100.0)
+	check(is_equal_approx(sword.part, 0.1) and sword.color == hud.LIFE_LOW, "con poca vida se pone roja")
+	hud.set_health(world.player.health, world.player.max_health())
+	check(hud.get("_energy_bar").part == 0.0, "la energía aún está vacía")
+
+	# El retrato: nadie lo enseña, pero si se pide se hace, se rehace al cambiar de equipo y vuelve a pararse.
+	check(stage.portrait() != null and stage.process_mode != Node.PROCESS_MODE_DISABLED, "si se pide el retrato, se hace")
+	await wait(1.0)
+	game.equip_item(hats[0]["uid"])
+	check(stage.process_mode != Node.PROCESS_MODE_DISABLED, "al ponerse algo, se rehace")
+	await wait(1.0)
+	check(stage.hero.get("_looks").get("cabeza", "") == "gorro_hongo" and stage.process_mode == Node.PROCESS_MODE_DISABLED, "sale con ello y se para")
+	game.unequip_slot("cabeza")
+	await wait(1.0)
 	var back := Vector3(sin(world.camera_yaw), 0, cos(world.camera_yaw))
 	check((world.camera.global_position - world.player.global_position).dot(back) > 2.0,
-		"al cerrarla la cámara vuelve detrás del personaje")
+		"al cerrarla la cámara sigue detrás del personaje")
+
+
+## Pulsa y suelta una tecla.
+func tap(code: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		await wait(0.05)
+
+
+func right_click(on: Control) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_RIGHT
+		event.position = to_window(on.get_global_rect().get_center())
+		event.global_position = event.position
+		event.pressed = down
+		Input.parse_input_event(event)
+		await wait(0.05)
 
 
 func _run() -> void:
