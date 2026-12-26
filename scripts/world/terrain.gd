@@ -14,6 +14,10 @@ const ORIGIN := Vector2(-384.0, -2464.0)
 const WATER := 0.35
 ## Cuesta más empinada que se puede subir (metros de subida por metro andado).
 const CLIMB := 1.05
+## Lo que hay que estar por debajo del tablero del puente para ir por debajo de él (m), y lo más que sube el agua de un paso a otro
+## para quien nada: una cascada no se remonta.
+const UNDER := 1.2
+const FALLS := 0.4
 ## Casillas por lado de cada pedazo de suelo, y hasta dónde se dibujan.
 const CHUNK := 32
 const FAR := 340.0
@@ -71,6 +75,12 @@ static func _ground(x: float, z: float) -> float:
 	return last + (down - last) * (1.0 - a) + (right - last) * (1.0 - b)
 
 
+## Lo que tiene debajo quien está ahí: el tablero del puente si va por encima, o el suelo si va por debajo.
+static func floor_at(p: Vector3) -> float:
+	var deck := River.deck(p.x, p.z)
+	return maxf(_ground(p.x, p.z), deck) if p.y > deck - UNDER else _ground(p.x, p.z)
+
+
 static func on_ground(p: Vector3, above := 0.0) -> Vector3:
 	return Vector3(p.x, height(p.x, p.z) + above, p.z)
 
@@ -99,27 +109,43 @@ static func zone_at(p: Vector3) -> float:
 
 
 ## A dónde se llega andando de `from` a `to`: sobre el suelo, sin salir del mapa, meterse en lo hondo del río ni trepar por lo muy
-## empinado (se resbala de lado).
-static func walk(from: Vector3, to: Vector3) -> Vector3:
+## empinado (se resbala de lado). Con `swims`, lo hondo no lo para y pasa por debajo del puente. Devuelve el suelo que tiene debajo,
+## aunque flote.
+static func walk(from: Vector3, to: Vector3, swims := false) -> Vector3:
 	var area := GameData.BOUNDS
 	to.x = clampf(to.x, area.position.x, area.end.x)
 	to.z = clampf(to.z, area.position.y, area.end.y)
-	if _too_deep(from, to):
+	if _barred(from, to, swims):
 		# Por la orilla, en la dirección que se pueda.
 		var along := Vector3(to.x, 0, from.z)
-		if _too_deep(from, along):
+		if _barred(from, along, swims):
 			along = Vector3(from.x, 0, to.z)
-		if _too_deep(from, along):
-			return on_ground(from)
+		if _barred(from, along, swims):
+			return Vector3(from.x, _tread(from.x, from.z, from.y, swims), from.z)
 		to = along
 	var move := Vector2(to.x - from.x, to.z - from.z)
-	var start := height(from.x, from.z)
-	if height(to.x, to.z) - start <= move.length() * CLIMB + 0.001:
-		return on_ground(to)
-	var up := slope(from.x, from.z).normalized()
-	move -= up * maxf(move.dot(up), 0.0)
-	var side := Vector3(from.x + move.x, 0, from.z + move.y)
-	return on_ground(side if height(side.x, side.z) - start <= move.length() * CLIMB + 0.001 else from)
+	var start := _tread(from.x, from.z, from.y, swims)
+	if _tread(to.x, to.z, from.y, swims) - start > move.length() * CLIMB + 0.001:
+		var up := Vector2(_tread(from.x + 1.0, from.z, from.y, swims) - _tread(from.x - 1.0, from.z, from.y, swims),
+				_tread(from.x, from.z + 1.0, from.y, swims) - _tread(from.x, from.z - 1.0, from.y, swims)).normalized()
+		move -= up * maxf(move.dot(up), 0.0)
+		to = Vector3(from.x + move.x, 0, from.z + move.y)
+		if _tread(to.x, to.z, from.y, swims) - start > move.length() * CLIMB + 0.001:
+			to = from
+	return Vector3(to.x, _tread(to.x, to.z, from.y, swims), to.z)
+
+
+## Altura a la que se pisa; quien nada puede ir por debajo del puente.
+static func _tread(x: float, z: float, y: float, swims: bool) -> float:
+	return floor_at(Vector3(x, y, z)) if swims else height(x, z)
+
+
+## Si el agua no le deja dar ese paso: a quien anda, por honda; a quien nada, por la cascada.
+static func _barred(from: Vector3, to: Vector3, swims: bool) -> bool:
+	if not swims:
+		return _too_deep(from, to)
+	var here := Water.level(from)
+	return here > -INF and Water.level(Vector3(to.x, from.y, to.z)) > here + FALLS
 
 
 ## Si ese paso lleva a donde cubre demasiado. De lo hondo siempre se puede salir.
@@ -128,17 +154,17 @@ static func _too_deep(from: Vector3, to: Vector3) -> bool:
 	return deep > River.WADE and deep >= River.depth(from.x, from.z)
 
 
-## A qué distancia da en el suelo algo que va recto desde `from` hacia `way` (`far` si no da).
+## A qué distancia da en el suelo algo que va recto desde `from` hacia `way` (`far` si no da). Por debajo del puente pasa.
 static func hit(from: Vector3, way: Vector3, far: float, above := 0.0) -> float:
 	var step := 0.5
-	var gap := from.y - height(from.x, from.z) - above
+	var gap := from.y - floor_at(from) - above
 	if gap <= 0.0:
 		return 0.0
 	var gone := 0.0
 	while gone < far:
 		var next := minf(gone + step, far)
 		var p := from + way * next
-		var left := p.y - height(p.x, p.z) - above
+		var left := p.y - floor_at(p) - above
 		if left <= 0.0:
 			return lerpf(gone, next, gap / (gap - left))
 		gap = left

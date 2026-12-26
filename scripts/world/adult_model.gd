@@ -11,6 +11,7 @@ extends HeroModel
 ## - La mirada, las manos y el alcance de los brazos los pone HeroGestures encima de los clips.
 ## - Correr lo hace HeroRun, en lugar del clip: cada cuerpo a su manera.
 ## - Saltar lo hace HeroJump, también en guardia o atacando.
+## - Nadar lo hace HeroSwim, a crol o a flote.
 ## - Recoger cosas del suelo lo hace HeroPickup, antes de los gestos.
 ## - La cara la mueve HeroFace, y el faldón y el pelo recogido, HeroSprings.
 ## - Los clips de Mixamo se pasan a este esqueleto (_adapt_clip), que tiene todos los dedos.
@@ -163,6 +164,7 @@ var _react: HeroReact
 var _pickup: HeroPickup
 var _dodge: HeroDodge
 var _jump: HeroJump
+var _swim: HeroSwim
 ## El arma a la vista, el hueso que la lleva y, si es el arco, su cuerda.
 var _weapon: Node3D
 var _weapon_hold: BoneAttachment3D
@@ -254,6 +256,10 @@ func _use_body(style: String, build: String) -> bool:
 	_jump = HeroJump.new()
 	_jump.name = "Salto"
 	_skeleton.add_child(_jump)
+	_swim = HeroSwim.new()
+	_swim.name = "Nado"
+	_skeleton.add_child(_swim)
+	_swim.dipped.connect(func(at: Vector3): dipped.emit(at))
 	_gestures = HeroGestures.new()
 	_gestures.name = "Gestos"
 	_skeleton.add_child(_gestures)
@@ -266,6 +272,7 @@ func _use_body(style: String, build: String) -> bool:
 	_pickup.setup(_gestures, _combat)
 	_dodge.setup(_gestures, _combat)
 	_jump.setup(_gestures, _combat, _run)
+	_swim.setup(_gestures)
 	_combat.sword = SwordMoves.STYLES[_body_style]
 	_combat.wand = WandMoves.STYLES[_body_style]
 	_react = HeroReact.new()
@@ -324,6 +331,10 @@ func _clear_thighs() -> void:
 	var from := PackedVector4Array()
 	var to := PackedVector4Array()
 	var out := PackedVector4Array()
+	# Lo que se dobla el muslo se mide desde la vertical; nadando, desde el tronco, que va tumbado.
+	var hips := _skeleton.find_bone("mixamorig_Hips")
+	var trunk := (_skeleton.get_bone_global_pose(hips).basis * _skeleton.get_bone_global_rest(hips).basis.inverse() * Vector3.UP).normalized()
+	trunk = Vector3.UP.slerp(trunk, _swim.weight)
 	for side in ["Left", "Right"]:
 		var thigh := _skeleton.find_bone("mixamorig_%sUpLeg" % side)
 		var pose := _skeleton.get_bone_global_pose(thigh)
@@ -332,7 +343,7 @@ func _clear_thighs() -> void:
 		var b := _skeleton.get_bone_global_pose(_skeleton.find_bone("mixamorig_%sLeg" % side)).origin
 		var aside := pose.basis * rest.basis.inverse() * (Vector3.RIGHT if side == "Left" else Vector3.LEFT)
 		from.append(Vector4(a.x, a.y, a.z, absf(rest.origin.x)))
-		to.append(Vector4(b.x, b.y, b.z, smoothstep(0.1, 0.5, (a - b).normalized().angle_to(Vector3.UP))))
+		to.append(Vector4(b.x, b.y, b.z, smoothstep(0.1, 0.5, (a - b).normalized().angle_to(trunk))))
 		out.append(Vector4(aside.x, aside.y, aside.z, 0.0))
 	_cloth.set_shader_parameter("thigh_a", from)
 	_cloth.set_shader_parameter("thigh_b", to)
@@ -500,10 +511,14 @@ func animate(delta: float, speed01: float) -> void:
 	super(delta, gait)
 	_run.travel = travel
 	_dodge.travel = travel
+	_swim.travel = travel
 	# Al soltar, aún da los pasos que le quedan mientras frena.
+	# Nadando corre igual, aunque no se vea: así al hacer pie ya lleva el paso.
 	_run.on = not _undead.on and (_jump.is_leaping() or (not _combat.is_striding() and not _jump.is_hopping() and (gait >= RUN_FROM or (_run.on and speed01 > RUN_OUT))))
 	_swing_hair(delta)
-	_gestures.idle = _pose.idle
+	# A crol va mirando hacia delante: ni busca con la vista ni la pasea.
+	_gestures.idle = _pose.idle * (1.0 - _swim.weight)
+	_gestures.look(_look if _swim.weight * _swim.crawl < 0.5 else null)
 	_combat.idle = _pose.idle
 	if _bow:
 		_bow.draw_string((HANDLE["arco"] as Transform3D).affine_inverse() * _combat.nock, _combat.move() == "tensar" and _combat.time() > 0.14)
@@ -521,6 +536,8 @@ func animate(delta: float, speed01: float) -> void:
 	var hand := "suelta"
 	if is_jumping() or speed01 >= RUN_FROM:
 		hand = _run.hand() if _run.on else "punio"
+	if _swim.on:
+		hand = "nado"
 	for side in ["Left", "Right"]:
 		var held := _pickup.hand_pose(side)
 		if held == "":
@@ -551,6 +568,18 @@ func show_mood(mood: String, seconds := 1.5) -> void:
 ## Expresión que tiene cuando no pasa nada.
 func set_calm_mood(mood: String) -> void:
 	_calm = mood
+
+
+func swim(on: bool, level: float) -> void:
+	_swim.on = on
+	if on:
+		_swim.level = level
+	if _extras:
+		_extras.wet_cape(level)
+
+
+func is_swimming() -> bool:
+	return _swim != null and _swim.is_on()
 
 
 ## El salto es por código (HeroJump), no el clip.

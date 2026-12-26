@@ -79,6 +79,7 @@ var _bar: HealthBar
 ## Nombre y nivel, que se ven de cerca.
 var _plate: Label3D
 var _motion: BodyMotion
+var _water: WaterFx
 ## Segundos que le quedan tambaleándose: ni anda ni ataca.
 var _reel := 0.0
 var _rest := 0.0
@@ -131,6 +132,7 @@ func _ready() -> void:
 	var size: float = data.get("size", 1.0)
 	add_to_group(FighterCombat.FOES)
 	_motion = BodyMotion.give(self, size, PUSH_BRAKE)
+	_water = WaterFx.give(self)
 	_pivot = Node3D.new()
 	_pivot.scale = Vector3.ONE * Player.WORLD_SCALE * size
 	# De cara al claro (el modelo mira a -Z).
@@ -444,10 +446,11 @@ func _process(delta: float) -> void:
 	var full: float = data["speed"]
 	if _hero:
 		full *= _hero.lurch()
-	full *= Ailments.pace_of(self)
+	full *= Ailments.pace_of(self) * _motion.pace()
 	if combat:
 		combat.drag = Ailments.drag_of(self)
 	_motion.step(walk * full * combat_slow, delta, can_fight(), combat)
+	_water.step(_motion, delta)
 	if can_fight():
 		_face(delta, walk)
 	if _hero:

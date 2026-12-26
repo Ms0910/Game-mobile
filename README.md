@@ -19,6 +19,7 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Girar la cámara | Clic derecho y arrastrar, stick derecho, o Q/E (la cámara rodea al personaje; R/F para inclinar) |
 | Acercar / alejar | Rueda del ratón |
 | Saltar | **Espacio** o botón **A** del mando |
+| Nadar | Entra andando donde cubre: nada solo, y parado se queda a flote. Nadando no se pelea, ni se salta, ni se recoge nada |
 | Atacar | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
 | Bloquear (con la espada) | Mantener **V** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
 | Esquivar | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
@@ -79,6 +80,10 @@ godot --headless --path . --fixed-fps 60 -s res://tests/impact_test.gd
 # Salto: también atacando y en guardia, sin tirones en las piernas (con los cuatro cuerpos)
 godot --headless --path . --fixed-fps 60 -s res://tests/jump_test.gd
 
+# Nadar: los cuatro cuerpos cruzan el río sin tirones, bajo el puente se pasa, y los enemigos se quedan en la orilla
+# (al final, «-- cuerpos» o «-- agua» hace solo esa mitad)
+godot --headless --path . --fixed-fps 60 -s res://tests/swim_test.gd
+
 # Sacar y guardar la espada y el arco, parado y corriendo: ni las manos, ni los codos ni el arma dan tirones
 godot --headless --path . --fixed-fps 60 -s res://tests/draw_test.gd
 
@@ -86,7 +91,7 @@ godot --headless --path . --fixed-fps 60 -s res://tests/draw_test.gd
 # un muerto (cojea sin patinar, a tirones, y cae de bruces)
 godot --headless --path . --fixed-fps 60 -s res://tests/archer_test.gd
 
-# Entorno: los modelos cargan, hay bosque y claros, y el río solo se cruza por el puente, sin escalones ni mojarse
+# Entorno: los modelos cargan, hay bosque y claros, y el puente cruza el río sin escalones ni mojarse; quien no nada, solo pasa por él
 godot --headless --path . -s res://tests/scenery_test.gd
 
 # Físicas: los troncos paran flechas y hechizos, los caídos no estorban, y los muelles van igual a cualquier número de fotogramas
@@ -228,6 +233,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Hogueras:** dónde están, `CAMPFIRES` en el mismo archivo. **Monedas y tienda:** `COINS` y `SHOP`.
 - **Árboles, rocas y matas:** cuáles salen en cada zona, cuántos y lo juntos que van, `PLAN` en `scripts/world/planting.gd`; de dónde salen
   los modelos y cómo se cambian, `art/meshy/README.md`. **Río, laguna y puente:** `WATERS` y `BRIDGE` en `scripts/world/river.gd`.
+- **Nadar:** la velocidad, `GameData.SWIM_SPEED`; desde dónde se nada y cuánto frena el agua, las constantes de `scripts/world/body_motion.gd`; la
+  brazada, el batido y el flotar, las tablas de `scripts/world/hero_swim.gd`; ondas, espuma y sonidos, `scripts/world/water_fx.gd`.
   Tras cambiarlos, vuelve a hacer el relieve (`art/mapa/README.md`) y pasa `tests/scenery_test.gd`
 - **Avisos sonoros** (subir de nivel, misión, hoguera, monedas, jefe): `scripts/world/chime.gd` y `art/sonidos/avisos.js`
 - **Lo listo que es el rival:** cada cuánto bloquea o se aparta y lo que tarda en reaccionar, `wits` en `RIVAL`

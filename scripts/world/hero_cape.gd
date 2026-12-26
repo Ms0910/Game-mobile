@@ -12,6 +12,8 @@ const STEP := 1.0 / 45.0
 ## Peso (m/s²), la velocidad que conserva al cabo de un segundo y repasos de la tela por paso.
 const FALL := 9.0
 const AIR := 0.025
+## Dentro del agua: lo que pesa, y la velocidad que conserva.
+const WET := Vector2(-0.6, 0.004)
 const PASSES := 3
 ## Lo que se abre abajo respecto a los hombros.
 const FLARE := 1.55
@@ -34,6 +36,8 @@ var _bones := {}
 var _scale := 1.0
 ## Lleva un arma a la espalda, que sujeta la capa.
 var held := false
+## Altura del agua en el mundo (-INF, en seco): lo que quede por debajo flota y se frena.
+var water := -INF
 
 
 ## `shoulder`, el hombro izquierdo en reposo; `neck`, la nuca; `back`, hasta dónde llega la espalda; `low`, a qué altura acaba; `rear`,
@@ -142,11 +146,13 @@ func _pin(chest: Transform3D, c: int) -> Vector3:
 
 func _step(chest: Transform3D, hips: Transform3D, long: float) -> void:
 	var keep := long / _last * pow(AIR, long)
+	var slow := long / _last * pow(WET.y, long)
 	_last = long
 	var gust := Vector3(sin(_time * 1.1), 0, cos(_time * 0.7)) * 0.25 + Vector3(sin(_time * 3.1), 0.0, sin(_time * 2.3 + 1.0)) * 0.2
 	for i in range(COLS, _now.size()):
 		var p := _now[i]
-		_now[i] = p + (p - _old[i]) * keep + (Vector3.DOWN * FALL + gust) * _scale * long * long
+		var under := smoothstep(0.0, 0.08, water - p.y)
+		_now[i] = p + (p - _old[i]) * lerpf(keep, slow, under) + (Vector3.DOWN * lerpf(FALL, WET.x, under) + gust * (1.0 - under * 0.6)) * _scale * long * long
 		_old[i] = p
 	for c in COLS:
 		_now[c] = _pin(chest, c)

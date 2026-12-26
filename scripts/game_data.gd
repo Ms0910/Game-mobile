@@ -7,6 +7,8 @@ extends RefCounted
 
 const PLAYER_SPAWN := Vector3(0.5, 0, 1.5)
 const PLAYER_SPEED := 5.0
+## Y nadando.
+const SWIM_SPEED := 3.2
 ## Segundos sin recibir golpes para empezar a curarse, parte de la vida que recupera por segundo, y lo que tarda en
 ## levantarse cuando lo derriban.
 const PLAYER_HEAL_AFTER := 5.0

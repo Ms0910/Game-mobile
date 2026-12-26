@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
 ## El personaje del jugador. Se mueve con WASD, las flechas o un mando (ver Controls), pelea (FighterCombat) y
-## recibe golpes.
+## recibe golpes. En el agua, donde no hace pie, nada: entonces ni pelea ni salta.
 ##
 ## Modelo: HeroModel (el elegido en HeroModel.CURRENT) si está en el proyecto; si no, SpiritModel, uno provisional
 ## hecho con formas simples.
@@ -36,6 +36,10 @@ const BLINK_SAFE := 0.3
 const DODGE_WATCH := Vector2(5.0, 0.42)
 ## Lo más deprisa que se da la vuelta (radianes por segundo).
 const TURN_MOST := 11.0
+## Nadando: lo que tarda en coger velocidad (BodyMotion.step) y en darse la vuelta, y lo más deprisa que gira (radianes por segundo).
+const SWIM_PICK_UP := 3.0
+const SWIM_TURN := 5.0
+const SWIM_TURN_MOST := 3.6
 ## Al ir a por un botín: a cuánto de su sitio (m) y de cara (radianes) ya se agacha, y los segundos que lo intenta.
 const LOOT_NEAR := 0.07
 const LOOT_FACING := 0.25
@@ -72,6 +76,8 @@ var _heal_wait := 0.0
 ## Velocidad a la que quiere andar. La que lleva, y los empujones, en _motion.
 var _going := Vector3.ZERO
 var _motion: BodyMotion
+var _swimming := false
+var _water: WaterFx
 ## Segundos que le quedan de esquivar, y hasta que pueda otra vez.
 var _dodging := 0.0
 var _dodge_wait := 0.0
@@ -108,6 +114,7 @@ func _ready() -> void:
 	# Antes que el mundo, para que la cámara siga al sitio donde está en este fotograma.
 	process_priority = -1
 	_motion = BodyMotion.give(self, 1.0, PUSH_BRAKE)
+	_motion.swims = true
 
 	_pivot = Node3D.new()
 	_pivot.scale = Vector3.ONE * WORLD_SCALE
@@ -135,6 +142,7 @@ func _ready() -> void:
 	else:
 		_spirit = SpiritModel.new()
 		_pivot.add_child(_spirit)
+	_water = WaterFx.give(self, _hero)
 
 
 func _apply_bolt_rank() -> void:
@@ -166,8 +174,15 @@ func _process(delta: float) -> void:
 	if _loot != null:
 		direction = _go_loot(delta, direction)
 	# Si ataca en el aire no se frena: sigue con el impulso que llevaba.
-	_going = direction * Game.player_speed() * (maxf(_jump_slow, combat_slow) if is_jumping() else combat_slow)
-	_motion.step(_going, delta, not is_stunned(), combat, PICK_UP_AIMING if combat and combat.is_shooting() else BodyMotion.PICK_UP)
+	_going = direction * Game.player_speed() * (maxf(_jump_slow, combat_slow) if is_jumping() else combat_slow * _motion.pace())
+	var pick_up := PICK_UP_AIMING if combat and combat.is_shooting() else BodyMotion.PICK_UP
+	if is_swimming():
+		_going = direction * Game.player_speed() * GameData.SWIM_SPEED / GameData.PLAYER_SPEED
+		pick_up = SWIM_PICK_UP
+	_motion.floats = not is_stunned()
+	_motion.step(_going, delta, not is_stunned(), combat, pick_up)
+	_mind_water()
+	_water.step(_motion, delta, _is_airborne())
 
 	if is_stunned():
 		pass
@@ -183,7 +198,7 @@ func _process(delta: float) -> void:
 		if item.length() > 0.05:
 			_turn(atan2(-item.x, -item.z), 14.0, delta)
 	elif direction.length() > 0.05:
-		_turn(atan2(-direction.x, -direction.z), 14.0, delta)
+		_turn(atan2(-direction.x, -direction.z), SWIM_TURN if is_swimming() else 14.0, delta)
 	elif face_target != null:
 		var to: Vector3 = face_target - global_position
 		_turn(atan2(-to.x, -to.z), 6.0, delta)
@@ -193,7 +208,8 @@ func _process(delta: float) -> void:
 
 func _turn(to: float, rate: float, delta: float) -> void:
 	var left := angle_difference(_pivot.rotation.y, to)
-	_pivot.rotation.y += clampf(left * (1.0 - exp(-delta * rate)), -TURN_MOST * delta, TURN_MOST * delta)
+	var most := SWIM_TURN_MOST if is_swimming() else TURN_MOST
+	_pivot.rotation.y += clampf(left * (1.0 - exp(-delta * rate)), -most * delta, most * delta)
 
 
 ## Empujón que se va frenando (el paso de cada tajo).
@@ -205,6 +221,27 @@ func push(speed: Vector3) -> void:
 func freeze(time: float, shove := Vector3.ZERO) -> void:
 	if combat:
 		combat.freeze(time, shove)
+
+
+## No hace pie y no está en el aire: nada.
+func is_swimming() -> bool:
+	return _swimming
+
+
+## Se echa a nadar donde no hace pie, y se pone de pie donde sí. Al caer de un salto, cuando toca el agua.
+func _mind_water() -> void:
+	var now := _motion.swimming and not is_stunned() and (_swimming or not _is_airborne())
+	if now and not _swimming:
+		_loot = null
+		_spell_asked = ""
+		_dodge_asked = 0.0
+		_jump_asked = 0.0
+		if combat:
+			combat.stash()
+		_water.plunge(1.0 if _airborne else clampf(_motion.walk.length() / GameData.PLAYER_SPEED, 0.2, 0.7))
+	_swimming = now
+	if _hero:
+		_hero.swim(_swimming, _motion.water)
 
 
 func is_moving() -> bool:
@@ -227,7 +264,7 @@ func is_stunned() -> bool:
 
 
 func can_fight() -> bool:
-	return not is_stunned() and not (_hero and _hero.is_picking())
+	return not is_stunned() and not is_swimming() and not (_hero and _hero.is_picking())
 
 
 func roll_damage(mult: float) -> Dictionary:
@@ -424,7 +461,7 @@ func _blink(id: String) -> void:
 	for i in roundi(float(spell["range"]) / BLINK_STEP):
 		var before := position
 		move_and_collide(way * BLINK_STEP)
-		position = Terrain.walk(before, position)
+		position = Terrain.walk(before, position, true)
 	BodyMotion.set_solid(self, true)
 	_loot = null
 	_dodging = maxf(_dodging, BLINK_SAFE)
@@ -515,7 +552,7 @@ func _recover(delta: float) -> void:
 ## Va a por ese botín y lo recoge: guarda el arma, se pone a su distancia, se agacha y se lo guarda. Echar a andar antes
 ## de agacharse lo deja. Devuelve false si no puede.
 func collect(drop: LootDrop) -> bool:
-	if _loot != null or drop == null or not drop.is_ready() or is_stunned():
+	if _loot != null or drop == null or not drop.is_ready() or is_stunned() or is_swimming():
 		return false
 	if Game.equipment.items.size() + drop.items.size() > Equipment.MAX_ITEMS:
 		bag_full.emit()
@@ -627,6 +664,10 @@ func jump() -> bool:
 	return _hero.play_jump()
 
 
+func _is_airborne() -> bool:
+	return _hero != null and _hero.body_lift() > 0.01
+
+
 func is_jumping() -> bool:
 	return _hero != null and _hero.is_jumping()
 
@@ -676,7 +717,10 @@ func _animate(delta: float, speed01: float) -> void:
 
 ## Al caer de un salto levanta algo de polvo.
 func _land() -> void:
-	var up := _hero.body_lift() > 0.01
-	if _airborne and not up:
+	var up := _is_airborne()
+	if _airborne and not up and _motion.deep > WaterFx.SHALLOW:
+		if not is_swimming():
+			_water.plunge(0.4)
+	elif _airborne and not up:
 		CombatFx.burst(get_parent(), global_position + Vector3(0, 0.06, 0), Color("a08a68"), 8, 1.4)
 	_airborne = up

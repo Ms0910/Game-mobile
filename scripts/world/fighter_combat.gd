@@ -363,6 +363,15 @@ func interrupt() -> void:
 		c.let_go()
 
 
+## Lo deja todo y se cuelga el arma a la espalda, sin poder negarse (al echarse a nadar). La varita se queda en la mano.
+func stash() -> void:
+	interrupt()
+	_guarding = false
+	var c := _combat()
+	if c != null and c.drawn and c.kind != "varita":
+		c.grab("guardar")
+
+
 ## Guarda el arma, o la saca.
 func toggle() -> void:
 	var c := _combat()

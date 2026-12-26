@@ -96,7 +96,7 @@ func _crossing() -> void:
 	check(step < 0.16, "sin escalones (el mayor, %.2f m)" % step)
 	var middle := Terrain.height(River.BRIDGE.x, River.BRIDGE.y) - River.at(River.BRIDGE.x, River.BRIDGE.y).y
 	check(middle > 3.0, "el puente pasa bien por encima del agua (%.1f m)" % middle)
-	check(_far_side(false) == Vector2.INF, "sin el puente no se cruza el río por ningún sitio (%s)" % _far_side(false))
+	check(_far_side(false) == Vector2.INF, "quien no nada no cruza el río sin el puente (%s)" % _far_side(false))
 
 
 ## Se extiende desde la orilla sur por donde se puede andar. Devuelve un punto de la orilla norte, si llega.

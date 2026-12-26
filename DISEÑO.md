@@ -42,7 +42,8 @@ erupciones en la Tierra Quemada. Al andar, el fondo de una zona se funde con el 
 pájaros que huyen se oyen.
 
 El río baja en cascada de la sierra del este, cruza el mapa de lado a lado y acaba en un lago al oeste. En la orilla se hace pie; en
-medio cubre, así que solo se pasa por el puente. Se oye desde la orilla más cercana, y la cascada, desde lejos.
+medio cubre, y el protagonista lo cruza a nado o por el puente. Los enemigos no nadan: se quedan en la orilla. La cascada no se
+remonta. Se oye desde la orilla más cercana, y la cascada, desde lejos.
 
 La vegetación va por grupos: arboledas y claros, cada arboleda sobre todo de una especie; los árboles grandes en el centro y los
 jóvenes y los arbustos en el borde; setas en corros a la sombra, rocas agrupadas y juncos junto al agua.
@@ -211,6 +212,10 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
 - **Salto** (`hero_jump.gd`): también en guardia, bloqueando, apuntando o preparando un tajo, y en el aire se puede atacar. Corriendo es
   una zancada larga que no pierde el paso. En el aire no se esquiva, y a medio corte espera a que la hoja acabe.
 
+- **Nadar** (`hero_swim.gd`): donde cubre más de 1,2 m se echa a nadar solo. Avanzando va a crol, respirando cada dos brazadas; parado,
+  flota de pie. Más despacio que corriendo (3,2 m/s), y con el agua por la cintura andar cuesta el doble. Guarda el arma, y hasta que
+  no hace pie no pelea, ni salta, ni recoge nada: el agua sirve para escapar, no para pelear. Los arqueros sí alcanzan. Sin vida, se hunde.
+
 ### Hechizos
 
 El hechicero es quien lleva una **varita**: no hay que elegir clase. Los hechizos se aprenden al subir de nivel, gastan **energía** (100, y
@@ -250,11 +255,14 @@ Las físicas están en piezas sueltas, en `scripts/world/`. Antes de hacer algo 
 | `Layers` | Capas de choque con nombre | Todos | `layer_names` del proyecto |
 | `LineOfFire` | Lo primero que hay en línea recta (blanco, obstáculo o suelo), y si algo tapa la vista | Flechas, rayo, orbe, cadena y arqueros | `intersect_ray` |
 | `BodyMotion` | Un cuerpo que anda: velocidad, empujones, choques y suelo; caído, no estorba | Jugador, enemigos; la cápsula, también muñeco y aldeanos | `CharacterBody3D`, `intersect_shape` |
-| `Spring` | Lo que se tambalea y vuelve a su sitio, igual a cualquier número de fotogramas | Golpes, carrera, varita, cámara y muñeco | Nada: `SpringBoneSimulator3D` solo vale para huesos (faldón y pelo) |
+| `Water` | A qué altura está el agua en un sitio y cuánto cubre, sea río, laguna o ciénaga | Nadar, pisadas, salpicaduras, capa y cámara | Nada: el agua se dibuja, pero no es un cuerpo físico |
+| `WaterFx` | Ondas, espuma, salpicaduras, goteo y su sonido | Jugador y enemigos | `MultiMesh`, `CPUParticles3D` |
+| `Spring` | Lo que se tambalea y vuelve a su sitio, igual a cualquier número de fotogramas | Golpes, carrera, nado, varita, cámara y muñeco | Nada: `SpringBoneSimulator3D` solo vale para huesos (faldón y pelo) |
 
 - **Un arma o un hechizo que dispare:** `LineOfFire.first(...)`, con el grupo de a quién hiere.
 - **Algo que pare los disparos:** un `StaticBody3D` en la capa `Layers.SHOTS`. Que además corte el paso, `Layers.WALLS`; que tape la cámara, `Layers.CAMERA`.
-- **Alguien que ande** (una mascota, un aldeano que pasea): `BodyMotion.give(...)` y `step(...)` en cada fotograma.
+- **Alguien que ande** (una mascota, un aldeano que pasea): `BodyMotion.give(...)` y `step(...)` en cada fotograma. Si además nada, `swims = true`.
+- **Algo que caiga al agua o la remueva:** `Water.level(...)` para saber dónde está, y `WaterFx.drops(...)` para que salpique.
 - Las explosiones y las áreas sí alcanzan detrás de un tronco; solo se para lo que va en línea recta.
 
 ## 6. Creación y guardado
@@ -315,6 +323,8 @@ scripts/
     planting.gd            Qué crece y dónde: arboledas, claros, arbustos, setas y rocas
     scenery.gd             Dibuja lo que reparte planting.gd, las tumbas, la hierba y las luces
     river.gd               El río, la laguna y el puente: cauce, agua y tablero
+    water.gd               A qué altura está el agua en cada sitio y cuánto cubre
+    water_fx.gd            Ondas, espuma, salpicaduras y sonido de quien se mete en el agua
     atmosphere.gd          Cielo, niebla y luz de cada zona
     lamps.gd               Faroles, velas, setas y braseros: qué luces son de verdad en cada momento
     air.gd                 Lo que se mueve en el aire: niebla baja, rayos, partículas, mariposas, ojos, humo
@@ -338,6 +348,7 @@ scripts/
     loot_drop.gd           Botín en el suelo: qué toca, el saquito y su luz
     hero_dodge.gd          Esquivar hacia cualquier lado
     hero_jump.gd           Saltar, parado, corriendo o peleando
+    hero_swim.gd           Nadar a crol y mantenerse a flote
     hero_react.gd          Encogerse por un golpe, caer y levantarse
     wand_moves.gd          Los gestos de la varita
     magic_bolt.gd          El rayo de la varita
@@ -384,6 +395,7 @@ tests/
   loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
   camp_test.gd             Prueba de las hogueras, el mercader, las monedas y quien da las misiones
   scenery_test.gd          Prueba de los modelos del entorno, lo que se planta, el río y el puente
+  swim_test.gd             Prueba de nadar: los cuatro cuerpos, el puente, la cascada y los enemigos
   sound_test.gd            Prueba de las pisadas, el arco, las voces, la música y las opciones
   gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje

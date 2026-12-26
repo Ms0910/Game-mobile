@@ -1,7 +1,7 @@
 class_name River
 extends Node3D
 ## El agua que no es de la ciénaga: el río que cruza el Bosque Viejo de montaña a montaña, con su cascada y su lago, y la laguna
-## del claro. El río es demasiado hondo para vadearlo: se pasa por el puente. El cauce lo excava art/mapa/crear_mapa.gd, que
+## del claro. El río es demasiado hondo para vadearlo: se pasa por el puente o, quien sabe, nadando (BodyMotion). El cauce lo excava art/mapa/crear_mapa.gd, que
 ## guarda en assets/mapa/rio.res lo que hay de cada punto a la orilla y a qué altura va el agua; el tablero del puente cuenta
 ## como suelo (Terrain.height). Si cambias algo de aquí, vuelve a hacer el mapa.
 
@@ -33,6 +33,10 @@ const MODEL := 6.37
 const LANE := 2.2
 ## Medio largo del puente entero.
 const HALF := MODEL * 2.0 * 1.5
+## Lo que baja la piedra de los pretiles, lo que llega hasta el fondo (el pilar del centro y los dos arranques, de cuándo a cuándo a lo largo) y hasta
+## qué altura. Entre medias están los dos arcos, y por ahí se pasa nadando.
+const PARAPET := 6.4
+const PIERS := [[-5.3, 5.3, 8.0], [12.0, 19.0, 6.1], [-19.0, -12.0, 6.1]]
 
 ## Lo que hay a la orilla y la altura del agua, dos números por cada altura del relieve.
 static var _near := PackedFloat32Array()
@@ -176,13 +180,22 @@ func _build_bridge() -> void:
 		stone.rotation.y = 0.0 if side > 0.0 else PI
 		stone.position.z = side * MODEL * SCALE.z
 		bridge.add_child(stone)
-	# Los pretiles: frenan a los lados.
+	# Los pretiles frenan a los lados, y los pilares, a quien pasa por debajo.
 	var body := StaticBody3D.new()
 	for side: float in [-1.0, 1.0]:
 		var shape := CollisionShape3D.new()
 		var wall := BoxShape3D.new()
-		wall.size = Vector3(0.6, 9.0, HALF * 2.0 + 0.6)
+		var top := BASE + 7.0
+		wall.size = Vector3(0.6, top - PARAPET, HALF * 2.0 + 0.6)
 		shape.shape = wall
-		shape.position = Vector3(side * (LANE + 0.3), 2.5, 0)
+		shape.position = Vector3(side * (LANE + 0.3), (top + PARAPET) * 0.5 - BASE, 0)
+		body.add_child(shape)
+	for pier: Array in PIERS:
+		var shape := CollisionShape3D.new()
+		var stone := BoxShape3D.new()
+		var bottom := BASE - 3.0
+		stone.size = Vector3(LANE * 2.0 + 0.6, float(pier[2]) - bottom, float(pier[1]) - float(pier[0]))
+		shape.shape = stone
+		shape.position = Vector3(0, (float(pier[2]) + bottom) * 0.5 - BASE, (float(pier[0]) + float(pier[1])) * 0.5)
 		body.add_child(shape)
 	bridge.add_child(body)

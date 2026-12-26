@@ -70,6 +70,12 @@ func setup(skeleton: Skeleton3D, sizes: Dictionary, skin: Array[MeshInstance3D],
 	skeleton.skeleton_updated.connect(_on_pose)
 
 
+## A qué altura está el agua (-INF, en seco): la capa flota en ella.
+func wet_cape(level: float) -> void:
+	if _cape:
+		_cape.water = level
+
+
 ## La capa va detrás del arma: `on`, si hay una a la espalda.
 func hold_cape(on: bool) -> void:
 	if _cape:

@@ -68,6 +68,8 @@ const FIRE_GAP := 2.3
 const MOVE_UNSEEN := 45.0
 ## Lo que queda siempre entre la cámara y el suelo, y hasta dónde se ve.
 const CAMERA_ABOVE := 0.45
+## Y del agua, que se ve desde más cerca sin cortarla.
+const CAMERA_WET := 0.22
 const CAMERA_FAR := 700.0
 
 var player: Player
@@ -305,8 +307,10 @@ func _clear_view(pivot: Vector3, target: Vector3) -> Vector3:
 	return pivot + way * maxf(free, minf(far, 1.0))
 
 
+## Por encima del suelo y del agua. Si nada por debajo del puente, el suelo es el del río: si no, la cámara saltaría al tablero.
 func _above_ground(at: Vector3) -> Vector3:
-	return Vector3(at.x, maxf(at.y, Terrain.height(at.x, at.z) + CAMERA_ABOVE), at.z)
+	var where := Vector3(at.x, player.global_position.y, at.z) if player.is_swimming() else at
+	return Vector3(at.x, maxf(at.y, maxf(Terrain.floor_at(where) + CAMERA_ABOVE, Water.level(where) + CAMERA_WET)), at.z)
 
 
 func _body_center() -> Vector3:
@@ -378,7 +382,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Hace una habilidad (GameData.SKILLS o SPELLS), con su tecla o desde la barra. `on` = false: la suelta, que cuenta siempre.
 func _use_skill(id: String, on: bool) -> void:
-	if player.combat == null or (on and hud.is_blocking_input()):
+	if player.combat == null or (on and (hud.is_blocking_input() or _is_afloat())):
 		return
 	if on:
 		_stop_placing()
@@ -399,6 +403,13 @@ func _use_skill(id: String, on: bool) -> void:
 			player.jump()
 		"arma" when on:
 			player.combat.toggle()
+
+
+## Nadando no puede hacer nada de eso, y se le dice.
+func _is_afloat() -> bool:
+	if player.is_swimming():
+		hud.toast("Nadando no puedes: sal a donde hagas pie")
+	return player.is_swimming()
 
 
 ## Los del suelo enseñan el círculo mientras se mantiene la tecla y salen al soltarla; los demás, al pulsarla.
@@ -460,6 +471,8 @@ func _spell_spot(far: float) -> Vector3:
 
 ## `by_mouse`: apunta a donde está el puntero; si no, hacia donde mira la cámara.
 func _attack(by_mouse: bool) -> void:
+	if _is_afloat():
+		return
 	_stop_placing()
 	_aim_by_mouse = by_mouse
 	player.combat.aim = _aim_point()
@@ -520,7 +533,7 @@ func _near_action() -> Dictionary:
 	var loot := _near_loot()
 	if loot:
 		return {"text": "Recoger: %s" % loot.title(), "color": loot.color(), "do": player.collect.bind(loot)}
-	if player.is_collecting() or player.is_stunned() or hud.is_blocking_input() or hud.is_style_open():
+	if player.is_collecting() or player.is_stunned() or player.is_swimming() or hud.is_blocking_input() or hud.is_style_open():
 		return {}
 	var best := {}
 	var best_part := 1.0
@@ -539,7 +552,7 @@ func _near_action() -> Dictionary:
 
 ## El botín más cercano que puede recoger ahora (null si no hay).
 func _near_loot() -> LootDrop:
-	if player.is_collecting() or player.is_stunned() or hud.is_blocking_input() or hud.is_style_open():
+	if player.is_collecting() or player.is_stunned() or player.is_swimming() or hud.is_blocking_input() or hud.is_style_open():
 		return null
 	var best: LootDrop = null
 	var best_distance := LOOT_RANGE

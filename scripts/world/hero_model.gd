@@ -282,6 +282,8 @@ const ANIM_NAMES := {
 ## La mano se ha cerrado sobre lo que recoge, y ya se lo ha guardado (pick_up).
 signal loot_taken
 signal loot_stashed
+## Nadando, una mano entra en el agua en ese punto del mundo. Solo el adulto.
+signal dipped(at: Vector3)
 
 var _body: Node3D
 var _model: Node3D
@@ -1282,6 +1284,15 @@ func play_pickup() -> void:
 ## Mira a un punto del mundo (null: a nada en concreto). Solo sabe el adulto.
 func look_at_point(_point: Variant) -> void:
 	pass
+
+
+## Si nada, y a qué altura del mundo está el agua. Solo sabe el adulto.
+func swim(_on: bool, _level: float) -> void:
+	pass
+
+
+func is_swimming() -> bool:
+	return false
 
 
 ## Expresión de la cara unos segundos, y la que tiene cuando no pasa nada (HeroFace.MOODS). Solo el adulto.

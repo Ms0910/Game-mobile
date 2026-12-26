@@ -44,9 +44,7 @@ class Foot:
 
 ## Lo que se pisa ahí: «agua», «tierra» en el camino o lo de su zona.
 static func ground_at(p: Vector3) -> String:
-	if Terrain.height(p.x, p.z) < Terrain.WATER - 0.03 and roundi(Terrain.zone_at(p)) in [1, 2]:
-		return "agua"
-	if River.wet(p.x, p.z):
+	if Water.depth(Terrain.on_ground(p)) > 0.03:
 		return "agua"
 	return "tierra" if Terrain.paint(p.x, p.z).r > 0.4 else GROUNDS[roundi(Terrain.zone_at(p))]
 
@@ -83,7 +81,7 @@ func _link() -> void:
 
 
 func _watch(from: Skeleton3D) -> void:
-	if from != _skeleton or not from.is_inside_tree() or hero.is_lying():
+	if from != _skeleton or not from.is_inside_tree() or hero.is_lying() or hero.is_swimming():
 		return
 	var eye := get_viewport().get_camera_3d()
 	if eye == null or eye.global_position.distance_to(body.global_position) > REACH:

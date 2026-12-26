@@ -49,6 +49,7 @@ Dónde, cada cuánto y a qué volumen suenan, en `scripts/world/ambience.gd`.
 
 - `pasos.js`: cuatro pisadas de cada suelo (`hierba`, `tierra`, `hojas`, `barro`, `agua`, `ceniza`) en `assets/sounds/pasos/`.
   Cuándo suenan, en `scripts/world/footsteps.gd`.
+- `nado.js`: las brazadas, la zambullida, el agua al flotar y al salir, en `assets/sounds/agua/`. Los toca `scripts/world/water_fx.gd`.
 - `avisos.js`: subir de nivel, cumplir una misión, el jefe, su golpe al suelo, encender una hoguera y las monedas. Escribe
   `assets/sounds/avisos/`; cuándo suenan, `scripts/world/chime.gd`.
 - `arco.js`: el arco (`tensar`, `soltar_*`) y dónde se clava la flecha (`cuerpo_*`, `paja_*`, `suelo_*`), en
