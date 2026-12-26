@@ -698,8 +698,14 @@ func _shoot_arrow(weapon: Node3D, power: float) -> void:
 	shot.foes = foes
 	body.get_parent().add_child(shot)
 	shot.global_position = from
+	shot.behind = behind(from)
 	shot._face()
 	BowSound.loose(body.get_parent(), from, power)
+
+
+## El eje del cuerpo a la altura de `tip`, la punta del arma: desde ahí se miran los obstáculos de un disparo (LineOfFire.first).
+func behind(tip: Vector3) -> Vector3:
+	return Vector3(body.global_position.x, tip.y, body.global_position.z)
 
 
 ## El rayo da a uno; cargado del todo estalla y da también a los de alrededor.
@@ -709,7 +715,7 @@ func _cast_bolt(weapon: Node3D, power: float) -> void:
 	var way := (aim - weapon.global_transform * tip).normalized()
 	var reach: float = data["reach"] if power >= 1.0 else 0.0
 	var mult := lerpf(data["mult"].x, data["mult"].y, power)
-	var bolt := MagicBolt.cast(body.get_parent(), weapon, tip, aim, data["range"], foes, power, reach, rank)
+	var bolt := MagicBolt.cast(body.get_parent(), weapon, tip, aim, data["range"], foes, power, reach, rank, behind(weapon.global_transform * tip))
 	MagicSound.strike(body.get_parent(), weapon.global_transform * tip, rank, reach > 0.0)
 	bolt.struck.connect(func(target: Node3D, at: Vector3):
 		if rank >= 4:

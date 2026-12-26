@@ -89,6 +89,9 @@ godot --headless --path . --fixed-fps 60 -s res://tests/archer_test.gd
 # Entorno: los modelos cargan, hay bosque y claros, y el río solo se cruza por el puente, sin escalones ni mojarse
 godot --headless --path . -s res://tests/scenery_test.gd
 
+# Físicas: los troncos paran flechas y hechizos, los caídos no estorban, y los muelles van igual a cualquier número de fotogramas
+godot --headless --path . --fixed-fps 60 -s res://tests/physics_test.gd
+
 # Preparación del mundo: el maniquí se prueba todo el equipo, y el juego sigue al acabar
 godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
 
@@ -123,6 +126,8 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   en `scripts/world/scenery.gd`; partículas, niebla baja y rayos, las listas de `scripts/world/air.gd`; pájaros,
   `scripts/world/birds.gd`. Al probar desde el editor, las teclas
   6, 7, 8, 9 y 0 llevan al principio de cada zona
+- **Con qué se choca y qué para los disparos:** las capas, en `scripts/world/layers.gd`; el grosor de cada árbol o roca, «solid» (al
+  andar) y «trunk» (los disparos) en `KINDS`, en `scripts/world/scenery.gd`
 - **Rival:** vida, daño, ritmo y distancias en `RIVAL`, en `scripts/game_data.gd`; cómo se comporta, en `scripts/world/rival.gd`
 - **Protagonista:** modelos de Meshy AI aligerados (~30k triángulos,
   texturas de 1024 px), en `scripts/world/hero_model.gd`. Cuál se usa lo elige

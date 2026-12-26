@@ -495,11 +495,9 @@ static func soften(joint: Vector3, to: Vector3, size: float) -> Vector3:
 func _bend(delta: float, local: Vector3) -> void:
 	local = local.limit_length(LEAN_FAST)
 	var want := Vector2(local.z if local.z > 0.0 else local.z * LEAN_BACK, local.x) * deg_to_rad(LEAN)
-	# En pasos cortos, que a pocos fotogramas por segundo no se dispare.
-	var steps := ceili(delta / 0.017)
-	for i in steps:
-		_lean_speed += ((want - _lean) * LEAN_STIFF - _lean_speed * LEAN_DAMP) * delta / steps
-		_lean = (_lean + _lean_speed * delta / steps).limit_length(0.3)
+	var next := Spring.step(_lean, _lean_speed, want, LEAN_STIFF, LEAN_DAMP, delta)
+	_lean = (next[0] as Vector2).limit_length(0.3)
+	_lean_speed = next[1]
 
 
 ## El tronco pone el giro que no hace la cadera, y el cuello deshace parte de la inclinación.

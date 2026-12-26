@@ -91,17 +91,22 @@ func _process_modification_with_delta(delta: float) -> void:
 	if skeleton == null or _bones.is_empty() or _gestures == null:
 		return
 	delta = minf(delta, 0.05)
-	_speed += (-_bend * STIFF - _speed * DAMP) * delta
-	_bend = (_bend + _speed * delta).limit_length(MOST)
+	var next := Spring.step(_bend, _speed, Vector2.ZERO, STIFF, DAMP, delta)
+	_bend = (next[0] as Vector2).limit_length(MOST)
+	_speed = next[1]
 	_waist = _waist.lerp(_bend, 1.0 - exp(-delta * WAIST_RATE))
-	_head_speed += ((_bend * WHIP - _head) * WHIP_SPRING.x - _head_speed * WHIP_SPRING.y) * delta
-	_head += _head_speed * delta
-	_twist_speed += (-_twist * TWIST_SPRING.x - _twist_speed * TWIST_SPRING.y) * delta
-	_twist = clampf(_twist + _twist_speed * delta, -TWIST_MOST, TWIST_MOST)
-	_nod_speed += (-_nod * STIFF - _nod_speed * DAMP) * delta
-	_nod = clampf(_nod + _nod_speed * delta, -MOST, MOST)
-	_sink_speed += (-_sink * SINK_SPRING.x - _sink_speed * SINK_SPRING.y) * delta
-	_sink = clampf(_sink + _sink_speed * delta, 0.0, SINK_MOST)
+	next = Spring.step(_head, _head_speed, _bend * WHIP, WHIP_SPRING.x, WHIP_SPRING.y, delta)
+	_head = next[0]
+	_head_speed = next[1]
+	next = Spring.step(_twist, _twist_speed, 0.0, TWIST_SPRING.x, TWIST_SPRING.y, delta)
+	_twist = clampf(next[0], -TWIST_MOST, TWIST_MOST)
+	_twist_speed = next[1]
+	next = Spring.step(_nod, _nod_speed, 0.0, STIFF, DAMP, delta)
+	_nod = clampf(next[0], -MOST, MOST)
+	_nod_speed = next[1]
+	next = Spring.step(_sink, _sink_speed, 0.0, SINK_SPRING.x, SINK_SPRING.y, delta)
+	_sink = clampf(next[0], 0.0, SINK_MOST)
+	_sink_speed = next[1]
 	var time := FALL_TIME if down else RISE_TIME
 	if undead:
 		time = HeroUndead.FALL_TIME if down else HeroUndead.RISE_TIME

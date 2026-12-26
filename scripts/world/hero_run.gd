@@ -185,11 +185,9 @@ func _feel(skeleton: Skeleton3D, delta: float) -> void:
 	if delta > 0.0:
 		want.x = clampf((_speed - was) / delta * PUSH, PUSH_MOST.x, PUSH_MOST.y)
 		want.y = clampf(_speed * turn * BANK, -BANK_MOST, BANK_MOST)
-	# En pasos cortos, que a pocos fotogramas por segundo no se dispare.
-	var steps := maxi(ceili(delta / 0.017), 1)
-	for i in steps:
-		_tilt_speed += ((want - _tilt) * STIFF - _tilt_speed * DAMP) * delta / steps
-		_tilt += _tilt_speed * delta / steps
+	var next := Spring.step(_tilt, _tilt_speed, want, STIFF, DAMP, delta)
+	_tilt = next[0]
+	_tilt_speed = next[1]
 
 
 ## Sigue por el pie que lleve delante; parado, arranca empujando con el izquierdo.

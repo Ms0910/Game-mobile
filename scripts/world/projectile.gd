@@ -1,21 +1,25 @@
 class_name Projectile
 extends Node3D
 ## Flecha en el aire. Avanza sola y mira en cada tramo si ha dado a algo del grupo de blancos
-## (`foes`) o al suelo. Lo crea FighterCombat.
+## (`foes`), a un obstáculo o al suelo (LineOfFire). Lo crea FighterCombat.
 
 ## Ha dado a ese blanco en ese punto.
 signal struck(target: Node3D, at: Vector3)
 
 const LIFE := 3.0
 const ARROW_FALL := 5.0
-## Lo que se queda clavada en el suelo.
+## Lo que se queda clavada en el suelo o en un tronco.
 const GROUND_TIME := 6.0
+## Lo que entra en lo que le da (m).
+const SINK := 0.10
 
 var velocity := Vector3.ZERO
 var gravity := 0.0
 ## Grupo de los que puede herir.
 var foes := FighterCombat.FOES
 var radius := 0.05
+## Desde dónde se miran los obstáculos en el primer tramo: el cuerpo del que dispara (LineOfFire.first).
+var behind := Vector3.INF
 var _life := LIFE
 var _stuck := false
 
@@ -51,32 +55,31 @@ func _physics_process(delta: float) -> void:
 		return
 	velocity.y -= gravity * delta
 	var from := global_position
-	var to := from + velocity * delta
-	for target: Node3D in get_tree().get_nodes_in_group(foes):
-		if target.is_down():
-			continue
-		var near: Array = target.nearest(from, to)
-		if near[1] <= FighterCombat.RADIUS * 0.75 + radius:
-			global_position = near[2]
-			_hit(target, near[2])
-			return
-	global_position = to
+	var hit := LineOfFire.first(self, from, velocity.normalized(), velocity.length() * delta, foes, FighterCombat.RADIUS * 0.75 + radius, 0.0, 0.02, behind)
+	behind = Vector3.INF
+	global_position = hit.at
 	_face()
-	if to.y <= Terrain.height(to.x, to.z) + 0.02:
-		_land()
+	match hit.what:
+		LineOfFire.TARGET:
+			_hit(hit.target, hit.at)
+		LineOfFire.WALL:
+			global_position += velocity.normalized() * SINK
+			_lodge()
+		LineOfFire.GROUND:
+			global_position = Terrain.on_ground(global_position, 0.03)
+			_lodge()
 
 
 func _hit(target: Node3D, at: Vector3) -> void:
 	_stuck = true
 	struck.emit(target, at)
-	# Entra un poco más y se queda.
-	global_position += velocity.normalized() * 0.10
+	global_position += velocity.normalized() * SINK
 	set_physics_process(false)
 	target.stick(self)
 
 
-func _land() -> void:
+## Se queda clavada donde está.
+func _lodge() -> void:
 	_stuck = true
 	BowSound.hit(get_parent(), global_position, "suelo")
-	global_position = Terrain.on_ground(global_position, 0.03)
 	_life = GROUND_TIME

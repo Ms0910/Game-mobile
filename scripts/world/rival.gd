@@ -29,6 +29,8 @@ const PUSH_BRAKE := 26.0
 const SET_AIM := 0.22
 const LEAD := 0.7
 const HOLD_MOST := 4.0
+## Desde dónde mira si te tiene a tiro.
+const EYES := Vector3(0, 1.6, 0)
 ## Si te acercas a menos de esta parte de la distancia que guarda, retrocede a trompicones: cuánto rato y cada cuánto (s).
 const TOO_NEAR := 0.6
 const FLEE := Vector2(1.2, 5.0)
@@ -76,10 +78,7 @@ var _pivot: Node3D
 var _bar: HealthBar
 ## Nombre y nivel, que se ven de cerca.
 var _plate: Label3D
-var _push := Vector3.ZERO
-var _walk := Vector3.ZERO
-var _shove := Vector3.ZERO
-var _keep := Vector3.ZERO
+var _motion: BodyMotion
 ## Segundos que le quedan tambaleándose: ni anda ni ataca.
 var _reel := 0.0
 var _rest := 0.0
@@ -131,14 +130,7 @@ func _grown(rate: float) -> float:
 func _ready() -> void:
 	var size: float = data.get("size", 1.0)
 	add_to_group(FighterCombat.FOES)
-	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.42 * size
-	capsule.height = 1.5 * size
-	shape.shape = capsule
-	shape.position.y = 0.75 * size
-	add_child(shape)
+	_motion = BodyMotion.give(self, size, PUSH_BRAKE)
 	_pivot = Node3D.new()
 	_pivot.scale = Vector3.ONE * Player.WORLD_SCALE * size
 	# De cara al claro (el modelo mira a -Z).
@@ -299,7 +291,7 @@ func take_hit(amount: int, crit: bool, way: Vector3, at: Vector3, force := 1.0) 
 		force /= float(data.get("weight", 1.0))
 	if _hero:
 		_hero.flinch(way, force * (1.4 if crit else 1.0))
-	_push = Vector3(way.x, 0, way.z).normalized() * force * (3.0 if hard else 2.2)
+	_motion.push = Vector3(way.x, 0, way.z).normalized() * force * (3.0 if hard else 2.2)
 	if health <= 0.0:
 		_fall()
 		return true
@@ -377,7 +369,7 @@ func _uncover() -> void:
 ## Le han parado el tajo del todo: sale rebotado.
 func recoil(way: Vector3) -> void:
 	_stumble()
-	_push = Vector3(way.x, 0, way.z).normalized() * 5.0
+	_motion.push = Vector3(way.x, 0, way.z).normalized() * 5.0
 	_hero.flinch(way, 1.8)
 
 
@@ -408,7 +400,7 @@ func roll_damage(mult: float) -> Dictionary:
 
 
 func push(speed: Vector3) -> void:
-	_push = speed
+	_motion.push = speed
 
 
 ## Se queda clavado por un golpe.
@@ -455,21 +447,12 @@ func _process(delta: float) -> void:
 	full *= Ailments.pace_of(self)
 	if combat:
 		combat.drag = Ailments.drag_of(self)
-	_walk = _walk.lerp(walk * full * combat_slow, 1.0 - exp(-delta * Player.PICK_UP))
-	if walk == Vector3.ZERO and _walk.length() < 0.08:
-		_walk = Vector3.ZERO
-	_shove = _shove.lerp(_push, 1.0 - exp(-delta * Player.SHOVE_RATE))
-	_keep = combat.keep_off(_walk + _shove, delta) if combat else Vector3.ZERO
-	velocity = _walk + _shove + _keep
-	_push = _push.move_toward(Vector3.ZERO, delta * PUSH_BRAKE)
-	var before := position
-	move_and_slide()
-	position = Terrain.walk(before, position)
+	_motion.step(walk * full * combat_slow, delta, can_fight(), combat)
 	if can_fight():
 		_face(delta, walk)
 	if _hero:
-		_hero.travel = walk * full * combat_slow + _shove + _keep
-		_hero.animate(delta, _walk.length() / GameData.PLAYER_SPEED)
+		_hero.travel = walk * full * combat_slow + _motion.drift()
+		_hero.animate(delta, _motion.walk.length() / GameData.PLAYER_SPEED)
 	_plate.visible = not is_down() and not (mood == Mood.FIGHT and data.get("boss", false)) and foe != null and foe.global_position.distance_to(global_position) < PLATE_FROM
 	if _plate.visible:
 		var gap := level - Game.level
@@ -623,6 +606,9 @@ func _shoot(delta: float, to: Vector3, distance: float) -> Vector3:
 		return away
 	if distance > keep.y:
 		return -away
+	if not LineOfFire.is_clear(self, global_position + EYES, foe.center()):
+		# Te has puesto a cubierto: rodea hasta verte.
+		return (away.cross(Vector3.UP) * _side - away * 0.6).normalized()
 	if _rest <= 0.0:
 		var hold: Vector2 = data["hold"]
 		_swinging = SET_AIM + randf_range(hold.x, hold.y)

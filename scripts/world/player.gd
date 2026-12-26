@@ -19,11 +19,8 @@ signal bag_full
 ## Ha lanzado ese hechizo.
 signal spell_cast(id: String)
 
-## Rapidez con la que coge y pierde velocidad al andar, y con la que entra un empujón: sin esto arranca y frena en seco.
-const PICK_UP := 16.0
-## Disparando con el arco o la varita, casi al instante: ahí son los pasos y el tronco (HeroStride) los que lo suavizan.
+## Disparando con el arco o la varita coge velocidad casi al instante: ahí son los pasos y el tronco (HeroStride) los que lo suavizan.
 const PICK_UP_AIMING := 60.0
-const SHOVE_RATE := 32.0
 ## Lo que se frena un empujón (m/s²).
 const PUSH_BRAKE := 28.0
 ## Si se pide esquivar un poco antes de poder, se hace en cuanto se puede (s).
@@ -72,13 +69,9 @@ var stuff := "cuerpo"
 ## Segundos que le quedan en el suelo, y sin curarse desde el último golpe.
 var _down := 0.0
 var _heal_wait := 0.0
-var _push := Vector3.ZERO
-## Velocidad a la que quiere andar; la que lleva y la del empujón, que cambian poco a poco.
+## Velocidad a la que quiere andar. La que lleva, y los empujones, en _motion.
 var _going := Vector3.ZERO
-var _walk := Vector3.ZERO
-var _shove := Vector3.ZERO
-## Lo que se aparta del que ataca para no quedar encima (FighterCombat.keep_off).
-var _keep := Vector3.ZERO
+var _motion: BodyMotion
 ## Segundos que le quedan de esquivar, y hasta que pueda otra vez.
 var _dodging := 0.0
 var _dodge_wait := 0.0
@@ -114,14 +107,7 @@ func _ready() -> void:
 	energy = Game.max_energy()
 	# Antes que el mundo, para que la cámara siga al sitio donde está en este fotograma.
 	process_priority = -1
-	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.42
-	capsule.height = 1.5
-	shape.shape = capsule
-	shape.position = Vector3(0, 0.75, 0)
-	add_child(shape)
+	_motion = BodyMotion.give(self, 1.0, PUSH_BRAKE)
 
 	_pivot = Node3D.new()
 	_pivot.scale = Vector3.ONE * WORLD_SCALE
@@ -181,18 +167,7 @@ func _process(delta: float) -> void:
 		direction = _go_loot(delta, direction)
 	# Si ataca en el aire no se frena: sigue con el impulso que llevaba.
 	_going = direction * Game.player_speed() * (maxf(_jump_slow, combat_slow) if is_jumping() else combat_slow)
-	_walk = _walk.lerp(_going, 1.0 - exp(-delta * (PICK_UP_AIMING if combat and combat.is_shooting() else PICK_UP)))
-	if direction == Vector3.ZERO and _walk.length() < 0.08:
-		_walk = Vector3.ZERO
-	_shove = _shove.lerp(_push, 1.0 - exp(-delta * SHOVE_RATE))
-	if _push == Vector3.ZERO and _shove.length() < 0.02:
-		_shove = Vector3.ZERO
-	_keep = combat.keep_off(_walk + _shove, delta) if combat else Vector3.ZERO
-	velocity = _walk + _shove + _keep
-	_push = _push.move_toward(Vector3.ZERO, delta * PUSH_BRAKE)
-	var before := position
-	move_and_slide()
-	position = Terrain.walk(before, position)
+	_motion.step(_going, delta, not is_stunned(), combat, PICK_UP_AIMING if combat and combat.is_shooting() else BodyMotion.PICK_UP)
 
 	if is_stunned():
 		pass
@@ -213,7 +188,7 @@ func _process(delta: float) -> void:
 		var to: Vector3 = face_target - global_position
 		_turn(atan2(-to.x, -to.z), 6.0, delta)
 	# El empujón del tajo no cuenta como andar, ni lo que se aparta.
-	_animate(delta, (velocity.length() if _shove.is_zero_approx() and _keep.is_zero_approx() else _walk.length()) / maxf(Game.player_speed(), 0.01))
+	_animate(delta, (velocity.length() if _motion.drift().is_zero_approx() else _motion.walk.length()) / maxf(Game.player_speed(), 0.01))
 
 
 func _turn(to: float, rate: float, delta: float) -> void:
@@ -223,7 +198,7 @@ func _turn(to: float, rate: float, delta: float) -> void:
 
 ## Empujón que se va frenando (el paso de cada tajo).
 func push(speed: Vector3) -> void:
-	_push = speed
+	_motion.push = speed
 
 
 ## Se queda clavado por un golpe.
@@ -445,15 +420,12 @@ func _blink(id: String) -> void:
 	if way == Vector3.ZERO:
 		way = -Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y))
 	var from := global_position
-	var passed: Array[Node] = get_tree().get_nodes_in_group(FighterCombat.FOES)
-	for foe in passed:
-		add_collision_exception_with(foe)
+	BodyMotion.set_solid(self, false)
 	for i in roundi(float(spell["range"]) / BLINK_STEP):
 		var before := position
 		move_and_collide(way * BLINK_STEP)
 		position = Terrain.walk(before, position)
-	for foe in passed:
-		remove_collision_exception_with(foe)
+	BodyMotion.set_solid(self, true)
 	_loot = null
 	_dodging = maxf(_dodging, BLINK_SAFE)
 	_spend(id)
@@ -515,7 +487,7 @@ func dodge() -> bool:
 	_watched = combat.nearest_foe(DODGE_WATCH.x)
 	_watching = DODGE_WATCH.y
 	_loot = null
-	combat.dodge(way, _walk.length() > HeroDodge.RUNNING)
+	combat.dodge(way, _motion.walk.length() > HeroDodge.RUNNING)
 	return true
 
 
@@ -595,7 +567,7 @@ func _go_loot(delta: float, wish: Vector3) -> Vector3:
 	if absf(off) > LOOT_NEAR:
 		return to.normalized() * clampf(off * 3.0, -0.35, 1.0) if to.length() > 0.02 else Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y)) * 0.35
 	var facing := absf(angle_difference(_pivot.rotation.y, atan2(-to.x, -to.z)))
-	if facing > LOOT_FACING or armed or _walk.length() > 0.6:
+	if facing > LOOT_FACING or armed or _motion.walk.length() > 0.6:
 		return Vector3.ZERO
 	if _hero == null or not _hero.pick_up(_loot.neck()):
 		# Este modelo no sabe agacharse: se lo lleva sin más.
@@ -696,7 +668,7 @@ func _animate(delta: float, speed01: float) -> void:
 	if _hero:
 		_land()
 		# Las piernas pisan contando con la velocidad que va a llevar.
-		_hero.travel = _going + _shove + _keep
+		_hero.travel = _going + _motion.drift()
 		_hero.animate(delta, speed01)
 	else:
 		_spirit.animate(delta, speed01)

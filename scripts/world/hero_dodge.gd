@@ -39,7 +39,7 @@ const FULL := 0.97
 const ARMS := Vector2(26.0, 55.0)
 ## Un pie más alto que esto (m) ya venía en el aire.
 const AIRBORNE := 0.06
-## Lo que tarda el cuerpo en coger un empujón (s): Player.SHOVE_RATE.
+## Lo que tarda el cuerpo en coger un empujón (s): BodyMotion.SHOVE_RATE.
 const LAG := 1.0 / 32.0
 
 

@@ -241,6 +241,22 @@ Números en `GameData.SPELLS` y `GameData.ENERGY`.
 Números de las armas en `GameData.ATTACKS`. `FighterCombat` sirve para cualquiera con el cuerpo del protagonista; a quién puede atacar lo dice
 un grupo: `FighterCombat.FOES` (muñeco y rival) o `FighterCombat.HEROES` (el jugador).
 
+### Piezas para reutilizar
+
+Las físicas están en piezas sueltas, en `scripts/world/`. Antes de hacer algo nuevo, mira si ya hay una; y si Godot ya lo trae, se usa lo suyo.
+
+| Pieza | Para qué | Quién la usa | Lo que pone Godot |
+|---|---|---|---|
+| `Layers` | Capas de choque con nombre | Todos | `layer_names` del proyecto |
+| `LineOfFire` | Lo primero que hay en línea recta (blanco, obstáculo o suelo), y si algo tapa la vista | Flechas, rayo, orbe, cadena y arqueros | `intersect_ray` |
+| `BodyMotion` | Un cuerpo que anda: velocidad, empujones, choques y suelo; caído, no estorba | Jugador, enemigos; la cápsula, también muñeco y aldeanos | `CharacterBody3D`, `intersect_shape` |
+| `Spring` | Lo que se tambalea y vuelve a su sitio, igual a cualquier número de fotogramas | Golpes, carrera, varita, cámara y muñeco | Nada: `SpringBoneSimulator3D` solo vale para huesos (faldón y pelo) |
+
+- **Un arma o un hechizo que dispare:** `LineOfFire.first(...)`, con el grupo de a quién hiere.
+- **Algo que pare los disparos:** un `StaticBody3D` en la capa `Layers.SHOTS`. Que además corte el paso, `Layers.WALLS`; que tape la cámara, `Layers.CAMERA`.
+- **Alguien que ande** (una mascota, un aldeano que pasea): `BodyMotion.give(...)` y `step(...)` en cada fotograma.
+- Las explosiones y las áreas sí alcanzan detrás de un tronco; solo se para lo que va en línea recta.
+
 ## 6. Creación y guardado
 
 - **Creación de personaje** al empezar una partida: nombre (2 a 16 letras; vale cualquier

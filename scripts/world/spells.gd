@@ -120,12 +120,15 @@ class Orb extends Node3D:
 	var _way := Vector3.FORWARD
 	var _left := 0.0
 	var _start := Vector3.ZERO
+	## Solo en el primer tramo (LineOfFire.first).
+	var _behind := Vector3.INF
 	var _tail: CPUParticles3D
 
 	func _init(by: FighterCombat, how: Dictionary, tip: Vector3) -> void:
 		_by = by
 		_how = how
 		_start = tip
+		_behind = by.behind(tip)
 		var way := by.aim - tip
 		_way = way.normalized() if way.length() > 0.01 else Vector3.FORWARD
 		_left = how["range"]
@@ -151,24 +154,11 @@ class Orb extends Node3D:
 			return
 		var from := global_position
 		var step := minf(float(_how["speed"]) * delta, _left)
-		var hit := false
-		var floor_at := Terrain.hit(from, _way, step, SIZE * 0.6)
-		if floor_at < step:
-			step = floor_at
-			hit = true
-		var end := from + _way * step
-		if is_instance_valid(_by):
-			for target: Node3D in get_tree().get_nodes_in_group(_by.foes):
-				if target.is_down():
-					continue
-				var near: Array = target.nearest(from, end)
-				if near[1] <= FighterCombat.RADIUS + SIZE:
-					end = from + _way * minf(maxf((near[2] - from).dot(_way), 0.0), step)
-					hit = true
-					break
-		global_position = end
-		_left -= step
-		if hit or _left <= 0.0:
+		var hit := LineOfFire.first(self, from, _way, step, _by.foes if is_instance_valid(_by) else &"", FighterCombat.RADIUS + SIZE, 0.0, SIZE * 0.6, _behind)
+		_behind = Vector3.INF
+		global_position = hit.at
+		_left -= hit.far
+		if hit.what != LineOfFire.NOTHING or _left <= 0.0:
 			_burst()
 
 	func _burst() -> void:
@@ -334,30 +324,15 @@ class Chain extends Node3D:
 		add_child(_strips)
 		Spells.sound(get_parent(), _tip, "cadena")
 		_end = _tip
-		var first := _first()
-		if first:
-			_leap(first)
-		else:
-			# No hay nadie: se pierde hacia donde apuntaba.
-			var way := (_by.aim - _tip).normalized()
-			_link(_tip, _tip + way * minf(Terrain.hit(_tip, way, 9.0, 0.05), 9.0))
-			_jumps = 0
-
-	## El primero que haya en el camino, con la mano ancha.
-	func _first() -> Node3D:
+		# El primero que haya en el camino, con la mano ancha.
 		var way := (_by.aim - _tip).normalized()
-		var far := Terrain.hit(_tip, way, _how["range"], 0.03)
-		var best: Node3D = null
-		var closest := INF
-		for target: Node3D in get_tree().get_nodes_in_group(_by.foes):
-			if target.is_down():
-				continue
-			var near: Array = target.nearest(_tip, _tip + way * far)
-			var gone: float = (near[2] - _tip).dot(way)
-			if near[1] <= FighterCombat.RADIUS + CHAIN_WIDE and gone < closest:
-				closest = gone
-				best = target
-		return best
+		var hit := LineOfFire.first(self, _tip, way, _how["range"], _by.foes, FighterCombat.RADIUS + CHAIN_WIDE, 0.0, 0.03, _by.behind(_tip))
+		if hit.target:
+			_leap(hit.target)
+		else:
+			# No hay nadie: se pierde hacia donde apuntaba, o da en lo que haya.
+			_link(_tip, _tip + way * minf(hit.far, 9.0))
+			_jumps = 0
 
 	func _next() -> Node3D:
 		var best: Node3D = null

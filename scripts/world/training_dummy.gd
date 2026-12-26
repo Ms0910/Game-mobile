@@ -10,6 +10,9 @@ const HEAL_AFTER := 6.0
 ## Muelle con el que se tambalea.
 const STIFF := 95.0
 const DAMP := 6.5
+## Lo que lo inclina un empujón que dura (por segundo, por cada m/s), y lo que tarda en irse (m/s²).
+const LEAN := 3.0
+const PUSH_BRAKE := 28.0
 const MAX_ARROWS := 12
 
 var health := HEALTH
@@ -18,6 +21,7 @@ var stuff := "paja"
 var _pivot: Node3D
 var _tilt := Vector2.ZERO
 var _speed := Vector2.ZERO
+var _push := Vector2.ZERO
 var _down := 0.0
 var _rest := 0.0
 var _bar: HealthBar
@@ -29,13 +33,8 @@ var _arrows: Array[Node3D] = []
 
 func _ready() -> void:
 	add_to_group(FighterCombat.FOES)
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.3
-	capsule.height = 1.9
-	shape.shape = capsule
-	shape.position.y = 0.95
-	add_child(shape)
+	BodyMotion.add_capsule(self, 0.3, 1.9)
+	BodyMotion.set_solid(self, true)
 	add_child(Props.disc(0.62, Color("5a4a36"), 0.012))
 	_pivot = Node3D.new()
 	add_child(_pivot)
@@ -127,9 +126,9 @@ func suffer(amount: int, color: Color) -> bool:
 	return true
 
 
-## Está clavado en el suelo: el vórtice solo lo inclina.
+## Está clavado en el suelo: el vórtice solo lo inclina. Como en BodyMotion, pedirlo en cada fotograma lo mantiene, no lo suma.
 func push(speed: Vector3) -> void:
-	_speed += Vector2(speed.x, speed.z) * 0.05
+	_push = Vector2(speed.x, speed.z)
 
 
 func yielding() -> float:
@@ -156,6 +155,9 @@ func _process(delta: float) -> void:
 	if _frozen > 0.0 and _giving <= 0.0:
 		return
 	delta = minf(delta, 0.05)
+	_speed += _push * LEAN * delta
+	_push = _push.move_toward(Vector2.ZERO, PUSH_BRAKE * delta)
+	BodyMotion.set_solid(self, not is_down())
 	if is_down():
 		_down -= delta
 		# Cae hacia donde lo empujaron y se queda casi tumbado.
@@ -172,9 +174,10 @@ func _process(delta: float) -> void:
 				arrow.queue_free()
 			_arrows.clear()
 	else:
-		_speed += (-_tilt * STIFF - _speed * DAMP) * delta
 		_speed = _speed.limit_length(12.0)
-		_tilt += _speed * delta
+		var next := Spring.step(_tilt, _speed, Vector2.ZERO, STIFF, DAMP, delta)
+		_tilt = next[0]
+		_speed = next[1]
 		if _rest > 0.0:
 			_rest -= delta
 			if _rest <= 0.0:

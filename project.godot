@@ -34,6 +34,13 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[layer_names]
+
+3d_physics/layer_1="Paredes"
+3d_physics/layer_2="Tapa la cámara"
+3d_physics/layer_3="Para disparos"
+3d_physics/layer_4="Luchadores"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

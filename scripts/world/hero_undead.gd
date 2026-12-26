@@ -197,11 +197,9 @@ func _twitch(delta: float) -> void:
 		_swing_speed["Left" if randf() < 0.3 else "Right"] += Vector2(randf_range(-1, 1), 0.4) * 120.0
 	elif _jolt_hold <= 0.0:
 		_jolt_to = Vector3.ZERO
-	var steps := maxi(ceili(delta / 0.008), 1)
-	for i in steps:
-		_jolt_speed += ((_jolt_to - _jolt) * TWITCH_SPRING.x - _jolt_speed * TWITCH_SPRING.y) * delta / steps
-		_jolt += _jolt_speed * delta / steps
-	_jolt = _jolt.limit_length(34.0)
+	var next := Spring.step(_jolt, _jolt_speed, _jolt_to, TWITCH_SPRING.x, TWITCH_SPRING.y, delta, 0.008)
+	_jolt = (next[0] as Vector3).limit_length(34.0)
+	_jolt_speed = next[1]
 
 
 ## Una onda por ciclo, que llega arriba en la fase `top`.

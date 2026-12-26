@@ -598,12 +598,7 @@ func _ahead(lead: float) -> Vector3:
 ## Un muelle de rapidez `rate` (rad/s) hacia `want`: [dónde queda, su velocidad]. En pasos cortos, para que a pocos
 ## fotogramas por segundo no se dispare.
 static func _spring(at: Vector3, speed: Vector3, want: Vector3, rate: float, damp: float, delta: float) -> Array:
-	var steps := maxi(ceili(delta / 0.005), 1)
-	var dt := delta / steps
-	for i in steps:
-		speed += ((want - at) * rate * rate - speed * 2.0 * damp * rate) * dt
-		at += speed * dt
-	return [at, speed]
+	return Spring.step(at, speed, want, rate * rate, 2.0 * damp * rate, delta, 0.005)
 
 
 ## Con la varita en guardia o cargando, el tronco se mece y la varita flota un poco detrás de él.

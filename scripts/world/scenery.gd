@@ -7,27 +7,27 @@ extends Node3D
 var follow: Node3D
 
 const DIR := "res://assets/models/"
-## Modelos: «solid», radio con el que se choca; «crown», radio de la copa; «size», entre qué tamaños sale; «far», hasta dónde se dibuja
+## Modelos: «solid», radio con el que se choca al andar; «trunk», el del tronco que se ve, que para los disparos (si no lo dice, «solid»); «crown», radio de la copa; «size», entre qué tamaños sale; «far», hasta dónde se dibuja
 ## (si no lo dice, FAR); «shade», radio de la sombra que deja en el suelo.
 const KINDS := {
-	"pino": {"path": "entorno/abeto", "solid": 0.4, "crown": 2.9, "size": Vector2(0.75, 1.35)},
-	"pino_alto": {"path": "entorno/pino_alto", "solid": 0.5, "crown": 4.4, "size": Vector2(0.8, 1.2)},
-	"hojas": {"path": "entorno/frondoso", "solid": 0.5, "crown": 3.9, "size": Vector2(0.8, 1.3)},
-	"sauce": {"path": "entorno/sauce", "solid": 0.7, "crown": 5.0, "size": Vector2(0.75, 1.1)},
-	"seco": {"path": "arboles/arbol_seco", "solid": 1.0, "size": Vector2(0.75, 1.1)},
-	"seco_alto": {"path": "arboles/arbol_seco_alto", "solid": 0.9, "size": Vector2(0.75, 1.15)},
-	"seco_inclinado": {"path": "arboles/arbol_seco_inclinado", "solid": 0.9, "size": Vector2(0.75, 1.1)},
-	"seco_roto": {"path": "arboles/arbol_seco_roto", "solid": 1.0, "size": Vector2(0.7, 1.1)},
-	"seco_viejo": {"path": "entorno/arbol_viejo", "solid": 1.25, "size": Vector2(0.75, 1.1)},
+	"pino": {"path": "entorno/abeto", "solid": 0.4, "trunk": 0.25, "crown": 2.9, "size": Vector2(0.75, 1.35)},
+	"pino_alto": {"path": "entorno/pino_alto", "solid": 0.5, "trunk": 0.32, "crown": 4.4, "size": Vector2(0.8, 1.2)},
+	"hojas": {"path": "entorno/frondoso", "solid": 0.5, "trunk": 0.36, "crown": 3.9, "size": Vector2(0.8, 1.3)},
+	"sauce": {"path": "entorno/sauce", "solid": 0.7, "trunk": 0.45, "crown": 5.0, "size": Vector2(0.75, 1.1)},
+	"seco": {"path": "arboles/arbol_seco", "solid": 1.0, "trunk": 0.66, "size": Vector2(0.75, 1.1)},
+	"seco_alto": {"path": "arboles/arbol_seco_alto", "solid": 0.9, "trunk": 0.74, "size": Vector2(0.75, 1.15)},
+	"seco_inclinado": {"path": "arboles/arbol_seco_inclinado", "solid": 0.9, "trunk": 0.75, "size": Vector2(0.75, 1.1)},
+	"seco_roto": {"path": "arboles/arbol_seco_roto", "solid": 1.0, "trunk": 1.05, "size": Vector2(0.7, 1.1)},
+	"seco_viejo": {"path": "entorno/arbol_viejo", "solid": 1.25, "trunk": 0.95, "size": Vector2(0.75, 1.1)},
 	"arbusto": {"path": "entorno/arbusto", "solid": 0.0, "size": Vector2(0.5, 1.3), "far": 120.0, "shade": 1.5},
 	"enebro": {"path": "entorno/enebro", "solid": 0.0, "size": Vector2(0.5, 1.3), "far": 120.0, "shade": 1.4},
 	"roca": {"path": "entorno/roca", "solid": 0.95, "size": Vector2(0.35, 1.7), "far": 200.0},
-	"lapida": {"path": "plantas/lapida", "solid": 0.35, "size": Vector2(0.9, 1.25)},
-	"cruz": {"path": "plantas/cruz", "solid": 0.25, "size": Vector2(0.9, 1.3)},
-	"farol": {"path": "entorno/farola", "solid": 0.25, "size": Vector2(1.0, 1.0)},
+	"lapida": {"path": "plantas/lapida", "solid": 0.35, "trunk": 0.2, "size": Vector2(0.9, 1.25)},
+	"cruz": {"path": "plantas/cruz", "solid": 0.25, "trunk": 0.1, "size": Vector2(0.9, 1.3)},
+	"farol": {"path": "entorno/farola", "solid": 0.25, "trunk": 0.08, "size": Vector2(1.0, 1.0)},
 	"velas": {"path": "luces/velas", "solid": 0.0, "size": Vector2(1.0, 1.0), "far": 90.0},
 	"setas": {"path": "entorno/setas", "solid": 0.0, "size": Vector2(0.7, 2.0), "far": 120.0},
-	"brasero": {"path": "luces/brasero", "solid": 0.4, "size": Vector2(1.0, 1.0)},
+	"brasero": {"path": "luces/brasero", "solid": 0.4, "trunk": 0.25, "size": Vector2(1.0, 1.0)},
 }
 ## Los que tienen copa y dan sombra al suelo de debajo.
 const LEAFY := ["pino", "pino_alto", "hojas", "sauce"]
@@ -59,8 +59,8 @@ const FAR := 260.0
 ## Hierba: lado de cada parcela y matas en cada una. Hasta dónde llega lo dice la calidad (Settings).
 const PATCH := 8.0
 const TUFTS := 90
-## Capa de choque de lo que no deja ver a la cámara.
-const CAMERA_LAYER := 2
+## Lo que levanta del suelo el cilindro con el que se choca, y hasta dónde para los disparos como mucho: más arriba ya es copa (m).
+const TRUNK := 3.0
 
 ## Por casilla, lo que hay plantado: [punto, radio con el que se choca, qué es, Transform3D, tamaño, tono].
 var things := {}
@@ -69,6 +69,7 @@ var lamps: Array[Dictionary] = []
 ## Luz de las lámparas (color) y sombra al pie de las cosas (alfa) pintadas en el suelo.
 var light_map: ImageTexture
 var _bodies := {}
+static var _heights := {}
 var _patches := {}
 var _pending: Array[Vector2i] = []
 ## Hasta dónde llega la hierba ahora (m).
@@ -311,20 +312,38 @@ func _update_bodies(cell: Vector2i) -> void:
 			var body := StaticBody3D.new()
 			# Lo grueso, en un cuerpo aparte que además frena a la cámara.
 			var thick := StaticBody3D.new()
-			thick.collision_layer = 1 | CAMERA_LAYER
+			thick.collision_layer = Layers.WALLS | Layers.CAMERA
 			body.add_child(thick)
+			# Y lo que para los disparos, con su altura de verdad: por encima de una roca o de una lápida pasan.
+			var cover := StaticBody3D.new()
+			cover.collision_layer = Layers.SHOTS
+			body.add_child(cover)
 			for thing: Array in things.get(key, []):
 				if thing[1] <= 0.0:
 					continue
-				var shape := CollisionShape3D.new()
-				var trunk := CylinderShape3D.new()
-				trunk.radius = thing[1]
-				trunk.height = 4.0
-				shape.shape = trunk
-				shape.position = thing[0] + Vector3(0, 1.0, 0)
-				(thick if thing[1] > 0.6 else body).add_child(shape)
+				_post(thick if thing[1] > 0.6 else body, thing[0], thing[1], TRUNK)
+				var kind: Dictionary = KINDS[thing[2]]
+				_post(cover, thing[0], float(kind.get("trunk", kind["solid"])) * float(thing[4]), minf(_height(thing[2]) * float(thing[4]), TRUNK))
 			add_child(body)
 			_bodies[key] = body
+
+
+## Un cilindro de ese radio que sale del suelo `top` metros, y otro más hundido.
+static func _post(body: StaticBody3D, at: Vector3, radius: float, top: float) -> void:
+	var round := CylinderShape3D.new()
+	round.radius = radius
+	round.height = top + 1.0
+	var shape := CollisionShape3D.new()
+	shape.shape = round
+	shape.position = at + Vector3(0, (top - 1.0) * 0.5, 0)
+	body.add_child(shape)
+
+
+## Lo alto que es ese modelo (m).
+static func _height(id: String) -> float:
+	if not _heights.has(id):
+		_heights[id] = (load(DIR + KINDS[id]["path"] + ".res") as Mesh).get_aabb().end.y
+	return _heights[id]
 
 
 func _plan_grass(at: Vector3) -> void:

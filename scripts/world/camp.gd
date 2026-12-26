@@ -11,6 +11,8 @@ const WOOD := Color("6d4b30")
 const WOOD_DARK := Color("33221a")
 
 var _body: StaticBody3D
+## Lo que para los disparos: las tiendas y el carro. Lo demás es bajo y le pasan por encima.
+var _cover: StaticBody3D
 var _wood: ShaderMaterial
 var _iron: ShaderMaterial
 var _rope: ShaderMaterial
@@ -21,8 +23,11 @@ func _ready() -> void:
 	_iron = Forge.material({"base": Color("5a5853"), "second": Color("2d2620"), "pattern": 7, "size": 14.0, "metal": 0.8, "rough": 0.55})
 	_rope = Forge.material({"base": Color("a08a62"), "second": Color("6b5839"), "pattern": 7, "size": 60.0, "rough": 1.0})
 	_body = StaticBody3D.new()
-	_body.collision_layer = 1 | Scenery.CAMERA_LAYER
+	_body.collision_layer = Layers.WALLS | Layers.CAMERA
 	add_child(_body)
+	_cover = StaticBody3D.new()
+	_cover.collision_layer = Layers.SHOTS
+	add_child(_cover)
 	_tent(Vector3(4.6, 0, 1.9), -PI * 0.62, CANVAS)
 	_tent(Vector3(5.2, 0, -3.6), -PI * 0.40, CANVAS_OLD)
 	_cart(Vector3(0.7, 0, -6.4))
@@ -38,19 +43,21 @@ func _ready() -> void:
 	Forge.fuse(self, SEEN)
 
 
-## Algo con lo que se choca.
-func _solid(shape: Shape3D, at: Vector3, turn := 0.0) -> void:
+## Algo con lo que se choca. `on`: en qué cuerpo (si no, _body).
+func _solid(shape: Shape3D, at: Vector3, turn := 0.0, on := _body) -> void:
 	var node := CollisionShape3D.new()
 	node.shape = shape
 	node.position = at
 	node.rotation.y = turn
-	_body.add_child(node)
+	on.add_child(node)
 
 
-func _block(size: Vector3, at: Vector3, turn := 0.0) -> void:
+func _block(size: Vector3, at: Vector3, turn := 0.0, covers := false) -> void:
 	var box := BoxShape3D.new()
 	box.size = size
 	_solid(box, at, turn)
+	if covers:
+		_solid(box, at, turn, _cover)
 
 
 static func _put(parent: Node3D, mesh: Mesh, look: Material, at := Vector3.ZERO, turn := Vector3.ZERO) -> void:
@@ -122,7 +129,7 @@ func _tent(at: Vector3, turn: float, color: Color) -> void:
 	var bed := Forge.material({"base": Color("7a3f34"), "second": Color("4a2420"), "pattern": 7, "size": 6.0, "rough": 1.0})
 	_put(tent, Forge.plate(Vector3(0.42, 0.13, 1.05), -0.1, 1.5, PI), bed, Vector3(-0.45, 0.02, -0.35))
 	_put(tent, Forge.lathe([Vector2(0.0, -0.36), Vector2(0.12, -0.34), Vector2(0.13, 0.0), Vector2(0.12, 0.34), Vector2(0.0, 0.36)], 12), cloth, Vector3(-0.45, 0.17, -1.15), Vector3(0, 0, PI * 0.5))
-	_block(Vector3(wide * 1.7, 2.2, long * 2.0), at + Vector3(0, 1.1, 0), turn)
+	_block(Vector3(wide * 1.7, 2.2, long * 2.0), at + Vector3(0, 1.1, 0), turn, true)
 
 
 ## El carro del mercader, con toldo a rayas, mostrador y género. Mira a +Z.
@@ -185,7 +192,7 @@ func _cart(at: Vector3) -> void:
 	var lamp := Forge.material({"base": Color("ffcf7a"), "glow": Color("ffb04a"), "glow_power": 2.5, "rough": 0.4, "pattern": 5, "second": Color("ff9a3a"), "size": 6.0})
 	_put(cart, Forge.lathe([Vector2(0.0, -0.09), Vector2(0.06, -0.07), Vector2(0.075, 0.0), Vector2(0.06, 0.07), Vector2(0.0, 0.09)], 12), lamp, Vector3(-1.2, 1.86, 0.95))
 	_put(cart, Forge.tube(PackedVector3Array([Vector3(-1.2, 1.94, 0.95), Vector3(-1.2, 2.14, 0.95)]), PackedFloat32Array([0.01]), 5), _rope)
-	_block(Vector3(3.2, 2.4, 1.5), at + Vector3(0, 1.2, -0.05))
+	_block(Vector3(3.2, 2.4, 1.5), at + Vector3(0, 1.2, -0.05), 0.0, true)
 
 
 func _wheel(parent: Node3D, at: Vector3) -> void:

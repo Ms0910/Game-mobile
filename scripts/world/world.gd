@@ -298,7 +298,7 @@ func _clear_view(pivot: Vector3, target: Vector3) -> Vector3:
 	var far := way.length()
 	way /= far
 	var free := Terrain.hit(pivot, way, far, CAMERA_ABOVE * 0.5)
-	var ray := PhysicsRayQueryParameters3D.create(pivot, target, Scenery.CAMERA_LAYER)
+	var ray := PhysicsRayQueryParameters3D.create(pivot, target, Layers.CAMERA)
 	var wall := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not wall.is_empty():
 		free = minf(free, pivot.distance_to(wall["position"]) - 0.3)
@@ -812,11 +812,9 @@ func _kick_view(way: Vector3, force: float) -> void:
 
 
 func _settle_view(delta: float) -> void:
-	# En pasos cortos: a pocos fotogramas por segundo el muelle se dispararía.
-	var steps := ceili(delta / 0.008)
-	for i in steps:
-		_jolt_speed += (-_jolt * KICK_SPRING.x - _jolt_speed * KICK_SPRING.y) * delta / steps
-		_jolt += _jolt_speed * delta / steps
+	var next := Spring.step(_jolt, _jolt_speed, Vector2.ZERO, KICK_SPRING.x, KICK_SPRING.y, delta, 0.008)
+	_jolt = next[0]
+	_jolt_speed = next[1]
 	_punch *= exp(-delta * PUNCH_FADE)
 
 

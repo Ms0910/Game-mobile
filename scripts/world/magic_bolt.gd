@@ -1,7 +1,7 @@
 class_name MagicBolt
 extends Node3D
 ## El rayo de la varita, el poder básico de cualquier hechicero. Sale del cristal y llega casi al instante a lo primero que
-## haya hacia donde se apunta: un blanco (del grupo `foes`), el suelo o su alcance. Lo crea FighterCombat, que es quien quita
+## haya hacia donde se apunta: un blanco (del grupo `foes`), un obstáculo, el suelo o su alcance (LineOfFire). Lo crea FighterCombat, que es quien quita
 ## vida (señal struck); aquí se decide a qué da y cómo se ve:
 ## - El rayo: un relámpago, a quiebros grandes y pequeños, con ramas que se abren hacia delante y otros cauces que se separan
 ##   y vuelven. Cae a golpes: cada STROKE da un fogonazo con otra forma. Sigue pegado al cristal mientras la mano acaba el gesto.
@@ -9,7 +9,7 @@ extends Node3D
 ## - Cargado del todo (`reach`), cambia de tono, es más grueso y estalla: descargas por el suelo hasta donde alcanza.
 ## - Cada rango (RANKS) tiene su color y su forma: del relámpago sencillo del primero al del último, con el que se abre el cielo.
 
-## Ha dado: a ese blanco, o al suelo (null), en ese punto.
+## Ha dado: a ese blanco, o al suelo o a un obstáculo (null), en ese punto.
 signal struck(target: Node3D, at: Vector3)
 
 ## Lo que corre la punta del rayo (m/s): se ve salir, pero no se puede esquivar.
@@ -71,6 +71,9 @@ var _target: Node3D
 ## Dónde ha dado, desde el blanco, para seguirlo si se mueve.
 var _wound := Vector3.ZERO
 var _ground := false
+## Ha dado en un tronco, una roca…, y hacia dónde mira ahí.
+var _wall := false
+var _face := Vector3.UP
 var _time := 0.0
 ## Cuándo llegó; menos de 0, aún no.
 var _hit_time := -1.0
@@ -94,8 +97,9 @@ static func look_of(level: int) -> Dictionary:
 
 
 ## Lanza un rayo desde la punta de la varita (`tip`, en ella) hacia `aim`. `charged`, de 0 a 1, lo cargado que va; `blast`,
-## hasta dónde estalla (m; 0, no estalla); `level`, su rango (desde 1).
-static func cast(world: Node, wand: Node3D, tip: Vector3, aim: Vector3, far: float, foes: StringName, charged := 0.0, blast := 0.0, level := 1) -> MagicBolt:
+## hasta dónde estalla (m; 0, no estalla); `level`, su rango (desde 1). `behind`: el cuerpo del que lo lanza (LineOfFire.first).
+static func cast(world: Node, wand: Node3D, tip: Vector3, aim: Vector3, far: float, foes: StringName, charged := 0.0, blast := 0.0, level := 1,
+		behind := Vector3.INF) -> MagicBolt:
 	var bolt := MagicBolt.new()
 	bolt.power = charged
 	bolt.reach = blast
@@ -109,34 +113,21 @@ static func cast(world: Node, wand: Node3D, tip: Vector3, aim: Vector3, far: flo
 	# Apuntando a la misma punta de la varita no hay dirección: sale hacia donde mira.
 	var way := aim - bolt._from
 	bolt._way = way.normalized() if way.length() > 0.001 else -wand.global_basis.z.normalized()
-	bolt._find(bolt._way, far, foes)
+	bolt._find(bolt._way, far, foes, behind)
 	bolt._leave()
 	return bolt
 
 
 ## Busca lo primero que hay en el camino.
-func _find(way: Vector3, far: float, foes: StringName) -> void:
-	_length = far
-	var floor_at := Terrain.hit(_from, way, far, 0.03)
-	if floor_at < far:
-		_length = floor_at
-		_ground = true
-	var end := _from + way * _length
-	for target: Node3D in get_tree().get_nodes_in_group(foes):
-		if target.is_down():
-			continue
-		var near: Array = target.nearest(_from, end)
-		var off: float = near[1]
-		if off > FighterCombat.RADIUS * 0.75 + lerpf(REACH_WIDE.x, REACH_WIDE.y, power):
-			continue
-		# Da en la superficie del cuerpo, no en su eje.
-		var body := FighterCombat.RADIUS * 0.8
-		var at := maxf((near[2] - _from).dot(way) - sqrt(maxf(body * body - off * off, 0.0)), 0.0)
-		if at < _length:
-			_length = at
-			_target = target
-			_ground = false
-	_to = _from + way * _length
+func _find(way: Vector3, far: float, foes: StringName, behind: Vector3) -> void:
+	# Da en la superficie del cuerpo, no en su eje.
+	var hit := LineOfFire.first(self, _from, way, far, foes, FighterCombat.RADIUS * 0.75 + lerpf(REACH_WIDE.x, REACH_WIDE.y, power), FighterCombat.RADIUS * 0.8, 0.03, behind)
+	_length = hit.far
+	_to = hit.at
+	_target = hit.target
+	_ground = hit.what == LineOfFire.GROUND
+	_wall = hit.what == LineOfFire.WALL
+	_face = hit.normal
 	if _target:
 		_wound = _to - _target.global_position
 
@@ -202,7 +193,7 @@ func _process(delta: float) -> void:
 
 func _arrive() -> void:
 	_hit_time = _time
-	if _target == null and not _ground:
+	if _target == null and not _ground and not _wall:
 		# Se pierde a lo lejos.
 		return
 	var world := get_parent()
@@ -210,13 +201,13 @@ func _arrive() -> void:
 	var second: Color = _look["second"]
 	_end_light = _light(_to - _way * 0.25, lerpf(1.0, 2.0, power) * _glare(), maxf(3.0, reach * 2.6))
 	star(world, _to - _way * 0.12, lerpf(0.75, 1.3, power) * _spread(), 0.26, tint)
-	sparks(world, _to - _way * 0.05, Vector3.UP if _ground else (Vector3.UP * 0.6 - _way).normalized(), int(lerpf(12, 26, power) * size), lerpf(3.6, 5.2, power) * _spread(), 62.0, tint)
+	sparks(world, _to - _way * 0.05, Vector3.UP if _ground else (Vector3.UP * 0.6 + _face).normalized(), int(lerpf(12, 26, power) * size), lerpf(3.6, 5.2, power) * _spread(), 62.0, tint)
 	var low := Terrain.on_ground(_to, 0.05)
 	var flat := Terrain.normal(_to.x, _to.z)
 	if _ground:
 		wave(world, low, flat, 0.7 * _spread(), 0.34, 9.0, tint)
 	else:
-		wave(world, _to - _way * 0.10, _way, lerpf(0.42, 0.7, power) * _spread(), 0.28, 7.0, tint)
+		wave(world, _to + _face * 0.10, -_face, lerpf(0.42, 0.7, power) * _spread(), 0.28, 7.0, tint)
 	if reach > 0.0:
 		wave(world, low + Vector3(0, 0.01, 0), flat, reach / 0.9, 0.55, 18.0, tint)
 		sparks(world, low + Vector3(0, 0.1, 0), Vector3.UP, int(22 * size), 4.6 * _spread(), 80.0, tint)
@@ -243,7 +234,7 @@ func _shape(stroke: int) -> void:
 	var wide: float = lerpf(WIDTH.x, WIDTH.y, power) * _look["size"]
 	var far := _from.distance_to(_to)
 	var jag := minf(far * JAG, JAG_MOST)
-	var lost := _target == null and not _ground
+	var lost := _target == null and not _ground and not _wall
 	var more := lerpf(1.0, 1.5, power)
 	_strips.ink = tint
 	var main := _strips.line(_from, _to, wide, jag, 1.0, lost)

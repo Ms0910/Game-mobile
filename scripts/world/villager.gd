@@ -38,13 +38,7 @@ func _ready() -> void:
 	_pivot.rotation.y = rest_turn
 	add_child(_pivot)
 	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.4 * size
-	capsule.height = 1.6 * size
-	shape.shape = capsule
-	shape.position.y = 0.8 * size
-	body.add_child(shape)
+	BodyMotion.add_capsule(body, 0.4 * size, 1.6 * size)
 	add_child(body)
 	_plate = Props.label(data["name"], Vector3(0, 2.02 * size, 0), 27, Color("b9f5c8"))
 	add_child(_plate)
