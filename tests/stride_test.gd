@@ -142,10 +142,7 @@ func _lean(skeleton: Skeleton3D, rest: bool) -> float:
 ## Con la espada, atacando y bloqueando en marcha no va con los pies abiertos.
 func _narrow(who: String) -> void:
 	var game := root.get_node("Game")
-	for item in game.equipment.bag("arma"):
-		if item["id"] == "espada_iniciado":
-			game.equip_item(item["uid"])
-			break
+	TestDresser.arm(game, "espada_iniciado")
 	player.combat.aim = Vector3(0, 1.4, -4000)
 	if not player.combat.is_drawn():
 		player.combat.toggle()

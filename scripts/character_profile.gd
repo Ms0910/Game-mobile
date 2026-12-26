@@ -1,12 +1,12 @@
 class_name CharacterProfile
 extends RefCounted
-## El personaje del jugador: nombre y aspecto. Solo datos, nada visual, para poder
+## El personaje del jugador: nombre, clase y aspecto. Solo datos, nada visual, para poder
 ## validarlo y probarlo sin pantalla. Lo guarda Game (scripts/game_state.gd) dentro de la
 ## partida; la pantalla de creación y el Espejo editan una instancia y HeroModel la dibuja
 ## con HeroModel.apply_profile.
 ##
 ## En disco va como un diccionario JSON (to_dict / from_dict):
-##   {"name": "Brumo", "created_at": 1766300000, "appearance": {"pelo": "ondulado", ...}}
+##   {"name": "Brumo", "class": "guerrero", "created_at": 1766300000, "appearance": {"pelo": "ondulado", ...}}
 ## from_dict acepta datos de versiones viejas o editados a mano: lo que no sea válido
 ## vuelve al valor por defecto.
 
@@ -31,6 +31,8 @@ const NAME_END := ["mo", "ra", "nia", "go", "lio", "na", "rel", "via", "do", "se
 static var _name_regex: RegEx
 
 var name := ""
+## Su clase (GameData.CLASSES).
+var hero_class := GameData.DEFAULT_CLASS
 ## Momento en que se creó (Unix, en segundos). 0 = aún no ha pasado por la pantalla de
 ## creación.
 var created_at := 0
@@ -51,6 +53,7 @@ func is_created() -> bool:
 func duplicate_profile() -> CharacterProfile:
 	var copy := CharacterProfile.new()
 	copy.name = name
+	copy.hero_class = hero_class
 	copy.created_at = created_at
 	copy.appearance = appearance.duplicate()
 	return copy
@@ -220,7 +223,7 @@ func color(key: String) -> Color:
 # --- Guardado ---------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"name": name, "created_at": created_at, "appearance": appearance.duplicate()}
+	return {"name": name, "class": hero_class, "created_at": created_at, "appearance": appearance.duplicate()}
 
 
 ## Lee un diccionario guardado. Nunca falla: lo que falte o no valga se queda por defecto.
@@ -233,6 +236,9 @@ static func from_dict(data: Variant) -> CharacterProfile:
 	if is_valid_name(saved_name):
 		profile.name = saved_name
 		profile.created_at = maxi(int(data.get("created_at", 0)), 0)
+	var who := str(data.get("class", ""))
+	if GameData.CLASSES.has(who):
+		profile.hero_class = who
 	profile.load_appearance(data.get("appearance", {}))
 	return profile
 

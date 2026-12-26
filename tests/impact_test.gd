@@ -44,10 +44,7 @@ func _run() -> void:
 			for armed in [false, true]:
 				game.equipment.unequip("arma")
 				if armed:
-					for item in game.equipment.bag("arma"):
-						if item["id"] == "espada_iniciado":
-							game.equip_item(item["uid"])
-							break
+					TestDresser.arm(game, "espada_iniciado")
 					dummy.global_position = Vector3(50, 0, 0)
 					player.combat.toggle()
 					await frames(60)

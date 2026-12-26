@@ -117,7 +117,7 @@ func test_water() -> void:
 
 func test_bow_and_voice() -> void:
 	player.global_position = Terrain.on_ground(GameData.DUMMY_POS + Vector3(0, 0, 7))
-	game.equip_item(game.add_gear("arco_iniciado"))
+	TestDresser.arm(game, "arco_iniciado")
 	await wait(0.3)
 	heard.clear()
 	player.combat.aim = GameData.DUMMY_POS + Vector3(0, 1.2, 0)

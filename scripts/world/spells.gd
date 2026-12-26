@@ -1,8 +1,9 @@
 class_name Spells
 extends Node3D
-## Los hechizos del libro (GameData.SPELLS): qué hace cada uno y cómo se ve. El gesto y cuándo sale los lleva FighterCombat, que llama
+## Los poderes (GameData.SPELLS): qué hace cada uno y cómo se ve. Aquí están los del hechicero y las piezas que usan todos; los del
+## guerrero, en SwordPowers, y los del arquero, en BowPowers. El gesto y cuándo sale los lleva FighterCombat, que llama
 ## a launch; la energía y las esperas, Player. Para herir usan blast, hurt y bleed de FighterCombat.
-## Uno nuevo: sus números en GameData.SPELLS, un caso en launch y, si dura, una clase como las de abajo. Lo que se vea por primera vez
+## Uno nuevo: sus números en GameData.SPELLS, un caso en el launch de su clase y, si dura, una clase como las de abajo. Lo que se vea por primera vez
 ## hay que dibujarlo también en show_all, para que no dé un tirón.
 
 const SEAL := preload("res://assets/shaders/sello.gdshader")
@@ -19,9 +20,16 @@ static var _bark: ShaderMaterial
 static var _frost: StandardMaterial3D
 
 
-## Sale de la punta de la varita (`tip`).
+## Sale de la punta del arma (`tip`).
 static func launch(id: String, by: FighterCombat, tip: Vector3) -> void:
 	var how: Dictionary = GameData.SPELLS[id]
+	match how["class"]:
+		"guerrero": SwordPowers.launch(id, by, tip)
+		"arquero": BowPowers.launch(id, by, tip)
+		_: _launch_magic(id, how, by, tip)
+
+
+static func _launch_magic(id: String, how: Dictionary, by: FighterCombat, tip: Vector3) -> void:
 	var world := by.body.get_parent()
 	var tint: Color = how["color"]
 	MagicBolt.star(world, tip, 1.0, 0.24, tint)
@@ -34,7 +42,7 @@ static func launch(id: String, by: FighterCombat, tip: Vector3) -> void:
 			_frost_nova(by, how)
 		"egida":
 			sound(world, by.body.global_position, "egida")
-			by.body.shield(by.body.max_health() * float(how["ward"]), how["time"])
+			by.body.shield(by.body.max_health() * float(how["ward"]), how["time"], id)
 			_ring(world, by.body.global_position, 1.8, 0.5, tint)
 			seal_flash(world, by.body.global_position, 1.9, tint, 0.9, 6.0)
 		"cadena":
@@ -76,13 +84,13 @@ static func _frost_nova(by: FighterCombat, how: Dictionary) -> void:
 	CombatFx._forget(mist, 2.6)
 
 
-## Rompen la égida: estalla.
-static func shatter(by: FighterCombat) -> void:
-	var how: Dictionary = GameData.SPELLS["egida"]
+## Rompen la égida, o lo que proteja: estalla.
+static func shatter(by: FighterCombat, id := "egida") -> void:
+	var how: Dictionary = GameData.SPELLS[id]
 	var world := by.body.get_parent()
 	var at := by.body.global_position + Vector3(0, 1.0, 0)
 	var tint: Color = how["color"]
-	sound(world, at, "egida_rota")
+	sound(world, at, id + "_rota")
 	by.blast(at, how["reach"], how["mult"], how["force"])
 	by.thunder.emit(0.06)
 	MagicBolt.star(world, at, 2.2, 0.35, tint)
@@ -163,26 +171,7 @@ class Orb extends Node3D:
 
 	func _burst() -> void:
 		_left = 0.0
-		var at := global_position
-		var world := get_parent()
-		var reach: float = _how["reach"]
-		var tint: Color = _how["color"]
-		if is_instance_valid(_by):
-			for target in _by.blast(at, reach, _how["mult"], _how["force"]):
-				Ailments.burn(target, _by, _how["burn"])
-			_by.thunder.emit(0.06)
-		Spells.sound(world, at, "brasa_estalla")
-		Spells.puff(world, at, reach * 0.62, 0.50, tint.darkened(0.15), Color("fff0b0"))
-		Spells.puff(world, at + Vector3(0.3, 0.35, -0.2), reach * 0.42, 0.62, Color("e0481c"), Color("ffc060"))
-		MagicBolt.star(world, at, reach * 0.9, 0.24, tint)
-		MagicBolt.sparks(world, at, Vector3.UP, 34, 7.5, 85.0, tint)
-		Spells._ring(world, at, reach / 0.9, 0.45, tint)
-		Spells.flash(world, at + Vector3(0, 0.4, 0), tint, 4.0, reach * 3.0, 0.55)
-		var ash := Spells.motes(tint, 34, 1.1, Vector3.ONE * reach * 0.35, 0.10, 2.4, true)
-		world.add_child(ash)
-		ash.global_position = at
-		ash.emitting = true
-		CombatFx._forget(ash, 2.4)
+		Spells.fire_burst(get_parent(), global_position, _by, _how)
 		# El orbe se apaga ya; la cola termina de deshacerse.
 		for piece in get_children():
 			if piece != _tail:
@@ -191,28 +180,59 @@ class Orb extends Node3D:
 		CombatFx._forget(self, 0.6)
 
 
-# --- Nova de escarcha: los cristales -------------------------------------------------------
+## Estalla en llamas: hiere a los de alrededor y los deja ardiendo.
+static func fire_burst(world: Node, at: Vector3, by: FighterCombat, how: Dictionary) -> void:
+	var reach: float = how["reach"]
+	var tint: Color = how["color"]
+	if is_instance_valid(by):
+		for target in by.blast(at, reach, how["mult"], how["force"]):
+			Ailments.burn(target, by, how["burn"])
+		by.thunder.emit(0.06)
+	sound(world, at, "brasa_estalla")
+	puff(world, at, reach * 0.62, 0.50, tint.darkened(0.15), Color("fff0b0"))
+	puff(world, at + Vector3(0.3, 0.35, -0.2), reach * 0.42, 0.62, Color("e0481c"), Color("ffc060"))
+	MagicBolt.star(world, at, reach * 0.9, 0.24, tint)
+	MagicBolt.sparks(world, at, Vector3.UP, 34, 7.5, 85.0, tint)
+	_ring(world, at, reach / 0.9, 0.45, tint)
+	flash(world, at + Vector3(0, 0.4, 0), tint, 4.0, reach * 3.0, 0.55)
+	var ash := motes(tint, 34, 1.1, Vector3.ONE * reach * 0.35, 0.10, 2.4, true)
+	world.add_child(ash)
+	ash.global_position = at
+	ash.emitting = true
+	CombatFx._forget(ash, 2.4)
+
+
+# --- Lo que brota del suelo: los cristales de la escarcha y las rocas del guerrero -----------
 
 class Crystals extends Node3D:
 	const STAY := 2.6
 	var _at := Vector3.ZERO
 	var _reach := 5.0
+	## De qué son, cuánto de grandes, y desde qué parte del radio hay (0, por todo el círculo; cerca de 1, solo un anillo).
+	var _stuff: Material
+	var _tall := 1.0
+	var _from := 0.0
 
-	func _init(at: Vector3, reach: float) -> void:
+	func _init(at: Vector3, reach: float, stuff: Material = Spells.frost(), tall := 1.0, from := 0.0) -> void:
 		_at = at
 		_reach = reach
+		_stuff = stuff
+		_tall = tall
+		_from = from
 
 	func _ready() -> void:
 		global_position = _at
 		for ring in 4:
 			var far := _reach * (0.30 + 0.22 * ring)
+			if far < _reach * _from:
+				continue
 			var count := 6 + ring * 4
 			for i in count:
 				var turn := TAU * (i + randf() * 0.7) / count + ring
 				var way := Vector3(cos(turn), 0, sin(turn))
 				var spot := Terrain.on_ground(_at + way * far * randf_range(0.9, 1.06), -0.08)
 				# Los del borde, más altos y echados hacia fuera.
-				_grow(spot, way, randf_range(0.55, 0.95) * (0.75 + 0.22 * ring), 0.05 + ring * 0.055 + randf() * 0.03)
+				_grow(spot, way, randf_range(0.55, 0.95) * (0.75 + 0.22 * ring) * _tall, 0.05 + ring * 0.055 + randf() * 0.03)
 		CombatFx._forget(self, STAY + 1.0)
 
 	func _grow(spot: Vector3, way: Vector3, tall: float, wait: float) -> void:
@@ -222,7 +242,7 @@ class Crystals extends Node3D:
 		mesh.height = tall
 		mesh.radial_segments = 5
 		mesh.rings = 1
-		var node := Props.mesh_node(mesh, Spells.frost(), Vector3.ZERO, false)
+		var node := Props.mesh_node(mesh, _stuff, Vector3.ZERO, false)
 		add_child(node)
 		node.basis = Basis(way.cross(Vector3.UP).normalized(), -randf_range(0.25, 0.65)) * Basis(Vector3.UP, randf() * TAU)
 		var stand := spot + node.basis.y * tall * 0.42
@@ -235,7 +255,7 @@ class Crystals extends Node3D:
 		tween.tween_property(node, "global_position", under, 0.6).set_ease(Tween.EASE_IN)
 
 
-# --- Égida lunar: la esfera ----------------------------------------------------------------
+# --- Lo que protege: la esfera de la égida, o la corteza ----------------------------------------------------------------
 
 class Ward extends Node3D:
 	var _look := ShaderMaterial.new()
@@ -243,6 +263,7 @@ class Ward extends Node3D:
 	var _fade := 0.0
 	var _up := false
 	var _hit := 9.0
+	var _light := OmniLight3D.new()
 
 	func _init() -> void:
 		name = "Egida"
@@ -252,17 +273,16 @@ class Ward extends Node3D:
 		ball.radial_segments = 40
 		ball.rings = 20
 		_look.shader = WARD
-		_look.set_shader_parameter("tint", GameData.SPELLS["egida"]["color"])
 		add_child(Props.mesh_node(ball, _look, Vector3(0, 0.98, 0), false))
-		var light := OmniLight3D.new()
-		light.light_color = GameData.SPELLS["egida"]["color"]
-		light.light_energy = 0.7
-		light.omni_range = 4.0
-		light.position.y = 1.6
-		add_child(light)
+		_light.light_energy = 0.7
+		_light.omni_range = 4.0
+		_light.position.y = 1.6
+		add_child(_light)
 		visible = false
 
-	func raise() -> void:
+	func raise(tint: Color) -> void:
+		_look.set_shader_parameter("tint", tint)
+		_light.light_color = tint
 		_up = true
 		_open = 0.0
 		visible = true
@@ -788,6 +808,40 @@ class Streak extends Node3D:
 			queue_free()
 
 
+## Lo que se le ve a quien lleva encima un poder que lo mejora: motas que suben y algo de luz de su color, mientras dure (Player.boons).
+class Aura extends Node3D:
+	var _id := ""
+	var _dust: CPUParticles3D
+	var _light := OmniLight3D.new()
+
+	func _init(id: String) -> void:
+		_id = id
+		name = "Aura_" + id
+		var tint: Color = GameData.SPELLS[id]["color"]
+		_dust = Spells.motes(tint, 26, 0.9, Vector3(0.34, 0.5, 0.34), 0.10, 2.0)
+		_dust.position.y = 0.7
+		add_child(_dust)
+		_light.light_color = tint
+		_light.light_energy = 0.8
+		_light.omni_range = 3.5
+		_light.position.y = 1.2
+		add_child(_light)
+
+	func _process(_delta: float) -> void:
+		if get_parent().boons.has(_id):
+			return
+		_dust.emitting = false
+		_light.visible = false
+		name = "AuraIda"
+		set_process(false)
+		CombatFx._forget(self, 1.2)
+
+
+static func aura(who: Node3D, id: String) -> void:
+	if who.get_node_or_null("Aura_" + id) == null:
+		who.add_child(Aura.new(id))
+
+
 ## Un sello que aparece y se va.
 static func seal_flash(world: Node, at: Vector3, reach: float, tint: Color, seconds: float, points: float) -> void:
 	var seal := Seal.new(tint, reach, points)
@@ -899,7 +953,7 @@ static func show_all(by: Node3D, at: Vector3) -> void:
 	by.add_child(ward)
 	ward.global_position = at
 	CombatFx._forget(ward, 0.2)
-	for look: Material in [frost(), bark(), Ailments.ice()]:
+	for look: Material in [frost(), bark(), Ailments.ice(), SwordPowers.stone()]:
 		var piece := Props.mesh_node(SphereMesh.new(), look, Vector3.ZERO, false)
 		by.add_child(piece)
 		piece.global_position = at
@@ -908,3 +962,7 @@ static func show_all(by: Node3D, at: Vector3) -> void:
 	by.add_child(dust)
 	dust.global_position = at
 	CombatFx._forget(dust, 0.2)
+	var shaft := BowPowers.shaft(Color.WHITE)
+	by.add_child(shaft)
+	shaft.global_position = at
+	CombatFx._forget(shaft, 0.2)

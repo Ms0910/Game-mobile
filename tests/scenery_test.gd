@@ -7,6 +7,8 @@ var _seen_models := {}
 
 
 func _initialize() -> void:
+	# Si no, el autoguardado escribe en la partida de verdad.
+	root.get_node("Game").save_enabled = false
 	_models()
 	_city()
 	_planted()

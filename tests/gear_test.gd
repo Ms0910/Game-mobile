@@ -39,7 +39,10 @@ func strip() -> void:
 
 
 func wear(id: String) -> void:
-	game.equip_item(game.add_gear(id, 1))
+	if GameData.GEAR[id]["slot"] == "arma":
+		TestDresser.arm(game, id)
+	else:
+		game.equip_item(game.add_gear(id, 1))
 
 
 func hair_size(hero: Node) -> int:

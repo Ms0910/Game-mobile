@@ -70,10 +70,7 @@ func _run() -> void:
 
 func _equip(weapon: String) -> void:
 	game.equipment.unequip("arma")
-	for item in game.equipment.bag("arma"):
-		if item["id"] == weapon:
-			game.equip_item(item["uid"])
-			return
+	TestDresser.arm(game, weapon)
 
 
 func _watch(who: String, count: int) -> void:

@@ -21,7 +21,7 @@ signal finished(move: String)
 ## el arma, hacia dónde van los nudillos (el filo; CUT, hacia donde corta), giro del tronco (grados: inclinado hacia
 ## delante, girado a la izquierda, ladeado), paso del pie izquierdo (0 a 1; menos de 0, atrás), cadera (m: a la
 ## izquierda, arriba, adelante)]. «axis»: eje alrededor del que gira la hoja en un tajo. «cut»: cuándo corta. «fire»:
-## cuándo sale el disparo. «chain»: desde cuándo se puede encadenar otro. «hold»: se queda en la última clave.
+## cuándo sale el disparo o el poder. «chain»: desde cuándo se puede encadenar otro. «hold»: se queda en la última clave.
 ## Aquí están los del arco; los de la espada, en SwordMoves, y los de la varita, en WandMoves.
 const CUT := SwordMoves.CUT
 const MOVES := {
@@ -288,7 +288,7 @@ func _data(move: String) -> Dictionary:
 	for style: Dictionary in [sword, wand]:
 		if style["moves"].has(move):
 			return style["moves"][move]
-	return MOVES[move]
+	return SwordMoves.POWERS[move] if SwordMoves.POWERS.has(move) else MOVES[move]
 
 
 func move() -> String:
@@ -326,7 +326,7 @@ func is_striding() -> bool:
 		var ahead := get_skeleton().global_basis.z
 		var off := Vector2(ahead.x, ahead.z).angle_to(Vector2(stride.travel.x, stride.travel.z))
 		return speed < STRAFE.x and absf(rad_to_deg(off)) > STRAFE.y
-	return MOVES.has(_move) or sword["moves"].has(_move) or wand["moves"].has(_move)
+	return _move != ""
 
 
 ## En guardia y corriendo: lleva la espada en alto junto al hombro (SwordMoves, «run»).
@@ -724,7 +724,8 @@ func _advance(delta: float) -> void:
 	if data.has("fire") and not _fired and _time >= data["fire"]:
 		_fired = true
 		_emit.call_deferred("fired")
-		stride.kick(_loosed if kind == "arco" else float(wand["body"]["kick"]))
+		if kind != "espada":
+			stride.kick(_loosed if kind == "arco" else float(wand["body"]["kick"]))
 	if _time >= keys[-1][0] and not data.has("hold"):
 		var done := _move
 		_move = {"espada": "guardia", "varita": "duelo"}.get(kind, "")

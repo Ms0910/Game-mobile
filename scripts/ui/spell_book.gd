@@ -1,6 +1,6 @@
 class_name SpellBook
 extends Control
-## Libro de hechizos, con la tecla H: a la izquierda, los hechizos (los que aún no se saben, apagados y con su nivel) y los movimientos;
+## Libro de poderes, con la tecla H: a la izquierda, los de la clase del jugador (los que aún no se saben, apagados y con su nivel) y sus movimientos;
 ## a la derecha, lo que hace el elegido. Con él se decide lo que va en cada casilla de la barra de abajo, que sigue a la vista: se
 ## arrastra, o se elige y se pulsa su número o su casilla.
 ##
@@ -23,6 +23,11 @@ const HOWS := {"mira": "Sale hacia donde apuntas, al pulsar.", "suelo": "Mantén
 
 var _book: Control
 var _entries: Array[Entry] = []
+## De qué clase son los de la lista, y dónde van.
+var _class := ""
+var _title: Label
+var _grid: GridContainer
+var _moves: HBoxContainer
 var _count: Label
 var _selected := ""
 ## Lo que cambia de la página derecha.
@@ -81,8 +86,6 @@ func open() -> void:
 		return
 	visible = true
 	SkillSlot.editing = true
-	if _selected == "":
-		_selected = GameData.SPELLS.keys()[0]
 	_refresh()
 
 
@@ -141,25 +144,25 @@ func _page(side: float) -> VBoxContainer:
 
 
 func _build_list(page: VBoxContainer) -> void:
-	page.add_child(_ink("Libro de hechizos", 29, INK, true))
+	_title = _ink("", 29, INK, true)
+	page.add_child(_title)
 	_count = _ink("", 15, FADED)
 	page.add_child(_count)
 	page.add_child(_line())
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 6)
-	page.add_child(grid)
-	for id: String in GameData.SPELLS:
-		_enter(grid, Entry.new(id, true))
+	_grid = GridContainer.new()
+	_grid.columns = 2
+	_grid.add_theme_constant_override("h_separation", 8)
+	_grid.add_theme_constant_override("v_separation", 6)
+	page.add_child(_grid)
 	page.add_child(_gap())
 	page.add_child(_ink("Movimientos", 19, INK, true))
 	page.add_child(_line())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	page.add_child(row)
-	for id: String in GameData.SKILLS:
-		_enter(row, Entry.new(id, false))
+	_moves = HBoxContainer.new()
+	_moves.add_theme_constant_override("separation", 10)
+	row.add_child(_moves)
 	var rest := Control.new()
 	rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(rest)
@@ -167,6 +170,23 @@ func _build_list(page: VBoxContainer) -> void:
 	again.pressed.connect(Game.reset_skill_bar)
 	again.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(again)
+
+
+## Pone los de la clase del jugador, si no estaban ya.
+func _list_own() -> void:
+	if _class == Game.hero_class:
+		return
+	_class = Game.hero_class
+	for entry in _entries:
+		entry.get_parent().remove_child(entry)
+		entry.queue_free()
+	_entries.clear()
+	for id in Game.spells():
+		_enter(_grid, Entry.new(id, true))
+	for id: String in Game.class_data()["moves"]:
+		_enter(_moves, Entry.new(id, false))
+	_title.text = Game.class_data()["book"]
+	_selected = Game.spells()[0]
 
 
 func _enter(to: Container, entry: Entry) -> void:
@@ -274,7 +294,7 @@ static func _button(text: String) -> Button:
 # --- Actualización ------------------------------------------------------------------------------
 
 static func _known(id: String) -> bool:
-	return GameData.SKILLS.has(id) or Game.knows_spell(id)
+	return Game.can_use(id)
 
 
 func _refresh_if_open() -> void:
@@ -283,8 +303,9 @@ func _refresh_if_open() -> void:
 
 
 func _refresh() -> void:
-	var known := GameData.SPELLS.keys().filter(Game.knows_spell).size()
-	_count.text = "Nivel %d  ·  sabes %d de %d hechizos  ·  %d de energía" % [Game.level, known, GameData.SPELLS.size(), roundi(Game.max_energy())]
+	_list_own()
+	var known := Game.spells().filter(Game.knows_spell).size()
+	_count.text = "%s de nivel %d  ·  sabes %d de %d poderes  ·  %d de energía" % [Game.class_data()["name"], Game.level, known, Game.spells().size(), roundi(Game.max_energy())]
 	for entry in _entries:
 		entry.set_look(_known(entry.id), entry.id == _selected, Game.skill_bar.find(entry.id))
 	var data := GameData.skill(_selected)
@@ -304,7 +325,7 @@ func _refresh() -> void:
 			var value := _ink(fact[1], 17, INK, true)
 			value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_facts.add_child(value)
-		_how.text = "%s Hace falta una varita." % HOWS[data["how"]]
+		_how.text = HOWS[data["how"]]
 		_lore.text = "«%s»" % data["lore"]
 	else:
 		_school.text = "Movimiento"
@@ -328,16 +349,35 @@ static func number(value: float) -> String:
 	return str(roundi(value)) if is_equal_approx(value, roundf(value)) else ("%.1f" % value).replace(".", ",")
 
 
-## Los números de un hechizo: [qué, cuánto].
+## Los números de un poder: [qué, cuánto].
 static func facts(id: String) -> Array[Array]:
 	var data: Dictionary = GameData.SPELLS[id]
 	var out: Array[Array] = [["Energía", str(int(data["cost"]))], ["Recarga", "%s s" % number(data["every"])]]
-	out.append(["Alcance", "%s m" % number(data["range"])] if data.has("range") else ["Alcance", "a tu alrededor"])
-	out.append(["Salto" if data.has("jumps") else "Radio", "%s m" % number(data["reach"])])
-	var hurt := "%d %% del ataque" % roundi(float(data["mult"]) * 100.0)
-	if data.has("tick"):
-		hurt = "%d %% cada %s s" % [roundi(float(data["mult"]) * 100.0), number(data["tick"])]
-	out.append(["Daño", hurt])
+	if data.has("range"):
+		out.append(["Alcance", "%s m" % number(data["range"])])
+	elif data.has("reach"):
+		out.append(["Alcance", "a tu alrededor"])
+	if data.has("arrows"):
+		out.append(["Flechas", str(int(data["arrows"]))])
+	if data.has("reach") and data["how"] != "mira" or data.has("jumps") or data.has("burn") or data.has("chill"):
+		out.append(["Salto" if data.has("jumps") else "Radio", "%s m" % number(data["reach"])])
+	if data.has("mult"):
+		var hurt := "%d %% del ataque" % roundi(float(data["mult"]) * 100.0)
+		if data.has("tick"):
+			hurt = "%d %% cada %s s" % [roundi(float(data["mult"]) * 100.0), number(data["tick"])]
+		out.append(["Daño", hurt])
+	if data.has("poison"):
+		var venom: Dictionary = data["poison"]
+		out.append(["Veneno", "%d %% cada %s s" % [roundi(float(venom["mult"]) * 100.0), number(venom["tick"])]])
+		out.append(["Dosis", "hasta %d" % int(venom["doses"])])
+	if data.has("boost"):
+		out.append(["Tu daño", "+%d %%" % roundi(float(data["boost"]) * 100.0)])
+	if data.has("crit"):
+		out.append(["Críticos", "+%d %%" % roundi(float(data["crit"]))])
+	if data.has("heal"):
+		out.append(["Cura", "%d %% por enemigo" % roundi(float(data["heal"]) * 100.0)])
+	if data.has("leap"):
+		out.append(["Saltas", "%s m" % number(data["leap"])])
 	if data.has("ward"):
 		out.append(["Protege", "%d %% de tu vida" % roundi(float(data["ward"]) * 100.0)])
 	if data.has("time"):
@@ -358,7 +398,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
-## Una habilidad de la lista. Con nombre, los hechizos; solo el dibujo, los movimientos.
+## Una habilidad de la lista. Con nombre, los poderes; solo el dibujo, los movimientos.
 class Entry extends Button:
 	const TALL := 72.0
 	const ICON := 56.0

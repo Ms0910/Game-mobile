@@ -81,7 +81,7 @@ func _trunk(where: Vector3, radius := 0.5, high := 3.0) -> StaticBody3D:
 
 
 func _wear(id: String) -> void:
-	game.equip_item(game.equipment.add(id, 1))
+	TestDresser.arm(game, id)
 
 
 func _layers() -> void:

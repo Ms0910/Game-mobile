@@ -1,16 +1,19 @@
 extends SceneTree
-## Hechizos y su libro: que cada uno haga lo suyo contra enemigos de verdad y contra el muñeco, que cuesten energía y tarden en volver,
+## Los hechizos del hechicero y el libro de poderes: que cada uno haga lo suyo contra enemigos de verdad y contra el muñeco, que cuesten energía y tarden en volver,
 ## que los del suelo se apunten manteniendo la tecla, y que el libro cambie la barra. Con nombres detrás de «--», solo esas partes.
+## Los de las otras clases, en powers_test.gd, que parte de este.
 ##   godot --headless --path . --fixed-fps 60 -s res://tests/spells_test.gd
 ##   godot --headless --path . --fixed-fps 60 -s res://tests/spells_test.gd -- fuego control libro
 
-const PARTS := {
-	"base": ["test_data", "test_learning", "test_costs", "test_wand_needed"],
+## Qué se prueba, y con qué clase.
+var parts := {
+	"base": ["test_data", "test_learning", "test_costs", "test_weapon_needed"],
 	"fuego": ["test_ember", "test_chain", "test_stars"],
 	"control": ["test_frost", "test_roots", "test_vortex", "test_boss"],
 	"luz": ["test_ward", "test_blink"],
 	"libro": ["test_book", "test_placing", "test_drag"],
 }
+var hero_class := "hechicero"
 
 var checks := 0
 var failures := 0
@@ -71,29 +74,26 @@ func _run() -> void:
 	for enemy in world.enemies:
 		enemy.foe = null
 		enemy.global_position.x += 200.0
-	game.level = 20
-	game.skills_changed.emit()
-	_wear("varita")
-	player.energy = game.max_energy()
+	become(hero_class)
 	await wait(1.0)
 	await _calm()
 	var wanted := OS.get_cmdline_user_args()
-	for part: String in PARTS:
+	for part: String in parts:
 		if wanted.is_empty() or part in wanted:
-			for test: String in PARTS[part]:
+			for test: String in parts[part]:
 				await call(test)
 				await _calm()
 	print("%d comprobaciones, %d fallos" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
 
-## Se pone el arma de ese tipo.
-func _wear(kind: String) -> void:
-	for id: String in GameData.GEAR:
-		if GameData.GEAR[id].get("weapon", "") == kind or GameData.GEAR[id].get("attack", "") == kind or id.begins_with(kind):
-			var uid: int = game.equipment.add(id, 1)
-			game.equip_item(uid)
-			return
+## Alguien de esa clase, de nivel 20 y con lo que lleva al empezar.
+func become(who: String) -> void:
+	game.choose_class(who)
+	game.level = 20
+	game.reset_skill_bar()
+	player.health = player.max_health()
+	player.energy = game.max_energy()
 
 
 ## Todo como al empezar: jugador sano, con energía y sin esperas, y sin efectos por medio.
@@ -109,6 +109,7 @@ func _calm() -> void:
 	player._spell_wait.clear()
 	player._spell_asked = ""
 	player._drop_ward()
+	player.boons.clear()
 
 
 ## Un enemigo quieto a esa distancia del jugador, en ese sitio.
@@ -144,21 +145,29 @@ func _cast(id: String, at := Vector3.ZERO) -> bool:
 # --- Datos --------------------------------------------------------------------------------
 
 func test_data() -> void:
-	var moves: Script = load("res://scripts/world/wand_moves.gd")
+	var casts := {"hechicero": load("res://scripts/world/wand_moves.gd").CASTS, "guerrero": load("res://scripts/world/sword_moves.gd").POWERS.keys(), "arquero": ["tensar"]}
 	for id: String in GameData.SPELLS:
 		var how: Dictionary = GameData.SPELLS[id]
+		check(GameData.CLASSES.has(how["class"]), "«%s» es de una clase" % id)
+		check(ResourceLoader.exists("res://assets/sounds/hechizos/%s.ogg" % id), "«%s» suena" % id)
 		check(ResourceLoader.exists("res://assets/textures/barra/%s.png" % how["icon"]), "«%s» tiene emblema" % id)
 		check(how["how"] in ["mira", "suelo", "propio"], "«%s» se apunta de una forma conocida" % id)
-		check(how["move"] == "" or how["move"] in moves.CASTS, "«%s» tiene gesto" % id)
+		check(how["move"] == "" or how["move"] in casts[how["class"]], "«%s» tiene gesto" % id)
 		check(how["how"] == "propio" or how.has("range"), "«%s» tiene alcance" % id)
 		check(float(how["cost"]) <= game.max_energy(), "«%s» se puede pagar" % id)
 		check(not GameData.SKILLS.has(id), "«%s» no se llama como un movimiento" % id)
-	var areas := GameData.SPELLS.values().filter(func(how: Dictionary) -> bool: return how["how"] == "suelo").size()
+	for who: String in GameData.CLASSES:
+		var levels := GameData.powers_of(who).map(func(id: String) -> int: return GameData.SPELLS[id]["level"])
+		# El arquero tiene uno más: la flecha venenosa, a nivel 3.
+		levels.erase(3 if who == "arquero" else 0)
+		check(levels == [1, 2, 4, 6, 9, 12, 15, 19], "%s aprende sus poderes a los mismos niveles (%s)" % [who, levels])
+	var areas := GameData.powers_of("hechicero").filter(func(id: String) -> bool: return GameData.SPELLS[id]["how"] == "suelo").size()
 	check(areas >= 3, "hay hechizos de área que se ponen en el suelo")
 
 
 func test_learning() -> void:
 	game.reset_state()
+	game.choose_class("hechicero")
 	check(game.knows_spell("brasa") and not game.knows_spell("escarcha"), "al empezar se sabe el orbe de brasa y nada más")
 	check(not game.set_skill(6, "escarcha"), "lo que no se sabe no se puede poner")
 	game.gain_experience(game.experience_needed())
@@ -166,9 +175,7 @@ func test_learning() -> void:
 	check("escarcha" in game.skill_bar, "y va sola a una casilla libre")
 	check(player.spell_trouble("estrellas") != "", "no se lanza lo que no se sabe")
 	game.reset_state()
-	game.level = 20
-	game.reset_skill_bar()
-	_wear("varita")
+	become("hechicero")
 	await wait(0.5)
 
 
@@ -199,13 +206,16 @@ func test_costs() -> void:
 	check(player.energy > had + 5.0, "un rayo que da devuelve energía (%.1f → %.1f)" % [had, player.energy])
 
 
-func test_wand_needed() -> void:
-	_wear("espada")
+func test_weapon_needed() -> void:
+	game.unequip_slot("arma")
 	await wait(0.5)
-	check(player.combat != null and not player.has_wand(), "lleva la espada")
-	check(not player.cast("brasa", player.global_position) and "varita" in player.spell_trouble("brasa"), "con la espada no hay hechizos")
-	_wear("varita")
+	check(player.combat != null and not player.is_armed(), "sin nada en la mano")
+	check(not player.cast("brasa", player.global_position) and "arma" in player.spell_trouble("brasa"), "no hay poderes, y dice por qué")
+	check(not player.skill_state("brasa")["usable"], "y la barra los apaga")
+	check(not player.cast("sismo", player.global_position) and "guerreros" in player.spell_trouble("sismo"), "los de otra clase no salen nunca")
+	game.equip_item(game.equipment.bag("arma")[0]["uid"])
 	await wait(0.5)
+	check(player.is_armed() and player.spell_trouble("brasa") == "", "con la varita vuelven")
 
 
 # --- Los que hieren ----------------------------------------------------------------------------
@@ -382,13 +392,19 @@ func test_book() -> void:
 	game.reset_skill_bar()
 	await tap(KEY_H)
 	check(book.visible and hud.is_blocking_input(), "la H abre el libro")
-	for id: String in GameData.SPELLS:
-		book.choose(id)
-		check(book.selected() == id and book._name.text == GameData.SPELLS[id]["name"], "enseña «%s»" % id)
-	await wait(0.1)
-	var page: Rect2 = book._book.get_global_rect()
-	for box: Node in book.find_children("*", "VBoxContainer", true, false):
-		check(page.encloses(box.get_global_rect()), "todo cabe en el libro (%s)" % box.get_global_rect())
+	for who: String in GameData.CLASSES:
+		become(who)
+		check(book._title.text == GameData.CLASSES[who]["book"], "el libro del %s tiene su título" % who)
+		check(book._entries.size() == GameData.powers_of(who).size() + GameData.CLASSES[who]["moves"].size(), "y solo sus poderes y movimientos")
+		for id: String in game.spells():
+			book.choose(id)
+			check(book.selected() == id and book._name.text == GameData.SPELLS[id]["name"], "enseña «%s»" % id)
+			await wait(0.05)
+			var page: Rect2 = book._book.get_global_rect()
+			for box: Node in book.find_children("*", "VBoxContainer", true, false):
+				check(page.encloses(box.get_global_rect()), "«%s» cabe en el libro (%s)" % [id, box.get_global_rect()])
+	become("hechicero")
+	await wait(0.3)
 	var energy: float = player.energy
 	book.choose("vortice")
 	await tap(KEY_1)
@@ -397,7 +413,7 @@ func test_book() -> void:
 	check(player.energy >= energy and not player.combat.is_attacking(), "sin lanzarlo")
 	check(game.skill_bar.count("vortice") == 1, "no se repite")
 	await tap(KEY_2)
-	check(game.skill_bar[1] == "vortice" and game.skill_bar[0] == "bloqueo", "si ya estaba, se cambian el sitio")
+	check(game.skill_bar[1] == "vortice" and game.skill_bar[0] == "esquiva", "si ya estaba, se cambian el sitio")
 	book._remove.pressed.emit()
 	check(not "vortice" in game.skill_bar, "se puede quitar")
 	await tap(KEY_ESCAPE)

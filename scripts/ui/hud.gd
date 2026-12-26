@@ -29,7 +29,7 @@ var camera_drag: CameraDrag
 var _root: Control
 var _margin: MarginContainer
 var _health_bar: SwordBar
-## La energía de los hechizos, y su cifra.
+## La energía de los poderes, y su cifra.
 var _energy_bar: SwordBar
 var _energy_label: Label
 var _health_label: Label
@@ -60,7 +60,7 @@ var _popup_body: Label
 var _menu_button: Button
 ## Ficha del personaje (equipo, atributos y mochila).
 var _character: CharacterPanel
-## Libro de hechizos, con el que también se cambia la barra.
+## Libro de poderes, con el que también se cambia la barra.
 var _book: SpellBook
 var _refresh_timer := 0.0
 var _menu_close: Button
@@ -253,7 +253,8 @@ func _build_life() -> void:
 ## Cada cambio se ve al momento en el personaje (Game.appearance_changed) y se guarda.
 func _build_style() -> void:
 	# A la derecha, bajo la barra superior; el menú y los avisos se dibujan encima.
-	_style_panel = PanelContainer.new()
+	_style_panel = ForgedPanel.new(24)
+	_style_panel.theme = IronTheme.build()
 	_style_panel.visible = false
 	_style_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	_style_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -265,10 +266,10 @@ func _build_style() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	_style_panel.add_child(box)
-	var title := _label("Espejo", UITheme.FONT_SIZE_BIG, UITheme.ACCENT_LIGHT)
+	var title := IronTheme.label("Espejo", 34, IronTheme.GOLD, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var subtitle := _label("Cambia el aspecto de tu personaje", UITheme.FONT_SIZE_SMALL, UITheme.TEXT_DIM)
+	var subtitle := IronTheme.label("Cambia el aspecto de tu personaje", 18, IronTheme.DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(subtitle)
 	_style_editor = AppearanceEditor.new()
@@ -278,7 +279,8 @@ func _build_style() -> void:
 	Game.appearance_changed.connect(func():
 		if _style_panel.visible:
 			_style_editor.refresh())
-	var leave := _label("Sal del círculo para cerrar", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
+	box.add_child(IronTheme.rule())
+	var leave := IronTheme.label("Sal del círculo para cerrar", 17, IronTheme.DIM)
 	leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(leave)
 
@@ -318,7 +320,7 @@ func _build_menu() -> void:
 	box.add_child(close)
 	var version_text := "Prototipo 3D v%s" % ProjectSettings.get_setting("application/config/version", "0.2.0")
 	version_text += "\nClic izquierdo: atacar  ·  X: sacar o guardar el arma  ·  G: recoger, hablar y descansar"
-	version_text += "\nV (mantener): bloquear  ·  Mayús: esquivar  ·  C: personaje  ·  H: hechizos"
+	version_text += "\nV (mantener): bloquear, el guerrero  ·  Mayús: esquivar  ·  C: personaje  ·  H: poderes"
 	version_text += "\nEspacio: saltar  ·  1 a 0: barra de habilidades  ·  Rueda: acercar la cámara"
 	version_text += "\nClic derecho o Q/E: girar la cámara"
 	version_text += "\nEsc: menú  ·  F11: pantalla completa"
@@ -405,14 +407,14 @@ func set_action(title: String, color := Color.WHITE) -> void:
 		_loot_button.add_theme_color_override(state, color)
 
 
-## `ward`: lo que aún para la égida.
-func set_health(health: float, full: float, ward := 0.0) -> void:
+## `ward`: lo que aún para la égida, o lo que le proteja, y su color.
+func set_health(health: float, full: float, ward := 0.0, tint := Color.WHITE) -> void:
 	_health_bar.part = health / maxf(full, 1.0)
 	_health_bar.color = LIFE_LOW if health < full * LOW_HEALTH else LIFE_FULL
 	_health_label.text = "%d / %d" % [ceili(health), roundi(full)]
 	if ward > 0.0:
 		_health_label.text += "  +%d" % ceili(ward)
-	_health_label.add_theme_color_override("font_color", IronTheme.TEXT if ward <= 0.0 else GameData.SPELLS["egida"]["color"])
+	_health_label.add_theme_color_override("font_color", IronTheme.TEXT if ward <= 0.0 else tint)
 
 
 func set_energy(energy: float, full: float) -> void:
@@ -557,7 +559,7 @@ func character_panel() -> CharacterPanel:
 	return _character
 
 
-## Abre el libro de hechizos, si no hay otra pantalla.
+## Abre el libro de poderes, si no hay otra pantalla.
 func open_book() -> void:
 	if is_blocking_input():
 		return
@@ -627,7 +629,7 @@ func _process(delta: float) -> void:
 	_action_bar.mark(_shown_system())
 	if _menu_panel.visible:
 		var needed := Game.experience_needed()
-		_menu_stats.text = "Personaje: %s, nivel %d%s\nMonedas: %d\nEnemigos derribados: %d\nMisión: %s" % [Game.character.name, Game.level,
+		_menu_stats.text = "Personaje: %s, %s de nivel %d%s\nMonedas: %d\nEnemigos derribados: %d\nMisión: %s" % [Game.character.name, str(Game.class_data()["name"]).to_lower(), Game.level,
 			" (experiencia: %d de %d)" % [Game.experience, needed] if needed > 0 else "", Game.coins, Game.victories, Game.mission_text()]
 
 

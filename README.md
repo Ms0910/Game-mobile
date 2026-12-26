@@ -1,7 +1,7 @@
 # Reino Micelial
 
 Juego de **aventura y combate en tercera persona** para **PC**, hecho con **Godot 4.7**.
-Crea tu personaje, equípalo y pelea con espada, arco o varita contra un muñeco de práctica o un rival humano.
+Crea tu personaje, elige su clase (guerrero, arquero o hechicero), equípalo y pelea contra un muñeco de práctica o un rival humano.
 
 El diseño completo está en [DISEÑO.md](DISEÑO.md).
 
@@ -20,15 +20,15 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 | Acercar / alejar | Rueda del ratón |
 | Saltar | **Espacio** o botón **A** del mando |
 | Nadar | Entra andando donde cubre: nada solo, y parado se queda a flote. Nadando no se pelea, ni se salta, ni se recoge nada |
-| Atacar | **Clic izquierdo**, **J** o botón **X** del mando; mantén para tensar el arco o cargar la varita |
-| Bloquear (con la espada) | Mantener **V** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
+| Atacar | **Clic izquierdo**, **J** o botón **X** del mando; mantén para encadenar tajos (guerrero), tensar el arco (arquero) o cargar la varita (hechicero) |
+| Bloquear (el guerrero) | Mantener **V** o **K**, o **LB** del mando; justo a tiempo, para el golpe del todo y hace tambalearse al rival |
 | Esquivar | **Mayús** o **L**, o **RB** del mando: un paso rápido hacia donde andas, o hacia atrás si estás quieto |
 | Sacar / guardar el arma | **X** o botón **Y** del mando |
 | Recoger, hablar y descansar | **G**, botón **B** del mando o el botón que sale en pantalla |
 | Ficha del personaje | **C** o botón **Atrás** del mando: arrastra para girarlo, rueda para acercarlo, clic derecho o doble clic para ponerse o quitarse algo, **X** para sacar el arma |
 | Barra de habilidades | **1** a **0**, o clic en su casilla (mantén para bloquear o cargar) |
-| Hechizos (con la varita) | Su número en la barra. Los que se ponen en el suelo: mantén la tecla para mover el círculo con el ratón y suéltala para lanzarlo |
-| Libro de hechizos | **H**, o el libro del ala derecha: elige un hechizo y pulsa un número, o arrástralo a su casilla; clic derecho en la casilla, o arrastrarlo fuera, lo quita |
+| Poderes de tu clase | Su número en la barra. Los que se ponen en el suelo: mantén la tecla para mover el círculo con el ratón y suéltala para lanzarlo |
+| Libro de poderes | **H**, o el libro del ala derecha: elige un poder y pulsa un número, o arrástralo a su casilla; clic derecho en la casilla, o arrastrarlo fuera, lo quita |
 | Plegar o desplegar las alas | Clic en la cabeza del dragón |
 | Menú | Botón ≡, **Esc** o **Start** del mando |
 | Pantalla completa | **F11** o **Alt+Intro** |
@@ -40,14 +40,15 @@ El diseño completo está en [DISEÑO.md](DISEÑO.md).
 Se ejecutan sin pantalla:
 
 ```bash
-# Personaje, equipo, daño y guardado
+# Personaje, clases, equipo, daño y guardado (también las partidas de antes de las clases)
 godot --headless --path . -s res://tests/run_tests.gd
 
 # Mundo 3D: movimiento, cámara, Espejo, equipo, muñeco y rival
 # (al final, «-- aspecto» o «-- combate» hace solo esa mitad)
 godot --headless --path . --fixed-fps 60 -s res://tests/world_smoke_test.gd
 
-# Creación de personaje: nombre, aspecto, vista previa, encuadre y paso al bosque
+# Creación de personaje: clase, nombre, aspecto, vista previa, encuadre y paso al bosque
+# (al final, «-- arquero» acaba empezando con esa clase)
 godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.gd
 
 # El cuerpo al atacar con la espada, el arco y la varita: pasos hacia cualquier lado sin resbalar y sin dejar de apuntar
@@ -103,9 +104,12 @@ godot --headless --path . --fixed-fps 60 -s res://tests/warm_up_test.gd
 # Barra de habilidades: las alas, los números, la recarga y los accesos
 godot --headless --path . --fixed-fps 60 -s res://tests/action_bar_test.gd
 
-# Hechizos y su libro: lo que hace cada uno, la energía, el círculo y cambiar la barra
+# Poderes del hechicero y el libro de las tres clases: lo que hace cada uno, la energía, el círculo y cambiar la barra
 # (al final, «-- fuego control» hace solo esas partes: base, fuego, control, luz, libro)
 godot --headless --path . --fixed-fps 60 -s res://tests/spells_test.gd
+
+# Poderes del guerrero y del arquero (partes: espada1, espada2, espada3, arco1, arco2, arco3, arco4)
+godot --headless --path . --fixed-fps 60 -s res://tests/powers_test.gd
 ```
 
 Las pruebas no escriben en la partida real (la de guardado usa
@@ -126,6 +130,10 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 
 ## Dónde cambiar cosas
 
+- **Clases:** `CLASSES` en `scripts/game_data.gd`: arma, estadísticas al empezar («stats») y por nivel («growth»), energía, movimientos,
+  barra y equipo con los que empieza, y lo que se lee al elegirla. Qué arma puede llevar cada una lo dice su modelo («weapon»,
+  `GameData.can_wear`) y lo hace cumplir `Equipment.equip`, por donde pasa todo lo que se equipa. En las pruebas, `TestDresser.arm`
+  (`tests/dresser.gd`) pone cualquier arma cambiando la clase
 - **Números y posiciones del mapa:** `scripts/game_data.gd`. Zonas (nivel, luz, niebla y límites), `ZONES`; qué crece en cada
   una, `PLAN` en `scripts/world/planting.gd`; relieve y caminos, `art/mapa/README.md`. Luces, `_light_up`
   en `scripts/world/scenery.gd`; partículas, niebla baja y rayos, las listas de `scripts/world/air.gd`; pájaros,
@@ -160,23 +168,26 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   los hechizos de la varita (guardia de duelo, cuatro toques encadenados, cargar y lanzar), en `scripts/world/wand_moves.gd`:
   cada complexión los hace a su manera (`STYLES`: la masculina, a golpes; la femenina, con la muñeca), en los mismos tiempos.
   El tronco va suelto, vértebra a vértebra, y se mece en guardia: `LOOSE` en `hero_combat.gd` y «alive» en `STYLES`.
-- **Rayo de la varita (poder básico de los hechiceros):** a qué da y cómo se ve, en `scripts/world/magic_bolt.gd` (constantes al
+- **Rayo de la varita (el ataque del hechicero):** a qué da y cómo se ve, en `scripts/world/magic_bolt.gd` (constantes al
   principio) con los shaders `rayo`, `destello` y `onda` de `assets/shaders/`. Alcance, daño y carga, en
   `GameData.ATTACKS`. Tiene cinco rangos (`GameData.BOLT_RANKS`), cada uno con su color y su forma (`MagicBolt.RANKS`): al
   probar el juego, **Ctrl + 1 a 5** cambia de rango (no en el exportado). Jugando, sube con el nivel.
   Cómo suena cada rango, en `scripts/world/magic_sound.gd` (volúmenes) y `art/sonidos/` (el script que hace los sonidos).
-- **Hechizos:** sus números (nivel, energía, recarga, daño, alcance y radio) y sus textos, en `GameData.SPELLS`; la energía, en
-  `GameData.ENERGY`. Lo que hace y cómo se ve cada uno, en `scripts/world/spells.gd`; lo que dejan puesto (arder, frío y raíces), en
+- **Poderes:** de qué clase es cada uno («class»), sus números (nivel, energía, recarga, daño, alcance y radio) y sus textos, en
+  `GameData.SPELLS`; la energía, en «energy» de cada clase. Lo que hace y cómo se ve cada uno, en `scripts/world/sword_powers.gd` (guerrero),
+  `bow_powers.gd` (arquero) y `spells.gd` (hechicero, y lo que comparten); lo que dejan puesto (arder, frío y raíces), en
   `scripts/world/ailments.gd`; los shaders, `sello`, `orbe`, `egida` y `vortice`. Para uno nuevo: su ficha en `SPELLS`, un caso en
-  `Spells.launch`, su emblema (`art/barra/README.md`) y su sonido (`art/sonidos/hechizos.js`). El gesto se elige con «move» (`WandMoves`).
-  Al probar el juego, **Ctrl + H** los enseña todos (no en el exportado). Tras cambiarlos, pasa `tests/spells_test.gd`
-- **Libro de hechizos:** `scripts/ui/spell_book.gd` y el pergamino, `assets/shaders/libro.gdshader`
+  el `launch` de su clase, su emblema (`art/barra/README.md`) y su sonido (`art/sonidos/hechizos.js`). El gesto se elige con «move»
+  (`SwordMoves.POWERS` o `WandMoves`; con el arco, siempre tensar).
+  Al probar el juego, **Ctrl + H** los enseña todos (no en el exportado). Tras cambiarlos, pasa `tests/spells_test.gd` y `tests/powers_test.gd`
+- **Libro de poderes:** `scripts/ui/spell_book.gd` y el pergamino, `assets/shaders/libro.gdshader`
 - **Sonido ambiente:** qué suena en cada zona, cada cuánto, desde dónde y a qué volumen, en `scripts/world/ambience.gd`
   (`BEDS` y `CALLS`, al principio). Los sonidos se hacen con `art/sonidos/ambiente.js`. Sale por el bus «Ambiente»
   (`default_bus_layout.tres`): su volumen sube o baja todo a la vez.
 - **Creación de personaje:** la primera vez (o tras «Reiniciar partida») el juego empieza
-  en `scenes/character_creation.tscn` (`scripts/ui/character_creation.gd`): nombre y
-  aspecto con el personaje en 3D. La escena de arranque, `scenes/boot.tscn`, decide si
+  en `scenes/character_creation.tscn` (`scripts/ui/character_creation.gd`): clase
+  (`scripts/ui/class_page.gd`), aspecto y nombre, con el personaje en 3D vestido y armado como su clase. El claro
+  donde está de pie, sus luces y el gesto de cada clase, `scripts/ui/creation_stage.gd`. La escena de arranque, `scenes/boot.tscn`, decide si
   se va ahí o directo al bosque. El nombre (2 a 16 letras) y sus reglas están en
   `scripts/character_profile.gd`.
 - **Pelo y cara del protagonista:** se generan con los scripts de `art/pelo/` y `art/cara/`
@@ -189,7 +200,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   perilla, corta, completa, larga o de mago) y orejas (humanas, puntiagudas o de elfo; las de elfo van bien con las cejas de
   elfo). Los dos sitios usan el
   mismo editor, `scripts/ui/appearance_editor.gd`, dividido en ventanas: Cuerpo, Piel (color y pecas), Marcas (la del micelio, su color y la cicatriz; solo con el adulto), Pelo (con la
-  barba), Ojos (con las cejas) y Cara; la creación añade antes la del Nombre. La cámara
+  barba), Ojos (con las cejas) y Cara; los estilos se pasan con flechas y los colores se eligen de una fila de muestras. La cámara
   enseña el cuerpo entero en la ventana Cuerpo y la cara en las demás. Qué rasgos van
   en cada ventana se cambia en `WINDOWS`, en ese archivo. Los colores que se pueden elegir están en
   `HAIR_COLORS`, `SKIN_COLORS` y `EYE_COLORS` de `scripts/game_data.gd`.
@@ -229,7 +240,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   los mismos huesos, de `assets/models/enemigos/` (cómo se hizo el esqueleto, en `art/meshy/README.md`). Su manera de moverse es
   `scripts/world/hero_undead.gd`: lo encorvado (`HUNCH`, `CROOKED`), la cojera (`LEGS`), los tirones (`LURCH`, `HEAVE`), los brazos
   (`ARMS`, `DANGLE`) y los espasmos (`TWITCH`)
-- **Niveles:** lo que cuesta subir y lo que da cada enemigo, `XP`; lo que se gana, `LEVEL_GROWTH`; lo que crecen los enemigos,
+- **Niveles:** lo que cuesta subir y lo que da cada enemigo, `XP`; lo que se gana, «growth» y «energy» de cada clase; lo que crecen los enemigos,
   `FOE_GROWTH`; y los objetos, `GEAR_GROWTH` (todo en `scripts/game_data.gd`). Cada `LEVELS_PER_BOLT` niveles sube la varita de rango
 - **Misiones:** la lista, en orden, con lo que piden y lo que dan, `MISSIONS` en `scripts/game_data.gd`; la que se repite al
   final, `LAST_MISSION`; cómo avanzan, `mission_event` en `scripts/game_state.gd`
@@ -263,7 +274,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Que no dé tirones al pelear o equiparse:** al entrar en el mundo, `scripts/world/warm_up.gd` lo dibuja todo una vez detrás de
   un telón. El equipo, los enemigos y los sonidos nuevos entran solos; un efecto nuevo se añade en `_show_effects`. La caché de shaders
   de Godot, que se quitó cuando el juego iba con OpenGL (con una tarjeta AMD tardaba más en leerla que en no tenerla), vuelve a estar puesta con Forward+
-- **Barra de habilidades:** lo que hay al empezar, `SKILL_BAR` en `scripts/game_data.gd` (lo que ponga el jugador, `Game.skill_bar`, se guarda); las habilidades, `SKILLS`; y los accesos de las
+- **Barra de habilidades:** lo que hay al empezar, «bar» de cada clase en `scripts/game_data.gd` (lo que ponga el jugador, `Game.skill_bar`, se guarda); las habilidades, `SKILLS`; y los accesos de las
   alas, `SYSTEMS` (los que aún no están en el juego llevan `ready: false` y salen apagados). Para una habilidad nueva: su ficha en
   `SKILLS`, lo que hace en `World._use_skill` y cuándo se puede en `Player.skill_state`. Para un acceso nuevo o al terminar uno: `SYSTEMS` y
   `Hud.open_system`. Lo que tardan las alas, `FOLD_TIME` en `scripts/ui/action_bar.gd`, y su tamaño, `SCALE` (el de la vida, `LIFE_SCALE` en `hud.gd`). El dibujo se hace con Blender: `art/barra/README.md`.

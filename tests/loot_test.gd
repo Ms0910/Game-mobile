@@ -54,6 +54,16 @@ func _test_tables() -> void:
 			right = right and found.size() >= data["count"].x and found.size() <= data["count"].y
 		check(right, "%s suelta los que toca" % table)
 	check(LootDrop.roll("nadie").is_empty(), "quien no está en la tabla no suelta nada")
+	# Las armas salen siempre de la clase de quien lo tira.
+	for who: String in GameData.CLASSES:
+		var arms := {}
+		for table: String in GameData.LOOT:
+			for i in 400:
+				for id: String in LootDrop.roll(table, who):
+					check(GameData.can_wear(who, id), "%s no le suelta «%s» a un %s" % [table, id, who])
+					if GameData.GEAR[id]["slot"] == "arma":
+						arms[id] = true
+		check(arms.size() >= 4, "un %s encuentra armas de todas las rarezas (%s)" % [who, arms.keys()])
 
 
 func _bone(skeleton: Skeleton3D, bone: String) -> BoneAttachment3D:

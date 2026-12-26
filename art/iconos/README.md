@@ -9,4 +9,6 @@ siempre lo mismo que se ve puesto. Hay que volver a pasarlo con un objeto nuevo 
 se mira cada hueco y cuánto se acerca está en `VIEWS`. El marco, el fondo y el color de la rareza los pone la interfaz
 (`scripts/ui/item_slot.gd`).
 
+Los arcos se aclaran un poco (`_lighten`): son finos y de madera oscura, y en pequeño no se distinguirían del fondo.
+
 Los iconos se importan con mipmaps (`mipmaps/generate=true` en su `.import`), para que se vean bien pequeños.

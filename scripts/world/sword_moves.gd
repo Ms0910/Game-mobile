@@ -89,6 +89,42 @@ const FEMININE := {
 		[0.09, Vector3(-0.28, 0.10, 0.74), Vector3(0.90, 0.40, 0.16), Vector3(0.0, -0.25, 0.97), Vector3(5, -26, -3), 0.5, Vector3(0, -0.05, -0.04)]]},
 }
 
+## Los de los poderes del guerrero (GameData.SPELLS, «move»), iguales para las dos complexiones: al acabar, HeroCombat vuelve a la guardia de
+## cada una. El poder sale en «fire». «machaque»: la espada, de arriba abajo contra el suelo, más cargada que el tajo fuerte.
+## «clamor»: la alza al cielo. «estocada»: por delante, con todo el cuerpo detrás. «girar»: extendida de lado, mientras FighterCombat hace dar
+## vueltas al cuerpo. «segar»: un tajo de lado a lado, más largo que los otros.
+const POWERS := {
+	"machaque": {"cut": [0.40, 0.52], "fire": 0.50, "chain": 0.92, "axis": Vector3(1, 0, 0), "keys": [
+		[0.17, Vector3(-0.24, 0.72, 0.06), Vector3(-0.16, 0.60, -0.78), CUT, Vector3(-16, -34, -8), -0.6, Vector3(-0.05, 0.04, -0.17)],
+		[0.36, Vector3(-0.03, 0.95, -0.08), Vector3(-0.03, 0.02, -1), CUT, Vector3(-34, -10, -2), 0.0, Vector3(0, 0.07, -0.2)],
+		[0.425, Vector3(0.05, 0.7, 0.64), Vector3(-0.05, 0.97, -0.22), CUT, Vector3(-9, -4, 0), 1.4, Vector3(0, 0.01, 0.09)],
+		[0.465, Vector3(-0.05, 0.1, 1.08), Vector3(0.0, 0.82, 0.57), CUT, Vector3(18, 2, 1), 2.0, Vector3(0, -0.08, 0.25)],
+		[0.50, Vector3(-0.08, -0.52, 0.98), Vector3(0.02, -0.12, 0.99), CUT, Vector3(33, 4, 2), 2.2, Vector3(0, -0.17, 0.31)],
+		[0.60, Vector3(-0.09, -0.64, 0.88), Vector3(0.02, -0.28, 0.96), CUT, Vector3(38, 4, 2), 2.15, Vector3(0, -0.21, 0.3)],
+		[0.88, Vector3(-0.1, -0.60, 0.86), Vector3(0.02, -0.22, 0.97), CUT, Vector3(33, 2, 1), 1.9, Vector3(0, -0.18, 0.26)],
+		[1.25, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(9, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"clamor": {"fire": 0.34, "chain": 0.72, "keys": [
+		[0.16, Vector3(-0.26, -0.42, 0.56), Vector3(0.10, 0.94, 0.30), Vector3(0.10, -0.40, 0.90), Vector3(17, -14, 0), 0.4, Vector3(0, -0.07, -0.02)],
+		[0.34, Vector3(-0.16, 0.74, 0.34), Vector3(0.02, 1.0, 0.04), Vector3(0.10, -0.10, 0.99), Vector3(-15, -6, 0), 0.9, Vector3(0, 0.02, 0.05)],
+		[0.66, Vector3(-0.16, 0.78, 0.32), Vector3(0.02, 1.0, -0.02), Vector3(0.10, -0.05, 0.99), Vector3(-17, -4, 0), 0.9, Vector3(0, 0.02, 0.05)],
+		[1.02, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(9, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"estocada": {"cut": [0.18, 0.56], "fire": 0.18, "chain": 0.62, "axis": Vector3(1, 0, 0), "keys": [
+		[0.13, Vector3(-0.42, -0.16, 0.10), Vector3(0.12, 0.10, 0.99), Vector3(0.10, -0.98, 0.10), Vector3(8, -58, -4), -0.3, Vector3(-0.05, -0.07, -0.16)],
+		[0.22, Vector3(-0.10, -0.02, 0.98), Vector3(0.03, 0.02, 1.0), Vector3(0.05, -0.99, 0.02), Vector3(22, -12, 2), 1.8, Vector3(0, -0.13, 0.30)],
+		[0.54, Vector3(-0.08, -0.02, 1.02), Vector3(0.03, 0.02, 1.0), Vector3(0.05, -0.99, 0.02), Vector3(24, -8, 2), 1.8, Vector3(0, -0.14, 0.30)],
+		[0.90, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(9, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+	"girar": {"hold": true, "fire": 0.14, "axis": Vector3(0, 1, 0), "keys": [
+		[0.12, Vector3(0.30, -0.16, 0.86), Vector3(0.78, 0.02, 0.62), CUT, Vector3(10, 34, 4), 0.6, Vector3(0.02, -0.08, 0.04)]]},
+	"segar": {"cut": [0.25, 0.37], "fire": 0.31, "chain": 0.60, "axis": Vector3(0.12, 0.99, 0.0), "keys": [
+		[0.18, Vector3(-0.72, 0.18, -0.18), Vector3(-0.22, 0.30, -0.92), CUT, Vector3(-6, -96, -8), -0.6, Vector3(-0.1, -0.02, -0.19)],
+		[0.245, Vector3(-0.58, 0.06, 0.34), Vector3(-0.72, 0.52, -0.30), CUT, Vector3(2, -44, -6), 1.0, Vector3(-0.02, -0.04, 0.05)],
+		[0.31, Vector3(0.06, -0.08, 1.04), Vector3(-0.22, 0.22, 0.95), CUT, Vector3(12, 12, 4), 1.8, Vector3(0.03, -0.09, 0.25)],
+		[0.355, Vector3(0.52, -0.16, 0.72), Vector3(0.66, 0.06, 0.75), CUT, Vector3(12, 50, 2), 1.95, Vector3(0.05, -0.11, 0.29)],
+		[0.42, Vector3(0.52, -0.12, 0.16), Vector3(0.98, 0.06, -0.17), CUT, Vector3(16, 88, 8), 1.85, Vector3(0.08, -0.11, 0.27)],
+		[0.60, Vector3(0.60, -0.16, 0.18), Vector3(0.96, 0.08, -0.26), CUT, Vector3(16, 84, 9), 1.4, Vector3(0.08, -0.08, 0.17)],
+		[0.98, Vector3(-0.21, -0.50, 0.60), Vector3(0.20, 0.80, 0.57), Vector3(0.10, -0.60, 0.80), Vector3(9, -30, 0), 0.0, Vector3(0, 0, 0)]]},
+}
+
 ## «run»: corriendo con la espada en la mano, en alto junto al hombro derecho, lista para el tajo y sin apoyarla en él.
 ## «ways»: hacia dónde empuja cada tajo, además de hacia atrás (de lado: -1, a la izquierda, y 1, a la derecha; y hacia arriba).
 ## «body»: cómo se planta

@@ -27,10 +27,7 @@ func check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	var game := root.get_node("Game")
-	for item in game.equipment.bag("arma"):
-		if item["id"] == "espada_iniciado":
-			game.equip_item(item["uid"])
-			break
+	TestDresser.arm(game, "espada_iniciado")
 	for body in ["masculino", "femenino"]:
 		for build in ["normal", "grande"]:
 			player.model().set_body(body)

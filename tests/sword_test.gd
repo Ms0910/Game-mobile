@@ -30,6 +30,8 @@ func check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	# Si no, el autoguardado escribe en la partida de verdad.
+	root.get_node("Game").save_enabled = false
 	_fair()
 	var hero := HeroModel.create()
 	root.add_child(hero)

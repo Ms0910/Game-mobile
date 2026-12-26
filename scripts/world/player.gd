@@ -16,7 +16,7 @@ signal downed
 ## Ha recogido un botín: sus objetos, y si no le caben.
 signal looted(items: Array[String])
 signal bag_full
-## Ha lanzado ese hechizo.
+## Ha usado ese poder.
 signal spell_cast(id: String)
 
 ## Disparando con el arco o la varita coge velocidad casi al instante: ahí son los pasos y el tronco (HeroStride) los que lo suavizan.
@@ -25,7 +25,7 @@ const PICK_UP_AIMING := 60.0
 const PUSH_BRAKE := 28.0
 ## Si se pide esquivar un poco antes de poder, se hace en cuanto se puede (s).
 const DODGE_EARLY := 0.25
-## Y lo mismo con saltar, y con los hechizos.
+## Y lo mismo con saltar, y con los poderes.
 const JUMP_EARLY := 0.2
 const SPELL_EARLY := 0.45
 const DRAW_EARLY := 1.6
@@ -64,10 +64,13 @@ var combat_slow := 1.0
 var combat: FighterCombat
 var health := 1.0
 var energy := 1.0
-## Lo que aún para la égida, de cuánto era, y los segundos que le quedan.
+## Lo que aún para la égida (o la corteza del guerrero), de cuánto era, los segundos que le quedan y de qué poder es.
 var ward := 0.0
 var ward_full := 0.0
 var ward_time := 0.0
+var ward_id := "egida"
+## Los poderes que lo mejoran un rato («boost» y «crit»), y los segundos que le quedan a cada uno.
+var boons := {}
 ## De qué es, para cómo suena al darle (SwordSound).
 var stuff := "cuerpo"
 ## Segundos que le quedan en el suelo, y sin curarse desde el último golpe.
@@ -87,7 +90,7 @@ var _dodge_asked := 0.0
 var _jump_asked := 0.0
 var _jump_slow := 1.0
 var _airborne := false
-## Segundos que le faltan a cada hechizo para poder repetirse; y el que se ha pedido antes de tiempo, dónde y lo que le queda (s).
+## Segundos que le faltan a cada poder para poder repetirse; y el que se ha pedido antes de tiempo, dónde y lo que le queda (s).
 var _spell_wait := {}
 var _spell_asked := ""
 var _spell_at := Vector3.ZERO
@@ -132,8 +135,8 @@ func _ready() -> void:
 		combat.setup(self, _hero)
 		combat.voice.who = Game.character.appearance["cuerpo"]
 		combat.spell_out.connect(_spend)
-		combat.bolt_hit.connect(func(power: float):
-			var back: Vector2 = GameData.ENERGY["bolt"]
+		combat.weapon_hit.connect(func(power: float):
+			var back: Vector2 = Game.class_data()["energy"]["hit"]
 			energy = minf(energy + lerpf(back.x, back.y, power), Game.max_energy()))
 		_apply_bolt_rank()
 		_hero.loot_taken.connect(_on_loot_taken)
@@ -268,7 +271,11 @@ func can_fight() -> bool:
 
 
 func roll_damage(mult: float) -> Dictionary:
-	return Game.attack_damage(mult)
+	var crit := 0.0
+	for id: String in boons:
+		mult *= 1.0 + float(GameData.SPELLS[id].get("boost", 0.0))
+		crit += float(GameData.SPELLS[id].get("crit", 0.0))
+	return Game.attack_damage(mult, crit)
 
 
 func center() -> Vector3:
@@ -319,6 +326,7 @@ func _faint() -> void:
 		_down = GameData.PLAYER_DOWN_TIME
 		_spell_asked = ""
 		_drop_ward()
+		boons.clear()
 		if combat:
 			combat.interrupt()
 			combat.voice.say("caida")
@@ -365,38 +373,40 @@ func skill_state(id: String) -> Dictionary:
 		"ataque":
 			return {"usable": arms != null and can_fight(), "active": arms != null and arms.is_busy()}
 		"bloqueo":
-			return {"usable": arms != null and arms.kind == "espada" and can_fight(), "active": combat != null and combat.is_guarding()}
+			return {"usable": is_armed() and Game.has_move(id) and can_fight(), "active": combat != null and combat.is_guarding()}
 		"esquiva":
 			return {"wait": _dodge_wait, "every": GameData.DEFENSE["dodge"]["every"], "usable": can_fight() and not is_jumping(), "active": is_dodging()}
 		"salto":
 			return {"usable": _hero != null and can_fight(), "active": is_jumping()}
 		"arma":
-			return {"usable": arms != null and arms.kind != "varita" and can_fight()}
+			return {"usable": is_armed() and Game.has_move(id) and can_fight()}
 	if GameData.SPELLS.has(id):
 		var spell: Dictionary = GameData.SPELLS[id]
-		return {"wait": spell_wait(id), "every": spell["every"], "usable": has_wand() and can_fight() and energy >= float(spell["cost"]) and Game.knows_spell(id),
-			"active": (combat != null and combat.casting() == id) or (id == "egida" and ward > 0.0)}
+		return {"wait": spell_wait(id), "every": spell["every"], "usable": is_armed() and can_fight() and energy >= float(spell["cost"]) and Game.knows_spell(id),
+			"active": (combat != null and combat.casting() == id) or (id == ward_id and ward > 0.0) or boons.has(id)}
 	return {}
 
 
-# --- Hechizos ----------------------------------------------------------------------
+# --- Poderes ------------------------------------------------------------------------
 
-func has_wand() -> bool:
-	var arms := _hero.combat() if _hero else null
-	return arms != null and arms.kind == "varita"
+## Lleva un arma. Es siempre de su clase (Equipment.equip).
+func is_armed() -> bool:
+	return _hero != null and _hero.combat() != null
 
 
 func spell_wait(id: String) -> float:
 	return _spell_wait.get(id, 0.0)
 
 
-## Por qué no puede lanzar ese hechizo ahora ("" si puede).
+## Por qué no puede usar ese poder ahora ("" si puede).
 func spell_trouble(id: String) -> String:
 	var spell: Dictionary = GameData.SPELLS[id]
+	if spell["class"] != Game.hero_class:
+		return "«%s» es cosa de %ss" % [spell["name"], str(GameData.CLASSES[spell["class"]]["name"]).to_lower()]
 	if not Game.knows_spell(id):
 		return "Aprenderás «%s» en el nivel %d" % [spell["name"], spell["level"]]
-	if not has_wand():
-		return "Para lanzar hechizos hace falta una varita"
+	if not is_armed():
+		return "Sin arma no puedes: póntela en tu ficha (tecla C)"
 	if spell_wait(id) > 0.0:
 		return "«%s» aún no está listo" % spell["name"]
 	if energy < float(spell["cost"]):
@@ -404,14 +414,17 @@ func spell_trouble(id: String) -> String:
 	return ""
 
 
-## Lanza un hechizo del libro; los del suelo, en `at`. Devuelve false si no puede; si solo le falta acabar el gesto de antes, sale
+## Usa un poder del libro; los del suelo, en `at`. Devuelve false si no puede; si solo le falta acabar el gesto de antes, sale
 ## entonces.
 func cast(id: String, at := Vector3.ZERO) -> bool:
 	if spell_trouble(id) != "" or not can_fight():
 		return false
 	_spell_asked = ""
 	if GameData.SPELLS[id]["move"] == "":
-		_blink(id)
+		match id:
+			"paso": _blink(id)
+			"corzo": _leap_back(id)
+			_: _embolden(id)
 		return true
 	combat.spot = at
 	_loot = null
@@ -434,7 +447,7 @@ func _spend(id: String) -> void:
 func _mind_spells(delta: float) -> void:
 	for id: String in _spell_wait:
 		_spell_wait[id] = maxf(float(_spell_wait[id]) - delta, 0.0)
-	energy = Game.max_energy() if is_down() else minf(energy + float(GameData.ENERGY["regen"]) * delta, Game.max_energy())
+	energy = Game.max_energy() if is_down() else minf(energy + float(Game.class_data()["energy"]["regen"]) * delta, Game.max_energy())
 	if _spell_asked != "":
 		_spell_left -= delta
 		if _spell_left <= 0.0:
@@ -447,6 +460,47 @@ func _mind_spells(delta: float) -> void:
 		ward_time -= delta
 		if ward_time <= 0.0:
 			_drop_ward()
+	for id: String in boons.keys():
+		boons[id] -= delta
+		if boons[id] <= 0.0:
+			boons.erase(id)
+
+
+## Los que hacen lo suyo sin gesto y lo mejoran un rato.
+func _embolden(id: String) -> void:
+	_spend(id)
+	Spells.launch(id, combat, center())
+
+
+## Le pone un poder de los que lo mejoran: pega más fuerte o acierta más críticos (roll_damage) mientras dure.
+func hearten(id: String) -> void:
+	boons[id] = float(GameData.SPELLS[id]["time"])
+	Spells.aura(self, id)
+
+
+## Se aparta unos metros de un salto, de espaldas a lo que apunta (o hacia donde va), sin que le den, y deja lo suyo donde estaba.
+func _leap_back(id: String) -> void:
+	var spell: Dictionary = GameData.SPELLS[id]
+	var way := _going.normalized()
+	if way == Vector3.ZERO:
+		way = Vector3(sin(_pivot.rotation.y), 0, cos(_pivot.rotation.y))
+	_loot = null
+	_spend(id)
+	combat.spot = global_position
+	Spells.launch(id, combat, center())
+	combat.interrupt()
+	_watched = combat.nearest_foe(DODGE_WATCH.x * 2.0)
+	_watching = DODGE_WATCH.y
+	_hero.play_jump()
+	push(way * sqrt(2.0 * PUSH_BRAKE * float(spell["leap"])))
+	_dodging = maxf(_dodging, GameData.DEFENSE["dodge"]["safe"] * 1.5)
+
+
+## Se lanza hacia `way` esos metros. Mientras tanto no le dan.
+func charge(way: Vector3, far: float) -> void:
+	var speed := sqrt(2.0 * PUSH_BRAKE * far)
+	push(way * speed)
+	_dodging = maxf(_dodging, speed / PUSH_BRAKE)
 
 
 ## Desaparece y sale unos metros más allá, hacia donde anda o hacia donde mira. No atraviesa lo que no se puede andar, pero sí a los
@@ -469,7 +523,7 @@ func _blink(id: String) -> void:
 	Spells.blink(combat, from, global_position)
 
 
-## Recupera vida de un hechizo.
+## Recupera vida con un poder.
 func mend(amount: int) -> void:
 	if is_down() or health >= max_health():
 		return
@@ -477,15 +531,20 @@ func mend(amount: int) -> void:
 	CombatFx.number(get_parent(), center() + Vector3(0, 0.7, 0), amount, false, Spells.LEAF)
 
 
-## Le pone la égida.
-func shield(amount: float, seconds: float) -> void:
+## Le pone la égida, o lo que le proteja de ese poder.
+func shield(amount: float, seconds: float, id := "egida") -> void:
+	ward_id = id
 	ward = amount
 	ward_full = amount
 	ward_time = seconds
 	if _ward_look == null:
 		_ward_look = Spells.Ward.new()
 		add_child(_ward_look)
-	_ward_look.raise()
+	_ward_look.raise(ward_color())
+
+
+func ward_color() -> Color:
+	return GameData.SPELLS[ward_id]["color"]
 
 
 ## Lo que pasa de un golpe después de la égida.
@@ -494,11 +553,11 @@ func _soak(lost: int, at: Vector3) -> int:
 		return lost
 	var held := mini(lost, ceili(ward))
 	ward -= held
-	CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), held, false, GameData.SPELLS["egida"]["color"])
+	CombatFx.number(get_parent(), at + Vector3(0, 0.35, 0), held, false, ward_color())
 	_ward_look.ripple(at)
 	if ward <= 0.0:
 		_drop_ward()
-		Spells.shatter(combat)
+		Spells.shatter(combat, ward_id)
 	return lost - held
 
 

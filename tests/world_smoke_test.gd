@@ -428,10 +428,7 @@ func mouse(at: Vector2, pressed: bool) -> void:
 
 
 func wear(id: String) -> void:
-	for item in game.equipment.bag("arma"):
-		if item["id"] == id:
-			game.equip_item(item["uid"])
-			return
+	TestDresser.arm(game, id)
 
 
 ## El rayo de la varita se para en el primero que encuentra, y solo cargado alcanza a los de alrededor.
@@ -1195,13 +1192,15 @@ func _check_gear_models(panel) -> void:
 	check(skeleton.has_node("Armadura"), "la armadura se vuelve a poner desde la mochila")
 	var sword: int = game.equipment.equipped_uid("arma")
 	for id in ["arco_iniciado", "varita_iniciado"]:
-		var uid: int = game.equipment.bag("arma").filter(func(item): return item["id"] == id)[0]["uid"]
-		game.equip_item(uid)
+		TestDresser.arm(game, "espada_iniciado")
+		check(not game.equip_item(game.equipment.add(id)) and game.equipment.equipped_uid("arma") == sword, "un guerrero no se puede poner «%s»" % id)
+		check(world.hud.get("_toast_label").text.contains("guerrero solo lleva espadas"), "y se le dice por qué (%s)" % world.hud.get("_toast_label").text)
+		TestDresser.arm(game, id)
 		await wait(0.1)
 		var hold := skeleton.get_node("Arma") as BoneAttachment3D
 		check(hold.bone_name == ("mixamorig_RightHand" if id == "varita_iniciado" else "mixamorig_Spine2"),
 			"«%s» va en su sitio (%s)" % [id, hold.bone_name])
-	game.equip_item(sword)
+	TestDresser.arm(game, "espada_iniciado")
 	var style: String = game.character.appearance["cuerpo"]
 	var build: String = game.character.appearance["constitucion"]
 	for body in ["masculino", "femenino"]:
@@ -1729,7 +1728,7 @@ func test_adult_look(hero: AdultModel, style_editor: AppearanceEditor) -> void:
 		"y conserva las orejas y el color de piel")
 	game.cycle_appearance("orejas", -2)
 	game.cycle_appearance("color_piel", -4)
-	var beard_row: Control = style_editor.get("_rows")["barba"][2]
+	var beard_row: Control = style_editor.get("_rows")["barba"]["row"]
 	check(not beard_row.visible and hero.get("_beard_mesh") == null, "con el cuerpo femenino no hay barba ni su fila")
 	await wait(0.5)
 	check((hero.get("_body") as Node3D).get_child_count() == 1, "al cambiar de cuerpo no queda el anterior")
@@ -1864,7 +1863,7 @@ func test_old_look(hero: HeroModel, style_editor: AppearanceEditor) -> void:
 	# Constitución grande, independiente: con el cuerpo femenino es su propia forma.
 	var skin_mat: ShaderMaterial = hero.get("_skin_material")
 	var pose_mod: HeroPose = hero.get("_pose")
-	var beard_row: Control = style_editor.get("_rows")["barba"][2]
+	var beard_row: Control = style_editor.get("_rows")["barba"]["row"]
 	check(not beard_row.visible and hero.get("_beard") == null, "con el cuerpo femenino no hay barba ni su fila")
 	game.appearance["constitucion"] = "normal"
 	game.cycle_appearance("constitucion", 1)

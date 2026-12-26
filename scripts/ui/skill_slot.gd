@@ -4,7 +4,7 @@ extends Button
 ## pulsada con el ratón o con su número. Vacía, no hace nada.
 
 signal used(id: String, on: bool)
-## Con el libro de hechizos abierto, han hecho clic en ella.
+## Con el libro de poderes abierto, han hecho clic en ella.
 signal picked(place: int)
 
 const SIDE := 60.0
@@ -16,7 +16,7 @@ const BACK := Color("2b2119")
 const EMPTY := Color("120f0d")
 const MAGIC := Color("6fe0a0")
 
-## Con el libro de hechizos abierto: las casillas no se usan, se cambian. Se arrastra de una a otra; fuera de la barra, se quita.
+## Con el libro de poderes abierto: las casillas no se usan, se cambian. Se arrastra de una a otra; fuera de la barra, se quita.
 static var editing := false
 
 ## Habilidad que hay (GameData.SKILLS o SPELLS), "" si ninguna, y su sitio en la barra, desde 0.
@@ -109,7 +109,7 @@ func is_usable() -> bool:
 ## El texto de su tarjeta.
 func about() -> Array:
 	if id == "":
-		return ["Casilla libre", "Tecla %s" % key_text(), "Pon aquí una habilidad desde el libro de hechizos (tecla H)."]
+		return ["Casilla libre", "Tecla %s" % key_text(), "Pon aquí una habilidad desde tu libro de poderes (tecla H)."]
 	var data := GameData.skill(id)
 	if editing:
 		return [data["name"], "Tecla %s" % key_text(), "Arrástrala a otra casilla para cambiarla de sitio. Clic derecho: la quita."]
@@ -129,10 +129,13 @@ func _find_icon() -> void:
 	queue_redraw()
 
 
-## El dibujo de una habilidad. Atacar enseña el arma que se lleva.
+## El dibujo de una habilidad. Atacar enseña el arma que se lleva o, sin ella, la primera de su clase.
 static func icon_of(skill: String) -> Texture2D:
 	var piece: String = GameData.skill(skill)["icon"]
-	return ActionBar.art(piece) if piece != "" else ItemSlot.icon_of(Game.equipment.id_of(Game.equipment.equipped_uid("arma")))
+	if piece != "":
+		return ActionBar.art(piece)
+	var arm := Game.equipment.id_of(Game.equipment.equipped_uid("arma"))
+	return ItemSlot.icon_of(arm if arm != "" else Game.class_data()["gear"]["equipped"][0])
 
 
 # --- Cambiarla de sitio, con el libro abierto --------------------------------------------

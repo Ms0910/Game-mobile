@@ -43,8 +43,9 @@ static var _mesh: ArrayMesh
 
 
 ## Suelta el botín de `table` (GameData.LOOT) del que ha caído en `at`, hacia `toward`. Devuelve null si no ha tocado nada.
-static func spawn(parent: Node, at: Vector3, toward: Vector3, table: String, from_level := 1) -> LootDrop:
-	return drop(parent, at, toward, roll(table), from_level)
+## `who`: la clase de quien lo ha tirado (roll).
+static func spawn(parent: Node, at: Vector3, toward: Vector3, table: String, from_level := 1, who := "") -> LootDrop:
+	return drop(parent, at, toward, roll(table, who), from_level)
 
 
 ## Deja en el suelo esos objetos.
@@ -65,13 +66,17 @@ static func drop(parent: Node, at: Vector3, toward: Vector3, found: Array[String
 	return pouch
 
 
-## Lo que toca esta vez: ids de GameData.GEAR.
-static func roll(table: String) -> Array[String]:
+## Lo que toca esta vez: ids de GameData.GEAR. Las armas, de la clase `who` ("" = tal como están en la tabla); si varias se quedan en la
+## misma, cuenta la que más papeletas tenga.
+static func roll(table: String, who := "") -> Array[String]:
 	var result: Array[String] = []
 	var data: Dictionary = GameData.LOOT.get(table, {})
 	if data.is_empty() or randf() >= float(data["chance"]):
 		return result
-	var weights: Dictionary = data["items"]
+	var weights := {}
+	for id: String in data["items"]:
+		var own := GameData.suited(who, id) if who != "" else id
+		weights[own] = maxf(float(data["items"][id]), float(weights.get(own, 0.0)))
 	var total := 0.0
 	for id: String in weights:
 		total += float(weights[id])

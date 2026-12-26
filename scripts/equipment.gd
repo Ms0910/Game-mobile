@@ -5,6 +5,9 @@ extends RefCounted
 ## (scripts/game_state.gd) dentro de la partida; los objetos y huecos se definen en
 ## GameData.GEAR y GameData.GEAR_SLOTS.
 ##
+## Es de alguien de una clase (`hero_class`), que solo se puede poner las armas de la suya (GameData.can_wear). La regla está aquí, en
+## `equip` y en `from_dict`: ni la pantalla, ni la tienda, ni una partida editada a mano se la pueden saltar.
+##
 ## Cada objeto que se tiene es un diccionario {"uid": 7, "id": "rama_nudosa", "level": 1}. El uid
 ## distingue dos objetos iguales. Con más nivel, el mismo objeto da más (stats_at). Lo puesto no sale de la lista: «equipped» solo dice qué uid
 ## lleva cada hueco.
@@ -20,26 +23,61 @@ const MAX_ITEMS := 60
 var items: Array[Dictionary] = []
 ## Hueco → uid del objeto puesto. Un hueco vacío no está en el diccionario.
 var equipped: Dictionary = {}
+## De qué clase es quien lo lleva (GameData.CLASSES).
+var hero_class := GameData.DEFAULT_CLASS
 
 var _next_uid := 1
 
 
-## Equipo de una partida nueva (GameData.STARTER_GEAR).
-static func starter() -> Equipment:
+## Con lo que empieza una partida nueva alguien de esa clase.
+static func starter(who := GameData.DEFAULT_CLASS) -> Equipment:
 	var gear := Equipment.new()
-	for id in GameData.STARTER_GEAR["equipped"]:
+	gear.hero_class = who
+	var start: Dictionary = GameData.class_of(who)["gear"]
+	for id: String in start["equipped"]:
 		gear.equip(gear.add(id))
-	for id in GameData.STARTER_GEAR["bag"]:
+	for id: String in start["bag"]:
 		gear.add(id)
 	return gear
 
 
-## Mete en la mochila lo del equipo inicial que falte (las partidas de antes de que existiera).
+## Mete en la mochila lo de iniciado que falte (las partidas de antes de que existiera).
 func add_missing_starters() -> void:
 	var have := items.map(func(item: Dictionary) -> String: return item["id"])
-	for id: String in GameData.STARTER_GEAR["equipped"] + GameData.STARTER_GEAR["bag"]:
+	var start: Dictionary = GameData.class_of(hero_class)["gear"]
+	for id: String in start["equipped"] + start["bag"]:
 		if id.ends_with("_iniciado") and not have.has(id):
 			add(id)
+
+
+## De qué clase es quien lleva ese equipo guardado: la del arma puesta y, si no lleva, la de la mejor que tenga ("" si no tiene ninguna).
+## Para las partidas de antes de que hubiera clases.
+static func guess_class(data: Variant) -> String:
+	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("items")) != TYPE_ARRAY:
+		return ""
+	var slots: Variant = data.get("equipped")
+	var worn := int(slots.get("arma", 0)) if typeof(slots) == TYPE_DICTIONARY else 0
+	var found := ""
+	var best := -1.0
+	for item: Variant in data["items"]:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var id := str(item.get("id", ""))
+		if definition(id).get("slot", "") != "arma":
+			continue
+		var who := GameData.class_for(definition(id)["model"])
+		if int(item.get("uid", 0)) == worn:
+			return who
+		var worth := float(stats_at(id, clampi(int(item.get("level", 1)), 1, GameData.MAX_LEVEL)).get("ataque", 0))
+		if worth > best:
+			best = worth
+			found = who
+	return found
+
+
+## Si tiene algún arma que se pueda poner.
+func has_weapon() -> bool:
+	return items.any(func(item: Dictionary) -> bool: return definition(item["id"])["slot"] == "arma" and can_wear(item["uid"]))
 
 
 static func definition(id: String) -> Dictionary:
@@ -149,11 +187,16 @@ func stats_of(uid: int) -> Dictionary:
 
 # --- Equipar ----------------------------------------------------------------------
 
+## Si es de los que se puede poner alguien de su clase.
+func can_wear(uid: int) -> bool:
+	return GameData.can_wear(hero_class, id_of(uid))
+
+
 ## Se pone un objeto en su hueco; lo que hubiera ahí vuelve a la mochila. Devuelve false
-## si no lo tiene.
+## si no lo tiene o no es para su clase.
 func equip(uid: int) -> bool:
 	var slot := slot_of(uid)
-	if slot == "":
+	if slot == "" or not can_wear(uid):
 		return false
 	equipped[slot] = uid
 	return true
@@ -220,10 +263,11 @@ func to_dict() -> Dictionary:
 	return {"next_uid": _next_uid, "items": items.duplicate(true), "equipped": equipped.duplicate()}
 
 
-## Lee un diccionario guardado. Nunca falla: descarta objetos que ya no existen, uids
-## repetidos y huecos que apuntan a un objeto que no tiene o que no va en ese hueco.
-static func from_dict(data: Variant) -> Equipment:
+## Lee un diccionario guardado, de alguien de esa clase. Nunca falla: descarta objetos que ya no existen, uids
+## repetidos y huecos que apuntan a un objeto que no tiene o que no va en ese hueco. Un arma de otra clase se queda en la mochila.
+static func from_dict(data: Variant, who := GameData.DEFAULT_CLASS) -> Equipment:
 	var gear := Equipment.new()
+	gear.hero_class = who
 	if typeof(data) != TYPE_DICTIONARY:
 		return gear
 	var max_uid := 0
@@ -244,5 +288,5 @@ static func from_dict(data: Variant) -> Equipment:
 		for slot in GameData.GEAR_SLOTS:
 			var uid := int(slots.get(slot, 0))
 			if gear.slot_of(uid) == slot:
-				gear.equipped[slot] = uid
+				gear.equip(uid)
 	return gear

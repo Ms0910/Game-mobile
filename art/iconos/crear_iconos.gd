@@ -125,8 +125,20 @@ func _shoot(id: String) -> void:
 	var shot := _view.get_texture().get_image()
 	shot.convert(Image.FORMAT_RGBA8)
 	shot.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+	if def["model"] == "arco":
+		_lighten(shot)
 	shot.save_png(OUT % id)
 	print(id, "  ", box.size)
 	skeleton.visible = true
 	if weapon:
 		weapon.queue_free()
+
+
+## Los arcos son finos y de madera oscura: en pequeño, sobre el fondo oscuro de la interfaz, no se verían.
+func _lighten(shot: Image) -> void:
+	for y in SIZE:
+		for x in SIZE:
+			var dot := shot.get_pixel(x, y)
+			for part in 3:
+				dot[part] = minf(1.0, pow(dot[part], 0.62) * 1.15)
+			shot.set_pixel(x, y, dot)

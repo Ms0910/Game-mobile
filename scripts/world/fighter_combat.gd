@@ -7,7 +7,7 @@ extends Node
 ## - Arco: se tensa al mantener y dispara al soltar; cuanto más tensado, más fuerte.
 ## - Varita: un toque lanza un rayo (MagicBolt), con un gesto distinto cada vez (WandMoves.SPELLS); manteniendo se carga, y
 ##   el rayo sale más fuerte; del todo, cambia de tono y estalla.
-## - Hechizos del libro (cast): también con la varita. Aquí está el gesto y cuándo sale; lo que hace cada uno, en Spells.
+## - Poderes de su clase (cast), con el arma de esa clase: aquí está el gesto y cuándo sale; lo que hace cada uno, en Spells.launch.
 
 ## Ha dado a algo: cuánto y si ha sido crítico.
 signal landed(amount: int, crit: bool)
@@ -17,9 +17,9 @@ signal thunder(force: float)
 signal struck(way: Vector3, force: float)
 ## Pide un aviso en pantalla.
 signal notice(text: String)
-## Ha salido ese hechizo (GameData.SPELLS), y un rayo de la varita ha dado a alguien, así de cargado (0 a 1).
+## Ha salido ese poder (GameData.SPELLS), y un golpe normal del arma ha dado a alguien, así de fuerte (0 a 1): uno por tajo o disparo.
 signal spell_out(id: String)
-signal bolt_hit(power: float)
+signal weapon_hit(power: float)
 
 ## Grupos de a quién se ataca: contra los que lucha el jugador, y el jugador.
 const FOES := &"blancos"
@@ -38,6 +38,11 @@ const COMBO_TIME := 0.9
 ## Hoja de la espada (m desde la empuñadura) y punta de la varita.
 const BLADE := Vector2(0.18, 1.10)
 const WAND_TIP := 0.34
+## Poderes con el arco: hasta dónde se tensa para que salgan (0 a 1), y lo que adelanta tensarlo con prisa.
+const POWER_PULL := 0.85
+## Torbellino: vueltas por segundo, y a qué parte de su velocidad anda mientras.
+const SPIN_RATE := 2.3
+const SPIN_SLOW := 0.8
 ## Varita: hasta cuándo cuenta como un toque (s), cuánto se prepara como poco y la estela de la punta.
 const TAP := 0.30
 const TAP_LEAST := 0.08
@@ -76,7 +81,7 @@ var body: CharacterBody3D
 var foes := FOES
 ## A dónde apunta (lo pone el mundo mientras se ataca).
 var aim := Vector3.ZERO
-## Dónde caen los hechizos que se ponen en el suelo.
+## Dónde caen los poderes que se ponen en el suelo.
 var spot := Vector3.ZERO
 ## Lo que le frena el frío al moverse y atacar (1 = nada).
 var drag := 1.0
@@ -88,6 +93,8 @@ var _next := 0
 var _since := 0.0
 var _swing := {}
 var _struck: Array[Node3D] = []
+## El golpe de ahora ya ha dado a alguien (weapon_hit).
+var _scored := false
 ## Lo que se corrige la velocidad del cuerpo para no pegarse al que ataca (m/s).
 var _keep := Vector3.ZERO
 ## El tajo de ahora ya ha silbado.
@@ -125,9 +132,12 @@ var _arcs: MagicBolt.Strips
 var _loaded := false
 var _hum: MagicSound.Hum
 var _linked: HeroCombat
-## El hechizo que está lanzando ("" = ninguno), y si ya ha salido y solo queda acabar el gesto.
+## El poder que está lanzando ("" = ninguno), y si ya ha salido y solo queda acabar el gesto.
 var _spell := ""
 var _spell_gone := false
+## Segundos que le quedan girando sobre sí mismo, y lo que lleva girado (radianes).
+var _spinning := 0.0
+var _spun := 0.0
 ## Segundos que le quedan clavado por un golpe, los que eran y hacia dónde lo sacude (m).
 var _frozen := 0.0
 var _frozen_for := 0.0
@@ -242,7 +252,7 @@ func is_drawn() -> bool:
 func press() -> void:
 	var c := _combat()
 	if c == null:
-		notice.emit("Ponte la espada, el arco o la varita de iniciado para atacar")
+		notice.emit("No llevas ningún arma: póntela en tu ficha (tecla C) para atacar")
 		return
 	if not body.can_fight():
 		return
@@ -259,7 +269,7 @@ func release() -> void:
 func guard(on: bool) -> void:
 	var c := _combat()
 	if on and (c == null or c.kind != "espada"):
-		notice.emit("Para bloquear hace falta la espada")
+		notice.emit("Solo se puede bloquear con la espada")
 		return
 	_guarding = on
 	_cut_in = on
@@ -325,17 +335,19 @@ func warn() -> void:
 	SwordSound.warn(body.get_parent(), weapon.global_position)
 
 
-## Lanza un hechizo del libro: empieza el gesto, y sale a la mitad. Devuelve false si ahora no puede.
+## Usa un poder: empieza el gesto, y sale a la mitad. Devuelve false si ahora no puede, o si no lleva el arma de la clase que lo tiene.
 func cast(id: String) -> bool:
 	var c := _combat()
-	if c == null or c.kind != "varita" or not body.can_fight():
+	if c == null or c.kind != GameData.CLASSES[GameData.SPELLS[id]["class"]]["weapon"] or not body.can_fight():
 		return false
 	if not c.drawn:
 		# Primero la saca; quien lo pide lo vuelve a intentar.
 		if not c.is_busy():
 			c.grab("sacar")
 		return false
-	if _poise > 0.0 or not (c.can_chain() or c.move() == "cargar"):
+	# Con el arco a medio tensar, la flecha que sale ya es la del poder.
+	var drawing := c.move() == "tensar" and _spell == ""
+	if _poise > 0.0 or not (c.can_chain() or c.move() == "cargar" or drawing):
 		return false
 	_held = false
 	_wanted = false
@@ -343,11 +355,36 @@ func cast(id: String) -> bool:
 	_power = 0.0
 	_spell = id
 	_spell_gone = false
-	c.play(GameData.SPELLS[id]["move"])
+	if not drawing:
+		_creaked = false
+		c.play(GameData.SPELLS[id]["move"])
 	return true
 
 
-## El hechizo que está preparando ("" = ninguno).
+## Da vueltas sobre sí mismo esos segundos, con la espada extendida.
+func spin(seconds: float) -> void:
+	_spinning = seconds
+
+
+func is_spinning() -> bool:
+	return _spinning > 0.0
+
+
+## Las vueltas, y al acabar se queda como estaba, por donde menos falte.
+func _turn_around(c: HeroCombat, delta: float) -> void:
+	if _spinning > 0.0:
+		_spinning -= delta
+		_spun = wrapf(_spun + delta * TAU * SPIN_RATE, -PI, PI)
+		if _spinning <= 0.0 and c != null and c.move() == "girar":
+			c.play("guardia")
+	elif _spun != 0.0:
+		_spun = move_toward(_spun, 0.0, delta * TAU * SPIN_RATE)
+	else:
+		return
+	_hero.rotation.y = _spun
+
+
+## El poder que está preparando ("" = ninguno).
 func casting() -> String:
 	return "" if _spell_gone else _spell
 
@@ -355,6 +392,7 @@ func casting() -> String:
 ## Un golpe le corta el ataque (o se cae): baja los brazos sin guardar el arma.
 func interrupt() -> void:
 	_spell = ""
+	_spinning = 0.0
 	_held = false
 	_wanted = false
 	_next = 0
@@ -403,6 +441,7 @@ func _process(delta: float) -> void:
 		return
 	_poise -= delta
 	var c := _combat()
+	_turn_around(c, delta)
 	if c == null:
 		_calm()
 		_trail.step(delta, false, Vector3.ZERO, Vector3.ZERO)
@@ -438,7 +477,7 @@ func _process(delta: float) -> void:
 		if not _creaked and c.pull > 0.02:
 			_creaked = true
 			BowSound.draw(body.get_parent(), _hero.weapon_node().global_position)
-		if not _held and c.pull >= float(GameData.ATTACKS["arco"]["min_pull"]):
+		if not _held and c.pull >= (float(GameData.ATTACKS["arco"]["min_pull"]) if _spell == "" else POWER_PULL):
 			c.play("soltar")
 	elif c.kind == "varita" and c.move() == "cargar":
 		var full: float = GameData.ATTACKS["varita"]["charge"]
@@ -492,6 +531,8 @@ func _begin(c: HeroCombat, swing := -1) -> void:
 	_wanted = false
 	_cut_in = false
 	_spell = ""
+	_spinning = 0.0
+	_scored = false
 	match c.kind:
 		"espada":
 			# Corriendo lleva la espada sobre el hombro derecho, que es donde se carga el primero.
@@ -582,15 +623,16 @@ func _steer(c: HeroCombat) -> void:
 		body.combat_slow = 1.0
 		return
 	var to := aim
-	if c.kind == "espada":
+	if c.kind == "espada" and not (_spell != "" and GameData.SPELLS[_spell]["how"] == "mira"):
 		var target := _near()
 		if target:
 			to = target.global_position
 	elif _spell != "" and GameData.SPELLS[_spell]["how"] == "suelo":
-		to = spot + Vector3(0, 1.2, 0)
+		# Con el arco se dispara hacia arriba, para que caiga.
+		to = spot + Vector3(0, 1.2 if c.kind != "arco" else 1.2 + _flat_length(spot - body.global_position) * 0.6 + 2.0, 0)
 	# Guardando el arma no ataca a nadie: sigue mirando hacia donde iba.
 	body.combat_face = null if c.is_stowing() else to
-	body.combat_slow = GameData.DEFENSE["block"]["slow"] if c.move() == "bloqueo" else GameData.ATTACKS[c.kind]["slow"]
+	body.combat_slow = GameData.DEFENSE["block"]["slow"] if c.move() == "bloqueo" else SPIN_SLOW if is_spinning() else GameData.ATTACKS[c.kind]["slow"]
 	var from := body.global_position + Vector3(0, 1.75, 0)
 	c.aim_pitch = clampf(atan2(to.y - from.y, maxf(_flat_length(to - from), 0.5)), -0.7, 0.8)
 
@@ -601,7 +643,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	var weapon := _hero.weapon_node()
 	var wand := c.kind == "varita"
 	_trail.life = WAND_TRAIL.y if wand else CombatFx.Trail.LIFE
-	_trail.tint = Color(_magic(), 0.85) if wand else Color(0.85, 0.93, 1.0, 0.42)
+	_trail.tint = Color(_magic(), 0.85) if wand or _spell != "" else Color(0.85, 0.93, 1.0, 0.42)
 	if wand and weapon != null and weapon.is_inside_tree():
 		_streak = [delta, c.is_casting(), Vector3(0, WAND_TIP - WAND_TRAIL.x, 0), Vector3(0, WAND_TIP, 0)]
 		return
@@ -611,7 +653,7 @@ func _blade(c: HeroCombat, delta: float) -> void:
 	var place := weapon.global_transform
 	var base := place * Vector3(0, BLADE.x, 0)
 	var tip := place * Vector3(0, BLADE.y, 0)
-	_streak = [delta, c.cutting, Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
+	_streak = [delta, c.cutting or is_spinning(), Vector3(0, BLADE.x, 0), Vector3(0, BLADE.y, 0)]
 	if not _heard and c.move() in SWINGS and c.time() >= float(c._data(c.move())["cut"][0]) - SwordSound.LEAD:
 		_heard = true
 		_stomped = not _is_heavy()
@@ -622,7 +664,8 @@ func _blade(c: HeroCombat, delta: float) -> void:
 		_stomped = true
 		var ahead := c.get_skeleton().global_basis.z.normalized() * STOMP
 		CombatFx.burst(body.get_parent(), body.global_position + ahead + Vector3(0, 0.06, 0), Color("a08a68"), 14, 2.0)
-	if not c.cutting:
+	if not c.cutting or not c.move() in SWINGS:
+		# Con un poder, quien hiere es él y no la hoja.
 		return
 	# En el aire la hoja va más alta, pero cuenta como si pegara desde el suelo: si no, pasaría por encima de la cabeza.
 	var lift := Vector3.UP * _hero.body_lift() * _hero.get_parent_node_3d().global_basis.get_scale().y
@@ -636,11 +679,19 @@ func _blade(c: HeroCombat, delta: float) -> void:
 			var cut: Vector2 = _swing["way"]
 			way += way.cross(Vector3.UP) * cut.x + Vector3.UP * cut.y
 			if _damage(target, float(_swing["mult"]), way, near[2], float(_swing["force"]) * might, float(_swing["bite"]), true):
+				_score(1.0 if _is_heavy() else 0.0)
 				if not _shielded(target):
 					SwordSound.hit(body.get_parent(), near[2], target.stuff, _is_heavy())
 				elif target.combat.stopped == "parada":
 					body.recoil(-way)
 					return
+
+
+## Un golpe normal ha dado: cuenta uno por tajo o disparo, aunque dé a varios.
+func _score(power: float) -> void:
+	if not _scored:
+		_scored = true
+		weapon_hit.emit(power)
 
 
 ## Ha parado el último golpe, del todo o en parte.
@@ -680,16 +731,21 @@ func _on_fired() -> void:
 	var weapon := _hero.weapon_node()
 	if c == null or weapon == null or not weapon.is_inside_tree():
 		return
-	if c.kind == "arco":
-		_shoot_arrow(weapon, _power)
-	elif _spell != "":
+	if _spell != "":
 		if not _spell_gone:
 			_spell_gone = true
 			var id := _spell
 			spell_out.emit(id)
-			Spells.launch(id, self, weapon.global_transform * Vector3(0, WAND_TIP, 0))
-	else:
+			Spells.launch(id, self, weapon.global_transform * _tip(c))
+	elif c.kind == "arco":
+		_shoot_arrow(weapon, _power)
+	elif c.kind == "varita":
 		_cast_bolt(weapon, _power)
+
+
+## De qué punto del arma salen los poderes: la punta de la varita, la de la espada o la flecha puesta en el arco.
+static func _tip(c: HeroCombat) -> Vector3:
+	return {"varita": Vector3(0, WAND_TIP, 0), "espada": Vector3(0, BLADE.y * 0.9, 0)}.get(c.kind, Vector3(-0.1, HeroCombat.REST, 0))
 
 
 func _shoot_arrow(weapon: Node3D, power: float) -> void:
@@ -702,8 +758,10 @@ func _shoot_arrow(weapon: Node3D, power: float) -> void:
 	var shot := Projectile.arrow(way * speed, weapon.global_basis.get_scale().x)
 	var mult := lerpf(data["mult"].x, data["mult"].y, power)
 	shot.struck.connect(func(target: Node3D, at: Vector3):
-		if target and _damage(target, mult, way, at, 0.5 + power * 0.7, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power)) and not _shielded(target):
-			BowSound.hit(target.get_parent(), at, target.stuff))
+		if target and _damage(target, mult, way, at, 0.5 + power * 0.7, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power)):
+			weapon_hit.emit(power)
+			if not _shielded(target):
+				BowSound.hit(target.get_parent(), at, target.stuff))
 	shot.foes = foes
 	body.get_parent().add_child(shot)
 	shot.global_position = from
@@ -733,7 +791,7 @@ func _cast_bolt(weapon: Node3D, power: float) -> void:
 			if other == target or (reach > 0.0 and other.nearest(at, at)[1] <= reach + RADIUS):
 				_damage(other, mult, way, at, 0.7 + power * 1.1, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, power))
 		if target:
-			bolt_hit.emit(power))
+			weapon_hit.emit(power))
 
 
 ## Hiere a todos los que haya a menos de `reach` metros de `at`, y los empuja hacia fuera. Devuelve a quiénes.
@@ -754,7 +812,7 @@ func around(at: Vector3, reach: float) -> Array[Node3D]:
 	return out
 
 
-## Hiere a uno con un hechizo que le llega desde `from`.
+## Hiere a uno con un poder que le llega desde `from`.
 func hurt(target: Node3D, mult: float, force: float, from: Vector3) -> bool:
 	var way := _flat(target.global_position - from)
 	return _damage(target, mult, way, target.nearest(from, from)[0], force, lerpf(SHOT_HOLD.x, SHOT_HOLD.y, clampf(force * 0.5, 0.0, 1.0)))
@@ -785,9 +843,9 @@ func _damage(target: Node3D, mult: float, way: Vector3, at: Vector3, force: floa
 	return true
 
 
-# --- Varita: cargando, el cristal chisporrotea ---------------------------------------
+# --- El arma chisporrotea al cargar la varita o preparar un poder ------------------------
 
-## El color de la varita: el del hechizo que lanza o el de su rango, que cambia de tono al cargarse del todo.
+## El color del arma: el del poder que lanza o, con la varita, el de su rango, que cambia de tono al cargarse del todo.
 func _magic() -> Color:
 	if _spell != "":
 		return GameData.SPELLS[_spell]["color"]
@@ -797,18 +855,18 @@ func _magic() -> Color:
 func _charge_glow(c: HeroCombat) -> void:
 	var weapon := _hero.weapon_node()
 	var spell := casting()
-	if c.kind != "varita" or (c.move() != "cargar" and spell == "") or weapon == null:
+	if (spell == "" and (c.kind != "varita" or c.move() != "cargar")) or weapon == null or not c.is_busy():
 		_calm()
 		return
-	var power := _power if spell == "" else clampf(c.time() / float(c._data(c.move())["fire"]), 0.0, 1.0)
+	var power := _power if spell == "" or c.kind == "arco" else clampf(c.time() / float(c._data(c.move())["fire"]), 0.0, 1.0)
 	_glow.visible = true
 	var now := Time.get_ticks_msec() * 0.001
-	var tip: Vector3 = weapon.global_transform * Vector3(0, WAND_TIP, 0)
+	var tip: Vector3 = weapon.global_transform * _tip(c)
 	_glow.global_position = tip
 	if spell == "":
 		_hum.charge(rank, power, tip)
 	var look := MagicBolt.look_of(rank)
-	var size := sqrt(look["size"])
+	var size := sqrt(look["size"]) if c.kind == "varita" else 1.0
 	var star := _glow.get_child(0) as MeshInstance3D
 	star.scale = Vector3.ONE * lerpf(0.12, 0.42, power) * size * (1.0 + 0.10 * sin(now * 23.0))
 	(star.material_override as ShaderMaterial).set_shader_parameter("turn", now * 0.9)
@@ -819,22 +877,23 @@ func _charge_glow(c: HeroCombat) -> void:
 	# Descargas que bajan por la varita y saltan alrededor, más cuanto más cargada. Empiezan a 1 m: al principio la cinta es
 	# más fina, y estas son muy cortas.
 	_arcs.begin(int(now / MagicBolt.FLICKER))
-	var low: Vector3 = weapon.global_transform * Vector3(0, WAND_TIP * 0.35, 0)
-	for i in int(lerpf(0.0, 3.0 + 1.5 * rank, power)):
+	var low: Vector3 = weapon.global_transform * (Vector3(0, WAND_TIP * 0.35, 0) if c.kind == "varita" else _tip(c) * Vector3(1, 0.3, 1))
+	# Las descargas son cosa de la magia: con la espada y el arco, solo el brillo.
+	for i in int(lerpf(0.0, 3.0 + 1.5 * rank, power)) if c.kind == "varita" else 0:
 		var out := _arcs.any().normalized() * lerpf(0.10, 0.24, power) * size
 		_arcs.ink = _magic() if i % 4 < 2 or spell != "" else look["second"]
 		if i % 2 == 0:
 			_arcs.line(tip, tip + out, 0.022, 0.05, 0.9, true, 1.0)
 		else:
 			_arcs.line(tip, low.lerp(tip, _arcs.dice.randf() * 0.6) + out * 0.25, 0.018, 0.05, 0.8, false, 1.0)
-	if _power > 0.6:
+	if _power > 0.6 and c.kind == "varita":
 		# De los rangos altos se escapan descargas al suelo, alrededor de los pies.
 		for i in (rank - 3) * 2:
 			var turn := _arcs.dice.randf() * TAU
 			_arcs.ink = _magic() if i % 2 == 0 else look["second"]
 			_arcs.line(tip, Vector3(body.global_position.x, 0.05, body.global_position.z) + Vector3(cos(turn), 0, sin(turn)) * _arcs.dice.randf_range(0.7, 1.5), 0.04, 0.22, 0.9)
 	_arcs.finish()
-	if _power >= 1.0 and not _loaded:
+	if _power >= 1.0 and not _loaded and c.kind == "varita":
 		# Ya está: cambia de tono, y un destello y un anillo avisan de que se puede soltar.
 		_loaded = true
 		MagicSound.ready(body.get_parent(), tip, rank)

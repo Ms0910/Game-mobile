@@ -15,8 +15,10 @@ signal leveled_up(level: int)
 signal mission_changed
 signal mission_completed(done: Dictionary)
 signal coins_changed
-## Ha cambiado lo que hay en la barra de habilidades, o los hechizos que se saben.
+## Ha cambiado lo que hay en la barra de habilidades, los poderes que se saben o la clase.
 signal skills_changed
+## Ha querido ponerse algo que no es para su clase: por qué no puede.
+signal gear_refused(why: String)
 
 ## Partida en disco (JSON). Junto a ella van «.bak.json», la copia de la partida anterior
 ## (si un guardado se corta a medias, se carga esa), y «.tmp.json», donde se escribe
@@ -27,7 +29,8 @@ const SAVE_PATH := "user://save.json"
 ## 5: hay armadura y armas de iniciado; a las de antes se les meten en la mochila.
 ## 6: ya no hay hongos ni nada de lo que daban (esencia, círculos, mejoras y gólems). De las de antes se conservan el
 ## personaje y el equipo, y queda una copia tal cual en save.v<versión>.json.
-const SAVE_VERSION := 6
+## 7: el personaje tiene clase. A los de antes se les da la del arma que llevaban; las de otras clases se quedan en la mochila.
+const SAVE_VERSION := 7
 const AUTOSAVE_INTERVAL := 10.0
 ## Desactívalo en pruebas para no tocar el guardado real.
 var save_enabled := true
@@ -51,14 +54,14 @@ var fire := 0
 ## Qué género del mercader se ha comprado ya, y de cuál era (shop_items).
 var _shop_key := ""
 var _shop_sold: Array[int] = []
-## Lo que hay en cada casilla de la barra de habilidades ("" = libre), y si se saben todos los hechizos (solo al probar el juego; no
+## Lo que hay en cada casilla de la barra de habilidades ("" = libre), y si se saben todos los poderes de la clase (solo al probar el juego; no
 ## se guarda).
 var skill_bar: Array[String] = []
 var all_spells := false
 ## Rango del rayo de la varita, desde 1 (GameData.BOLT_RANKS). Sube con el nivel (LEVELS_PER_BOLT), así que no se guarda.
 var bolt_rank := 1
-## El personaje: nombre y aspecto (ver CharacterProfile). Se crea en la pantalla de
-## creación y su aspecto se cambia después en el Espejo.
+## El personaje: nombre, clase y aspecto (ver CharacterProfile). Se crea en la pantalla de
+## creación y su aspecto se cambia después en el Espejo; la clase, ya no.
 var character := CharacterProfile.new()
 ## Equipo: mochila y objetos puestos (ver Equipment).
 var equipment := Equipment.starter()
@@ -67,7 +70,14 @@ var appearance: Dictionary:
 	get:
 		return character.appearance
 
+## La clase del personaje (GameData.CLASSES). Se pone con choose_class.
+var hero_class: String:
+	get:
+		return character.hero_class
+
 var _welcome_pending := false
+## La partida era de antes de que hubiera clases: hay que contarle cuál le ha tocado.
+var _class_pending := false
 var _autosave_timer := 0.0
 
 
@@ -104,17 +114,65 @@ func reset_state() -> void:
 	fire = 0
 	_shop_key = ""
 	_shop_sold = []
-	skill_bar = GameData.SKILL_BAR.duplicate()
 	all_spells = false
+	_class_pending = false
 	_match_bolt()
 	character = CharacterProfile.new()
-	equipment = Equipment.starter()
+	_start_as(character.hero_class)
+
+
+# --- Clase --------------------------------------------------------------------
+
+## Los datos de su clase (GameData.CLASSES).
+func class_data() -> Dictionary:
+	return GameData.class_of(hero_class)
+
+
+## Empieza de cero con esa clase: su equipo y su barra. Devuelve false si no existe.
+func choose_class(who: String) -> bool:
+	if not GameData.CLASSES.has(who):
+		return false
+	character.hero_class = who
+	_start_as(who)
+	equipment_changed.emit()
+	skills_changed.emit()
+	return true
+
+
+func _start_as(who: String) -> void:
+	equipment = Equipment.starter(who)
+	_clear_bar()
+
+
+## La barra con la que empieza su clase.
+func _clear_bar() -> void:
+	skill_bar.assign(class_data()["bar"])
+
+
+## Si aún no ha hecho nada que se pueda perder.
+func _is_fresh() -> bool:
+	return level == 1 and experience == 0 and victories == 0 and mission == 0 and coins == 0
+
+
+## Lo que hay que contarle al que entra con una partida de antes de las clases, una sola vez ("" si nada).
+func take_class_news() -> String:
+	if not _class_pending:
+		return ""
+	_class_pending = false
+	var who := class_data()
+	return "Ahora cada personaje tiene su clase. Por el arma que llevabas, eres %s: llevas %s, y tus poderes están en el libro (tecla H)." \
+		% [who["name"], who["wields"]]
+
+
+## Un texto de los diálogos o de las misiones, con el nombre y las palabras de su clase en su sitio.
+func speak(text: String) -> String:
+	return text.format(class_data()["words"]).format({"nombre": character.name if character.name != "" else "caminante"})
 
 
 # --- Lo que sale del equipo -------------------------------------------------------
 
 func player_speed() -> float:
-	return GameData.PLAYER_SPEED * (1.0 + equipment.bonus("velocidad") / 100.0)
+	return GameData.PLAYER_SPEED * (1.0 + stat_value("velocidad") / 100.0)
 
 
 # --- Personaje ----------------------------------------------------------------
@@ -124,7 +182,7 @@ func has_character() -> bool:
 	return character.is_created()
 
 
-## Guarda el personaje hecho en la pantalla de creación y la partida, al momento.
+## Guarda el personaje hecho en la pantalla de creación y la partida, al momento. Empieza con el equipo y la barra de su clase.
 ## Devuelve false si el nombre no vale.
 func create_character(profile: CharacterProfile) -> bool:
 	var clean := CharacterProfile.sanitize_name(profile.name)
@@ -132,10 +190,20 @@ func create_character(profile: CharacterProfile) -> bool:
 		return false
 	character = profile.duplicate_profile()
 	character.name = clean
+	if _is_fresh():
+		_start_as(hero_class)
+	else:
+		# Una partida empezada a la que solo le faltaba el nombre: lo que tiene es suyo.
+		equipment = Equipment.from_dict(equipment.to_dict(), hero_class)
+		_arm()
+		_load_skill_bar(skill_bar.duplicate())
+		_fill_bar()
 	if character.created_at <= 0:
 		character.created_at = int(Time.get_unix_time_from_system())
 	_welcome_pending = true
 	appearance_changed.emit()
+	equipment_changed.emit()
+	skills_changed.emit()
 	save_game()
 	return true
 
@@ -169,13 +237,18 @@ func appearance_color(key: String) -> Color:
 
 # --- Equipo y estadísticas del personaje ------------------------------------------
 
-## Valor final de una estadística (GameData.STATS): la base, lo que se ha ganado con los niveles y lo que suma el equipo.
+## Valor final de una estadística (GameData.STATS): la de su clase, lo que se ha ganado con los niveles y lo que suma el equipo.
 func stat_value(stat: String) -> float:
-	return float(GameData.STATS[stat]["base"]) + level_bonus(stat) + equipment.bonus(stat)
+	return base_stat(stat) + level_bonus(stat) + equipment.bonus(stat)
+
+
+## Con lo que empieza su clase.
+func base_stat(stat: String) -> float:
+	return float(class_data()["stats"][stat])
 
 
 func level_bonus(stat: String) -> float:
-	return float(GameData.LEVEL_GROWTH.get(stat, 0.0)) * (level - 1)
+	return float(class_data()["growth"].get(stat, 0.0)) * (level - 1)
 
 
 # --- Niveles --------------------------------------------------------------------
@@ -215,20 +288,35 @@ func gain_experience(amount: int) -> void:
 	save_game()
 
 
-# --- Hechizos y barra de habilidades ----------------------------------------------
+# --- Poderes y barra de habilidades ----------------------------------------------
 
 func max_energy() -> float:
-	return float(GameData.ENERGY["base"]) + float(GameData.ENERGY["level"]) * (level - 1)
+	return float(class_data()["energy"]["base"]) + float(class_data()["energy"]["level"]) * (level - 1)
+
+
+## Los poderes de su clase, los sepa ya o no.
+func spells() -> Array[String]:
+	return GameData.powers_of(hero_class)
 
 
 func knows_spell(id: String) -> bool:
-	return GameData.SPELLS.has(id) and (all_spells or level >= int(GameData.SPELLS[id]["level"]))
+	return GameData.SPELLS.has(id) and GameData.SPELLS[id]["class"] == hero_class and (all_spells or level >= int(GameData.SPELLS[id]["level"]))
+
+
+## Si es un movimiento de su clase (GameData.SKILLS).
+func has_move(id: String) -> bool:
+	return id in class_data()["moves"]
+
+
+## Si la puede poner en la barra: un movimiento de su clase o un poder que ya sabe.
+func can_use(id: String) -> bool:
+	return has_move(id) or knows_spell(id)
 
 
 ## Los que se han aprendido al pasar de ese nivel al de ahora.
 func spells_since(before: int) -> Array[String]:
 	var out: Array[String] = []
-	for id: String in GameData.SPELLS:
+	for id in spells():
 		var at := int(GameData.SPELLS[id]["level"])
 		if at > before and at <= level:
 			out.append(id)
@@ -250,18 +338,24 @@ func _fill_slot(id: String) -> void:
 		skill_bar[free] = id
 
 
-## Sabe todos los hechizos, o solo los de su nivel (para probar).
+## Pone en las casillas libres los poderes que sabe.
+func _fill_bar() -> void:
+	for id in spells():
+		if knows_spell(id):
+			_fill_slot(id)
+
+
+## Sabe todos los poderes de su clase, o solo los de su nivel (para probar).
 func set_all_spells(on: bool) -> void:
 	all_spells = on
 	if on:
-		for id: String in GameData.SPELLS:
-			_fill_slot(id)
+		_fill_bar()
 	skills_changed.emit()
 
 
 ## Pone una habilidad en esa casilla ("" la vacía). Si ya estaba en otra, se cambian el sitio. Devuelve false si no se sabe o no existe.
 func set_skill(place: int, id: String) -> bool:
-	if place < 0 or place >= skill_bar.size() or not (id == "" or GameData.SKILLS.has(id) or knows_spell(id)):
+	if place < 0 or place >= skill_bar.size() or not (id == "" or can_use(id)):
 		return false
 	var other := skill_bar.find(id) if id != "" else -1
 	if other >= 0:
@@ -271,16 +365,15 @@ func set_skill(place: int, id: String) -> bool:
 	return true
 
 
-## Vuelve a como estaba al empezar, con los hechizos que se saben en las casillas libres.
+## Vuelve a como estaba al empezar, con los poderes que se saben en las casillas libres.
 func reset_skill_bar() -> void:
-	skill_bar = GameData.SKILL_BAR.duplicate()
-	for id: String in GameData.SPELLS:
-		if knows_spell(id):
-			_fill_slot(id)
+	_clear_bar()
+	_fill_bar()
 	skills_changed.emit()
 
 
-## La barra guardada. Lo que no exista, no se sepa o esté repetido, se quita; una partida de antes de los hechizos los encuentra puestos.
+## La barra guardada. Lo que no exista, no sea de su clase, no se sepa o esté repetido, se quita; una partida de antes de los hechizos los
+## encuentra puestos.
 func _load_skill_bar(saved: Variant) -> void:
 	if not saved is Array:
 		reset_skill_bar()
@@ -288,7 +381,7 @@ func _load_skill_bar(saved: Variant) -> void:
 	for i in skill_bar.size():
 		var id := str(saved[i]) if i < (saved as Array).size() else ""
 		skill_bar[i] = ""
-		if (GameData.SKILLS.has(id) or knows_spell(id)) and not id in skill_bar.slice(0, i):
+		if can_use(id) and not id in skill_bar.slice(0, i):
 			skill_bar[i] = id
 	skills_changed.emit()
 
@@ -332,6 +425,11 @@ func person_idle(id: String) -> Array:
 	return lines
 
 
+## El objeto que da una misión, si es un arma, de su clase ("" si no da nada).
+func mission_item(data: Dictionary) -> String:
+	return GameData.suited(hero_class, data["item"]) if data.has("item") else ""
+
+
 func mission_coins(data: Dictionary) -> int:
 	return roundi(float(data["xp"]) * float(GameData.COINS["mission"]))
 
@@ -342,7 +440,7 @@ func mission_text() -> String:
 	var giver := mission_giver()
 	if giver != "":
 		return "Habla con %s (%s)" % [GameData.PEOPLE[giver]["name"], GameData.CAMPFIRES[person_spot(giver)[0]]["name"]]
-	return data["text"] + (" (%d de %d)" % [mission_count, data["count"]] if int(data["count"]) > 1 else "")
+	return speak(data["text"]) + (" (%d de %d)" % [mission_count, data["count"]] if int(data["count"]) > 1 else "")
 
 
 ## Ha pasado algo que puede contar: «derribar» (a `who`), «evitar» un golpe o «llegar» (a la zona `zone`).
@@ -425,7 +523,7 @@ func shop_items() -> Array[Dictionary]:
 	var left := {}
 	for id: String in GameData.GEAR:
 		var part: int = chances.get(GameData.GEAR[id]["rarity"], 0)
-		if part > 0 and not id in GameData.SHOP["never"]:
+		if part > 0 and not id in GameData.SHOP["never"] and GameData.can_wear(hero_class, id):
 			left[id] = part
 	var found: Array[Dictionary] = []
 	while found.size() < int(GameData.SHOP["count"]) and not left.is_empty():
@@ -473,9 +571,9 @@ func _match_bolt() -> void:
 	set_bolt_rank(1 + (level - 1) / GameData.LEVELS_PER_BOLT)
 
 
-## Lo que quita un golpe que vale `mult` veces el Ataque: {amount, crit}.
-func attack_damage(mult := 1.0) -> Dictionary:
-	var crit := randf() * 100.0 < stat_value("critico")
+## Lo que quita un golpe que vale `mult` veces el Ataque: {amount, crit}. `more_crit`: puntos de crítico de más.
+func attack_damage(mult := 1.0, more_crit := 0.0) -> Dictionary:
+	var crit := randf() * 100.0 < stat_value("critico") + more_crit
 	var amount := stat_value("ataque") * mult * randf_range(1.0 - GameData.DAMAGE_SPREAD, 1.0 + GameData.DAMAGE_SPREAD)
 	return {"amount": maxi(1, roundi(amount * (GameData.CRIT_MULT if crit else 1.0))), "crit": crit}
 
@@ -496,13 +594,37 @@ func add_victory() -> void:
 	save_game()
 
 
-## Se pone un objeto de la mochila. No guarda al momento: lo hace la pantalla del
-## personaje al cerrarse (o el autoguardado).
+## Se pone un objeto de la mochila. Si no es para su clase, no puede, y avisa con gear_refused. No guarda al momento: lo hace la
+## pantalla del personaje al cerrarse (o el autoguardado).
 func equip_item(uid: int) -> bool:
 	if not equipment.equip(uid):
+		if equipment.has_item(uid):
+			gear_refused.emit(refusal(equipment.id_of(uid)))
 		return false
 	equipment_changed.emit()
 	return true
+
+
+## Por qué no se puede poner ese objeto alguien de su clase ("" si puede).
+func refusal(id: String) -> String:
+	if GameData.can_wear(hero_class, id) or not GameData.GEAR.has(id):
+		return ""
+	var owner := GameData.class_of(GameData.class_for(GameData.GEAR[id]["model"]))
+	return "«%s» es para un %s: un %s solo lleva %s" % [GameData.GEAR[id]["name"], str(owner["name"]).to_lower(), str(class_data()["name"]).to_lower(),
+		class_data()["wields"]]
+
+
+## Si no tiene ningún arma que se pueda poner, le da la de iniciado de su clase; y si no lleva ninguna, se pone la mejor que tenga.
+func _arm() -> void:
+	if equipment.equipped_uid("arma") != 0:
+		return
+	if not equipment.has_weapon():
+		equipment.add(class_data()["gear"]["equipped"][0])
+	var best := 0
+	for item in equipment.bag("arma"):
+		if equipment.can_wear(item["uid"]) and (best == 0 or equipment.stats_of(item["uid"]).get("ataque", 0) > equipment.stats_of(best).get("ataque", 0)):
+			best = item["uid"]
+	equipment.equip(best)
 
 
 func unequip_slot(slot: String) -> bool:
@@ -563,7 +685,21 @@ func from_save_dict(data: Dictionary) -> void:
 	level = clampi(int(data.get("level", 1)), 1, GameData.MAX_LEVEL)
 	experience = clampi(int(data.get("experience", 0)), 0, maxi(experience_needed() - 1, 0))
 	_match_bolt()
+	if version >= 3:
+		character = CharacterProfile.from_dict(data.get("character", {}))
+	else:
+		# Versión 2: el aspecto ya existía, pero sin nombre. Se conserva y el personaje queda
+		# sin crear: la pantalla de creación pide el nombre con ese aspecto ya puesto.
+		character.load_appearance(data.get("appearance", {}))
+	if version < 7:
+		var who := Equipment.guess_class(data.get("equipment"))
+		character.hero_class = who if who != "" else GameData.DEFAULT_CLASS
+		_class_pending = character.is_created()
+	_start_as(hero_class)
 	_load_skill_bar(data.get("skill_bar"))
+	if version < 7:
+		# En el sitio de lo que ya no es suyo, lo que sabe su clase.
+		_fill_bar()
 	mission = clampi(int(data.get("mission", 0)), 0, GameData.MISSIONS.size())
 	mission_count = clampi(int(data.get("mission_count", 0)), 0, int(mission_data()["count"]) - 1)
 	# Las de antes de que hubiera personajes ya la tenían en marcha.
@@ -581,15 +717,11 @@ func from_save_dict(data: Dictionary) -> void:
 			_shop_sold.append(int(one))
 	# Las partidas de antes del equipo (v2 y v3) se quedan con el equipo inicial.
 	if version >= 4:
-		equipment = Equipment.from_dict(data.get("equipment", {}))
+		equipment = Equipment.from_dict(data.get("equipment", {}), hero_class)
 		if version < 5:
 			equipment.add_missing_starters()
-	if version >= 3:
-		character = CharacterProfile.from_dict(data.get("character", {}))
-	else:
-		# Versión 2: el aspecto ya existía, pero sin nombre. Se conserva y el personaje queda
-		# sin crear: la pantalla de creación pide el nombre con ese aspecto ya puesto.
-		character.load_appearance(data.get("appearance", {}))
+		if version < 7 and not equipment.has_weapon():
+			_arm()
 
 
 static func _list(data: Dictionary, key: String) -> Array:

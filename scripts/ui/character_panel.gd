@@ -165,7 +165,7 @@ func refresh() -> void:
 	if not Game.equipment.has_item(_selected_uid):
 		_selected_uid = 0
 	_name_label.text = Game.character.name if Game.character.name != "" else "Tu personaje"
-	_level_label.text = "Nivel %d" % Game.level
+	_level_label.text = "%s · Nivel %d" % [Game.class_data()["name"], Game.level]
 	for slot: String in _slot_buttons:
 		var button: ItemSlot = _slot_buttons[slot]
 		button.put(Game.equipment.find(Game.equipment.equipped_uid(slot)), _selected_slot == slot and (_selected_uid == 0 or _selected_uid == button.uid))
@@ -323,7 +323,7 @@ func _refresh_stats() -> void:
 		var def: Dictionary = GameData.STATS[stat]
 		var value := Game.stat_value(stat)
 		var text := _number(value) + (" %" if def.get("percent", false) else "")
-		if def["base"] == 0 and def.get("percent", false):
+		if def.get("extra", false):
 			text = _signed(stat, value)
 		var gear := Game.equipment.bonus(stat)
 		_put(stat, text, IronTheme.TEXT if gear == 0.0 else IronTheme.BETTER if gear > 0.0 else IronTheme.WORSE)
@@ -446,10 +446,12 @@ func _refresh_detail() -> void:
 	_drop_button.visible = not worn
 	_drop_button.text = "¿Seguro?" if _drop_armed == _selected_uid else "Tirar"
 	_detail_button.text = "Quitarse" if worn else "Ponerse"
+	_detail_button.disabled = not gear.can_wear(_selected_uid)
 	var def := gear.def_of(_selected_uid)
 	_detail_title.text = def["name"]
 	_detail_title.add_theme_color_override("font_color", GameData.RARITIES[def["rarity"]]["color"])
-	_detail_sub.text = "%s · Nivel %d%s" % [GameData.GEAR_SLOTS[def["slot"]]["name"], gear.level_of(_selected_uid), " · Puesto" if worn else ""]
+	_detail_sub.text = "%s · Nivel %d%s" % [GameData.GEAR_SLOTS[def["slot"]]["name"], gear.level_of(_selected_uid),
+		" · Puesto" if worn else "" if gear.can_wear(_selected_uid) else " · %s" % ItemCard.owner_text(gear.id_of(_selected_uid))]
 
 
 # --- Tarjetas ---------------------------------------------------------------------------
@@ -458,14 +460,14 @@ func _hover_slot(button: ItemSlot) -> void:
 	if button.uid != 0:
 		_card.show_item(button.uid, button)
 	elif button.slot != "":
-		var count := Game.equipment.bag(button.slot).size()
+		var count := Game.equipment.bag(button.slot).filter(func(item: Dictionary) -> bool: return Game.equipment.can_wear(item["uid"])).size()
 		_card.show_text(GameData.GEAR_SLOTS[button.slot]["name"], "Vacío",
 			"No tienes nada para este hueco." if count == 0 else "Pulsa para ver lo que te puedes poner (%d)." % count, button)
 
 
 func _hover_level() -> void:
 	var needed := Game.experience_needed()
-	_card.show_text("Nivel %d" % Game.level, "", "Experiencia: %d de %d" % [Game.experience, needed] if needed > 0 else "Es el nivel máximo.", _level_label)
+	_card.show_text("%s de nivel %d" % [Game.class_data()["name"], Game.level], Game.class_data()["role"], "Experiencia: %d de %d" % [Game.experience, needed] if needed > 0 else "Es el nivel máximo.", _level_label)
 
 
 func _hover_stat(key: String, row: Control) -> void:
@@ -478,7 +480,7 @@ func _hover_stat(key: String, row: Control) -> void:
 		"paso": body = "Lo deprisa que corres."
 		"caidos": body = "Los que has derribado desde que empezaste."
 		_:
-			var parts: Array[String] = ["De base: %s" % _number(GameData.STATS[key]["base"])]
+			var parts: Array[String] = ["Por ser %s: %s" % [str(Game.class_data()["name"]).to_lower(), _number(Game.base_stat(key))]]
 			if Game.level_bonus(key) != 0.0:
 				parts.append("Por tu nivel: %s" % _signed(key, Game.level_bonus(key)))
 			parts.append("Por el equipo: %s" % _signed(key, Game.equipment.bonus(key)))

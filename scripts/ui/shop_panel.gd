@@ -178,8 +178,9 @@ func _show_detail(items: Array[Dictionary]) -> void:
 	for stat: String in diff:
 		var tone: Color = IronTheme.BETTER if diff[stat] > 0.0 else IronTheme.WORSE
 		changes.append("[color=#%s]%s[/color]" % [tone.to_html(false), CharacterPanel.stat_change(stat, diff[stat])])
-	_about.text = "%s\nPuesto en vez de lo que llevas: %s\n[color=#%s]%s[/color]" % [", ".join(own),
-		", ".join(changes) if not changes.is_empty() else "igual", UITheme.TEXT_DIM.to_html(false), gear["desc"]]
+	var no := ItemCard.owner_text(id) if Game.refusal(id) != "" else ""
+	_about.text = "%s\n%s\n[color=#%s]%s[/color]" % [", ".join(own), "[color=#%s]%s[/color]" % [IronTheme.WORSE.to_html(false), no] if no != "" else
+		"Puesto en vez de lo que llevas: %s" % (", ".join(changes) if not changes.is_empty() else "igual"), UITheme.TEXT_DIM.to_html(false), gear["desc"]]
 
 
 func _list(parent: Control, text: String) -> VBoxContainer:

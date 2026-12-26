@@ -1,10 +1,9 @@
 class_name AppearanceEditor
 extends VBoxContainer
-## Editor del aspecto de un CharacterProfile, dividido en ventanas (Cuerpo, Piel, Pelo,
-## Ojos, Cara, Marcas): arriba los botones para cambiar de ventana y debajo solo las filas «◀ valor ▶» de
-## la que está abierta. Lo usan la pantalla de creación (sobre un borrador) y el Espejo (sobre
-## Game.character). Solo edita el perfil y avisa con `changed`; quien lo usa decide qué
-## hacer (redibujar el modelo, guardar…).
+## Editor del aspecto de un CharacterProfile, dividido en ventanas (Cuerpo, Piel, Pelo, Ojos, Cara, Marcas): arriba los botones para
+## cambiar de ventana y debajo solo los rasgos de la que está abierta. Los estilos se pasan con «◀ valor ▶»; los colores se eligen de una
+## fila de muestras. Lo usan la pantalla de creación (sobre un borrador) y el Espejo (sobre Game.character). Solo edita el perfil y avisa
+## con `changed`; quien lo usa decide qué hacer (redibujar el modelo, guardar…).
 
 signal changed(key: String)
 ## Se abre otra ventana (con su botón o con open_window).
@@ -19,10 +18,11 @@ const WINDOWS := [
 	["cara", "Cara", [["nariz", "Nariz"], ["boca", "Boca"], ["orejas", "Orejas"]]],
 	["marcas", "Marcas", [["marca", "Micelio"], ["color_marca", "Color"], ["cicatriz", "Cicatriz"]]],
 ]
-const ROW_GAP := 8
-const TAB_HEIGHT := 60.0
-const VALUE_WIDTH := 170.0
-const ARROW_SIZE := Vector2(72, 64)
+const ROW_GAP := 10
+const ROW_HEIGHT := 92.0
+const TAB_HEIGHT := 46.0
+const ARROW_SIZE := Vector2(64, 52)
+const SWATCH := 44.0
 
 ## Perfil que se edita. Al cambiarlo se actualizan las filas.
 var profile: CharacterProfile:
@@ -30,66 +30,70 @@ var profile: CharacterProfile:
 		profile = value
 		refresh()
 
-## Por rasgo: [etiqueta del valor, muestra de color o null, fila entera].
+## Por rasgo: {row, value, count (null en los colores), swatches (color → Swatch)}.
 var _rows := {}
 var _focusable := false
 ## Botones de las ventanas y contenido de cada una, por id.
 var _tabs := {}
 var _pages := {}
 var _open := ""
-var _tab_bar: HBoxContainer
-var _page_area: VBoxContainer
-var _tab_group := ButtonGroup.new()
 
 
-## focusable: si las flechas pueden tener el foco (para manejarlas con teclado o mando).
-## En el mundo no, porque Espacio (saltar) volvería a pulsarlas.
+## focusable: si los botones pueden tener el foco (para manejarlos con teclado o mando).
+## En el mundo no, porque Espacio (saltar) volvería a pulsarlos.
 func _init(focusable := false) -> void:
 	_focusable = focusable
-	add_theme_constant_override("separation", 14)
+	add_theme_constant_override("separation", 16)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_bar = HBoxContainer.new()
-	_tab_bar.add_theme_constant_override("separation", 6)
-	add_child(_tab_bar)
-	_page_area = VBoxContainer.new()
-	add_child(_page_area)
+	var tab_bar := HBoxContainer.new()
+	tab_bar.add_theme_constant_override("separation", 6)
+	add_child(tab_bar)
+	var page_area := VBoxContainer.new()
+	add_child(page_area)
+	var group := ButtonGroup.new()
 	var most_rows := 0
-	for window in WINDOWS:
+	for window: Array in WINDOWS:
 		# Una ventana sin nada que elegir (las marcas, con el modelo anterior) no se enseña.
 		if window[2].all(func(row_def): return CharacterProfile.options(row_def[0]).size() < 2):
 			continue
+		var id: String = window[0]
+		var tab := tab_button(window[1], TAB_HEIGHT)
+		tab.button_group = group
+		tab.focus_mode = Control.FOCUS_ALL if _focusable else Control.FOCUS_NONE
+		# Se reparten el ancho según su texto, para que quepan todos los nombres.
+		tab.size_flags_stretch_ratio = tab.text.length() + 2.0
+		tab.pressed.connect(func(): open_window(id))
+		tab_bar.add_child(tab)
+		_tabs[id] = tab
 		var page := VBoxContainer.new()
+		page.visible = false
 		page.add_theme_constant_override("separation", ROW_GAP)
-		for row_def in window[2]:
+		page_area.add_child(page)
+		_pages[id] = page
+		for row_def: Array in window[2]:
 			_add_row(page, row_def[0], row_def[1])
-		add_window(window[0], window[1], page)
 		most_rows = maxi(most_rows, window[2].size())
 	# Todas las ventanas miden como la más alta, para que el panel no salte al cambiar.
-	_page_area.custom_minimum_size.y = most_rows * ARROW_SIZE.y + (most_rows - 1) * ROW_GAP
+	page_area.custom_minimum_size.y = most_rows * ROW_HEIGHT + (most_rows - 1) * ROW_GAP
 	open_window(WINDOWS[0][0])
 
 
-## Añade una ventana con su botón, en la posición `index` (al final si es -1). La pantalla
-## de creación la usa para el nombre, que no es parte del aspecto.
-func add_window(id: String, title: String, page: Control, index := -1) -> void:
+## Botón que abre una ventana: apagado, y con el canto dorado cuando está abierta.
+static func tab_button(text: String, tall: float, font_size := 19) -> Button:
 	var tab := Button.new()
-	tab.text = title
+	tab.text = text
 	tab.toggle_mode = true
-	tab.button_group = _tab_group
-	tab.focus_mode = Control.FOCUS_ALL if _focusable else Control.FOCUS_NONE
-	tab.custom_minimum_size = Vector2(0, TAB_HEIGHT)
-	# Se reparten el ancho según su texto, para que quepan todos los nombres.
+	tab.custom_minimum_size = Vector2(0, tall)
 	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab.size_flags_stretch_ratio = title.length() + 2.0
 	tab.clip_text = true
-	UITheme.style_tab_button(tab)
-	tab.pressed.connect(func(): open_window(id))
-	_tab_bar.add_child(tab)
-	_tab_bar.move_child(tab, index)
-	page.visible = false
-	_page_area.add_child(page)
-	_tabs[id] = tab
-	_pages[id] = page
+	tab.add_theme_font_size_override("font_size", font_size)
+	tab.add_theme_stylebox_override("normal", IronTheme.bevel(Color("1b1411"), IronTheme.BRONZE.darkened(0.45), 6))
+	tab.add_theme_stylebox_override("hover", IronTheme.bevel(Color("2e2018"), IronTheme.BRONZE, 6))
+	for state: String in ["pressed", "hover_pressed"]:
+		tab.add_theme_stylebox_override(state, IronTheme.bevel(Color("5a3820"), IronTheme.GOLD.darkened(0.15), 6))
+	tab.add_theme_color_override("font_color", IronTheme.DIM)
+	tab.add_theme_color_override("font_hover_pressed_color", IronTheme.GOLD)
+	return tab
 
 
 ## Enseña una ventana y esconde las demás.
@@ -97,7 +101,7 @@ func open_window(id: String) -> void:
 	if not _pages.has(id) or id == _open:
 		return
 	_open = id
-	for other in _pages:
+	for other: String in _pages:
 		(_pages[other] as Control).visible = other == id
 		# Sin señal, el ButtonGroup no apaga los demás: se hace aquí.
 		(_tabs[other] as Button).set_pressed_no_signal(other == id)
@@ -110,16 +114,14 @@ func current_window() -> String:
 
 ## Ids de las ventanas, en el orden de sus botones.
 func window_ids() -> Array:
-	var ids := _tabs.keys()
-	ids.sort_custom(func(a, b): return _tabs[a].get_index() < _tabs[b].get_index())
-	return ids
+	return _tabs.keys()
 
 
 ## Vuelve a leer todos los valores del perfil (por si cambió desde fuera).
 func refresh() -> void:
 	if profile == null:
 		return
-	for key in _rows:
+	for key: String in _rows:
 		_refresh_row(key)
 
 
@@ -128,6 +130,16 @@ func step(key: String, direction: int) -> void:
 	if profile == null:
 		return
 	profile.cycle(key, direction)
+	_after(key)
+
+
+## Pone un valor concreto, como al pulsar una muestra de color.
+func pick(key: String, value: String) -> void:
+	if profile != null and profile.set_trait(key, value):
+		_after(key)
+
+
+func _after(key: String) -> void:
 	# Cambiar la complexión cambia también el peinado y la barba.
 	if key == "cuerpo":
 		refresh()
@@ -136,37 +148,60 @@ func step(key: String, direction: int) -> void:
 	changed.emit(key)
 
 
+## Una fila: el nombre del rasgo y su valor encima; debajo, con qué se cambia.
 func _add_row(page: Control, key: String, title: String) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := VBoxContainer.new()
+	row.custom_minimum_size.y = ROW_HEIGHT
+	row.add_theme_constant_override("separation", 5)
 	page.add_child(row)
-	var name_label := _label(title, UITheme.FONT_SIZE, UITheme.TEXT)
+	var head := HBoxContainer.new()
+	row.add_child(head)
+	var name_label := IronTheme.label(title, 19, IronTheme.DIM)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.clip_text = true
-	row.add_child(name_label)
-	row.add_child(_arrow("◀", func(): step(key, -1)))
-	var swatch: ColorRect = null
+	head.add_child(name_label)
+	var value := IronTheme.label("", 23, IronTheme.GOLD, true)
+	var parts := {"row": row, "value": value, "count": null, "swatches": {}}
+	_rows[key] = parts
 	if key in CharacterProfile.COLOR_KEYS:
-		swatch = ColorRect.new()
-		swatch.custom_minimum_size = Vector2(26, 26)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(swatch)
-	var value := _label("", UITheme.FONT_SIZE, UITheme.GLOW)
-	value.custom_minimum_size = Vector2(VALUE_WIDTH, 0)
+		value.add_theme_font_size_override("font_size", 19)
+		head.add_child(value)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 7)
+		row.add_child(line)
+		for color: String in CharacterProfile.options(key):
+			var swatch := Swatch.new(Color.html(color))
+			swatch.focus_mode = Control.FOCUS_ALL if _focusable else Control.FOCUS_NONE
+			swatch.pressed.connect(func(): pick(key, color))
+			line.add_child(swatch)
+			parts["swatches"][color] = swatch
+		return
+	var count := IronTheme.label("", 16, IronTheme.DIM)
+	head.add_child(count)
+	parts["count"] = count
+	var field := HBoxContainer.new()
+	field.add_theme_constant_override("separation", 8)
+	row.add_child(field)
+	field.add_child(_arrow("◀", func(): step(key, -1)))
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value.size_flags_vertical = Control.SIZE_FILL
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(value)
-	row.add_child(_arrow("▶", func(): step(key, 1)))
-	_rows[key] = [value, swatch, row]
+	value.clip_text = true
+	value.add_theme_stylebox_override("normal", IronTheme.bevel(Color("120e0c"), IronTheme.BRONZE.darkened(0.5), 6))
+	field.add_child(value)
+	field.add_child(_arrow("▶", func(): step(key, 1)))
 
 
 func _refresh_row(key: String) -> void:
-	var parts: Array = _rows[key]
-	(parts[0] as Label).text = profile.label(key)
+	var parts: Dictionary = _rows[key]
+	var choices := profile.choices(key)
+	(parts["value"] as Label).text = profile.label(key)
 	# Un rasgo sin nada que elegir (la barba con la complexión femenina) no se enseña.
-	(parts[2] as Control).visible = profile.choices(key).size() > 1
-	if parts[1] != null:
-		(parts[1] as ColorRect).color = profile.color(key)
+	(parts["row"] as Control).visible = choices.size() > 1
+	if parts["count"] != null:
+		(parts["count"] as Label).text = "%d de %d" % [choices.find(profile.appearance[key]) + 1, choices.size()]
+	for color: String in parts["swatches"]:
+		(parts["swatches"][color] as Swatch).set_chosen(color == profile.appearance[key])
 
 
 func _arrow(text: String, on_press: Callable) -> Button:
@@ -178,10 +213,27 @@ func _arrow(text: String, on_press: Callable) -> Button:
 	return button
 
 
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label
+## Una muestra de color; la elegida, con un aro dorado.
+class Swatch extends Button:
+	var _color: Color
+	var _chosen := false
+
+	func _init(color: Color) -> void:
+		_color = color
+		custom_minimum_size = Vector2.ONE * SWATCH
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		for change: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]:
+			change.connect(queue_redraw)
+
+	func set_chosen(on: bool) -> void:
+		_chosen = on
+		queue_redraw()
+
+	func _draw() -> void:
+		var mid := size * 0.5
+		var near := is_hovered() or has_focus()
+		if _chosen or near:
+			draw_circle(mid, SWATCH * 0.49, IronTheme.GOLD if _chosen else IronTheme.BRONZE, true, -1.0, true)
+		draw_circle(mid, SWATCH * 0.42, IronTheme.DARK, true, -1.0, true)
+		draw_circle(mid, SWATCH * (0.36 if _chosen or near else 0.38), _color, true, -1.0, true)

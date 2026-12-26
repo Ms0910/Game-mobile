@@ -1,12 +1,13 @@
 class_name Ailments
 extends Node3D
-## Lo que un hechizo le deja puesto a un enemigo: arder (pierde vida poco a poco), el frío (anda y ataca despacio) y las raíces (no
+## Lo que un hechizo le deja puesto a un enemigo: arder y el veneno (pierde vida poco a poco), el frío (anda y ataca despacio) y las raíces (no
 ## anda). Cuelga de él y se quita solo, cuando se acaba todo o cuando cae. Quien es muy grande lo nota menos (yielding).
 
 const NAME := "Males"
 const EMBER := Color("ff8a3c")
 const FROST := Color("8fdcff")
 const MOSS := Color("9be36a")
+const VENOM := Color("8fe04a")
 
 var _who: Node3D
 var _combat: FighterCombat
@@ -14,11 +15,17 @@ var _size := 1.0
 var _burn := {}
 var _burn_left := 0.0
 var _burn_wait := 0.0
+var _poison := {}
+var _poison_by: FighterCombat
+var _poison_left := 0.0
+var _poison_wait := 0.0
+var _doses := 0
 var _pace := 1.0
 var _chill_left := 0.0
 var _root_left := 0.0
 var _flames: CPUParticles3D
 var _flakes: CPUParticles3D
+var _fumes: CPUParticles3D
 var _roots: Node3D
 var _iced: Array[GeometryInstance3D] = []
 static var _ice: StandardMaterial3D
@@ -55,6 +62,28 @@ static func burn(target: Node3D, combat: FighterCombat, how: Dictionary) -> void
 		mine._flames.position.y = 0.8 * mine._size
 		mine.add_child(mine._flames)
 	mine._flames.emitting = true
+
+
+## Lo envenena: `how`, el «poison» del poder. Cada vez suma una dosis, hasta «doses», y vuelve a empezar.
+static func poison(target: Node3D, combat: FighterCombat, how: Dictionary) -> void:
+	if target.is_down():
+		return
+	var mine := _give(target)
+	mine._poison_by = combat
+	mine._poison = how
+	if mine._poison_left <= 0.0:
+		mine._doses = 0
+		mine._poison_wait = how["tick"]
+	mine._doses = mini(mine._doses + 1, how["doses"])
+	mine._poison_left = how["time"]
+	if mine._fumes == null:
+		mine._fumes = Spells.motes(VENOM, 20, 1.0, Vector3(0.28, 0.6, 0.28) * mine._size, 0.13, 0.7)
+		mine._fumes.position.y = 0.9 * mine._size
+		mine.add_child(mine._fumes)
+	# Con más dosis, motas más grandes.
+	mine._fumes.scale_amount_min = 0.6 + 0.4 * mine._doses
+	mine._fumes.scale_amount_max = 0.6 + 0.4 * mine._doses
+	mine._fumes.emitting = true
 
 
 ## Lo deja lento: `how`, el «chill» del hechizo.
@@ -94,6 +123,11 @@ func is_burning() -> bool:
 	return _burn_left > 0.0
 
 
+## Las dosis de veneno que lleva (0 = ninguna).
+func doses() -> int:
+	return _doses if _poison_left > 0.0 else 0
+
+
 func is_rooted() -> bool:
 	return _root_left > 0.0
 
@@ -118,6 +152,18 @@ func _process(delta: float) -> void:
 					return
 		if _burn_left <= 0.0:
 			_flames.emitting = false
+	if _poison_left > 0.0:
+		_poison_left -= delta
+		_poison_wait -= delta
+		if _poison_wait <= 0.0:
+			_poison_wait += float(_poison["tick"])
+			if is_instance_valid(_poison_by):
+				_poison_by.bleed(_who, float(_poison["mult"]) * _doses, VENOM)
+				if _who.is_down():
+					_clear()
+					return
+		if _poison_left <= 0.0:
+			_fumes.emitting = false
 	if _chill_left > 0.0:
 		_chill_left -= delta
 		if _chill_left <= 0.0:
@@ -126,19 +172,22 @@ func _process(delta: float) -> void:
 		_root_left -= delta
 		if _root_left <= 0.0:
 			_untie()
-	if _burn_left <= 0.0 and _chill_left <= 0.0 and _root_left <= 0.0:
+	if _burn_left <= 0.0 and _poison_left <= 0.0 and _chill_left <= 0.0 and _root_left <= 0.0:
 		_clear()
 
 
 ## Se acaba todo. Las últimas llamas terminan de subir.
 func _clear() -> void:
 	_burn_left = 0.0
+	_poison_left = 0.0
 	_chill_left = 0.0
 	_root_left = 0.0
 	_freeze_over(false)
 	_untie()
 	if _flames:
 		_flames.emitting = false
+	if _fumes:
+		_fumes.emitting = false
 	name = "MalesIdos"
 	set_process(false)
 	CombatFx._forget(self, 1.0)

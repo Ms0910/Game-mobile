@@ -34,10 +34,7 @@ func _run() -> void:
 	player.camera_yaw = 0.0
 	await process_frame
 	game.equipment.unequip("arma")
-	for item in game.equipment.bag("arma"):
-		if item["id"] == "espada_iniciado":
-			game.equip_item(item["uid"])
-			break
+	TestDresser.arm(game, "espada_iniciado")
 	if part.is_empty() or part[0] == "cuerpos":
 		for body: String in ["masculino", "femenino"]:
 			for build: String in ["normal", "grande"]:

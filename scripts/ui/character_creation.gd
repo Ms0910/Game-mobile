@@ -1,19 +1,18 @@
 class_name CharacterCreation
 extends Node3D
-## Pantalla de creación de personaje: nombre y aspecto, con el personaje en 3D. El panel
-## está dividido en ventanas (Nombre, Cuerpo, Pelo, Ojos y Cara; ver AppearanceEditor).
+## Pantalla de creación de personaje, en dos pasos: la clase (ClassPage) y el aspecto (AppearanceEditor). El nombre y el botón de empezar
+## están siempre a la vista. El personaje se ve al lado, de pie en un claro del bosque (CreationStage), con el equipo y el arma de la clase
+## que se elija.
 ##
-## Se edita un borrador (una copia de Game.character), no la partida: solo al pulsar
-## «Comenzar» pasa a Game.create_character, que lo guarda en disco. Si se cierra el juego
-## antes, no queda un personaje a medias.
+## Se edita un borrador (una copia de Game.character), no la partida: solo al pulsar «Comenzar» pasa a Game.create_character, que lo
+## guarda en disco. Si se cierra el juego antes, no queda un personaje a medias.
 ##
-## El personaje se dibuja en la misma escena 3D que la interfaz (sin SubViewport, que
-## costaría otra pasada de dibujo), y la cámara lo encuadra en la parte de la pantalla
-## que deja libre el panel, a la izquierda.
+## La cámara encuadra al personaje en la parte de la pantalla que deja libre el panel, a la izquierda.
 
-## Ancho del panel. El alto es siempre el de su contenido.
-const PANEL_WIDTH := 620.0
-const MARGIN := 24.0
+## Lo que mide el panel (la interfaz mide como poco 1600×900), y lo que se separa todo del borde.
+const PANEL := Vector2(664, 868)
+const MARGIN := 16.0
+const STEPS := {"clase": "1 · Clase", "aspecto": "2 · Aspecto"}
 ## Encuadres: «size» es la altura (metros) que debe llenar el personaje en la zona libre,
 ## «width» su ancho en proporción a esa altura, «height» la altura del punto al que se
 ## mira (sobre los pies; en la cara, sobre el centro de la lámina de la cara, para que
@@ -21,16 +20,16 @@ const MARGIN := 24.0
 const FRAMES := {
 	"cara": {"size": HeroModel.FACE_VIEW.y, "width": HeroModel.FACE_VIEW.x / HeroModel.FACE_VIEW.y,
 		"height": HeroModel.FACE_VIEW_ABOVE},
-	"cuerpo": {"size": HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 1.12, "width": 0.55,
-		"height": HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 0.5},
+	"cuerpo": {"size": HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 1.24, "width": 0.62,
+		"height": HeroModel.MAX_HEIGHT * Player.WORLD_SCALE * 0.50},
 }
-## Encuadre que se pone al abrir cada ventana (el del nombre no cambia el que haya).
+## Encuadre que se pone al abrir cada ventana del aspecto.
 const WINDOW_FRAMES := {"cuerpo": "cuerpo", "piel": "cara", "pelo": "cara", "ojos": "cara", "cara": "cara", "marcas": "cuerpo"}
 ## Parte de la zona libre que llena el encuadre.
-const FRAME_FILL := 0.88
+const FRAME_FILL := 0.94
 ## Dirección de la cámara desde el personaje: delante (el modelo mira a -Z) y algo arriba.
-const CAMERA_DIR := Vector3(0.0, 0.2, -1.0)
-const CAMERA_FOV := 36.0
+const CAMERA_DIR := Vector3(0.0, 0.12, -1.0)
+const CAMERA_FOV := 34.0
 const CAMERA_SMOOTH := 7.0
 ## Giro inicial (de tres cuartos) y velocidad de giro al arrastrar o con Q/E y el mando.
 const START_YAW := 0.35
@@ -39,26 +38,31 @@ const KEY_TURN := 2.6
 ## Lo que dura el salto de celebración antes de pasar al bosque, y el fundido.
 const CELEBRATE_TIME := 1.1
 const FADE_TIME := 0.35
-const ERROR_COLOR := Color("ffb36b")
 
 ## Lo que se está editando; pasa a Game al pulsar «Comenzar».
 var draft: CharacterProfile
 var hero: HeroModel
 var editor: AppearanceEditor
 
-var _spirit: SpiritModel
-var _pivot: Node3D
+var _stage: CreationStage
 var _camera: Camera3D
 var _yaw := START_YAW
-var _frame := "cara"
+var _frame := "cuerpo"
+var _step := ""
 var _leaving := false
 var _name_touched := false
 var _dragging := false
 var _rng := RandomNumberGenerator.new()
 
 var _root: Control
-var _panel: PanelContainer
+var _panel: ForgedPanel
 var _title_box: VBoxContainer
+var _plate: VBoxContainer
+var _plate_name: Label
+var _plate_class: Label
+var _tabs := {}
+var _pages := {}
+var _classes: ClassPage
 var _name_edit: LineEdit
 var _name_status: Label
 var _start_button: Button
@@ -70,29 +74,41 @@ func _ready() -> void:
 	Controls.setup()
 	_rng.randomize()
 	draft = Game.character.duplicate_profile()
-	_build_stage()
+	_stage = CreationStage.new()
+	add_child(_stage)
+	hero = _stage.hero
+	_camera = Camera3D.new()
+	_camera.fov = CAMERA_FOV
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	add_child(_camera)
+	_camera.make_current()
 	add_child(Music.new())
 	_build_ui()
-	_apply_layout()
 	_name_edit.text = draft.name
+	_stage.apply_look(draft)
+	_stage.pivot.rotation.y = _yaw
+	choose_class(draft.hero_class)
+	open_step("clase")
 	_update_name_status()
-	_apply_look()
+	# Los contenedores aún no han colocado nada: el encuadre bueno, en cuanto lo hagan.
 	_update_camera(0.0, true)
+	_reframe.call_deferred()
 	# Se puede escribir el nombre nada más entrar.
 	_name_edit.grab_focus()
 	var tween := create_tween()
 	tween.tween_property(_fade, "color:a", 0.0, FADE_TIME)
 
 
+func _reframe() -> void:
+	await get_tree().process_frame
+	_update_camera(0.0, true)
+
+
 func _process(delta: float) -> void:
 	if not _is_typing():
 		_yaw -= Controls.camera_vector().x * KEY_TURN * delta
-	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, _yaw, minf(1.0, delta * 10.0))
-	if hero:
-		hero.look_at_point(_camera.global_position)
-		hero.animate(delta, 0.0)
-	elif _spirit:
-		_spirit.animate(delta, 0.0)
+	_stage.pivot.rotation.y = lerp_angle(_stage.pivot.rotation.y, _yaw, minf(1.0, delta * 10.0))
+	_stage.tick(delta, _camera.global_position)
 	_update_camera(delta)
 
 
@@ -104,6 +120,35 @@ func set_player_name(text: String) -> void:
 	_on_name_changed(text)
 
 
+## Elige la clase: el personaje se viste y se arma como empezará, y lo enseña. Devuelve false si no existe.
+func choose_class(who: String) -> bool:
+	if _leaving or not GameData.CLASSES.has(who):
+		return false
+	draft.hero_class = who
+	_classes.show_class(who)
+	_stage.wear(who)
+	_stage.present()
+	_plate_class.text = GameData.CLASSES[who]["name"]
+	_plate_class.add_theme_color_override("font_color", GameData.CLASSES[who]["color"])
+	return true
+
+
+## Pasa a un paso (STEPS). En el de la clase tiene el arma en la mano; en el del aspecto la guarda, para que se le vea bien.
+func open_step(step: String) -> void:
+	if step == _step or not STEPS.has(step):
+		return
+	_step = step
+	for one: String in STEPS:
+		(_pages[one] as Control).visible = one == step
+		(_tabs[one] as Button).set_pressed_no_signal(one == step)
+	_stage.hold(step == "clase")
+	set_frame("cuerpo" if step == "clase" else WINDOW_FRAMES[editor.current_window()])
+
+
+func current_step() -> String:
+	return _step
+
+
 ## Guarda el personaje y pasa al bosque. Devuelve false si el nombre no vale.
 func start_adventure() -> bool:
 	if _leaving:
@@ -111,14 +156,15 @@ func start_adventure() -> bool:
 	_name_touched = true
 	draft.name = CharacterProfile.sanitize_name(_name_edit.text)
 	if not CharacterProfile.is_valid_name(draft.name) or not Game.create_character(draft):
-		editor.open_window("nombre")
 		_update_name_status()
+		_name_edit.grab_focus()
 		return false
 	_leaving = true
 	_name_edit.editable = false
 	_start_button.disabled = true
 	_name_edit.release_focus()
-	_play("celebrate")
+	set_frame("cuerpo")
+	_stage.celebrate()
 	var tween := create_tween()
 	tween.tween_interval(CELEBRATE_TIME)
 	tween.tween_property(_fade, "color:a", 1.0, FADE_TIME)
@@ -126,12 +172,11 @@ func start_adventure() -> bool:
 	return true
 
 
-## Aspecto al azar (el nombre no se toca).
+## Aspecto al azar (el nombre y la clase no se tocan).
 func randomize_look() -> void:
 	draft.randomize_appearance(_rng)
 	editor.refresh()
-	_apply_look()
-	_play("pickup")
+	_stage.apply_look(draft)
 
 
 func set_frame(frame: String) -> void:
@@ -139,126 +184,7 @@ func set_frame(frame: String) -> void:
 	_frame_button.text = "Ver cuerpo entero" if frame == "cara" else "Ver la cara"
 
 
-# --- Escenario 3D -----------------------------------------------------------------
-
-func _build_stage() -> void:
-	var env := Environment.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("1d1a3f")
-	sky_mat.sky_horizon_color = Color("40506f")
-	sky_mat.ground_horizon_color = Color("40506f")
-	sky_mat.ground_bottom_color = Color("40506f")
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color("40506f")
-	env.fog_depth_begin = 6.0
-	env.fog_depth_end = 22.0
-	env.fog_sky_affect = 0.0
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8a82c4")
-	env.ambient_light_energy = 0.45
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-
-	# Luz principal desde delante y a un lado (la cara bien iluminada), con sombra.
-	var key := DirectionalLight3D.new()
-	key.rotation = Vector3(deg_to_rad(-40), deg_to_rad(215), 0)
-	key.light_color = Color("fff1e0")
-	key.light_energy = 0.8
-	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 12.0
-	add_child(key)
-	# Contraluz violeta: separa la silueta del fondo.
-	var rim := OmniLight3D.new()
-	rim.position = Vector3(-0.6, 2.4, 1.4)
-	rim.light_color = Color("c58bff")
-	rim.light_energy = 2.2
-	rim.omni_range = 4.0
-	add_child(rim)
-
-	var ground := PlaneMesh.new()
-	ground.size = Vector2(60, 60)
-	add_child(Props.mesh_node(ground, Props.mat(Color("23502f")), Vector3(0, 0, 8)))
-	add_child(Props.disc(2.6, Color("3f7a3e"), 0.005))
-	add_child(Props.ring(0.95, 0.06, Color("8fd8ff"), 0.02, 1.2))
-
-	# Bosque de fondo, siempre igual (semilla fija): unas rocas cerca y árboles detrás.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	for i in 7:
-		var angle := rng.randf_range(-1.1, 1.1)
-		var radius := rng.randf_range(1.5, 3.0)
-		var m := Props.rock(rng)
-		m.position += Vector3(sin(angle) * radius * 1.4, 0, cos(angle) * radius)
-		add_child(m)
-	for i in 22:
-		var t := Props.tree(rng)
-		t.position = Vector3(rng.randf_range(-10.0, 10.0), 0, rng.randf_range(4.0, 14.0))
-		add_child(t)
-	_add_motes()
-
-	_pivot = Node3D.new()
-	_pivot.scale = Vector3.ONE * Player.WORLD_SCALE
-	_pivot.rotation.y = _yaw
-	add_child(_pivot)
-	hero = HeroModel.create()
-	if hero:
-		_pivot.add_child(hero)
-	else:
-		_spirit = SpiritModel.new()
-		_pivot.add_child(_spirit)
-
-	_camera = Camera3D.new()
-	_camera.fov = CAMERA_FOV
-	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	add_child(_camera)
-	_camera.make_current()
-
-
-## Esporas que flotan despacio alrededor del personaje (partículas por CPU: pocas y
-## baratas, y funcionan igual en el renderizador Compatibility).
-func _add_motes() -> void:
-	var motes := CPUParticles3D.new()
-	motes.amount = 28
-	motes.lifetime = 7.0
-	motes.preprocess = 7.0
-	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	motes.emission_box_extents = Vector3(2.5, 1.2, 2.0)
-	motes.position = Vector3(0, 1.3, 0.8)
-	motes.gravity = Vector3(0, 0.06, 0)
-	motes.direction = Vector3.UP
-	motes.spread = 180.0
-	motes.initial_velocity_min = 0.02
-	motes.initial_velocity_max = 0.1
-	var dot := SphereMesh.new()
-	dot.radius = 0.018
-	dot.height = 0.036
-	dot.radial_segments = 6
-	dot.rings = 3
-	dot.material = Props.mat(Color("8dffb0"), 2.0)
-	motes.mesh = dot
-	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(motes)
-
-
-func _apply_look() -> void:
-	if hero:
-		hero.apply_profile(draft)
-
-
-func _play(reaction: String) -> void:
-	var model: Node3D = hero if hero else _spirit
-	if model:
-		model.call("play_" + reaction)
-
+# --- Cámara -------------------------------------------------------------------------
 
 ## Coloca la cámara para que el encuadre elegido llene la zona libre de la pantalla.
 ## La cámara mira siempre en la misma dirección y se desplaza de lado (o arriba y abajo)
@@ -269,10 +195,9 @@ func _update_camera(delta: float, instant := false) -> void:
 		return
 	var free := _free_rect(view)
 	var frame: Dictionary = FRAMES[_frame]
-	var focus := _pivot.global_position + Vector3(0, frame["height"], 0)
+	var focus := _stage.global_position + Vector3(0, frame["height"], 0)
 	if _frame == "cara":
-		var face := hero.face_center() if hero else _pivot.global_position + Vector3(0, 1.4, 0)
-		focus = face + Vector3(0, frame["height"], 0)
+		focus = _stage.face() + Vector3(0, frame["height"], 0)
 	var half_tan := tan(deg_to_rad(_camera.fov) * 0.5)
 	var aspect := view.x / view.y
 	var size: float = frame["size"]
@@ -292,11 +217,10 @@ func _update_camera(delta: float, instant := false) -> void:
 	_camera.look_at(_camera.global_position + forward, Vector3.UP)
 
 
-## Parte de la pantalla donde se ve al personaje: lo que no tapan el panel ni el título.
-func _free_rect(view: Vector2) -> Rect2:
-	var panel := _panel.get_global_rect()
-	var top := _title_box.get_global_rect().end.y + 8.0
-	return Rect2(0.0, top, maxf(panel.position.x - MARGIN, 100.0), maxf(view.y - top - MARGIN, 100.0))
+## Parte de la pantalla donde se ve al personaje: lo que no tapan el panel, el título ni la placa del nombre.
+func _free_rect(_view: Vector2) -> Rect2:
+	var top := _title_box.get_global_rect().end.y + 4.0
+	return Rect2(0.0, top, maxf(_panel.get_global_rect().position.x - MARGIN, 100.0), maxf(_plate.get_global_rect().position.y - 8.0 - top, 100.0))
 
 
 # --- Interfaz -----------------------------------------------------------------------
@@ -307,77 +231,54 @@ func _build_ui() -> void:
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.theme = UITheme.build()
+	_root.theme = IronTheme.build()
 	layer.add_child(_root)
 
-	_title_box = VBoxContainer.new()
-	_title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_box.add_theme_constant_override("separation", 2)
-	_root.add_child(_title_box)
-	var title := _label("Crea tu personaje", UITheme.FONT_SIZE_BIG + 4, UITheme.ACCENT_LIGHT)
-	_title_box.add_child(title)
-	_title_box.add_child(_label("Así te verán en el Reino Micelial.", UITheme.FONT_SIZE_SMALL, UITheme.TEXT))
-	var help := "Arrastra o usa Q/E para girarlo · rueda para acercar"
-	_title_box.add_child(_label(help, UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM))
-	# Contorno oscuro: el título va encima del bosque y tiene que leerse sobre cualquier color.
-	for label: Label in _title_box.get_children():
-		label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1, 0.95))
+	_title_box = _caption(true)
+	_title_box.add_child(IronTheme.label("Crea tu personaje", 46, IronTheme.GOLD, true))
+	_title_box.add_child(IronTheme.label("Elige quién serás en el Reino Micelial", 20, IronTheme.TEXT))
+	_plate = _caption(false)
+	_plate_name = IronTheme.label("", 34, IronTheme.TEXT, true)
+	_plate_class = IronTheme.label("", 22, IronTheme.GOLD, true)
+	_plate.add_child(_plate_name)
+	_plate.add_child(_plate_class)
+	_plate.add_child(IronTheme.label("Arrastra o usa Q/E para girarlo  ·  rueda para acercar", 17, IronTheme.DIM.lightened(0.25)))
+	# Contorno oscuro: van encima del bosque y tienen que leerse sobre cualquier color.
+	for label: Label in _title_box.get_children() + _plate.get_children():
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.03, 0.9))
 		label.add_theme_constant_override("outline_size", 8)
 
-	_panel = PanelContainer.new()
+	_panel = ForgedPanel.new(24)
+	_panel.custom_minimum_size = PANEL
+	_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_panel.offset_left = -MARGIN
+	_panel.offset_right = -MARGIN
 	_root.add_child(_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 9)
 	_panel.add_child(box)
-
-	editor = AppearanceEditor.new(true)
-	editor.profile = draft
-	editor.changed.connect(func(_key): _apply_look())
-	box.add_child(editor)
-
-	# El nombre es la primera ventana, y la que se ve al entrar.
-	var name_page := VBoxContainer.new()
-	name_page.add_theme_constant_override("separation", 10)
-	name_page.add_child(_label("¿Cómo se llama?", UITheme.FONT_SIZE, UITheme.TEXT))
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 8)
-	name_page.add_child(name_row)
-	_name_edit = LineEdit.new()
-	_name_edit.placeholder_text = "Escribe un nombre"
-	_name_edit.max_length = CharacterProfile.NAME_MAX
-	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_edit.custom_minimum_size = Vector2(0, 64)
-	_name_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
-	_name_edit.text_changed.connect(_on_name_changed)
-	_name_edit.text_submitted.connect(_on_name_submitted)
-	name_row.add_child(_name_edit)
-	var random_name := _button("Al azar", func():
-		set_player_name(CharacterProfile.random_name(_rng)))
-	random_name.custom_minimum_size = Vector2(130, 64)
-	name_row.add_child(random_name)
-	_name_status = _label("", UITheme.FONT_SIZE_SMALL - 2, UITheme.TEXT_DIM)
-	_name_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_page.add_child(_name_status)
-	editor.add_window("nombre", "Nombre", name_page, 0)
-	editor.open_window("nombre")
-	editor.window_opened.connect(_on_window_opened)
-
-	var tools := HBoxContainer.new()
-	tools.add_theme_constant_override("separation", 8)
-	box.add_child(tools)
-	var random_look := _button("Aspecto al azar", randomize_look)
-	random_look.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools.add_child(random_look)
-	_frame_button = _button("", func(): set_frame("cuerpo" if _frame == "cara" else "cara"))
-	_frame_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools.add_child(_frame_button)
+	var steps := HBoxContainer.new()
+	steps.add_theme_constant_override("separation", 8)
+	box.add_child(steps)
+	var group := ButtonGroup.new()
+	for step: String in STEPS:
+		var tab := AppearanceEditor.tab_button(STEPS[step], 46.0, 22)
+		tab.button_group = group
+		tab.pressed.connect(open_step.bind(step))
+		steps.add_child(tab)
+		_tabs[step] = tab
+	_classes = ClassPage.new()
+	_classes.chosen.connect(choose_class)
+	_pages["clase"] = _classes
+	_pages["aspecto"] = _build_look()
+	for step: String in STEPS:
+		(_pages[step] as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(_pages[step])
+	_build_foot(box)
 	set_frame(_frame)
-
-	_start_button = _button("Comenzar la aventura", func(): start_adventure())
-	_start_button.custom_minimum_size = Vector2(0, 84)
-	_start_button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE + 2)
-	UITheme.style_buy_button(_start_button)
-	box.add_child(_start_button)
 
 	# Negro encima de todo para entrar y salir con un fundido.
 	_fade = ColorRect.new()
@@ -387,27 +288,66 @@ func _build_ui() -> void:
 	_root.add_child(_fade)
 
 
-## Panel a la derecha, centrado de alto; el título, en lo que queda. El panel crece desde ahí hasta el alto de su
-## contenido.
-func _apply_layout() -> void:
-	_panel.anchor_left = 1.0
-	_panel.anchor_right = 1.0
-	_panel.anchor_top = 0.5
-	_panel.anchor_bottom = 0.5
-	_panel.offset_left = -PANEL_WIDTH - MARGIN
-	_panel.offset_right = -MARGIN
-	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_title_box.anchor_right = 1.0
-	_title_box.offset_left = MARGIN + 8.0
-	_title_box.offset_right = -PANEL_WIDTH - MARGIN * 2.0
-	_title_box.offset_top = MARGIN
+## Letreros centrados sobre el personaje, arriba o abajo de lo que deja libre el panel.
+func _caption(top: bool) -> VBoxContainer:
+	var one := VBoxContainer.new()
+	one.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	one.add_theme_constant_override("separation", -2)
+	one.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+	one.grow_vertical = Control.GROW_DIRECTION_END if top else Control.GROW_DIRECTION_BEGIN
+	one.offset_right = -PANEL.x - MARGIN * 2.0
+	one.offset_top = MARGIN if top else -MARGIN
+	one.offset_bottom = one.offset_top
+	_root.add_child(one)
+	return one
 
 
-## Encuadra lo que se edita en la ventana abierta; el botón de encuadre lo puede cambiar.
-func _on_window_opened(id: String) -> void:
-	if WINDOW_FRAMES.has(id):
-		set_frame(WINDOW_FRAMES[id])
-	_update_name_status()
+func _build_look() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 16)
+	editor = AppearanceEditor.new(true)
+	editor.profile = draft
+	editor.changed.connect(func(_key): _stage.apply_look(draft))
+	editor.window_opened.connect(func(id: String): set_frame(WINDOW_FRAMES[id]))
+	editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(editor)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 10)
+	page.add_child(tools)
+	tools.add_child(_button("Aspecto al azar", randomize_look))
+	_frame_button = _button("", func(): set_frame("cuerpo" if _frame == "cara" else "cara"))
+	tools.add_child(_frame_button)
+	return page
+
+
+## El nombre y el botón de empezar, siempre al pie del panel.
+func _build_foot(box: VBoxContainer) -> void:
+	box.add_child(IronTheme.rule())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var title := IronTheme.label("Nombre", 20, IronTheme.GOLD, true)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(title)
+	_name_edit = LineEdit.new()
+	_name_edit.placeholder_text = "Escribe un nombre"
+	_name_edit.max_length = CharacterProfile.NAME_MAX
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.size_flags_stretch_ratio = 3.0
+	_name_edit.custom_minimum_size.y = 46.0
+	_name_edit.text_changed.connect(_on_name_changed)
+	_name_edit.text_submitted.connect(_on_name_submitted)
+	row.add_child(_name_edit)
+	row.add_child(_button("Al azar", func(): set_player_name(CharacterProfile.random_name(_rng))))
+	_name_status = IronTheme.label("", 16, IronTheme.DIM)
+	_name_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_name_status)
+	_start_button = _button("Comenzar la aventura", func(): start_adventure())
+	_start_button.custom_minimum_size.y = 56.0
+	_start_button.add_theme_font_size_override("font_size", 25)
+	_start_button.add_theme_stylebox_override("normal", IronTheme.bevel(Color("6a3a1a"), IronTheme.GOLD.darkened(0.25)))
+	_start_button.add_theme_stylebox_override("hover", IronTheme.bevel(Color("8a4c22"), IronTheme.GOLD))
+	box.add_child(_start_button)
 
 
 func _on_name_changed(_text: String) -> void:
@@ -424,20 +364,17 @@ func _on_name_submitted(_text: String) -> void:
 
 
 func _update_name_status() -> void:
+	var clean := CharacterProfile.sanitize_name(_name_edit.text)
 	var error := CharacterProfile.name_error(_name_edit.text)
-	if error == "":
-		_name_status.text = "Te llamarás %s." % CharacterProfile.sanitize_name(_name_edit.text)
-		_name_status.add_theme_color_override("font_color", UITheme.GLOW)
-	elif _name_touched and _name_edit.text.strip_edges() != "":
-		_name_status.text = error
-		_name_status.add_theme_color_override("font_color", ERROR_COLOR)
-	else:
-		_name_status.text = "Escribe un nombre (o pulsa «Al azar») para empezar."
-		_name_status.add_theme_color_override("font_color", UITheme.TEXT_DIM)
+	var wrong := error != "" and _name_touched and clean != ""
+	_name_status.text = ""
+	if error != "":
+		_name_status.text = error if wrong else "Entre %d y %d letras. Es lo único que falta para empezar." % [CharacterProfile.NAME_MIN, CharacterProfile.NAME_MAX]
+	_name_status.add_theme_color_override("font_color", IronTheme.WORSE if wrong else IronTheme.DIM)
+	_plate_name.text = clean if clean != "" else "Sin nombre"
+	_plate_name.modulate.a = 1.0 if clean != "" else 0.55
 	_start_button.disabled = error != "" or _leaving
-	# En las demás ventanas no se ve el aviso del nombre: lo dice el propio botón.
-	var name_hidden := error != "" and editor.current_window() != "nombre"
-	_start_button.text = "Falta el nombre para empezar" if name_hidden else "Comenzar la aventura"
+	_start_button.text = "Comenzar la aventura" if error == "" else "Falta el nombre para empezar"
 
 
 func _is_typing() -> bool:
@@ -470,16 +407,7 @@ func _over_panel(pos: Vector2) -> bool:
 func _button(text: String, on_press: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 64)
-	button.add_theme_font_size_override("font_size", UITheme.FONT_SIZE_SMALL + 1)
+	button.custom_minimum_size.y = 46.0
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(on_press)
 	return button
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label

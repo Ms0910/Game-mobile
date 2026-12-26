@@ -15,8 +15,8 @@ Hechos por síntesis con un script: no hay grabaciones ni nada de terceros.
 
 Cuándo se tocan y a qué volumen, en `scripts/world/magic_sound.gd`.
 
-- `hechizos.js`: los del libro de hechizos, en `assets/sounds/hechizos/`; con nombres detrás, solo esos. Cada uno se llama como su
-  hechizo (`GameData.SPELLS`), y los hay de más para cuando algo estalla: `brasa_estalla`, `egida_rota`, `vortice_cierra` y
+- `hechizos.js`: los de los poderes de las tres clases, en `assets/sounds/hechizos/`; con nombres detrás, solo esos. Cada uno se llama como su
+  poder (`GameData.SPELLS`), y los hay de más para cuando algo estalla: `brasa_estalla`, `egida_rota`, `vortice_cierra` y
   `estrella_a` y `_b`. Los toca `scripts/world/spells.gd`.
 - `espada.js`: la espada. `node art/sonidos/espada.js` vuelve a escribir `assets/sounds/espada/`.
 

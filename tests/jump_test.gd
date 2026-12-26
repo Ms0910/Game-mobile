@@ -62,10 +62,7 @@ func _take(weapon: String) -> void:
 		game.equipment_changed.emit()
 		await frames(30)
 		return
-	for item in game.equipment.bag("arma"):
-		if item["id"] == weapon:
-			game.equip_item(item["uid"])
-			break
+	TestDresser.arm(game, weapon)
 	player.combat.toggle()
 	await frames(70)
 

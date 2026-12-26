@@ -113,29 +113,3 @@ static func mushroom(cap_color: Color, scale := 1.0) -> Node3D:
 	root.add_child(sphere(0.06 * scale, Color("f3d9ff"), Vector3(0.12 * scale, 0.48 * scale, 0.08 * scale), 1.2))
 	root.add_child(sphere(0.045 * scale, Color("f3d9ff"), Vector3(-0.1 * scale, 0.5 * scale, -0.06 * scale), 1.2))
 	return root
-
-
-## Árbol del bosque: tronco + conos apilados. dead = árbol marchito y gris.
-static func tree(rng: RandomNumberGenerator, dead := false) -> Node3D:
-	# Verdes azulados con algo de variación.
-	var root := Node3D.new()
-	var s := rng.randf_range(0.8, 1.35)
-	var trunk_color := Color("4a3b33") if not dead else Color("4b4752")
-	root.add_child(cylinder(0.14 * s, 0.22 * s, 1.0 * s, trunk_color, Vector3(0, 0.5 * s, 0), 8))
-	var leaf := Color("1d4f3c").lerp(Color("2a6b4a"), rng.randf())
-	if dead:
-		leaf = Color("5d5a66").lerp(Color("6e6a75"), rng.randf())
-	for i in 3:
-		var r := (0.95 - i * 0.24) * s
-		var h := 0.9 * s
-		root.add_child(cylinder(0.0, r, h, leaf, Vector3(0, (1.0 + i * 0.5) * s, 0), 10))
-	root.rotation.y = rng.randf() * TAU
-	return root
-
-
-## Roca decorativa.
-static func rock(rng: RandomNumberGenerator) -> MeshInstance3D:
-	var s := rng.randf_range(0.25, 0.6)
-	var node := sphere(s, Color("5f5a70").lerp(Color("7a7590"), rng.randf()), Vector3(0, s * 0.3, 0))
-	node.scale = Vector3(1.0, 0.6, rng.randf_range(0.8, 1.2))
-	return node

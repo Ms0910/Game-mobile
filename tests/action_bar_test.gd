@@ -2,6 +2,7 @@ extends SceneTree
 ## Barra de habilidades: que las alas se plieguen y se desplieguen a la vez, también a medio camino, sin que el centro se mueva; que
 ## las habilidades vayan con los números y con el ratón, estén como estén; y que cada acceso abra su pantalla.
 ##   godot --headless --path . --fixed-fps 60 -s res://tests/action_bar_test.gd
+## Con nombres detrás de «--», solo esas partes, para repartirlas: abierta, plegada, resto.
 
 var checks := 0
 var failures := 0
@@ -78,29 +79,37 @@ func _run() -> void:
 	for enemy in world.enemies:
 		enemy.foe = null
 	await wait(0.5)
+	var wanted := OS.get_cmdline_user_args()
 	test_data()
-	await test_layout()
-	await test_fold()
-	await test_interrupted()
-	await test_skills("con las alas abiertas")
-	await click(bar.dragon)
-	await wait(0.5)
-	check(not bar.unfolded, "las alas están plegadas")
-	await test_skills("con las alas plegadas")
-	bar.set_unfolded(true)
-	await wait(0.5)
-	await test_blocked()
-	await test_debug_keys()
-	await test_systems()
-	await test_experience()
+	if wanted.is_empty() or "abierta" in wanted:
+		await test_layout()
+		await test_fold()
+		await test_interrupted()
+		await test_skills("con las alas abiertas")
+	if wanted.is_empty() or "plegada" in wanted:
+		bar.set_unfolded(true)
+		await wait(0.5)
+		await click(bar.dragon)
+		await wait(0.5)
+		check(not bar.unfolded, "las alas están plegadas")
+		await test_skills("con las alas plegadas")
+		bar.set_unfolded(true)
+		await wait(0.5)
+	if wanted.is_empty() or "resto" in wanted:
+		await test_blocked()
+		await test_debug_keys()
+		await test_systems()
+		await test_experience()
 	print("%d comprobaciones, %d fallos" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
 
 func test_data() -> void:
-	check(GameData.SKILL_BAR.size() == Controls.SKILLS.size(), "hay una tecla por casilla")
-	for id: String in GameData.SKILL_BAR:
-		check(id == "" or not GameData.skill(id).is_empty(), "la habilidad «%s» existe" % id)
+	for who: String in GameData.CLASSES:
+		var start: Array = GameData.CLASSES[who]["bar"]
+		check(start.size() == Controls.SKILLS.size(), "hay una tecla por casilla (%s)" % who)
+		for id: String in start:
+			check(id == "" or id in GameData.CLASSES[who]["moves"] or GameData.SPELLS[id]["class"] == who, "«%s» es del %s" % [id, who])
 	for id: String in GameData.SYSTEMS:
 		check(ResourceLoader.exists("res://assets/textures/barra/%s.png" % id) and bar.button(id) != null, "el acceso «%s» tiene emblema y botón" % id)
 	check(bar.core.slots.map(func(slot: Node) -> String: return slot.key_text()) == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], "las casillas van del 1 al 0")
@@ -265,26 +274,33 @@ func test_skills(how: String) -> void:
 	await tap(KEY_SHIFT)
 	check(player.is_dodging(), "Mayús sigue esquivando")
 	await wait(1.0)
-	# Con la espada no hay hechizos: solo avisa.
+	# El poder de su clase.
+	check(slots[5].id == "sismo" and slots[5].is_usable(), "el guerrero empieza con el golpe sísmico listo")
 	await tap(KEY_6)
 	await wait(0.2)
-	check(not fight.is_attacking() and not slots[5].is_usable(), "sin varita, el orbe de brasa se ve apagado y no sale")
+	check(fight.casting() == "sismo", "y el 6 lo hace")
+	await wait(2.0)
+	check(slots[5].cooldown() > 0.0, "luego tarda en volver")
 	# Las libres no hacen nada.
 	var at: Vector3 = player.global_position
 	for code: Key in [KEY_7, KEY_8, KEY_9, KEY_0]:
 		await tap(code)
 	check(player.global_position.distance_to(at) < 0.1 and not fight.is_attacking(), "las casillas libres no hacen nada")
 	# Lo que no se puede usar se apaga.
-	var gear: Dictionary = {}
-	for item: Dictionary in game.equipment.items:
-		gear[item["id"]] = item["uid"]
-	game.equip_item(gear["varita_iniciado"])
+	var sword: int = game.equipment.equipped_uid("arma")
+	game.unequip_slot("arma")
 	await wait(0.3)
-	check(not slots[1].is_usable() and slots[0].is_usable(), "con la varita no se puede bloquear, y se ve")
-	check(slots[0].get("_icon") == load("res://assets/textures/iconos/varita_iniciado.png"), "la casilla de atacar enseña el arma que se lleva")
-	game.equip_item(gear["espada_iniciado"])
+	check(not slots[1].is_usable() and not slots[5].is_usable(), "sin arma no se puede bloquear ni usar poderes, y se ve")
+	game.equip_item(sword)
 	await wait(0.3)
 	check(slots[1].is_usable(), "con la espada, sí")
+	# Cada clase, la suya.
+	TestDresser.arm(game, "varita_iniciado")
+	await wait(0.3)
+	check(slots.map(func(slot: Node) -> String: return slot.id).slice(0, 4) == ["ataque", "esquiva", "salto", "brasa"], "la barra del hechicero no tiene bloqueo ni guardar el arma")
+	check(slots[0].get("_icon") == load("res://assets/textures/iconos/varita_iniciado.png"), "la casilla de atacar enseña el arma que se lleva")
+	TestDresser.arm(game, "espada_iniciado")
+	await wait(0.3)
 
 
 ## Con una pantalla delante no se pelea, pero soltar cuenta.
@@ -308,8 +324,12 @@ func test_blocked() -> void:
 ## Los atajos de probar el juego van con Ctrl, y no usan la barra.
 func test_debug_keys() -> void:
 	await tap(KEY_3, true)
+	check(player.combat.rank == 1, "un guerrero no tiene rayo que cambiar")
+	TestDresser.arm(game, "varita_iniciado")
+	await tap(KEY_3, true)
 	check(player.combat.rank == 3 and not player.is_dodging(), "Ctrl+3 cambia el rango del rayo y no esquiva")
 	game.set_bolt_rank(1)
+	TestDresser.arm(game, "espada_iniciado")
 
 
 func test_systems() -> void:

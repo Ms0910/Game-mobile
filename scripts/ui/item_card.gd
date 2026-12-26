@@ -59,7 +59,11 @@ func show_item(uid: int, beside: Control) -> void:
 	for stat: String in stats:
 		lines.append(CharacterPanel.stat_change(stat, float(stats[stat])))
 	var other := gear.equipped_def(def["slot"])
-	if not worn:
+	var no := Game.refusal(gear.id_of(uid))
+	if no != "":
+		lines.append("")
+		lines.append(_tint(owner_text(gear.id_of(uid)), IronTheme.WORSE))
+	elif not worn:
 		lines.append("")
 		lines.append(_tint("Si te lo pones%s:" % ("" if other.is_empty() else " en vez de «%s»" % other["name"]), IronTheme.DIM))
 		var diff := gear.compare(uid)
@@ -69,9 +73,15 @@ func show_item(uid: int, beside: Control) -> void:
 			lines.append("Te quedas igual")
 	lines.append("")
 	lines.append("[i]%s[/i]" % _tint("«%s»" % def["desc"], IronTheme.GOLD))
-	lines.append(_tint("Clic derecho: %s" % ("quitártelo" if worn else "ponértelo"), IronTheme.DIM))
+	lines.append(_tint("La puedes vender o tirar" if no != "" else "Clic derecho: %s" % ("quitártelo" if worn else "ponértelo"), IronTheme.DIM))
 	show_text(def["name"], "%s · %s · Nivel %d" % [GameData.GEAR_SLOTS[def["slot"]]["name"], rarity["name"], gear.level_of(uid)], "\n".join(lines),
 		beside, rarity["color"])
+
+
+## Para quién es un arma: «Solo para arqueros» ("" si es para todos).
+static func owner_text(id: String) -> String:
+	var who := GameData.class_for(GameData.GEAR[id]["model"]) if GameData.GEAR[id]["slot"] == "arma" else ""
+	return "Solo para %ss" % str(GameData.CLASSES[who]["name"]).to_lower() if who != "" else ""
 
 
 func show_text(title: String, sub: String, body: String, beside: Control, color := IronTheme.GOLD) -> void:

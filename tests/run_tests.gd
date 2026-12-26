@@ -18,6 +18,9 @@ func _init() -> void:
 	test_equipment()
 	test_equipment_stats()
 	test_equipment_save()
+	test_classes()
+	test_class_gear()
+	test_class_migration()
 	test_levels()
 	test_foes_and_gear_levels()
 	test_missions()
@@ -362,35 +365,35 @@ func test_gear_data() -> void:
 		for id in GameData.GEAR:
 			has_one = has_one or GameData.GEAR[id]["slot"] == slot
 		check(has_one, "hay algún objeto para «%s»" % slot)
-	for id in GameData.STARTER_GEAR["equipped"] + GameData.STARTER_GEAR["bag"]:
-		check(GameData.GEAR.has(id), "el objeto inicial «%s» existe" % id)
+	for who: String in GameData.CLASSES:
+		for id: String in GameData.CLASSES[who]["gear"]["equipped"] + GameData.CLASSES[who]["gear"]["bag"]:
+			check(GameData.can_wear(who, id), "el objeto inicial «%s» existe y es para el %s" % [id, who])
 
 
 func test_equipment() -> void:
 	var gear := Equipment.starter()
-	check_eq(gear.items.size(), GameData.STARTER_GEAR["equipped"].size() + GameData.STARTER_GEAR["bag"].size(),
-		"se empieza con el equipo inicial")
+	var start: Dictionary = GameData.CLASSES["guerrero"]["gear"]
+	check_eq(gear.items.size(), start["equipped"].size() + start["bag"].size(), "se empieza con el equipo inicial")
 	check_eq(gear.id_of(gear.equipped_uid("arma")), "espada_iniciado", "se empieza con la espada puesta")
 	check_eq(gear.id_of(gear.equipped_uid("armadura")), "armadura_iniciado", "se empieza con la armadura puesta")
-	var weapons := gear.bag("arma").map(func(item: Dictionary) -> String: return item["id"])
-	check(weapons.has("arco_iniciado") and weapons.has("varita_iniciado"), "el arco y la varita empiezan en la mochila")
+	check(gear.bag("arma").all(func(item: Dictionary) -> bool: return gear.can_wear(item["uid"])), "sin armas de otras clases en la mochila")
 	check_eq(gear.equipped_uid("cabeza"), 0, "la cabeza empieza vacía")
-	check_eq(gear.bag().size(), GameData.STARTER_GEAR["bag"].size(), "lo no puesto está en la mochila")
+	check_eq(gear.bag().size(), start["bag"].size(), "lo no puesto está en la mochila")
 
-	var staff := gear.add("baston_micelio")
-	check(staff > 0, "se consigue un bastón")
+	var staff := gear.add("espadon_vigia")
+	check(staff > 0, "se consigue otra espada")
 	check_eq(gear.add("objeto_que_no_existe"), 0, "no se añade un objeto que no existe")
 	var spares := gear.bag("arma").size()
 	var sword := gear.equipped_uid("arma")
-	check(gear.equip(staff), "se pone el bastón")
-	check_eq(gear.equipped_uid("arma"), staff, "el bastón ocupa el hueco del arma")
-	check(not gear.is_equipped(sword), "la espada vuelve a la mochila")
+	check(gear.equip(staff), "se la pone")
+	check_eq(gear.equipped_uid("arma"), staff, "la nueva ocupa el hueco del arma")
+	check(not gear.is_equipped(sword), "la de antes vuelve a la mochila")
 	check(gear.has_item(sword), "la espada no se pierde al cambiarla")
 	check(not gear.equip(9999), "no se pone un objeto que no se tiene")
 
-	var second := gear.add("baston_micelio")
+	var second := gear.add("espadon_vigia")
 	check(second != staff, "dos objetos iguales tienen uid distinto")
-	check(gear.bag("arma").size() == spares + 1, "la mochila filtra por hueco (con la espada y el segundo bastón)")
+	check(gear.bag("arma").size() == spares + 1, "la mochila filtra por hueco (con la espada y la segunda nueva)")
 	check_eq(gear.def_of(gear.bag("arma")[0]["uid"])["rarity"], "rara", "en la mochila va primero lo más raro")
 
 	check(gear.unequip("arma"), "se quita el arma")
@@ -408,17 +411,17 @@ func test_equipment() -> void:
 func test_equipment_stats() -> void:
 	var g := new_game()
 	var gear: Equipment = g.equipment
-	check_near(g.stat_value("ataque"), GameData.STATS["ataque"]["base"] + 5, "la espada suma 5 de ataque")
+	check_near(g.stat_value("ataque"), GameData.CLASSES["guerrero"]["stats"]["ataque"] + 5, "la espada suma 5 de ataque")
 	_check_damage(g)
-	check_near(g.stat_value("vida"), GameData.STATS["vida"]["base"] + 10, "la armadura suma 10 de vida")
-	check_near(g.stat_value("defensa"), 5.0, "la armadura suma 5 de defensa")
+	check_near(g.stat_value("vida"), GameData.CLASSES["guerrero"]["stats"]["vida"] + 10, "la armadura suma 10 de vida")
+	check_near(g.stat_value("defensa"), GameData.CLASSES["guerrero"]["stats"]["defensa"] + 5.0, "la armadura suma 5 de defensa")
 
 	var events := [0]
 	g.equipment_changed.connect(func(): events[0] += 1)
 	var sack: int = gear.bag("abalorio")[0]["uid"]
 	check(g.equip_item(sack), "se pone el saquito de hierbas")
 	check_eq(events[0], 1, "ponerse algo avisa")
-	check_near(g.stat_value("vida"), GameData.STATS["vida"]["base"] + 18, "el saquito suma 8 de vida")
+	check_near(g.stat_value("vida"), GameData.CLASSES["guerrero"]["stats"]["vida"] + 18, "el saquito suma 8 de vida")
 
 	g.equip_item(g.add_gear("alas_polilla"))
 	check_near(g.player_speed(), GameData.PLAYER_SPEED * 1.15, "las alas suman velocidad")
@@ -431,16 +434,16 @@ func test_equipment_stats() -> void:
 	check(g.damage_taken(100.0) > soft, "sin armadura los golpes quitan más")
 	check_eq(g.damage_taken(0.1), 1, "un golpe quita al menos 1")
 
-	var staff: int = g.add_gear("baston_micelio")
+	var staff: int = g.add_gear("espadon_ceniza")
 	var diff: Dictionary = gear.compare(staff)
-	check_near(diff.get("ataque", 0.0), 4.0, "el bastón tiene 4 de ataque más que la espada")
-	check_near(diff.get("critico", 0.0), 2.0, "el bastón añade crítico")
+	check_near(diff.get("ataque", 0.0), 8.0, "el espadón tiene 8 de ataque más que la espada")
+	check_near(diff.get("critico", 0.0), 3.0, "el espadón añade crítico")
 	check(not diff.has("vida"), "la comparación solo trae lo que cambia")
 	var worn: Dictionary = gear.compare(gear.equipped_uid("arma"))
 	check_near(worn.get("ataque", 0.0), -5.0, "quitarse la espada resta su ataque")
 
 	check(g.unequip_slot("abalorio"), "se quita el saquito")
-	check_near(g.stat_value("vida"), GameData.STATS["vida"]["base"], "sin equipo se vuelve a la vida normal")
+	check_near(g.stat_value("vida"), GameData.CLASSES["guerrero"]["stats"]["vida"], "sin equipo se vuelve a la vida normal")
 	g.add_victory()
 	check_eq(g.victories, 1, "derribar al rival cuenta una victoria")
 	g.free()
@@ -448,7 +451,7 @@ func test_equipment_stats() -> void:
 
 func test_equipment_save() -> void:
 	var g := new_game()
-	var staff: int = g.add_gear("baston_micelio")
+	var staff: int = g.add_gear("espadon_vigia")
 	g.equip_item(staff)
 	g.equip_item(g.add_gear("saquito_esporas"))
 	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
@@ -476,12 +479,12 @@ func test_equipment_save() -> void:
 	before.from_save_dict({"version": 4, "equipment": {"next_uid": 3, "items": [{"uid": 1, "id": "rama_nudosa"},
 		{"uid": 2, "id": "arco_iniciado"}], "equipped": {"arma": 1}}})
 	check_eq(before.equipment.id_of(before.equipment.equipped_uid("arma")), "rama_nudosa", "una partida v4 conserva lo puesto")
-	check_eq(before.equipment.items.size(), 5, "una partida v4 recibe lo de iniciado que le falta, sin repetir")
+	check_eq(before.equipment.items.size(), 4, "una partida v4 recibe lo de iniciado que le falta, sin repetir")
 	before.unequip_slot("arma")
 	before.equipment.remove(2)
 	var again := new_game()
 	again.from_save_dict(JSON.parse_string(JSON.stringify(before.to_save_dict())))
-	check_eq(again.equipment.items.size(), 4, "en una partida nueva no se vuelve a dar lo que se quitó")
+	check_eq(again.equipment.items.size(), 3, "en una partida nueva no se vuelve a dar lo que se quitó")
 	before.free()
 	again.free()
 
@@ -495,6 +498,145 @@ func test_equipment_save() -> void:
 	old.free()
 
 
+## Las tres clases: bien escritas, parejas y cada una con lo suyo.
+func test_classes() -> void:
+	check_eq(GameData.CLASSES.keys(), ["guerrero", "arquero", "hechicero"], "hay tres clases")
+	var weapons := {}
+	for who: String in GameData.CLASSES:
+		var data: Dictionary = GameData.CLASSES[who]
+		check(GameData.ATTACKS.has(data["weapon"]) and not weapons.has(data["weapon"]), "el %s tiene su arma, y nadie más la lleva" % who)
+		weapons[data["weapon"]] = who
+		check_eq(data["stats"].keys(), GameData.STATS.keys(), "el %s tiene todas las estadísticas" % who)
+		check(ResourceLoader.exists("res://assets/textures/barra/%s.png" % data["emblem"]), "el %s tiene emblema" % who)
+		check(data["moves"].all(func(id: String) -> bool: return GameData.SKILLS.has(id)), "los movimientos del %s existen" % who)
+		check_eq(GameData.powers_of(who).size(), 9 if who == "arquero" else 8, "el %s tiene sus poderes" % who)
+		var g := new_game()
+		check(g.choose_class(who) and g.hero_class == who, "se puede ser %s" % who)
+		check(g.equipment.equipped_def("arma")["model"] == data["weapon"], "empieza con su arma puesta")
+		check_near(g.stat_value("vida"), data["stats"]["vida"] + g.equipment.bonus("vida"), "y con la vida de su clase")
+		var first: String = GameData.powers_of(who)[0]
+		check(g.knows_spell(first) and first in g.skill_bar, "sabe su primer poder y lo tiene en la barra")
+		for other: String in GameData.CLASSES:
+			if other != who:
+				var foreign: String = GameData.powers_of(other)[0]
+				check(not g.knows_spell(foreign) and not g.set_skill(9, foreign), "no sabe ni puede poner los del %s" % other)
+		g.set_all_spells(true)
+		check(g.spells().all(g.knows_spell) and not g.skill_bar.any(func(id: String) -> bool: return id != "" and not g.can_use(id)), "ni sabiéndolos todos")
+		g.level = GameData.MAX_LEVEL
+		check(g.max_energy() > float(data["energy"]["base"]), "la energía crece con el nivel")
+		for page: String in ["{arma} {parar} {guardia} {romper} {nombre}"]:
+			check(not g.speak(page).contains("{"), "los diálogos saben cómo hablarle al %s" % who)
+		g.free()
+	for mission: Dictionary in GameData.MISSIONS:
+		var g := new_game()
+		check(not mission.get("say", []).any(func(page: String) -> bool: return g.speak(page).contains("{")) and not g.speak(mission["text"]).contains("{"),
+			"«%s» no se deja ninguna llave" % mission["name"])
+		g.free()
+	var g := new_game()
+	check(not g.choose_class("panadero") and g.hero_class == GameData.DEFAULT_CLASS, "una clase que no existe no se elige")
+	# La clase se elige al crear el personaje y se guarda.
+	var draft := CharacterProfile.new()
+	draft.name = "Zarza"
+	draft.hero_class = "arquero"
+	check(g.create_character(draft) and g.hero_class == "arquero" and g.equipment.equipped_def("arma")["model"] == "arco", "el personaje empieza con lo de su clase")
+	g.level = 4
+	var loaded := new_game()
+	loaded.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))
+	check(loaded.hero_class == "arquero" and loaded.equipment.equipped_def("arma")["model"] == "arco", "la clase se guarda")
+	check(loaded.take_class_news() == "", "y no hay nada que contarle")
+	g.reset_state()
+	check(g.hero_class == GameData.DEFAULT_CLASS and g.equipment.hero_class == g.hero_class, "al borrar la partida se empieza de cero")
+	g.free()
+	loaded.free()
+
+
+## Las armas son de una clase: no hay forma de ponerse la de otra, y el botín, la tienda y las misiones dan las de la suya.
+func test_class_gear() -> void:
+	var sets := {}
+	for id: String in GameData.GEAR:
+		var def: Dictionary = GameData.GEAR[id]
+		if def["slot"] != "arma":
+			check(GameData.CLASSES.keys().all(func(who: String) -> bool: return GameData.can_wear(who, id)), "«%s» es para todos" % id)
+			continue
+		var owner := GameData.class_for(def["model"])
+		check(owner != "" and def.has("set"), "«%s» es de una clase y tiene pareja" % id)
+		sets.get_or_add(def["set"], {}).get_or_add(owner, []).append(def["rarity"])
+		for who: String in GameData.CLASSES:
+			var g := new_game()
+			g.choose_class(who)
+			var had: int = g.equipment.equipped_uid("arma")
+			var said: Array[String] = []
+			g.gear_refused.connect(func(why: String): said.append(why))
+			var uid: int = g.add_gear(id)
+			if who == owner:
+				check(g.equip_item(uid) and said.is_empty(), "un %s se pone «%s»" % [who, id])
+			else:
+				check(not g.equip_item(uid) and not g.equipment.equip(uid) and g.equipment.equipped_uid("arma") == had, "un %s no se pone «%s»" % [who, id])
+				check(said.size() == 1 and said[0].contains(def["name"]), "y se le dice por qué")
+				# Tampoco editando la partida.
+				var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+				data["equipment"]["equipped"]["arma"] = uid
+				g.from_save_dict(data)
+				check(g.equipment.equipped_uid("arma") == 0 and g.equipment.has_item(uid), "ni editando la partida: se queda en la mochila")
+				var own := GameData.suited(who, id)
+				check(GameData.can_wear(who, own) and GameData.GEAR[own]["set"] == def["set"], "«%s» tiene pareja para el %s («%s»)" % [id, who, own])
+			g.free()
+	for name_of: String in sets:
+		check(sets[name_of].size() == GameData.CLASSES.size(), "el juego «%s» tiene un arma para cada clase" % name_of)
+		check(sets[name_of].values().all(func(rarities: Array) -> bool: return rarities[0] == sets[name_of].values()[0][0]), "y de la misma rareza")
+	var g := new_game()
+	for who: String in GameData.CLASSES:
+		g.reset_state()
+		g.choose_class(who)
+		var armed := false
+		for i in 24:
+			g.level = 2 + i % 23
+			for item: Dictionary in g.shop_items():
+				check(GameData.can_wear(who, item["id"]), "la tienda no le vende «%s» a un %s" % [item["id"], who])
+				armed = armed or GameData.GEAR[item["id"]]["slot"] == "arma"
+		check(armed, "y tiene armas para el %s" % who)
+		for mission: Dictionary in GameData.MISSIONS:
+			var gift: String = g.mission_item(mission)
+			check(gift == "" or GameData.can_wear(who, gift), "«%s» premia al %s con algo suyo" % [mission["name"], who])
+	g.free()
+
+
+## Partidas de antes de las clases (versión 6): la clase sale del arma que llevaban, y no se pierde nada.
+func test_class_migration() -> void:
+	var things := [{"uid": 1, "id": "espadon_vigia", "level": 6}, {"uid": 2, "id": "arco_sombra", "level": 9}, {"uid": 3, "id": "varita_iniciado", "level": 1},
+		{"uid": 4, "id": "coraza_quitina", "level": 7}, {"uid": 5, "id": "anillo_ambar", "level": 3}]
+	var old := func(worn: Dictionary) -> Dictionary:
+		return {"version": 6, "level": 9, "experience": 40, "coins": 321, "victories": 55, "mission": 4, "fires": [], "skill_bar":
+			["ataque", "bloqueo", "esquiva", "salto", "arma", "brasa", "escarcha", "", "", ""],
+			"character": {"name": "Brumo", "created_at": 1, "appearance": {"pelo": "afro"}},
+			"equipment": {"next_uid": 6, "items": things.duplicate(true), "equipped": worn}}
+	var g := new_game()
+	for one: Array in [[1, "guerrero"], [2, "arquero"], [3, "hechicero"]]:
+		g.from_save_dict(old.call({"arma": one[0], "armadura": 4, "anillo": 5}))
+		check(g.hero_class == one[1], "quien llevaba «%s» es %s" % [things[one[0] - 1]["id"], one[1]])
+		check(g.equipment.equipped_uid("arma") == one[0] and g.equipment.equipped_uid("armadura") == 4 and g.equipment.equipped_uid("anillo") == 5, "y sigue con lo mismo puesto")
+		check(g.equipment.items.size() == things.size() and g.equipment.level_of(2) == 9, "sin perder ningún objeto")
+		check(g.level == 9 and g.experience == 40 and g.coins == 321 and g.victories == 55 and g.mission == 4 and g.appearance["pelo"] == "afro", "ni lo que llevaba hecho")
+		check(not g.skill_bar.any(func(id: String) -> bool: return id != "" and not g.can_use(id)), "en la barra no queda nada de otra clase")
+		check(g.spells().filter(g.knows_spell).all(func(id: String) -> bool: return id in g.skill_bar), "y encuentra puestos los poderes de la suya")
+		check(g.take_class_news().contains(GameData.CLASSES[one[1]]["name"]) and g.take_class_news() == "", "se le cuenta una sola vez")
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(g.to_save_dict()))
+		g.from_save_dict(saved)
+		check(g.hero_class == one[1] and g.take_class_news() == "" and g.equipment.equipped_uid("arma") == one[0], "guardada ya con clase, se queda igual")
+	g.from_save_dict(old.call({"armadura": 4}))
+	check(g.hero_class == "arquero" and g.equipment.equipped_uid("arma") == 0, "sin arma puesta, cuenta la mejor que tenga")
+	var bare: Dictionary = old.call({"armadura": 4})
+	bare["equipment"]["items"] = [things[3]]
+	g.from_save_dict(bare)
+	check(g.hero_class == GameData.DEFAULT_CLASS and g.equipment.equipped_def("arma").get("model", "") == "espada", "sin ninguna, es guerrero y se le da una espada")
+	for junk: Variant in ["basura", null, {"items": "nada"}, {"items": [7, {}], "equipped": 3}]:
+		var broken: Dictionary = old.call({})
+		broken["equipment"] = junk
+		g.from_save_dict(broken)
+		check(g.hero_class == GameData.DEFAULT_CLASS and g.level == 9, "con el equipo estropeado se carga lo demás")
+	g.free()
+
+
 ## Experiencia y niveles: se suben, dan vida y ataque, y se guardan.
 func test_levels() -> void:
 	var g := new_game()
@@ -506,8 +648,8 @@ func test_levels() -> void:
 	check(g.level == 1 and ups.is_empty(), "sin llegar a la que hace falta no se sube")
 	g.gain_experience(1)
 	check(g.level == 2 and g.experience == 0 and ups == [2], "al llegar, sí")
-	check_near(g.stat_value("vida"), life + GameData.LEVEL_GROWTH["vida"], "subir da vida")
-	check_near(g.stat_value("ataque"), attack + GameData.LEVEL_GROWTH["ataque"], "y ataque")
+	check_near(g.stat_value("vida"), life + g.class_data()["growth"]["vida"], "subir da vida")
+	check_near(g.stat_value("ataque"), attack + g.class_data()["growth"]["ataque"], "y ataque")
 	g.gain_experience(g.experience_needed() + 5)
 	check(g.level == 3 and g.experience == 5, "lo que sobra cuenta para el siguiente")
 	check(g.kill_experience(10) > g.kill_experience(2), "un enemigo de más nivel da más")
@@ -517,17 +659,18 @@ func test_levels() -> void:
 	loaded.from_save_dict(saved)
 	check(loaded.level == 3 and loaded.experience == 5, "el nivel se guarda")
 	# La barra de habilidades.
-	check("escarcha" in g.skill_bar and not "egida" in g.skill_bar, "los hechizos nuevos van a las casillas libres")
-	g.set_skill(0, "brasa")
-	check(g.skill_bar[0] == "brasa" and g.skill_bar[5] == "ataque", "poner uno que ya estaba cambia los dos de sitio")
-	check(not g.set_skill(0, "estrellas") and not g.set_skill(0, "nada") and not g.set_skill(10, "brasa"), "no se pone lo que no se sabe ni donde no hay casilla")
+	check("grito" in g.skill_bar and not "roble" in g.skill_bar, "los poderes nuevos van a las casillas libres")
+	g.set_skill(0, "sismo")
+	check(g.skill_bar[0] == "sismo" and g.skill_bar[5] == "ataque", "poner uno que ya estaba cambia los dos de sitio")
+	check(not g.set_skill(0, "montana") and not g.set_skill(0, "nada") and not g.set_skill(10, "sismo"), "no se pone lo que no se sabe ni donde no hay casilla")
 	g.set_skill(3, "")
 	loaded.from_save_dict(JSON.parse_string(JSON.stringify(g.to_save_dict())))
 	check(loaded.skill_bar == g.skill_bar, "la barra se guarda")
-	loaded.from_save_dict({"version": 6, "level": 3, "skill_bar": ["brasa", "brasa", "estrellas", 7, "ataque"]})
+	loaded.from_save_dict({"version": 7, "level": 3, "character": {"name": "Brumo", "created_at": 1, "class": "hechicero"},
+		"skill_bar": ["brasa", "brasa", "estrellas", 7, "ataque", "bloqueo", "sismo"]})
 	check(loaded.skill_bar == (["brasa", "", "", "", "ataque", "", "", "", "", ""] as Array[String]), "de una barra estropeada solo queda lo que vale")
-	loaded.from_save_dict({"version": 6, "level": 6})
-	check(loaded.skill_bar.slice(5) == (["brasa", "escarcha", "egida", "cadena", ""] as Array[String]), "una partida de antes de los hechizos los encuentra puestos")
+	loaded.from_save_dict({"version": 6, "level": 6, "equipment": {"next_uid": 2, "items": [{"uid": 1, "id": "varita_iniciado"}], "equipped": {"arma": 1}}})
+	check(loaded.skill_bar.slice(3) == (["brasa", "escarcha", "egida", "cadena", "", "", ""] as Array[String]), "una partida de antes de los hechizos los encuentra puestos")
 	loaded.from_save_dict({"version": 6, "level": 900, "experience": -4})
 	check(loaded.level == GameData.MAX_LEVEL and loaded.experience == 0, "un nivel imposible se recorta")
 	check(loaded.bolt_rank == GameData.BOLT_RANKS.size(), "en el último, la varita está en su rango más alto")

@@ -21,7 +21,7 @@ const BLOCK := &"block"
 const DODGE := &"dodge"
 const CHARACTER := &"character"
 const BOOK := &"spell_book"
-## Las casillas de la barra de habilidades, en orden (GameData.SKILL_BAR).
+## Las casillas de la barra de habilidades, en orden («bar» en GameData.CLASSES).
 const SKILLS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4", &"skill_5", &"skill_6", &"skill_7", &"skill_8", &"skill_9", &"skill_10"]
 const DEADZONE := 0.2
 

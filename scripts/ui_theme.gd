@@ -56,16 +56,6 @@ static func build() -> Theme:
 
 	theme.set_stylebox("panel", "PanelContainer", box(PANEL, 16, PANEL_BORDER, 2, 16))
 
-	# Campo de texto (el nombre del personaje).
-	theme.set_stylebox("normal", "LineEdit", box(Color(0.05, 0.04, 0.1, 0.9), 12, PANEL_BORDER, 2, 16))
-	theme.set_stylebox("focus", "LineEdit", box(Color.TRANSPARENT, 12, ACCENT_LIGHT, 2, 16))
-	theme.set_stylebox("read_only", "LineEdit", box(BUTTON_DISABLED, 12, PANEL_BORDER, 2, 16))
-	theme.set_color("font_color", "LineEdit", TEXT)
-	theme.set_color("font_placeholder_color", "LineEdit", TEXT_DIM.darkened(0.2))
-	theme.set_color("caret_color", "LineEdit", GLOW)
-	theme.set_color("selection_color", "LineEdit", ACCENT.darkened(0.3))
-	theme.set_font_size("font_size", "LineEdit", FONT_SIZE + 2)
-
 	var bar_bg := box(Color(0.05, 0.04, 0.1, 0.9), 10, PANEL_BORDER, 2, 0)
 	var bar_fill := box(GLOW.darkened(0.15), 10, Color.TRANSPARENT, 0, 0)
 	theme.set_stylebox("background", "ProgressBar", bar_bg)

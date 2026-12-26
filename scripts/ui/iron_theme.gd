@@ -48,6 +48,16 @@ static func build() -> Theme:
 		theme.set_color(state, "Button", GOLD)
 	theme.set_color("font_disabled_color", "Button", DIM.darkened(0.3))
 	theme.set_font("font", "Button", font(true))
+	# Lo que tiene el foco del teclado o del mando.
+	theme.set_stylebox("focus", "Button", UITheme.box(Color.TRANSPARENT, 3, GOLD, 1, 14))
+	theme.set_stylebox("normal", "LineEdit", bevel(DARK, BRONZE.darkened(0.3)))
+	theme.set_stylebox("focus", "LineEdit", UITheme.box(Color.TRANSPARENT, 3, GOLD, 2, 14))
+	theme.set_stylebox("read_only", "LineEdit", bevel(DARK, BRONZE.darkened(0.5)))
+	theme.set_color("font_color", "LineEdit", TEXT)
+	theme.set_color("font_placeholder_color", "LineEdit", DIM.darkened(0.25))
+	theme.set_color("caret_color", "LineEdit", GOLD)
+	theme.set_color("selection_color", "LineEdit", BRONZE.darkened(0.2))
+	theme.set_font_size("font_size", "LineEdit", 24)
 	theme.set_stylebox("scroll", "VScrollBar", bevel(DARK, Color("2c241b"), 0))
 	for state: Array in [["grabber", 0.25], ["grabber_highlight", 0.0], ["grabber_pressed", 0.0]]:
 		theme.set_stylebox(state[0], "VScrollBar", bevel(BRONZE.darkened(state[1]), BRONZE.darkened(0.5), 5))

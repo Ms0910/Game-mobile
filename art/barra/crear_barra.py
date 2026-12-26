@@ -29,7 +29,7 @@ BONE = ((0.50, 0.40, 0.26), 0.0, 0.45, 0.0)
 HORN = ((0.085, 0.066, 0.052), 0.35, 0.36, 0.0)
 DARK = ((0.012, 0.010, 0.009), 0.0, 0.85, 0.0)
 EYE = ((0.13, 0.62, 0.30), 0.0, 0.3, 0.75)
-# Las de los hechizos, que se encienden.
+# Las de los poderes, que se encienden.
 FIRE = ((0.95, 0.16, 0.02), 0.0, 0.4, 0.75)
 FLAME = ((1.0, 0.58, 0.12), 0.0, 0.4, 1.1)
 ICE = ((0.22, 0.62, 0.95), 0.1, 0.22, 0.55)
@@ -717,7 +717,7 @@ def em_arma(r):
     r.lay(r.circle(*p(24, 0), 4.2), GOLD, 4, 5, 4.2)
 
 
-# --- Emblemas de los hechizos ------------------------------------------------------------------
+# --- Emblemas del hechicero ------------------------------------------------------------------
 
 def em_brasa(r):
     out = curve([(24, 1), (30, 12), (39, 17), (42, 29), (35, 42), (24, 46)], 6) + curve([(24, 46), (13, 42), (6, 30), (10, 18), (16, 21), (17, 10), (24, 1)], 6)
@@ -801,6 +801,238 @@ def em_estrellas(r):
         for o in (-0.42, 0.0, 0.42):
             r.lay(r.cone((x + o * k, y - o * k * 0.6), (x + o * k - k * 1.25 * (1 - abs(o)), y - o * k * 0.6 - k * 2.0 * (1 - abs(o) * 0.8)), k * 0.24, 0.3), tint, 0, 3, 1.8, 0.0, 0.55)
         r.lay(r.shape(star(x, y, k, k * 0.45, 5, -100.0)), tint, 3, 5, 4)
+
+
+# --- Emblemas del guerrero ---------------------------------------------------------------------
+
+def sword(r, x, y, k, turn, base=2.0, stuff=IRON, shade=2.2):
+    """Una espada con la punta a `turn` grados (0 = arriba) y la cruz en (x, y)."""
+    a = np.radians(turn)
+    p = lambda along, side: (x + (along * np.sin(a) + side * np.cos(a)) * k, y + (-along * np.cos(a) + side * np.sin(a)) * k)
+    d = r.shape([p(0, -3), p(20, -2.6), p(26, 0), p(20, 2.6), p(0, 3)])
+    r.lay(d, stuff, base, 4, 2.8 * k, 0.0, shade)
+    r.lay(r.cone(p(-1, 0), p(-10, 0), 1.7 * k, 1.7 * k), LEATHER, base, 4, 1.7 * k, 0.0, 4.0)
+    r.lay(r.cone(p(0, -7), p(0, 7), 1.9 * k, 1.9 * k), GOLD, base + 1.5, 4, 1.9 * k)
+    r.lay(r.circle(*p(-11, 0), 2.7 * k), GOLD, base + 1, 4, 2.7 * k)
+
+
+def em_sismo(r):
+    for s in (-1, 1):
+        for x, h, w in ((8, 13, 6), (16, 20, 6)):
+            r.lay(r.shape([(24 + s * (x - w), 46), (24 + s * (x + 1), 46 - h), (24 + s * (x + w), 46)]), ROOT, 0, 6, 4, 0.8 * fbm(r.x / 3, r.y / 3), 4.0)
+        c = [(24, 36), (24 + s * 7, 33), (24 + s * 12, 38), (24 + s * 21, 34)]
+        r.lay(r.stroke(c, [2.4, 2.0, 1.6, 0.6]), FLAME, 4, 4, 2)
+    sword(r, 24, 12, 0.98, 180, 6)
+    r.lay(r.shape(star(24, 37, 9, 3.4, 6)), SUN, 5, 4, 4)
+
+
+def em_grito(r):
+    r.lay(np.maximum(r.box(13, 25, 22, 30, 10), r.x - 20), GOLD, 0, 6, 7, 0.5 * fbm(r.x / 4, r.y / 4), 0.85)
+    r.lay(r.shape([(12, 15), (24, 17), (18, 24), (24, 31), (12, 34)]), DARK, 5, 1, 1)
+    for y in (17.5, 30):
+        r.lay(r.cone((13, y), (22, y + (1.5 if y < 24 else -1)), 1.7, 1.1), BONE, 5, 3, 1.6)
+    r.dig(r.box(10, 15, 7, 2.6, 1, 14), 4, 1, DARK)
+    for i, far in enumerate((9, 16, 23)):
+        a = np.arctan2(r.y - 24, r.x - 19)
+        r.lay(np.maximum(np.abs(np.hypot(r.x - 19, r.y - 24) - far) - (2.4 - 0.4 * i), np.abs(a) * far - far * 0.80), FIRE if i else FLAME, 1, 4, 2.2, 0.0, 1.3 - 0.2 * i)
+
+
+def em_roble(r):
+    d = r.shape(curve([(24, 3), (42, 8), (41, 25), (34, 38), (24, 46)], 6) + curve([(24, 46), (14, 38), (7, 25), (6, 8), (24, 3)], 6))
+    r.lay(d, ROOT, 0, 7, 10, 1.6 * fbm(r.x / 1.6, r.y / 9), 3.4)
+    r.lay(np.abs(d + 2) - 2, BRONZE, 3, 4, 2)
+    leaf = curve([(24, 8), (29, 12), (27, 15), (34, 18), (30, 22), (35, 27), (29, 29), (27, 35), (24, 37)], 5) + curve([(24, 37), (21, 35), (19, 29), (13, 27), (18, 22), (14, 18), (21, 15), (19, 12), (24, 8)], 5)
+    r.lay(r.shape(leaf), SUN, 6, 5, 6)
+    r.dig(r.cone((24, 12), (24, 37), 0.8, 1.2), 3, 0.8, BRONZE)
+    r.lay(r.cone((24, 36), (24, 42), 1.6, 1.6), GOLD, 7, 3, 1.6)
+
+
+def em_embestida(r):
+    for y, a, k in ((12, 6, 1.6), (20, 0, 2.0), (30, 1, 2.0), (38, 8, 1.6)):
+        r.lay(r.cone((22, y), (a, y), k, 0.3), FLAME, 0, 3, 1.8, 0.0, 0.8)
+    r.lay(r.shape([(18, 5), (36, 14), (47, 25), (36, 36), (18, 45), (25, 25)]), BRONZE, 0, 5, 6, 0.6 * fbm(r.x / 4, r.y / 4))
+    sword(r, 15, 25, 1.15, 90, 5)
+
+
+def em_torbellino(r):
+    for i in range(3):
+        c = []
+        for t in np.linspace(0, 1, 20):
+            a = np.radians(120 * i + 150 * t - 30)
+            c.append((24 + (21 - 4 * t) * np.cos(a), 24 + (21 - 4 * t) * np.sin(a)))
+        r.lay(r.stroke(c, list(np.linspace(0.4, 3.6, len(c)))), MOON, 0, 4, 3, 0.0, 0.9)
+        a = np.radians(120 * i + 128)
+        x, y = 24 + 17 * np.cos(a), 24 + 17 * np.sin(a)
+        r.lay(r.shape([(x + 6.5 * np.cos(a), y + 6.5 * np.sin(a)), (x - 7 * np.sin(a), y + 7 * np.cos(a)), (x - 6.5 * np.cos(a), y - 6.5 * np.sin(a))]), MOON, 1, 4, 3)
+    sword(r, 21, 28, 0.62, 45, 4)
+
+
+def em_onda(r):
+    for far, k, tint, shade in ((0, 1.0, ICE, 0.8), (-9, 0.72, ICE, 0.45)):
+        x = 14 + far
+        d = np.maximum(r.circle(x, 24, 25 * k + 5), -r.circle(x - 9 * k, 24, 26 * k + 5))
+        r.lay(d, tint, 0 - far * -0.1, 6, 6, 0.0, shade)
+    d = np.maximum(r.circle(14, 24, 30), -r.circle(9.5, 24, 30.8))
+    r.lay(d, MOON, 5, 4, 2.4, 0.0, 1.3)
+    for y, a in ((13, 9), (24, 3), (35, 9)):
+        r.lay(r.cone((26, y), (a, y), 1.4, 0.3), MOON, 0, 3, 1.4, 0.0, 0.7)
+
+
+def em_reto(r):
+    for i in range(4):
+        a = np.radians(90 * i + 45)
+        p = lambda far, side: (24 + far * np.cos(a) - side * np.sin(a), 24 + far * np.sin(a) + side * np.cos(a))
+        r.lay(r.shape([p(13, 0), p(20, 6.5), p(19, 2.4), p(30, 2.4), p(30, -2.4), p(19, -2.4), p(20, -6.5)]), FIRE, 0, 5, 3)
+    r.lay(np.abs(r.circle(24, 24, 12)) - 2.0, GOLD, 2, 5, 2)
+    sword(r, 24, 30.5, 0.80, 0, 5)
+
+
+def em_montana(r):
+    for pts, shade in (([(1, 45), (14, 17), (25, 45)], 3.0), ([(23, 45), (36, 14), (47, 45)], 3.0), ([(9, 46), (25, 3), (41, 46)], 4.2)):
+        d = r.shape(pts)
+        r.lay(d, ROOT, 0 if shade < 4 else 3, 7, 8, 1.8 * fbm(r.x / 3, r.y / 3), shade)
+    r.lay(r.shape([(25, 3), (30.4, 17.5), (27, 15.5), (24.5, 20), (22, 15), (19.4, 18)]), BONE, 8, 3, 3)
+    r.lay(r.stroke([(24, 21), (21, 28), (27, 33), (23, 39), (27, 46)], [0.6, 1.8, 2.0, 2.2, 2.6]), FLAME, 8, 3, 2)
+    r.lay(r.stroke([(27, 33), (33, 38), (34, 45)], [1.4, 1.4, 1.8]), FLAME, 8, 3, 1.6)
+
+
+# --- Emblemas del arquero ------------------------------------------------------------------------
+
+def arrow(r, a, b, k=1.0, base=2.0, tint=IRON, shade=2.4, shaft=ROOT):
+    """Una flecha de `a` a `b` (la punta)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = np.hypot(dx, dy)
+    dx, dy = dx / n, dy / n
+    p = lambda along, side: (b[0] + dx * along - dy * side, b[1] + dy * along + dx * side)
+    r.lay(r.cone(a, p(-5 * k, 0), 1.35 * k, 1.35 * k), shaft, base, 3, 1.35 * k, 0.0, 3.4 if shaft is ROOT else 1.0)
+    r.lay(r.shape([p(0, 0), p(-9 * k, 4.6 * k), p(-6.6 * k, 0), p(-9 * k, -4.6 * k)]), tint, base + 1.5, 4, 2.4 * k, 0.0, shade)
+    for s in (-1, 1):
+        for i in range(2):
+            q = -n + (1 + i * 3.6) * k
+            r.lay(r.shape([p(q + 4 * k, s * 0.6 * k), p(q, s * 4.4 * k), p(q - 2.6 * k, s * 4.4 * k), p(q + 1.2 * k, s * 0.6 * k)]), GOLD, base + 0.5, 3, 1.4 * k)
+
+
+def em_perforante(r):
+    for x, k in ((13, 0.8), (24, 1.0), (35, 0.8)):
+        r.lay(np.abs(np.hypot((r.x - x) / 0.42, r.y - (48 - x)) - 11 * k) - 1.9, SUN, 0, 4, 2, 0.0, 0.6)
+    arrow(r, (5, 43), (46, 2), 1.25, 4, SUN, 1.1)
+
+
+def em_helada(r):
+    for i in range(6):
+        a = np.radians(60 * i + 15)
+        x, y = 31 + 15 * np.cos(a), 17 + 15 * np.sin(a)
+        r.lay(r.cone((31, 17), (x, y), 2.0, 1.0), ICE, 0, 4, 2)
+        for s in (-1, 1):
+            b = a + s * 0.7
+            r.lay(r.cone((31 + 9 * np.cos(a), 17 + 9 * np.sin(a)), (31 + 9 * np.cos(a) + 5 * np.cos(b), 17 + 9 * np.sin(a) + 5 * np.sin(b)), 1.5, 0.6), ICE, 0, 3, 1.5)
+    arrow(r, (5, 43), (36, 12), 1.25, 4, MOON, 1.2)
+
+
+def em_corzo(r):
+    r.lay(r.shape(curve([(24, 46), (18, 40), (15, 30), (16, 25), (24, 23)], 6) + curve([(24, 23), (32, 25), (33, 30), (30, 40), (24, 46)], 6)), BRONZE, 2, 7, 8, 0.6 * fbm(r.x / 3, r.y / 3), 1.4)
+    for s in (-1, 1):
+        r.lay(r.shape(curve([(24 + s * 8, 26), (24 + s * 14, 23), (24 + s * 20, 26), (24 + s * 14, 30), (24 + s * 8, 29)], 5)), BRONZE, 1, 4, 3)
+        c = curve([(24 + s * 4, 25), (24 + s * 8, 17), (24 + s * 14, 12), (24 + s * 14, 2)], 8)
+        r.lay(r.stroke(c, list(np.linspace(2.3, 0.8, len(c)))), BONE, 1, 4, 2.2)
+        r.lay(r.cone((24 + s * 6.4, 19), (24 + s * 4, 7), 1.7, 0.5), BONE, 1, 4, 1.7)
+        r.lay(r.cone((24 + s * 13, 13), (24 + s * 21, 7), 1.6, 0.5), BONE, 1, 4, 1.6)
+        r.lay(r.circle(24 + s * 5, 31, 1.9), MOSS, 8, 3, 1.8, 0.0, 1.4)
+    r.lay(r.box(24, 42.5, 6, 4, 2), DARK, 8, 2, 2)
+
+
+def em_abanico(r):
+    for turn in (-56, 56, -28, 28, 0):
+        a = np.radians(turn)
+        far = 40 if turn == 0 else 37
+        arrow(r, (24 + 8 * np.sin(a), 47 - 8 * np.cos(a)), (24 + far * np.sin(a), 44 - far * np.cos(a)), 0.86, 5 - abs(turn) * 0.05, SUN, 0.9)
+
+
+def em_halcon(r):
+    eye = curve([(2, 25), (12, 14), (26, 11), (38, 17), (46, 27)], 6) + curve([(46, 27), (35, 34), (24, 36), (12, 33), (2, 25)], 6)
+    d = r.shape(eye)
+    r.lay(d, DARK, 0, 2, 2)
+    r.lay(np.abs(d) - 1.9, GOLD, 1, 5, 2)
+    r.lay(r.circle(24, 23.5, 10.4), SUN, 1, 5, 6)
+    r.lay(np.abs(r.circle(24, 23.5, 7.6)) - 0.8, FIRE, 4, 3, 0.8)
+    r.lay(r.circle(24, 23.5, 4.6), DARK, 6, 2, 2)
+    r.lay(r.circle(26, 21.4, 1.5), MOON, 8, 2, 1.4, 0.0, 1.6)
+    c = curve([(1, 15), (14, 4), (30, 3), (46, 14)], 8)
+    r.lay(r.stroke(c, list(3.0 * np.sin(np.linspace(0.4, 2.9, len(c))) + 0.4)), BRONZE, 3, 5, 3)
+    for x, y in ((14, 44), (24, 47), (33, 43)):
+        r.lay(r.cone((x + (24 - x) * 0.25, 35), (x, y), 2.2, 0.4), GOLD, 0, 4, 2)
+
+
+def em_ascua(r):
+    out = curve([(30, 1), (37, 8), (46, 13), (46, 26), (37, 34), (28, 32)], 6) + curve([(28, 32), (19, 28), (16, 19), (21, 13), (25, 13), (30, 1)], 6)
+    r.lay(r.shape(out), FIRE, 0, 6, 8, 0.9 * fbm(r.x / 4, r.y / 6))
+    r.lay(r.shape(curve([(33, 10), (39, 18), (39, 25), (32, 28)], 6) + curve([(32, 28), (25, 25), (25, 19), (33, 10)], 6)), FLAME, 4, 4, 5)
+    arrow(r, (4, 44), (36, 12), 1.25, 7, SUN, 1.3)
+
+
+def em_veneno(r):
+    arrow(r, (4, 45), (31, 18), 1.2, 1, BONE, 1.2)
+    # La gota que cae de la punta, con su calavera de esporas.
+    out = curve([(33, 2), (39, 14), (45, 24), (43, 35), (33, 40)], 6) + curve([(33, 40), (23, 35), (21, 24), (27, 14), (33, 2)], 6)
+    r.lay(r.shape(out), MOSS, 4, 7, 8, 0.4 * fbm(r.x / 4, r.y / 5), 1.4)
+    for s in (-1, 1):
+        r.lay(r.circle(33 + s * 4.6, 25, 2.9), DARK, 10, 2, 2)
+    r.lay(r.box(33, 33, 6.4, 2.2, 1), DARK, 10, 2, 1.4)
+    r.lay(r.circle(29.5, 15.5, 1.5), MOON, 11, 2, 1.4, 0.0, 1.4)
+    for x, y, k in ((16, 9, 3.0), (9, 20, 2.0), (40, 45, 1.9), (22, 44, 2.6)):
+        r.lay(r.circle(x, y, k), MOSS, 3, 3, k, 0.0, 1.4)
+
+
+def em_zarzal(r):
+    for line, a in (([(3, 44), (6, 28), (20, 24), (26, 10), (18, 5)], 3.0), ([(45, 44), (42, 28), (28, 26), (20, 14), (30, 4)], 3.0), ([(6, 44), (20, 36), (32, 38), (45, 30)], 2.8)):
+        c = curve(line, 8)
+        r.lay(r.stroke(c, list(np.linspace(a, 1.0, len(c)))), MOSS, 0, 5, 3, 0.6 * fbm(r.x / 2, r.y / 3), 0.6)
+        for i in range(4, len(c) - 3, 5):
+            (x0, y0), (x1, y1) = c[i - 1], c[i + 1]
+            n = np.hypot(x1 - x0, y1 - y0)
+            s = 1 if (i // 5) % 2 else -1
+            nx, ny = -(y1 - y0) / n * s, (x1 - x0) / n * s
+            r.lay(r.cone(c[i], (c[i][0] + nx * 7, c[i][1] + ny * 7), 1.7, 0.3), BONE, 1, 4, 1.6)
+    for x, y in ((13, 14), (37, 17), (24, 42)):
+        for i in range(5):
+            a = np.radians(72 * i - 90)
+            r.lay(r.circle(x + 2.9 * np.cos(a), y + 2.9 * np.sin(a), 2.4), ROSE, 5, 3, 2.2)
+        r.lay(r.circle(x, y, 1.7), SUN, 8, 2, 1.6)
+
+
+def em_lluvia(r):
+    r.lay(np.abs(np.hypot((r.x - 24) / 2.7, r.y - 41) - 6.8) - 1.4, SUN, 0, 4, 1.6, 0.0, 0.7)
+    for x, y, k in ((10, 27, 0.72), (39, 25, 0.72), (17, 36, 0.9), (32, 38, 0.9), (24, 44, 1.1)):
+        arrow(r, (x + 5 * k + 1, y - 25 * k - 1), (x, y), k * 1.05, 2 + k * 2, SUN, 1.0)
+
+
+# --- Emblemas de las clases ------------------------------------------------------------------------
+
+def em_clase_guerrero(r):
+    d = r.shape(curve([(24, 5), (40, 9), (39, 25), (33, 36), (24, 43)], 6) + curve([(24, 43), (15, 36), (9, 25), (8, 9), (24, 5)], 6))
+    r.lay(d, IRON, 0, 5, 9, 0.6 * fbm(r.x / 4, r.y / 4), 1.7)
+    r.lay(np.abs(d + 1.8) - 1.8, BRONZE, 2, 4, 1.8)
+    sword(r, 10.5, 37.5, 1.24, 45, 6)
+    sword(r, 37.5, 37.5, 1.24, -45, 8)
+
+
+def em_clase_arquero(r):
+    c = curve([(10, 1), (15, 9), (33, 13), (38, 24), (33, 35), (15, 39), (10, 47)], 8)
+    r.lay(r.stroke(c, list(0.9 + 2.5 * np.sin(np.linspace(0.05, 3.09, len(c))))), GOLD, 2, 6, 3, 0.5 * fbm(r.x / 3, r.y / 3))
+    r.lay(r.box(37.6, 24, 6.4, 10, 2), LEATHER, 5, 4, 3, 0.0, 4.0)
+    for y in (3, 45):
+        r.lay(r.cone((11, y), (6, 24), 0.75, 0.75), BONE, 1, 2, 0.75)
+    arrow(r, (6, 24), (47, 24), 1.15, 7, IRON, 2.6)
+
+
+def em_clase_hechicero(r):
+    r.lay(r.cone((9, 45), (28, 21), 2.8, 2.0), ROOT, 1, 6, 2.6, 0.9 * np.sin((r.x - r.y) * 1.3), 4.0)
+    for t in (0.2, 0.86):
+        r.lay(r.box(9 + 19 * t, 45 - 24 * t, 7, 3.4, 1.4, 38), GOLD, 4, 4, 2)
+    r.lay(r.shape(star(33, 15, 15, 4.4, 4)), SPARK, 2, 5, 5, 0.0, 0.9)
+    r.lay(r.shape([(33, 5), (39, 14), (33, 26), (27, 14)]), MOON, 5, 6, 5, 0.0, 1.3)
+    for x, y, k in ((12, 13, 4.6), (42, 33, 4.0), (20, 5, 2.8)):
+        r.lay(r.shape(star(x, y, k, k * 0.3, 4)), MOON, 0, 4, 2)
 
 
 def emblem(name):

@@ -107,12 +107,12 @@ var _has_moved := false
 ## Se ataca con el ratón (se apunta donde esté el puntero) o con teclado o mando (hacia donde mira la cámara).
 var _aim_by_mouse := false
 var _pointer := Vector2.ZERO
-## El hechizo del suelo que se está poniendo ("" = ninguno), dónde, y el círculo con el que se ve.
+## El poder del suelo que se está poniendo ("" = ninguno), dónde, y el círculo con el que se ve.
 var _placing := ""
 var _spot := Vector3.ZERO
 var _mark: Spells.Seal
 var _has_attacked := false
-## El nivel que tenía la última vez que se avisó de los hechizos nuevos.
+## El nivel que tenía la última vez que se avisó de los poderes nuevos.
 var _known_level := 1
 var _has_fought := false
 var _shake := 0.0
@@ -164,6 +164,7 @@ func _ready() -> void:
 	player.looted.connect(_on_looted)
 	Game.leveled_up.connect(_on_leveled_up)
 	player.bag_full.connect(func(): hud.toast("La mochila está llena"))
+	Game.gear_refused.connect(hud.toast)
 	if player.combat:
 		player.combat.notice.connect(hud.toast)
 		player.combat.struck.connect(_kick_view)
@@ -179,10 +180,13 @@ func _ready() -> void:
 		add_child(WarmUp.new())
 	if Game.take_welcome():
 		hud.toast("¡Hola, %s! El bosque te estaba esperando." % Game.character.name)
+	var news := Game.take_class_news()
+	if news != "":
+		hud.show_popup("Eres %s" % Game.class_data()["name"], news)
 
 
 ## Solo al probar el juego, no en el exportado: con Ctrl, 1 a 5 cambian el rango del rayo, y 6 a 0 llevan
-## al principio de cada zona del mapa; H enseña todos los hechizos, o los vuelve a quitar. Sin Ctrl, los números son de la barra de habilidades.
+## al principio de cada zona del mapa; H enseña todos los poderes de la clase, o los vuelve a quitar. Sin Ctrl, los números son de la barra de habilidades.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not OS.is_debug_build() or key == null or not key.pressed or key.echo or not key.ctrl_pressed:
@@ -194,11 +198,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_H:
 		Game.set_all_spells(not Game.all_spells)
 		get_viewport().set_input_as_handled()
-		hud.toast("Hechizos: %s" % ("todos" if Game.all_spells else "los de tu nivel"))
+		hud.toast("Poderes: %s" % ("todos" if Game.all_spells else "los de tu nivel"))
 	elif rank >= 1 and rank <= GameData.BOLT_RANKS.size():
-		Game.set_bolt_rank(rank)
 		get_viewport().set_input_as_handled()
-		hud.toast("Rayo de rango %d: %s" % [rank, GameData.BOLT_RANKS[rank - 1]])
+		if Game.class_data()["weapon"] == "varita":
+			Game.set_bolt_rank(rank)
+			hud.toast("Rayo de rango %d: %s" % [rank, GameData.BOLT_RANKS[rank - 1]])
 
 
 func _process(delta: float) -> void:
@@ -222,7 +227,7 @@ func _process(delta: float) -> void:
 		_handle_mirror()
 	_update_look(delta)
 	_update_hint()
-	hud.set_health(player.health, player.max_health(), player.ward)
+	hud.set_health(player.health, player.max_health(), player.ward, player.ward_color())
 	hud.set_energy(player.energy, Game.max_energy())
 	for id: String in Game.skill_bar:
 		if id != "":
@@ -461,7 +466,7 @@ func _points_at_world() -> bool:
 	return _pointer != Vector2.ZERO and not hud.action_bar().covers(_pointer)
 
 
-## Dónde se pone un hechizo del suelo: donde señala el puntero o, con él en la barra, donde mira la cámara. Nunca más lejos de `far`.
+## Dónde se pone un poder del suelo: donde señala el puntero o, con él en la barra, donde mira la cámara. Nunca más lejos de `far`.
 func _spell_spot(far: float) -> Vector3:
 	var point := _pointer if _points_at_world() else get_viewport().get_visible_rect().size * Vector2(0.5, 0.42)
 	var from := camera.project_ray_origin(point)
@@ -673,9 +678,9 @@ func _update_hint() -> void:
 	elif Game.mission == 0 and not Game.mission_taken:
 		text = "Acércate a la hoguera y habla con %s  ·  G" % GameData.PEOPLE["enebro"]["name"]
 	elif not _has_attacked:
-		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
+		text = Game.class_data()["hint"]
 	elif not _has_fought:
-		text = "El rival del patio te atacará si te acercas · V bloquea · Mayús esquiva"
+		text = "El rival del patio te atacará si te acercas · %sMayús esquiva" % ("V bloquea · " if Game.has_move("bloqueo") else "")
 	hud.set_hint(text)
 
 
@@ -755,8 +760,7 @@ func _talk_to(one: Villager) -> void:
 		answers.append(["Ver qué vende", hud.open_shop])
 	if answers.is_empty() or Game.mission_giver() != one.id:
 		answers.append(["Hasta luego", Callable()])
-	var who := Game.character.name if Game.character.name != "" else "caminante"
-	hud.talk(one.data["name"], pages.map(func(page: String) -> String: return page.replace("{nombre}", who)), answers)
+	hud.talk(one.data["name"], pages.map(Game.speak), answers)
 
 
 ## Lee una estela del micelio.
@@ -862,13 +866,14 @@ func _add_enemy(kind: String, at: Vector3, level := 0) -> Rival:
 func _on_mission_completed(done: Dictionary) -> void:
 	Chime.play(self, "mision")
 	var text := "Misión cumplida: %s. +%d de experiencia y +%d monedas" % [done["name"], done["xp"], Game.mission_coins(done)]
-	if done.has("item"):
-		var gear: Dictionary = GameData.GEAR[done["item"]]
-		if Game.add_gear(done["item"], Game.level) > 0:
+	var gift := Game.mission_item(done)
+	if gift != "":
+		var gear: Dictionary = GameData.GEAR[gift]
+		if Game.add_gear(gift, Game.level) > 0:
 			text += "\nTe dan: %s (%s)" % [gear["name"], GameData.RARITIES[gear["rarity"]]["name"]]
 		else:
 			# No cabe: se queda en el suelo.
-			LootDrop.drop(self, player.global_position, player.global_position, [done["item"]] as Array[String], Game.level)
+			LootDrop.drop(self, player.global_position, player.global_position, [gift] as Array[String], Game.level)
 			text += "\nTe dan: %s, pero la mochila está llena. Lo tienes a los pies" % gear["name"]
 	if Game.mission_giver() != "":
 		text += "\n%s" % Game.mission_text()
@@ -919,11 +924,12 @@ func _on_leveled_up(level: int) -> void:
 		player.energy = Game.max_energy()
 	CombatFx.rise(player)
 	Chime.play(self, "nivel")
-	var text := "¡Nivel %d! +%d de vida y +%d de ataque" % [level, GameData.LEVEL_GROWTH["vida"], GameData.LEVEL_GROWTH["ataque"]]
-	if (level - 1) % GameData.LEVELS_PER_BOLT == 0:
+	var growth: Dictionary = Game.class_data()["growth"]
+	var text := "¡Nivel %d! +%d de vida y +%d de ataque" % [level, growth["vida"], growth["ataque"]]
+	if Game.class_data()["weapon"] == "varita" and (level - 1) % GameData.LEVELS_PER_BOLT == 0:
 		text += "\nTu varita lanza ahora: %s" % GameData.BOLT_RANKS[Game.bolt_rank - 1]
 	for id in Game.spells_since(_known_level):
-		text += "\nHechizo nuevo: %s (libro: tecla H)" % GameData.SPELLS[id]["name"]
+		text += "\nPoder nuevo: %s (libro: tecla H)" % GameData.SPELLS[id]["name"]
 	_known_level = level
 	hud.toast(text)
 
@@ -946,7 +952,7 @@ func _on_enemy_defeated(enemy: Rival) -> void:
 		var away := create_tween()
 		away.tween_interval(3.0)
 		away.tween_callback(_dismiss.bind(enemy))
-	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind, enemy.level)
+	LootDrop.spawn(self, enemy.global_position, player.global_position, enemy.kind, enemy.level, Game.hero_class)
 
 
 func _on_looted(items: Array[String]) -> void:

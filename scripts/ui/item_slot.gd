@@ -9,9 +9,9 @@ signal used
 const ICONS := "res://assets/textures/iconos/%s.png"
 ## Por debajo de este lado, el canto y el número son más finos.
 const SMALL_SIDE := 70.0
-## Lo que se enseña, oscuro, en cada hueco vacío.
+## Lo que se enseña, oscuro, en cada hueco vacío (en el del arma, la primera de su clase).
 const GHOSTS := {"cabeza": "yelmo_ceniza", "collar": "colgante_bellota", "espalda": "capa_hojas", "armadura": "armadura_iniciado",
-	"arma": "espada_iniciado", "anillo": "anillo_ambar", "abalorio": "saquito_esporas"}
+	"arma": "", "anillo": "anillo_ambar", "abalorio": "saquito_esporas"}
 
 ## Objeto que hay (0: ninguno) y hueco del equipo que es ("" en la mochila).
 var uid := 0
@@ -81,18 +81,25 @@ func _draw() -> void:
 		border = color.darkened(0.2)
 		draw_texture_rect(_glow(def["rarity"], color), inside, false)
 		var picture := icon_of(_id)
+		var foreign := uid != 0 and not Game.equipment.can_wear(uid)
 		if picture:
-			draw_texture_rect(picture, inside.grow(-_edge), false)
+			draw_texture_rect(picture, inside.grow(-_edge), false, Color(0.55, 0.40, 0.40) if foreign else Color.WHITE)
 		else:
 			draw_string(IronTheme.font(true), Vector2(_edge, size.y * 0.6), def["name"].left(6), HORIZONTAL_ALIGNMENT_CENTER, size.x - _edge * 2.0, 15, color)
 		var number := str(_level)
 		var at := Vector2(size.x - _edge - 4.0 - number.length() * _digits * 0.53, size.y - _edge - 4.0)
 		draw_string_outline(IronTheme.font(true), at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, _digits, 6, Color(0, 0, 0, 0.9))
 		draw_string(IronTheme.font(true), at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, _digits, IronTheme.TEXT)
+		if foreign:
+			# No es para su clase: tachado, arriba a la derecha.
+			var spot := Vector2(size.x - _edge - 10.0, _edge + 10.0)
+			draw_circle(spot, 7.0, Color(0, 0, 0, 0.8), true, -1.0, true)
+			draw_circle(spot, 6.0, IronTheme.WORSE, false, 2.0, true)
+			draw_line(spot + Vector2(-4, -4), spot + Vector2(4, 4), IronTheme.WORSE, 2.0, true)
 	else:
 		draw_rect(inside, Color("14110f"))
 		if slot != "":
-			var ghost := icon_of(GHOSTS[slot])
+			var ghost := icon_of(GHOSTS[slot] if slot != "arma" else Game.class_data()["gear"]["equipped"][0])
 			if ghost:
 				draw_texture_rect(ghost, inside.grow(-8.0), false, Color(0.16, 0.14, 0.12, 0.75))
 	# El canto, y una sombra por dentro para que se vea hundida.

@@ -1,7 +1,7 @@
 extends SceneTree
-## Prueba de la pantalla de creación de personaje: nombre, aspecto, vista previa 3D y paso
-## al bosque. No toca la partida real.
+## Prueba de la pantalla de creación de personaje: clase, nombre, aspecto, vista previa 3D y paso al bosque. No toca la partida real.
 ## Ejecutar: godot --headless --path . --fixed-fps 60 -s res://tests/character_creation_test.gd
+## Al final se puede decir con qué clase se acaba empezando: «-- arquero».
 
 var _failures := 0
 var _checks := 0
@@ -51,6 +51,58 @@ func shows_in_free_area(point: Vector3) -> bool:
 	return free.has_point(camera.unproject_position(point))
 
 
+## Elegir clase: la tarjeta, lo que se lee, el equipo del muñeco y que la partida no cambie hasta empezar.
+func test_classes(hero: Node3D) -> void:
+	var page: Node = screen.get("_classes")
+	check(screen.current_step() == "clase" and page.is_visible_in_tree(), "se empieza eligiendo la clase")
+	check(page.current() == GameData.DEFAULT_CLASS, "hay una clase elegida desde el principio")
+	check(not screen.choose_class("panadero"), "una clase que no existe no se puede elegir")
+	var cards: Dictionary = page.get("_cards")
+	check(cards.keys() == GameData.CLASSES.keys(), "hay una tarjeta por clase")
+	for who: String in ["arquero", "hechicero", "guerrero"]:
+		var data: Dictionary = GameData.CLASSES[who]
+		(cards[who] as Button).pressed.emit()
+		check(screen.draft.hero_class == who and page.current() == who, "pulsar su tarjeta elige la clase «%s»" % who)
+		check(cards.keys().filter(func(one): return cards[one].button_pressed) == [who], "solo queda encendida la tarjeta «%s»" % who)
+		(cards[who] as Button).button_pressed = false
+		check((cards[who] as Button).button_pressed, "pulsarla otra vez no la apaga")
+		check(game.hero_class == GameData.DEFAULT_CLASS, "la partida no cambia de clase hasta empezar")
+		var written := page.find_children("*", "Label", true, false).map(func(one: Label): return one.text)
+		for text: String in [data["role"], data["text"], str(data["stats"]["vida"]), "Solo usa %s" % data["wields"]]:
+			check(written.has(text), "se lee «%s»" % text)
+		# Sus poderes, cada uno con lo que hace.
+		var icons: Array = page.get("_powers").get_children()
+		check(icons.map(func(one): return one.id) == Array(GameData.powers_of(who)), "se enseñan los poderes de su clase")
+		for icon: Control in icons:
+			icon.mouse_entered.emit()
+			check(page.power() == icon.id and (page.get("_power_text") as Label).text == GameData.SPELLS[icon.id]["text"], "se lee lo que hace «%s»" % icon.id)
+			check((page.get("_power_text") as Label).get_line_count() <= 3, "lo que hace «%s» cabe en tres líneas" % icon.id)
+		if hero == null:
+			continue
+		check(hero.combat().kind == data["weapon"], "el muñeco lleva el arma de su clase")
+		await wait(4.0)
+		check(hero.combat().drawn or data["weapon"] == "varita", "y la tiene en la mano")
+	if hero:
+		screen.open_step("aspecto")
+		await wait(1.0)
+		check(not hero.combat().drawn, "en el aspecto se guarda el arma")
+		screen.open_step("clase")
+		await wait(1.0)
+		check(hero.combat().drawn, "y al volver a la clase la saca")
+
+
+## Los colores se eligen de una fila de muestras.
+func test_colors(hero: Node3D) -> void:
+	for key: String in CharacterProfile.COLOR_KEYS:
+		var swatches: Dictionary = screen.editor.get("_rows")[key]["swatches"]
+		check(swatches.keys() == CharacterProfile.options(key), "hay una muestra por cada «%s»" % key)
+		var last: String = swatches.keys()[-1]
+		(swatches[last] as Button).pressed.emit()
+		check(screen.draft.appearance[key] == last, "pulsar una muestra pone ese «%s»" % key)
+	if hero:
+		check(hero.get_skin_color().is_equal_approx(screen.draft.color("color_piel")), "el color elegido se ve en el muñeco")
+
+
 func _run() -> void:
 	await wait(0.3)
 	var hero = screen.hero
@@ -74,11 +126,16 @@ func _run() -> void:
 			"el aspecto al azar se ve en la vista previa")
 		check(hero.get_skin_color().is_equal_approx(screen.draft.color("color_piel")), "el color de piel al azar se ve")
 
-	# El panel está dividido en ventanas: solo se ve una, y entre todas están todos los rasgos.
+	await test_classes(hero)
+	await test_colors(hero)
+
+	# El aspecto está dividido en ventanas: solo se ve una, y entre todas están todos los rasgos.
+	screen.open_step("aspecto")
+	check(screen.current_step() == "aspecto" and not screen.get("_classes").is_visible_in_tree(), "el paso del aspecto esconde el de la clase")
 	var pages: Dictionary = screen.editor.get("_pages")
 	var tabs: Dictionary = screen.editor.get("_tabs")
-	check(screen.editor.window_ids() == ["nombre", "cuerpo", "piel", "pelo", "ojos", "cara"] + (["marcas"] if HeroModel.ADULT else []), "las ventanas salen en orden")
-	check(screen.editor.current_window() == "nombre", "se empieza en la ventana del nombre")
+	check(screen.editor.window_ids() == ["cuerpo", "piel", "pelo", "ojos", "cara"] + (["marcas"] if HeroModel.ADULT else []), "las ventanas salen en orden")
+	check(screen.editor.current_window() == "cuerpo", "se empieza en la ventana del cuerpo")
 	for id in screen.editor.window_ids():
 		screen.editor.open_window(id)
 		var visible_pages := pages.keys().filter(func(p): return pages[p].is_visible_in_tree())
@@ -98,11 +155,12 @@ func _run() -> void:
 	check(editable == traits, "cada rasgo está en una ventana, y solo en una")
 	screen.editor.open_window("cuerpo")
 	check(screen.get("_frame") == "cuerpo", "la ventana del cuerpo enseña el cuerpo entero")
-	check(start.disabled and start.text.contains("nombre"), "fuera de la ventana del nombre, el botón avisa de que falta")
+	check(start.disabled and start.text.contains("nombre"), "el botón avisa de que falta el nombre")
 	screen.editor.open_window("pelo")
 	check(screen.get("_frame") == "cara", "la ventana del pelo enseña la cara")
-	check(not screen.start_adventure() and screen.editor.current_window() == "nombre",
-		"si falta el nombre se vuelve a su ventana")
+	check(not screen.start_adventure() and (screen.get("_name_edit") as LineEdit).is_visible_in_tree(), "sin nombre no se empieza, y su campo está a la vista")
+	screen.open_step("clase")
+	check(screen.get("_frame") == "cuerpo", "al volver a la clase se ve el cuerpo entero")
 
 	# Con la ventana apaisada y con media pantalla (más alta que ancha), la cámara encuadra
 	# la cara y luego el cuerpo entero en la zona que deja libre el panel.
@@ -163,10 +221,17 @@ func _run() -> void:
 	screen.set_player_name("   Brumo   ")
 	check(not start.disabled, "con un nombre válido se puede empezar")
 	var chosen: Dictionary = screen.draft.appearance.duplicate()
+	var who: String = (OS.get_cmdline_user_args() + PackedStringArray(["hechicero"]))[0]
+	check(screen.choose_class(who), "se elige la clase con la que se empieza")
 	check(screen.start_adventure(), "se crea el personaje")
 	check(game.has_character() and game.character.name == "Brumo", "el personaje se guarda con el nombre limpio")
 	check(game.appearance == chosen, "el aspecto elegido pasa a la partida")
 	check(not screen.start_adventure(), "no se puede empezar dos veces")
+	check(not screen.choose_class("guerrero") and game.hero_class == who, "ni cambiar de clase mientras empieza")
+	var data: Dictionary = GameData.CLASSES[who]
+	check(game.equipment.id_of(game.equipment.equipped_uid("arma")) == data["gear"]["equipped"][0], "se empieza con el arma de su clase")
+	check(game.skill_bar == data["bar"], "y con su barra de habilidades")
+	check(game.stat_value("vida") > data["stats"]["vida"], "y con su vida, más la del equipo")
 
 	# Tras la celebración y el fundido se pasa al bosque con ese aspecto.
 	var consts: Dictionary = screen.get_script().get_script_constant_map()
@@ -175,6 +240,7 @@ func _run() -> void:
 	check(world != null and world.get("player") != null, "se pasa al bosque")
 	if world != null and world.get("player") != null and HeroModel.is_available():
 		check(world.player.model().get_hair() == game.appearance["pelo"], "en el bosque se ve el aspecto elegido")
+		check(world.player.model().combat().kind == data["weapon"], "en el bosque lleva el arma de su clase")
 	check(not game.take_welcome(), "el bosque saluda al personaje nuevo (y solo una vez)")
 
 	print("\n%d comprobaciones, %d fallos" % [_checks, _failures])

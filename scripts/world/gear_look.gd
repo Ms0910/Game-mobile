@@ -12,6 +12,7 @@ const ICE := Color("7ff0ff")
 ## Armadura: cómo se retiñe (valores del shader).
 const ARMORS := {
 	"tunica_musgo": {"base": Color("4a4a2c"), "metal_tint": Color("5c5a3c"), "pattern": 2, "second": Color("37501c"), "size": 7.0, "rough": 0.95, "gain": 2.2},
+	"tunica_aprendiz": {"base": Color("2e3b66"), "metal_tint": Color("b9c4da"), "rough": 0.9, "gain": 2.5, "glow": Color("6fa8ff"), "rim": 0.10},
 	"coraza_quitina": {"base": Color("1c2c30"), "metal_tint": Color("2c5d5a"), "pattern": 0, "rough": 0.42, "glow": Color("38c9a8"), "rim": 0.12},
 	"coraza_ceniza": {"base": Color("2b2624"), "metal_tint": Color("4a413d"), "pattern": 1, "second": Color("120c0a"), "size": 13.0, "spread": 0.55, "glow": EMBER,
 		"glow_power": 1.5, "rim": 0.06, "rough": 0.75},
@@ -26,6 +27,10 @@ const WEAPONS := {
 	"arco_sombra": {"base": Color("2c2438"), "metal_tint": Color("4b3f66"), "pattern": 1, "second": Color("08060c"), "size": 26.0, "glow": VIOLET,
 		"glow_power": 2.2, "rim": 0.35},
 	"baston_micelio": {"base": Color("cbb891"), "metal_tint": Color("e6d8b4"), "gain": 2.1, "rough": 0.85},
+	"arco_cristal": {"base": Color("4a86a8"), "metal_tint": Color("cdf3fa"), "glow": ICE, "rim": 0.5, "rough": 0.25},
+	"arco_rey": {"base": Color("3a1512"), "metal_tint": Color("d8a03c"), "pattern": 1, "second": Color("120806"), "size": 24.0, "glow": EMBER, "glow_power": 2.6, "rim": 0.35},
+	"varita_cristal": {"base": Color("4a86a8"), "metal_tint": Color("cdf3fa"), "glow": ICE, "rim": 0.5, "rough": 0.25},
+	"cetro_rey": {"base": Color("3a1512"), "metal_tint": Color("d8a03c"), "glow": EMBER, "rim": 0.45},
 	"varita_tormenta": {"base": Color("2b3557"), "metal_tint": Color("8fb0e8"), "glow": STORM, "rim": 0.4},
 }
 
@@ -59,6 +64,10 @@ static func weapon(id: String, model: Node3D) -> void:
 		"arco_sombra": _sombra(node)
 		"baston_micelio": _micelio(node)
 		"varita_tormenta": _tormenta(node)
+		"arco_cristal": _arco_cristal(node)
+		"arco_rey": _arco_rey(node)
+		"varita_cristal": _varita_cristal(node)
+		"cetro_rey": _cetro(node)
 
 
 ## La rama nudosa no usa el modelo de la espada: se construye entera, con el mismo grueso de mango.
@@ -251,6 +260,71 @@ static func _tormenta(node: MeshInstance3D) -> void:
 		spin.add_child(Forge.node(Forge.gem(0.0075, 0.018, 0.026), Forge.material(look), way * 0.068 + Vector3(0, 0.012 * (i - 1), 0), Vector3(0.3, 0, 0.3)))
 	node.add_child(spin)
 	node.add_child(motes(STORM, 9, Vector3(0.06, 0.06, 0.06), Vector3(0, 0.34, 0)))
+
+
+## De cristal: placas talladas que asoman por fuera de la madera, de mayor a menor hacia las puntas.
+static func _arco_cristal(node: MeshInstance3D) -> void:
+	var ice := Forge.material({"base": Color("bdf3ff"), "second": Color("3f9fc4"), "metal": 0.1, "rough": 0.08, "pattern": 5, "size": 14.0, "glow": ICE, "glow_power": 0.9,
+		"rim": 0.6})
+	for side: float in [1.0, -1.0]:
+		for i in 6:
+			var at := _limb(node.mesh, side * (0.17 + i * 0.075))
+			var far := 0.085 - i * 0.008
+			node.add_child(Forge.node(Forge.gem(0.012, far * 0.42, far), ice, at + Vector3(-far * 0.45, far * 0.35 * side, 0), Vector3(0, 0, (0.85 - i * 0.07) * side + (PI if side < 0.0 else 0.0))))
+		var end := _limb(node.mesh, side * 0.62)
+		node.add_child(Forge.node(Forge.gem(0.013, 0.05, 0.075), ice, end + Vector3(-0.03, 0.055 * side, 0), Vector3(0, 0, 0.5 * side + (PI if side < 0.0 else 0.0))))
+	node.add_child(motes(ICE, 10, Vector3(0.05, 0.5, 0.04), Vector3.ZERO))
+
+
+## Del rey: negro y dorado, con astas en las puntas y una brasa sobre la empuñadura.
+static func _arco_rey(node: MeshInstance3D) -> void:
+	var gold := Forge.material({"base": Color("e0a942"), "second": Color("7a4d18"), "metal": 0.9, "rough": 0.32, "pattern": 7, "size": 34.0, "glow": EMBER, "rim": 0.15})
+	var fire := Forge.material({"base": Color("ff7a2a"), "second": Color("a01c08"), "pattern": 5, "size": 40.0, "rough": 0.1, "glow": EMBER, "glow_power": 2.6})
+	for side: float in [1.0, -1.0]:
+		for y: float in [0.16, 0.30, 0.45]:
+			node.add_child(Forge.node(Forge.lathe([Vector2(0.015, -0.014), Vector2(0.023, -0.007), Vector2(0.023, 0.007), Vector2(0.015, 0.014)], 14), gold, _limb(node.mesh, side * y)))
+		for spec: Array in [[0.24, 0.085], [0.38, 0.10], [0.52, 0.085]]:
+			var at := _limb(node.mesh, side * float(spec[0]))
+			var far: float = spec[1]
+			node.add_child(Forge.node(Forge.horn([at, at + Vector3(-far * 0.7, far * 0.15 * side, 0), at + Vector3(-far * 0.95, far * 0.95 * side, 0)], 0.013, 9, 0.002), gold))
+			node.add_child(Forge.node(Forge.gem(0.009, 0.013, 0.022), fire, at + Vector3(-0.016, 0, 0)))
+		var end := _limb(node.mesh, side * 0.62)
+		node.add_child(Forge.node(Forge.horn([end, end + Vector3(-0.05, 0.05 * side, 0), end + Vector3(-0.13, 0.045 * side, 0), end + Vector3(-0.165, 0.10 * side, 0)], 0.016, 10, 0.002), gold))
+		node.add_child(Forge.node(Forge.horn([end + Vector3(-0.05, 0.05 * side, 0), end + Vector3(-0.06, 0.12 * side, 0)], 0.010, 8, 0.002), gold))
+	node.add_child(Forge.node(Forge.gem(0.020, 0.028, 0.034), fire, _limb(node.mesh, 0.105) + Vector3(-0.018, 0, 0)))
+	node.add_child(motes(Color("ff8a3a"), 12, Vector3(0.05, 0.5, 0.04), Vector3.ZERO, 0.35))
+
+
+## De cristal: una punta larga y tallada entre una corona de esquirlas abiertas.
+static func _varita_cristal(node: MeshInstance3D) -> void:
+	var ice := Forge.material({"base": Color("bdf3ff"), "second": Color("3f9fc4"), "metal": 0.1, "rough": 0.08, "pattern": 5, "size": 20.0, "glow": ICE, "glow_power": 1.2, "rim": 0.6})
+	node.add_child(Forge.node(Forge.gem(0.026, 0.06, 0.125), ice, Vector3(0, 0.335, 0)))
+	for i in 6:
+		var turn := TAU * i / 6.0
+		var way := Vector3(sin(turn), 0, cos(turn))
+		var one := Forge.node(Forge.gem(0.009, 0.024, 0.062 if i % 2 == 0 else 0.044), ice, Vector3(0, 0.285, 0) + way * 0.036)
+		one.basis = Basis(Quaternion(Vector3.UP, (way * 0.85 + Vector3.UP).normalized()))
+		node.add_child(one)
+	node.add_child(motes(ICE, 10, Vector3(0.06, 0.08, 0.06), Vector3(0, 0.35, 0)))
+
+
+## El cetro del rey: una brasa sujeta por cinco puntas de corona, con un anillo que gira.
+static func _cetro(node: MeshInstance3D) -> void:
+	var gold := Forge.material({"base": Color("e0a942"), "second": Color("7a4d18"), "metal": 0.9, "rough": 0.32, "pattern": 7, "size": 34.0, "glow": EMBER, "rim": 0.15})
+	var fire := Forge.material({"base": Color("ff8a34"), "second": Color("a01c08"), "pattern": 5, "size": 34.0, "rough": 0.1, "glow": EMBER, "glow_power": 2.8})
+	node.add_child(Forge.node(Forge.gem(0.034, 0.044, 0.052), fire, Vector3(0, 0.335, 0)))
+	node.add_child(Forge.node(Forge.lathe([Vector2(0.014, -0.02), Vector2(0.030, -0.006), Vector2(0.034, 0.006), Vector2(0.020, 0.016)], 18), gold, Vector3(0, 0.27, 0)))
+	for i in 5:
+		var way := Vector3(sin(TAU * i / 5.0), 0, cos(TAU * i / 5.0))
+		node.add_child(Forge.node(Forge.horn([way * 0.022 + Vector3(0, 0.272, 0), way * 0.062 + Vector3(0, 0.315, 0), way * 0.056 + Vector3(0, 0.365, 0),
+			way * 0.034 + Vector3(0, 0.415, 0)], 0.0085, 9, 0.0015), gold))
+	var spin := Spin.new()
+	spin.position = Vector3(0, 0.335, 0)
+	for i in 4:
+		var way := Vector3(sin(TAU * i / 4.0), 0, cos(TAU * i / 4.0))
+		spin.add_child(Forge.node(Forge.gem(0.007, 0.012, 0.018), fire, way * 0.088))
+	node.add_child(spin)
+	node.add_child(motes(Color("ff8a3a"), 12, Vector3(0.06, 0.07, 0.06), Vector3(0, 0.36, 0), 0.35))
 
 
 ## Gira despacio sobre sí mismo.

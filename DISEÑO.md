@@ -7,7 +7,7 @@
 
 ## 1. Qué es ahora
 
-Creas a tu personaje, lo equipas y peleas. Se empieza en el patio de la Ciudad del Alba, donde se prueban el personaje, el equipo y el combate, y
+Creas a tu personaje, eliges su clase, lo equipas y peleas. Se empieza en el patio de la Ciudad del Alba, donde se prueban el personaje, el equipo y el combate, y
 de la ciudad salen cuatro caminos hacia los cuatro mapas.
 
 ## 2. Cámara y controles
@@ -120,7 +120,33 @@ anterior. Todos los textos están en `PEOPLE` y `MISSIONS` (`game_data.gd`).
 Las dan los enemigos y las misiones. Tomillo vende ocho cosas del nivel del jugador, mejores cuanto más alto; cambian al subir de
 nivel o cumplir una misión. Compra lo que sobre por la cuarta parte. Precios: `COINS` y `SHOP`.
 
-## 4. Equipo y estadísticas del personaje
+## 4. Clases, equipo y estadísticas del personaje
+
+### Las clases
+
+Se elige al crear el personaje y no cambia. Decide las estadísticas, el arma que se puede llevar y los poderes; el resto del equipo
+vale para todas.
+
+| | Guerrero | Arquero | Hechicero |
+|---|---|---|---|
+| Arma | Espadas | Arcos | Varitas y bastones |
+| Cómo pelea | De cerca; resiste, y es el único que bloquea y para golpes | De lejos; el más veloz y el que más críticos acierta | De lejos; mucho poder y energía, poco aguante |
+| Vida (por nivel) | 130 (+12) | 100 (+9) | 85 (+8) |
+| Ataque (por nivel) | 5 (+1) | 6 (+1) | 5 (+1) |
+| Defensa | 4 | 1 | 0 |
+| Crítico | 5 % | 12 % | 6 % |
+| Velocidad | +0 % | +8 % | +3 % |
+| Energía (por nivel) | 80 (+3) | 90 (+3,5) | 110 (+4,5) |
+| Empieza con | Espadón y armadura de iniciado | Arco y armadura de iniciado, capa de hojas | Varita de iniciado y túnica de aprendiz |
+
+- Un arma de otra clase se puede recoger, guardar y vender, pero **no equipar** por ningún camino: ni desde la ficha, ni al coger botín, ni
+  al cargar una partida. En la mochila sale apagada, con una señal de prohibido, y su tarjeta dice de quién es; al intentarlo sale un aviso.
+- El botín de los enemigos, las misiones y la tienda dan las armas de tu clase. Cada juego de armas tiene una de cada
+  («set»), también las legendarias.
+
+Todo está en `CLASSES` (`game_data.gd`).
+
+### La ficha
 
 Se abre y se cierra con **C**. Son dos marcos pequeños de piedra y bronce, uno a cada lado del juego, al estilo del visor de
 personaje del WoW:
@@ -146,14 +172,15 @@ Anillo y Abalorio. Al elegir un hueco, la mochila enseña solo lo que va en él.
 
 **Estadísticas:**
 
-| Grupo | Estadística | Base | Qué hace ahora |
-|---|---|---|---|
-| Combate | Vida, Ataque, Defensa, Crítico (%) | 100, 5, 0, 5 % | Ataque y Crítico deciden el daño que se hace; Defensa rebaja el que se recibe; Vida es lo que se aguanta (ver «Combate») |
-| Movimiento | Velocidad (%) | +0 % | Más rápido al andar |
+Lo que vale cada una sin equipo depende de la clase y del nivel.
 
-**Objetos (30):** del gorro de hongo y la rama nudosa (comunes) al espadón y la corona del rey (legendarios). Cualquier
-personaje empieza con la **armadura** y el **espadón a dos manos** de iniciado puestos, y en la mochila el **arco**, la
-**varita** y siete comunes más. Los demás se consiguen como botín (ver «El botín») o en misiones.
+| Grupo | Estadística | Qué hace ahora |
+|---|---|---|
+| Combate | Vida, Ataque, Defensa, Crítico (%) | Ataque y Crítico deciden el daño que se hace; Defensa rebaja el que se recibe; Vida es lo que se aguanta (ver «Combate») |
+| Movimiento | Velocidad (%) | Más rápido al andar |
+
+**Objetos (35):** del gorro de hongo y la rama nudosa (comunes) a las armas y la corona del rey (legendarias). Cada
+clase empieza con su arma y su ropa puestas y varios comunes en la mochila. Los demás se consiguen como botín (ver «El botín») o en misiones.
 
 **Se ve todo lo que se lleva**, en los cuatro cuerpos:
 
@@ -219,10 +246,12 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
 
 ### Las armas
 
+Cada clase usa la suya.
+
 | Arma | Al pulsar | Al mantener |
 |---|---|---|
 | Espadón | Tajo; se encadenan tres (×1, ×1, ×1,8) | Sigue encadenando |
-| Arco | Flecha poco tensada (desde ×0,7) | Tensa hasta ×1,8 y dispara al soltar |
+| Arco | Flecha poco tensada (desde ×0,7) | Tensa hasta ×2,3 y dispara al soltar |
 | Varita | Chispa (×1) | Carga un orbe que explota (×2,6) y sale al soltar |
 
 - **Daño:** Ataque × lo de la tabla, ±15 %; los críticos quitan el doble (`Game.attack_damage`).
@@ -242,13 +271,42 @@ Qué suelta cada uno está en `GameData.LOOT`. Para que lo haga un enemigo nuevo
   flota de pie. Más despacio que corriendo (3,2 m/s), y con el agua por la cintura andar cuesta el doble. Guarda el arma, y hasta que
   no hace pie no pelea, ni salta, ni recoge nada: el agua sirve para escapar, no para pelear. Los arqueros sí alcanzan. Sin vida, se hunde.
 
-### Hechizos
+### Los poderes
 
-El hechicero es quien lleva una **varita**: no hay que elegir clase. Los hechizos se aprenden al subir de nivel, gastan **energía** (100, y
-4 más por nivel) y tardan en volver. La energía sube sola (4 por segundo) y con cada rayo de la varita que da, más cuanto más cargado: el
-rayo es lo que se hace entre hechizo y hechizo.
+Cada clase tiene ocho, a los mismos niveles; el arquero, uno más, la flecha venenosa. Dependen de la clase, no del arma que se lleve, pero hace falta llevar una para usarlos: sin
+arma no salen. Gastan **energía** y tardan en volver. La energía sube sola y con cada golpe del arma que da, más cuanto más fuerte: el
+ataque normal es lo que se hace entre poder y poder.
 
-| Nivel | Hechizo | Cómo | Qué hace |
+**Guerrero** (`sword_powers.gd`)
+
+| Nivel | Poder | Cómo | Qué hace |
+|---|---|---|---|
+| 1 | Golpe sísmico | Alrededor | El espadón contra el suelo: hiere a los de delante y los hace tambalearse |
+| 2 | Grito de guerra | En ti | 8 s pegando un 30 % más fuerte; a los de cerca les tiemblan las piernas |
+| 4 | Piel de roble | En ti | Para golpes hasta el 35 % de tu vida; si la rompen, saltan astillas |
+| 6 | Embestida | Se apunta | 7 m con la espada por delante, a través de los enemigos y sin que te den |
+| 9 | Torbellino | Alrededor | 2 s girando con el espadón, y se puede andar |
+| 12 | Media luna | Se apunta | Un tajo de aire que atraviesa a todos los de su camino |
+| 15 | Desafío | Alrededor | Arrastra a todos hasta ti, lentos, y te cura un 8 % por cada uno |
+| 19 | Ira de la montaña | Alrededor | Tres anillos de roca, cada uno más ancho |
+
+**Arquero** (`bow_powers.gd`)
+
+| Nivel | Poder | Cómo | Qué hace |
+|---|---|---|---|
+| 1 | Flecha perforante | Se apunta | Atraviesa a todos los que haya en línea y rompe los bloqueos |
+| 2 | Flecha de escarcha | Se apunta | Hielo donde da: hiere y deja lentos 4 s |
+| 3 | Flecha venenosa | Se apunta | Envenena 8 s; cada una suma una dosis, hasta tres, y vuelve a empezar. Parada con el arma, no envenena |
+| 4 | Salto del corzo | En ti | 6 m hacia atrás, y zarzas donde estabas que atrapan |
+| 6 | Abanico de flechas | Se apunta | Cinco flechas abiertas; de cerca, varias dan al mismo |
+| 9 | Ojo del halcón | En ti | 8 s con un 35 % más de críticos y un 10 % más de daño |
+| 12 | Flecha de brasa | Se apunta | Estalla donde da y deja ardiendo 3 s |
+| 15 | Zarzal | En el suelo | Atrapa a los enemigos y los hiere mientras sigan dentro |
+| 19 | Lluvia de flechas | En el suelo | Treinta flechas en 3 s |
+
+**Hechicero** (`spells.gd`)
+
+| Nivel | Poder | Cómo | Qué hace |
 |---|---|---|---|
 | 1 | Orbe de brasa | Se apunta | Estalla al chocar (área de 2,8 m) y deja ardiendo |
 | 2 | Nova de escarcha | Alrededor | Área de 5 m: hiere y deja lentos a los que te rodean |
@@ -259,13 +317,14 @@ rayo es lo que se hace entre hechizo y hechizo.
 | 15 | Vórtice umbrío | En el suelo | Área de 6 m: arrastra al centro y se cierra de golpe |
 | 19 | Lluvia de estrellas | En el suelo | Área de 6 m: doce estrellas que estallan |
 
-- **Se combinan:** el vórtice junta a los enemigos para el orbe o las estrellas; las raíces y el frío dan tiempo a cargar el rayo.
+- **Se combinan:** el vórtice junta a los enemigos para el orbe o las estrellas; las raíces y el frío dan tiempo a cargar el rayo. El desafío junta a los
+  enemigos para el torbellino; el zarzal los sujeta para la lluvia de flechas.
 - **Al jefe y a los grandes** el frío, las raíces y el vórtice les hacen menos (`yielding`).
-- **Libro de hechizos** (H): lo que hace cada uno, los que faltan y su nivel, y qué va en cada casilla de la barra. Los que se aprenden van
+- **Libro de poderes** (H), con los de tu clase: lo que hace cada uno, los que faltan y su nivel, y qué va en cada casilla de la barra. Los que se aprenden van
   solos a las casillas libres.
 - Un enemigo al que hieren desde fuera de su zona ya no vuelve a curarse: persigue unos segundos a quien le ha dado (`Rival.GRUDGE`).
 
-Números en `GameData.SPELLS` y `GameData.ENERGY`.
+Números en `GameData.SPELLS` y en «energy» de cada clase.
 
 ### Para quien programa
 
@@ -293,16 +352,20 @@ Las físicas están en piezas sueltas, en `scripts/world/`. Antes de hacer algo 
 
 ## 6. Creación y guardado
 
-- **Creación de personaje** al empezar una partida: nombre (2 a 16 letras; vale cualquier
-  idioma, con números, espacios, guiones y apóstrofos) y aspecto, con el personaje en 3D
-  que se gira arrastrando y un encuadre de cara o de cuerpo entero. Hay nombre y aspecto
-  al azar. Hasta pulsar «Comenzar» solo se edita una copia: no se guarda nada a medias.
+- **Creación de personaje** al empezar una partida, en dos pasos: la **clase**, con su papel, sus puntos fuertes, sus
+  estadísticas, su arma y sus poderes (al pasar por uno se lee lo que hace), y el **aspecto**. El nombre (2 a 16 letras; vale cualquier
+  idioma, con números, espacios, guiones y apóstrofos) y el botón de empezar están siempre a la vista. El personaje se ve en 3D, en un claro
+  del bosque junto a una hoguera, con el equipo de la clase elegida; al elegirla saca el arma y hace un gesto suyo. Se gira arrastrando y
+  tiene un encuadre de cara y otro de cuerpo entero. Hay nombre y aspecto al azar. Hasta pulsar «Comenzar» solo se edita una copia: no se guarda nada a medias.
 - **Guardado automático** cada 10 s, al derribar al rival, al crear el personaje, al
   salir del Espejo y al salir. Se escribe en un archivo temporal que
   luego sustituye a la partida, y la partida anterior queda como copia: si un guardado
   se corta (batería, cierre forzado) se carga la copia.
-- **Versiones del guardado:** cada partida lleva `version` (ahora la 6). Al cambiar el formato se migra en vez de borrar:
-  las de la época de los hongos conservan el personaje y el equipo, y queda una copia tal cual en `save.v5.json`.
+- **Versiones del guardado:** cada partida lleva `version` (ahora la 7). Al cambiar el formato se migra en vez de borrar, y queda una
+  copia tal cual de la anterior (`save.v6.json`): las de la época de los hongos conservan el personaje y el equipo.
+- **Partidas de antes de las clases** (hasta la 6): la clase es la del arma que se llevaba puesta o, sin ella, la de la mejor de la
+  mochila. Se conserva todo: nivel, monedas, misiones y objetos, también las armas de otras clases. Los poderes que ya no son suyos salen
+  de la barra y entran los de su clase. Al entrar, un aviso lo cuenta una vez.
 
 ## 7. Arte
 
@@ -315,7 +378,7 @@ Las físicas están en piezas sueltas, en `scripts/world/`. Antes de hacer algo 
 
 El suelo usa texturas CC0 de Poly Haven. La ciudad, las ruinas y el Árbol Madre, con sus texturas, se hacen por código ([`art/ciudad/`](art/ciudad/README.md)); la hierba y las tumbas también (`scripts/world/grass.gd` y `art/mapa/`), y
 los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puente son de Meshy, casi todos de su comunidad y CC0
-(`art/meshy/`). El muñeco y el fondo de la creación de personaje siguen con formas simples en
+(`art/meshy/`). El claro de la creación de personaje usa los mismos. El muñeco sigue con formas simples en
 `scripts/world/props.gd`. Para la versión final:
 
 - Modelos low-poly propios (Blender) o packs con licencia libre CC0
@@ -326,7 +389,7 @@ los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puen
 ## 8. Lo siguiente (ideas)
 
 1. Los enemigos del mapa: con varita, y uno especial por zona.
-2. Talentos, y habilidades para la espada y el arco como las que ya tiene la varita con su libro de hechizos.
+2. Talentos: maneras distintas de llevar cada clase.
 
 ## 9. Arquitectura técnica
 
@@ -340,7 +403,7 @@ scripts/
   scenes.gd                Rutas de las escenas
   game_data.gd             Contenido, números y posiciones del mapa
   game_state.gd            Autoload «Game»: personaje, equipo, victorias y guardado (sin nada visual)
-  character_profile.gd     El personaje: nombre y aspecto, validación y formato de guardado
+  character_profile.gd     El personaje: nombre, clase y aspecto, validación y formato de guardado
   equipment.gd             Equipo: mochila, objetos puestos, bonos de estadísticas y guardado
   ui_theme.gd              Tema visual de la interfaz
   world/
@@ -382,8 +445,10 @@ scripts/
     hero_react.gd          Encogerse por un golpe, caer y levantarse
     wand_moves.gd          Los gestos de la varita
     magic_bolt.gd          El rayo de la varita
-    spells.gd              Los hechizos del libro: qué hace y cómo se ve cada uno
-    ailments.gd            Lo que dejan puesto a un enemigo: arder, el frío y las raíces
+    spells.gd              Los poderes del hechicero, y lo que comparten los de todas las clases
+    sword_powers.gd        Los poderes del guerrero
+    bow_powers.gd          Los poderes del arquero
+    ailments.gd            Lo que dejan puesto a un enemigo: arder, el veneno, el frío y las raíces
     fighter_combat.gd      Qué hace el ataque con cada arma, a quién da y cuánto quita
     rival.gd               Rival humano: cuándo se acerca, ataca y se retira
     training_dummy.gd      Muñeco de práctica
@@ -398,7 +463,7 @@ scripts/
     action_bar.gd          Barra de abajo: junta el centro, las alas y la cabeza, y las pliega
     skill_core.gd          El centro: las casillas, sus teclas y la experiencia
     skill_slot.gd          Casilla de una habilidad: icono, tecla y recarga
-    spell_book.gd          Libro de hechizos, con el que se cambia la barra
+    spell_book.gd          Libro de poderes de la clase, con el que se cambia la barra
     experience_bar.gd      La experiencia hacia el nivel siguiente
     action_wing.gd         Un ala con sus accesos
     wing_button.gd         Acceso a una pantalla
@@ -406,8 +471,10 @@ scripts/
     talk_panel.gd          Conversación con un personaje o en una hoguera
     shop_panel.gd          La tienda
     options_panel.gd       Las opciones: volúmenes, calidad, cámara y pantalla completa
-    character_creation.gd  Pantalla de creación: vista previa 3D, nombre y aspecto
-    appearance_editor.gd   Filas ◀ valor ▶ del aspecto (creación y Espejo)
+    character_creation.gd  Pantalla de creación: clase, aspecto y nombre
+    class_page.gd          La elección de clase: tarjetas, estadísticas y poderes
+    creation_stage.gd      El claro donde está el personaje mientras se crea
+    appearance_editor.gd   El aspecto: estilos con flechas y muestras de color (creación y Espejo)
     character_panel.gd     Ficha del personaje: huecos de equipo, atributos y mochila
     hero_stage.gd          El personaje en 3D de la ficha
     item_slot.gd           Casilla con el icono de un objeto
@@ -420,7 +487,7 @@ docs/arte/                 Ficha del protagonista y especificaciones de arte
 art/amanita/               Fuente del protagonista: script de Blender, .blend, .glb y renders
 assets/models/             Modelos que usa el juego (.glb)
 tests/
-  run_tests.gd             Pruebas del personaje, el equipo, el daño y el guardado
+  run_tests.gd             Pruebas del personaje, las clases, el equipo, el daño y el guardado
   world_smoke_test.gd      Prueba del mundo 3D: movimiento, Espejo, equipo, muñeco y rival
   loot_test.gd             Prueba del botín: el gesto con los cuatro cuerpos y recogerlo en el mundo
   camp_test.gd             Prueba de las hogueras, el mercader, las monedas y quien da las misiones
@@ -430,7 +497,9 @@ tests/
   gear_test.gd             Prueba de que cada objeto se ve puesto con los cuatro cuerpos
   character_creation_test.gd  Prueba de la pantalla de creación de personaje
   action_bar_test.gd       Prueba de la barra de habilidades: las alas, las teclas, la recarga y los accesos
-  spells_test.gd           Prueba de los hechizos, la energía y el libro
+  spells_test.gd           Prueba de los poderes del hechicero, la energía y el libro de las tres clases
+  powers_test.gd           Prueba de los poderes del guerrero y del arquero
+  dresser.gd               Ayuda de las pruebas: poner cualquier arma, con su clase
 ```
 
 Lo que se guarda vive en `game_state.gd`, separado del mundo 3D, para poder probarlo

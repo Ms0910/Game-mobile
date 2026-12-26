@@ -22,7 +22,7 @@ const WAIST := 0.38
 ## Con la varita, lo más que cambian los brazos en un fotograma, parado y andando: cargando, la varita (grados) y los codos
 ## (m, en el esqueleto); lanzando, el giro de la muñeca (grados) y los codos. Más es que algo se ha volteado.
 const CHARGE_JUMP := Vector2(10.0, 0.07)
-const CAST_JUMP := Vector2(90.0, 0.19)
+const CAST_JUMP := Vector2(90.0, 0.20)
 
 var _failures := 0
 var _checks := 0
@@ -53,11 +53,7 @@ func frames(count: int) -> void:
 
 
 func wear(id: String) -> void:
-	var game := root.get_node("Game")
-	for item in game.equipment.bag("arma"):
-		if item["id"] == id:
-			game.equip_item(item["uid"])
-			return
+	TestDresser.arm(root.get_node("Game"), id)
 
 
 func hook(bone: String) -> BoneAttachment3D:
