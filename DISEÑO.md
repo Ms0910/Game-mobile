@@ -24,7 +24,7 @@ zona. De la plaza al final de cada uno hay unos 880 m.
 |---|---|---|---|---|
 | Ciudad del Alba | 1–5 | Centro | Plaza con el Árbol Madre, casas, muralla y prados con granjas | Lo que queda en pie, siete inviernos después del fuego |
 | 1. Bosque Viejo | 6–10 | Puerta norte | Pinar con raíces que cruzan el camino, un río ancho y un santuario | De dónde salió la semilla, y lo que vino a buscar la guardia del rey |
-| 2. Ciénaga de la Niebla | 11–15 | Puerta oeste | Agua estancada, niebla, sauces | El pueblo que se tragó el agua al hundirse el suelo |
+| 2. Ciénaga de la Niebla | 11–15 | Puerta oeste | Lagunas oscuras, un terraplén entablado, mangles, niebla y farolillos | El pueblo que se tragó el agua al hundirse el suelo |
 | 3. Bosque de los Muertos | 16–20 | Puerta este | Noche, árboles secos, estatuas y cementerio | Los que ya no encuentran descanso |
 | 4. Tierra Quemada | 21–25 | Puerta Quemada, al sur | Cielo rojo, lava, aldeas en ruinas. Al final, el jefe | Por donde pasó el fuego del rey |
 
@@ -41,19 +41,29 @@ la guardia del rey abandonó con prisas; el arco roto de la frontera; las raíce
 camino; el Círculo de Piedra, donde Liria aprendió a escuchar la tierra; el puente viejo, y el **Santuario de la Raíz**, donde un guardián de piedra sujeta la
 última semilla.
 
-**Las estelas.** Diez piedras del micelio repartidas por los caminos cuentan la historia por partes; se leen con la tecla de acción
+**La Ciénaga de la Niebla**, el segundo, se lee andando hacia el oeste. El camino es un terraplén, a trozos entablado, entre lagunas de agua oscura:
+
+1. **La linde.** Varas con una cinta por cada familia que se fue.
+2. **El pueblo ahogado.** Tejados que asoman torcidos, ventanas a oscuras y una cama a la deriva en su balsa. Entre ellos, los palafitos iluminados de los que se quedaron, con sus redes, sus barcas y su pescado a secar.
+3. **El Gran Mangle.** Nació la noche en que se paró el Corazón. El camino pasa por debajo, entre sus raíces.
+4. **El campanario hundido.** La torre se dobla en la laguna y la campana se oye desde lejos.
+5. **La Isla del Sauce.** Un farolillo colgado por cada vecino que no llegó a la ciudad.
+6. **La que sostenía el suelo.** El esqueleto de una anguila enorme: dormía arropada por las raíces y, al faltar ella, se hundió la tierra. Se anda por dentro de sus costillas hasta la calavera.
+7. **El Último Muelle.** El camino acaba en un lago con cientos de farolillos flotando y, en medio, el Barquero de piedra, con la mano tendida.
+
+**Las estelas.** Dieciséis piedras del micelio repartidas por los caminos cuentan la historia por partes; se leen con la tecla de acción
 (`MEMORIES`, en `game_data.gd`).
 
 Cada zona tiene además un sitio apartado, al final de una senda y guardado por enemigos: la Laguna del Alba, el Círculo de Piedra,
 la Isla del Sauce, el Árbol de los Cuervos y la Boca del Fuego.
 
 Cada zona tiene su vida: polen, mariposas y pájaros en el claro; hojas que caen y rayos de sol en el bosque; niebla baja,
-luciérnagas y burbujas en la ciénaga; luna, velas, cuervos y ojos que miran en el Bosque de los Muertos; ceniza, chispas y
+luciérnagas, fuegos fatuos, garzas y burbujas en la ciénaga; luna, velas, cuervos y ojos que miran en el Bosque de los Muertos; ceniza, chispas y
 humo en la Tierra Quemada. Los caminos están alumbrados desde las puertas: faroles cálidos, azulados entre los muertos y braseros al
 final. Al pie de los árboles crecen setas que brillan.
 
-Y su sonido: brisa, pájaros y un cuco en el claro; hojas, pájaro carpintero y troncos que crujen en el bosque; grillos, ranas y
-burbujas en la ciénaga; viento que silba, cuervos, un búho, una campana y lamentos lejanos entre los muertos; fuego, lava y
+Y su sonido: brisa, pájaros y un cuco en el claro; hojas, pájaro carpintero y troncos que crujen en el bosque; grillos, ranas,
+burbujas, maderas que crujen y la campana del pueblo hundido en la ciénaga; viento que silba, cuervos, un búho, una campana y lamentos lejanos entre los muertos; fuego, lava y
 erupciones en la Tierra Quemada. Al andar, el fondo de una zona se funde con el de la siguiente. Los braseros crepitan y los
 pájaros que huyen se oyen.
 

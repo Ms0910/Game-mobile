@@ -10,6 +10,11 @@ const FIELDS := [[1, 218.0, 266.0, -76.0, -10.5], [1, 226.0, 262.0, 10.5, 40.0],
 ## El santuario del final del bosque.
 const SHRINE := Vector2(-26.8, -932.0)
 
+## El Barquero de piedra, en mitad del lago del final de la ciénaga.
+const FERRYMAN := Vector2(-909.0, -117.5)
+## Dónde flotan los farolillos de los que se fueron: alrededor de qué punto, hasta qué distancia y cuántos.
+const DRIFT := [[Vector2(-886.0, -115.0), 62.0, 190], [Vector2(-446.0, -36.0), 46.0, 26], [Vector2(-456.0, 62.0), 40.0, 18], [Vector2(-613.0, -117.3), 46.0, 34], [Vector2(-562.0, -12.0), 34.0, 14]]
+
 static var _plan: Array[Dictionary] = []
 
 
@@ -59,6 +64,9 @@ static func _by_road(id: String, arm: int, v: float, off: float, turn := 0.0, mo
 
 
 static func _near(id: String, center: Vector2, angle: float, away: float, more := {}) -> void:
+	if more.get("afloat", false) and id.begins_with("barca") or id == "farol_agua":
+		while away < 60.0 and Terrain.height(center.x + cos(angle) * away, center.y + sin(angle) * away) > Terrain.WATER - 0.25:
+			away += 1.0
 	# De cara al centro.
 	_plan.append(Buildings.piece(id, center + Vector2.from_angle(angle) * away, -PI * 0.5 - angle, more))
 
@@ -160,11 +168,110 @@ static func _shrine() -> void:
 			_by_road("columna" if v != 832.0 else "columna_rota", 1, v, side * 6.6, 0.0, {"size": 0.9})
 
 
-## La Ciénaga: el pueblo que se tragó el agua.
+## La Ciénaga, de la linde al final: las cintas de los que se fueron, el pueblo ahogado y las casas de los que se quedaron, el Gran
+## Mangle, el campanario, el sauce de los nombres, los huesos de la que sostenía el suelo y el muelle donde espera el Barquero.
 static func _swamp() -> void:
-	for one: Array in [["casa_3", 404.0, 19.0, 0.3, 1.6, 0.10], ["casa_1", 418.0, -20.0, -0.4, 1.9, -0.13], ["ruina_2", 438.0, 17.0, 0.2, 0.7, 0.05], ["casa_2", 452.0, -24.0, 0.5, 2.3, 0.09], ["molino", 470.0, 34.0, 0.4, 3.0, 0.16], ["campanario", 566.0, 40.0, 0.2, 9.0, -0.14],
-			["columna_rota", 520.0, 9.0, 0.0, 0.4, 0.1], ["columna", 610.0, -9.5, 0.0, 0.8, 0.14], ["columna_rota", 668.0, 9.0, 0.0, 0.3, 0.0], ["monolito", 716.0, -8.0, 0.0, 0.3, 0.12], ["arco_ruina", 800.0, 0.0, 0.0, 0.6, 0.0]]:
-		_by_road(one[0], 2, one[1], one[2], one[3], {"sink": one[4], "lean": one[5], "wash": Color("9fb5a8"), "dark": true})
+	for one: Array in [[352.0, -6.6], [361.0, 6.8], [372.0, -6.4], [384.0, -6.8], [404.0, -6.6], [600.0, 6.4], [650.0, -6.4], [784.0, 6.6]]:
+		_by_road("cintas", 2, one[0], one[1], sin(one[0]))
+	_drowned_village()
+	# Se pasa entre sus raíces.
+	_along_road("mangle_gigante", 512.0, 0.0)
+	_float("campana_ahogada", 562.0, 43.0, -0.5)
+	for one: Array in [["ahogada_4", 580.0, 34.0, 0.7], ["ahogada_1", 543.0, 47.0, -0.4], ["ahogada_3", 551.0, -44.0, 0.5], ["barca", 553.0, 21.0, 1.1], ["barca_farol", 569.0, 27.0, 2.6], ["balsa", 542.0, -27.0, 0.8], ["farol_agua", 556.0, 14.5, 0.0], ["farol_agua", 540.0, -17.0, 0.0]]:
+		_float(one[0], one[1], one[2], one[3])
+	_willow()
+	_bones()
+	_last_pier()
+
+
+static func _float(id: String, v: float, off: float, turn := 0.0, more := {}) -> void:
+	# Si ahí la orilla queda en seco, se busca agua un poco más allá o más acá.
+	if absf(off) > 12.0:
+		for i in 25:
+			var try := off + ceilf(i * 0.5) * (1.0 if i % 2 else -1.0) * signf(off)
+			var at := Terrain.road(2, v, try)
+			if absf(try) > 12.0 and Terrain.height(at.x, at.z) < Terrain.WATER - 0.25:
+				off = try
+				break
+	_by_road(id, 2, v, off, turn, {"afloat": true}.merged(more))
+	if id.begins_with("ahogada") or id.begins_with("campana"):
+		(_plan.back() as Dictionary)["wash"] = Color("8f9c84")
+
+
+## A lo largo del camino: su +Z, hacia donde se aleja de la ciudad.
+static func _along_road(id: String, v: float, off: float, more := {}, turn := 0.0) -> void:
+	_float(id, v, off, 0.0, more)
+	var way := Terrain.road_way(2, v)
+	(_plan.back() as Dictionary)["turn"] = atan2(way.x, way.y) + turn
+
+
+static func _drowned_village() -> void:
+	for one: Array in [
+			# Al norte del camino.
+			["ahogada_4", 410.0, 40.0, 0.4], ["palafito_1", 428.0, 27.0, 0.15], ["ahogada_1", 430.0, 52.0, -0.5], ["palafito_2", 446.0, 32.0, -0.2], ["ahogada_2", 456.0, 58.0, 0.3], ["ahogada_3", 468.0, 40.0, -0.3], ["palafito_3", 484.0, 29.0, 0.1],
+			["ahogada_1", 494.0, 50.0, 0.6], ["ahogada_4", 442.0, 80.0, 0.9], ["ahogada_3", 482.0, 78.0, 0.2], ["muelle", 437.0, 17.5, PI], ["muelle", 474.0, 17.5, PI + 0.1], ["barca_farol", 441.5, 21.5, 1.9], ["barca", 433.5, 19.5, 1.4], ["balsa", 457.0, 24.0, 0.5],
+			["barca", 478.0, 22.5, 1.75], ["barca_farol", 462.0, 45.0, 0.6], ["farol_agua", 430.0, 20.0, 0.0], ["farol_agua", 452.0, 16.5, 0.6], ["farol_agua", 466.0, 27.0, 0.0], ["farol_agua", 492.0, 19.0, 0.0],
+			# Al sur.
+			["ahogada_2", 424.0, -46.0, 0.4], ["palafito_3", 438.0, -30.0, -0.1], ["ahogada_3", 452.0, -50.0, 0.5], ["palafito_2", 463.0, -31.0, 0.2], ["ahogada_1", 446.0, -76.0, 1.1], ["ahogada_4", 474.0, -54.0, -0.6], ["muelle", 450.0, -17.5, PI], ["barca", 454.0, -22.0, 1.2],
+			["barca_farol", 446.0, -21.5, 2.0], ["balsa", 432.0, -24.0, -0.4], ["farol_agua", 442.0, -16.0, 0.0], ["farol_agua", 470.0, -21.0, 0.0]]:
+		_float(one[0], one[1], one[2], one[3])
+	for one: Array in [["redes", 417.0, 8.2, 0.1], ["secadero", 460.0, 8.4, 0.2], ["redes", 484.0, 9.0, -0.15], ["secadero", 428.0, -8.2, 0.1], ["barriles", 462.5, -7.6, 0.3], ["carreta", 412.0, -8.0, 0.8]]:
+		_by_road(one[0], 2, one[1], one[2], one[3])
+
+
+## La isla del sauce: un farolillo por cada nombre.
+static func _willow() -> void:
+	var isle: Vector2 = GameData.PLACES[4]["at"]
+	for i in 26:
+		var a := i * 2.4
+		_near("farolillo_colgante", isle, a, 1.9 + 5.6 * sqrt(i / 26.0), {"high": 2.1 + 1.5 * absf(sin(i * 1.7)), "size": 0.9 + 0.3 * absf(sin(i * 2.3))})
+	for i in 10:
+		_near("vela", isle, TAU * i / 10.0 + 0.2, 3.1 + 0.6 * (i % 2))
+	for one: Array in [["cintas", 1.2, 10.5], ["cintas", 3.9, 10.5], ["banco", 2.4, 7.5], ["banco", 5.6, 7.5]]:
+		_near(one[0], isle, one[1], one[2])
+	for one: Array in [["barca", 0.4, 23.0], ["barca_farol", 2.95, 23.0], ["farol_agua", 3.4, 19.0], ["farol_agua", 5.3, 19.5]]:
+		_near(one[0], isle, one[1], one[2], {"afloat": true})
+
+
+## Se pasa por dentro de sus costillas, de la cola a la cabeza.
+static func _bones() -> void:
+	for one: Array in [["vertebras", 664.0, 13.0, 0.4, 0.7], ["vertebras", 676.0, -11.5, -0.3, 0.8]]:
+		_float(one[0], one[1], one[2], one[3], {"size": one[4]})
+	var v := 686.0
+	for size: float in [0.74, 0.82, 0.91, 0.98, 1.04, 1.06, 1.02, 0.95, 0.87, 0.78]:
+		v += 2.75 * size
+		_along_road("costillas_rotas" if v > 726.0 and v < 732.0 or v > 694.0 and v < 698.0 else "costillas", v, 0.0, {"size": size})
+		v += 2.75 * size
+	_by_road("craneo", 2, 757.0, -15.5, 0.85, {"size": 1.9, "sink": 0.5})
+	_float("vertebras", 744.0, -10.5, 0.9, {"size": 0.85})
+
+
+## El camino acaba en el agua, y en mitad del lago espera el Barquero.
+static func _last_pier() -> void:
+	var v := 802.0
+	var i := 0
+	while v < 850.0:
+		for side: float in [-1.0, 1.0]:
+			_along_road("pretil_farol" if (i + int(side > 0.0)) % 3 == 0 else "pretil", v, side * 2.95, {}, PI if side < 0.0 else 0.0)
+		v += 4.05
+		i += 1
+	var pier: Vector2 = GameData.PLACES.back()["at"]
+	var entry := Terrain.road(2, 850.0)
+	var way := (Vector2(entry.x, entry.z) - pier).angle()
+	for k in range(1, 12):
+		# Abierto por donde se llega y por donde se embarca.
+		if k != 6:
+			_near("pretil_farol" if k in [5, 7, 2, 10] else "pretil", pier, way + TAU * k / 12.0, 7.5, {"afloat": true})
+			(_plan.back() as Dictionary)["turn"] += PI * 0.5
+	for k in 9:
+		_near("vela", pier, way + PI + (k - 4) * 0.32, 5.6)
+	for side: float in [-1.0, 1.0]:
+		_near("cintas", pier, way + side * 1.25, 5.4)
+		_near("banco", pier, way + side * 1.9, 5.0)
+	_near("barca_farol", pier, way + PI + 0.48, 11.4, {"afloat": true})
+	(_plan.back() as Dictionary)["turn"] += PI
+	_near("barca", pier, way + PI - 1.1, 11.5, {"afloat": true})
+	_plan.append(Buildings.piece("barquero", FERRYMAN, PI * 0.5 + 0.06, {"afloat": true}))
 
 
 ## El Bosque de los Muertos: guardianas a los lados del paso y, junto al cementerio, su capilla sin techo de voces.

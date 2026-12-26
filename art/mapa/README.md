@@ -6,7 +6,7 @@ De dónde sale el terreno. Las zonas (nombre, nivel, límites y luz) están en `
    del río (`rio.res`), y las deja en `assets/mapa/`. Tarda unos 15 segundos. Lo de después de `--` es opcional: guarda el plano visto desde arriba, con el norte arriba.
    Hay que volver a pasarlo si cambian `PLACES`, `CAMPFIRES`, `CLEARING`, el sitio del rival, los caminos
    (`BENDS`, `GATE`, `BORDER` y `END`, en `scripts/world/terrain.gd`) o el río (`WATERS` y `BRIDGE`, en `scripts/world/river.gd`). De `PLACES`, los que llevan `trail` tienen senda. Lo ondulado de cada zona son `BASE` y `HILLS`; las sierras, `RIDGE`; el hueco por el que pasa cada
-   camino, `PASS`. La ciudad es llana y está a altura 0.
+   camino, `PASS`; las lagunas de la ciénaga, `POOLS`, y el terraplén que las cruza, `DIKE`. La ciudad es llana y está a altura 0.
 
    Los cuatro brazos salen del centro (`Terrain.CENTER`): 1 al norte, 2 al oeste, 3 al este y 4 al sur, y se mide en ellos por la distancia al
    centro y lo que se está a la derecha de quien sale (`Terrain.road`, `to_arm` y `from_arm`).

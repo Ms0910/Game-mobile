@@ -13,7 +13,7 @@ static var look: ShaderMaterial
 static var _made := {}
 
 
-## «cerca», «lejos» o «flores».
+## «cerca», «lejos», «flores» o «espadanas».
 static func mesh(kind: String) -> Mesh:
 	if look == null:
 		look = ShaderMaterial.new()
@@ -33,6 +33,11 @@ static func mesh(kind: String) -> Mesh:
 			"flores":
 				for i in 5:
 					_flower(tool, rng, _spread(rng, i, 5))
+			"espadanas":
+				for i in 15:
+					_blade(tool, rng, _spread(rng, i, 15) * 0.8, 4, 1.5, 4.2)
+				for i in 4:
+					_cattail(tool, rng, _spread(rng, i, 4) * 0.7)
 		tool.set_material(look)
 		_made[kind] = tool.commit()
 	return _made[kind]
@@ -42,12 +47,12 @@ static func _spread(rng: RandomNumberGenerator, i: int, of: int) -> Vector2:
 	return Vector2.from_angle(i * 2.4 + rng.randf()) * sqrt((i + rng.randf()) / of) * WIDE
 
 
-static func _blade(tool: SurfaceTool, rng: RandomNumberGenerator, root: Vector2, parts: int, thick: float) -> void:
+static func _blade(tool: SurfaceTool, rng: RandomNumberGenerator, root: Vector2, parts: int, thick: float, high := 1.0) -> void:
 	var turn := rng.randf() * TAU
 	var side := Vector3(cos(turn), 0, sin(turn))
 	var front := Vector3(-side.z, 0, side.x)
-	var tall := BLADE.x * rng.randf_range(0.55, 1.25)
-	var lean := rng.randf_range(0.10, 0.55) * tall
+	var tall := BLADE.x * rng.randf_range(0.55, 1.25) * high
+	var lean := rng.randf_range(0.10, 0.55 / high + 0.12) * tall
 	var wide := BLADE.y * thick * rng.randf_range(0.8, 1.3)
 	var dice := rng.randf()
 	var put := func(part: float, way: float) -> void:
@@ -66,6 +71,25 @@ static func _blade(tool: SurfaceTool, rng: RandomNumberGenerator, root: Vector2,
 			put.call(a, -1.0)
 			put.call(b, 1.0)
 			put.call(b, -1.0)
+
+
+## El tallo de una espadaña con su puro marrón (UV.y mayor que 2: lo pinta hierba.gdshader).
+static func _cattail(tool: SurfaceTool, rng: RandomNumberGenerator, root: Vector2) -> void:
+	var tall := rng.randf_range(1.35, 2.0)
+	var dice := rng.randf()
+	var foot := Vector3(root.x, 0, root.y)
+	var ring := func(y: float, r: float, k: int, kind: float) -> void:
+		var a := TAU * k / 5.0
+		var out := Vector3(cos(a), 0, sin(a))
+		tool.set_normal(out)
+		tool.set_uv(Vector2(0.6, kind if kind > 2.0 else y / tall))
+		tool.set_uv2(root)
+		tool.set_color(Color(1, 1, 1, dice))
+		tool.add_vertex(foot + out * r + Vector3.UP * y)
+	for part: Array in [[0.0, 0.008, tall, 0.005, 0.0], [tall, 0.012, tall + 0.02, 0.026, 2.5], [tall + 0.02, 0.026, tall + 0.22, 0.026, 2.5], [tall + 0.22, 0.026, tall + 0.25, 0.006, 2.5], [tall + 0.25, 0.005, tall + 0.38, 0.001, 2.2]]:
+		for k in 5:
+			for one: Array in [[0, k], [1, k], [0, k + 1], [0, k + 1], [1, k], [1, k + 1]]:
+				ring.call(part[one[0] * 2], part[one[0] * 2 + 1], one[1], part[4])
 
 
 ## Tallo y corola: seis pétalos en un disco que mira hacia arriba, algo vencido.

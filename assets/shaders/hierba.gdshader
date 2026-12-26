@@ -12,7 +12,7 @@ uniform sampler2D painted : filter_linear, repeat_disable, hint_default_black;
 uniform float reach = 60.0;
 // Quien anda por ella (los pies).
 uniform vec3 walker = vec3(0.0, -999.0, 0.0);
-// Pétalos: las flores llevan UV.y mayor que 1.
+// Pétalos: las flores llevan UV.y mayor que 1; el puro de las espadañas, mayor que 2.
 varying vec3 tone;
 varying vec3 lamp;
 varying float high;
@@ -52,7 +52,10 @@ void vertex() {
 void fragment() {
 	vec3 color;
 	float deep;
-	if (high > 1.02) {
+	if (high > 2.02) {
+		color = mix(vec3(0.075, 0.038, 0.018), vec3(0.20, 0.17, 0.09), step(high, 2.35)) * dot(tone, vec3(0.5));
+		deep = 1.0;
+	} else if (high > 1.02) {
 		// Pétalos, y el botón del medio.
 		color = mix(vec3(0.95, 0.62, 0.06), tone, smoothstep(0.25, 0.40, abs(UV.x)));
 		deep = 1.0;

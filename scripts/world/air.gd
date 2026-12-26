@@ -18,6 +18,7 @@ const FLOATING := [
 	{"zone": 1, "count": 80, "side": 36.0, "tall": 9.0, "size": Vector2(0.07, 0.13), "speed": Vector3(0.5, -0.75, 0.25), "wander": 1.0, "color": Color(0.42, 0.34, 0.10), "color2": Color(0.40, 0.19, 0.07), "kind": 1},
 	{"zone": 1, "count": 110, "side": 30.0, "tall": 6.0, "size": Vector2(0.025, 0.05), "speed": Vector3(0.12, 0.05, 0.1), "wander": 0.6, "color": Color(0.9, 0.95, 0.7), "color2": Color(0.8, 0.9, 0.8), "strength": 0.6},
 	{"zone": 2, "count": 130, "side": 44.0, "tall": 2.8, "size": Vector2(0.26, 0.50), "speed": Vector3(0.1, 0.0, 0.08), "wander": 1.6, "color": Color(0.75, 1.0, 0.30), "color2": Color(1.0, 0.85, 0.30), "kind": 2, "glow": true},
+	{"zone": 2, "count": 34, "side": 90.0, "tall": 3.2, "size": Vector2(0.7, 1.5), "speed": Vector3(0.12, 0.02, -0.10), "wander": 3.2, "color": Color(0.20, 0.85, 0.75), "color2": Color(0.35, 0.65, 1.0), "kind": 2, "glow": true, "strength": 0.8},
 	{"zone": 3, "count": 120, "side": 38.0, "tall": 4.0, "size": Vector2(0.12, 0.28), "speed": Vector3(0.1, 0.16, 0.05), "wander": 0.9, "color": Color(0.45, 0.55, 1.0), "color2": Color(0.65, 0.40, 1.0), "kind": 2, "glow": true},
 	{"zone": 4, "count": 300, "side": 34.0, "tall": 9.0, "size": Vector2(0.035, 0.09), "speed": Vector3(0.7, -0.45, 0.35), "wander": 0.7, "color": Color(0.42, 0.37, 0.36), "color2": Color(0.62, 0.56, 0.54)},
 	{"zone": 4, "count": 320, "side": 36.0, "tall": 8.0, "size": Vector2(0.14, 0.32), "speed": Vector3(0.8, 1.1, 0.4), "wander": 0.9, "color": Color(1.0, 0.42, 0.10), "color2": Color(1.0, 0.20, 0.04), "kind": 2, "glow": true, "strength": 2.2},
@@ -27,13 +28,14 @@ const FLYING := [
 	{"zone": 0, "count": 22, "mesh": "mariposa", "side": 46.0, "radius": 1.8, "pace": 0.75, "high": Vector2(0.5, 1.7), "flaps": 6.5, "size": 1.0,
 		"colors": [Color(0.95, 0.75, 0.20), Color(0.92, 0.92, 0.88), Color(0.35, 0.55, 0.95), Color(0.78, 0.36, 0.18)]},
 	{"zone": 0, "count": 12, "mesh": "ave", "side": 260.0, "radius": 26.0, "pace": 0.22, "high": Vector2(26.0, 44.0), "flaps": 2.4, "glide": 0.8, "size": 2.0, "colors": [Color(0.12, 0.12, 0.13)]},
+	{"zone": 2, "count": 9, "mesh": "ave", "side": 240.0, "radius": 24.0, "pace": 0.20, "high": Vector2(22.0, 38.0), "flaps": 1.9, "glide": 0.75, "size": 2.4, "colors": [Color(0.42, 0.46, 0.46)]},
 	{"zone": 3, "count": 16, "mesh": "ave", "side": 200.0, "radius": 15.0, "pace": 0.34, "high": Vector2(14.0, 26.0), "flaps": 2.8, "glide": 0.6, "size": 1.7, "colors": [Color(0.02, 0.02, 0.03)]},
 ]
 ## Niebla baja: alturas de las sábanas y hasta dónde llega.
 const MIST := [0.25, 0.6, 1.05, 1.6]
 const MIST_FAR := 50.0
 ## Rayos por zona: cuántos y de qué color.
-const BEAMS := {1: [330, Color(0.24, 0.21, 0.135)], 3: [120, Color(0.075, 0.08, 0.115)]}
+const BEAMS := {1: [330, Color(0.24, 0.21, 0.135)], 2: [90, Color(0.075, 0.075, 0.045)], 3: [120, Color(0.075, 0.08, 0.115)]}
 const EYES := {2: [26, Color(0.75, 0.95, 0.15)], 3: [110, Color(1.0, 0.16, 0.05)]}
 const SMOKE := 26
 

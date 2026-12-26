@@ -972,7 +972,8 @@ func _build_map() -> void:
 	scenery = Scenery.new()
 	scenery.follow = player
 	add_child(scenery)
-	terrain.ground.set_shader_parameter("painted", scenery.light_map)
+	for look: ShaderMaterial in [terrain.ground, terrain.swamp]:
+		look.set_shader_parameter("painted", scenery.light_map)
 	var air := Air.new()
 	air.follow = player
 	air.scenery = scenery
@@ -990,6 +991,7 @@ func _build_map() -> void:
 	for leaves in Scenery.leaves():
 		Terrain.dress(leaves)
 		atmosphere.shaded.append(leaves)
+	atmosphere.pool = terrain.swamp
 	atmosphere.follow = player
 	add_child(atmosphere)
 	atmosphere.entered.connect(_on_zone_entered)

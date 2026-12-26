@@ -27,11 +27,19 @@ const KINDS := {
 	"farol": {"path": "entorno/farola", "solid": 0.25, "trunk": 0.08, "size": Vector2(1.0, 1.0)},
 	"velas": {"path": "luces/velas", "solid": 0.0, "size": Vector2(1.0, 1.0), "far": 90.0},
 	"setas": {"path": "entorno/setas", "solid": 0.0, "size": Vector2(0.7, 2.0), "far": 120.0},
+	"mangle_1": {"path": "ciudad/mangle_1", "solid": 0.9, "trunk": 0.5, "crown": 4.4, "size": Vector2(0.7, 1.2)},
+	"mangle_2": {"path": "ciudad/mangle_2", "solid": 1.0, "trunk": 0.5, "crown": 5.6, "size": Vector2(0.7, 1.15)},
+	"mangle_3": {"path": "ciudad/mangle_3", "solid": 0.9, "trunk": 0.5, "crown": 4.6, "size": Vector2(0.7, 1.2)},
+	"nenufares": {"path": "ciudad/nenufares", "solid": 0.0, "size": Vector2(0.7, 1.25), "far": 95.0},
+	"farolillo": {"path": "ciudad/farolillo", "solid": 0.0, "size": Vector2(0.95, 1.4), "far": 190.0},
+	"tablon": {"path": "ciudad/tablon", "solid": 0.0, "size": Vector2(0.97, 1.06), "far": 130.0, "shade": 0.8},
 	"brasero": {"path": "luces/brasero", "solid": 0.4, "trunk": 0.25, "size": Vector2(1.0, 1.0)},
 }
 ## Los que tienen copa y dan sombra al suelo de debajo.
 const LEAFY := ["pino", "pino_alto", "hojas", "sauce"]
 const BUSHES := ["arbusto", "enebro"]
+## Las hojas y las barbas de musgo de los mangles.
+const HANGING := ["ciudad/hojas_mangle", "ciudad/barba"]
 ## Dónde cuelga el farolillo de la farola, visto desde su pie: hacia el camino y hacia arriba.
 const LANTERN := Vector2(0.85, 2.52)
 ## Matas sueltas entre la hierba, por manchas: el modelo, y por zona cuántas caben en cada parcela (de media) y su tono.
@@ -45,6 +53,7 @@ const LANTERN_EVERY := 38.0
 const LANTERNS_FROM := 172.0
 const LANTERN_OFF := 3.7
 const WARM := Color(1.0, 0.60, 0.26)
+const PAPER := Color(1.0, 0.52, 0.19)
 const GHOST := Color(0.32, 0.72, 1.0)
 const EMBER := Color(1.0, 0.42, 0.13)
 ## Los trigales (Landmarks.FIELDS), con la misma hierba, más alta y dorada.
@@ -172,6 +181,8 @@ func _light_up(groups: Dictionary) -> void:
 						graves.append(thing[0])
 				"brasero":
 					_burn(thing[0])
+				"farolillo":
+					_shine(thing[0] + Vector3(0, 0.24 * thing[4], 0), PAPER, 4.6, 0.75, 1.0)
 				"setas":
 					if thing[4] >= SHINY:
 						_shine(thing[0] + Vector3(0, 0.45 * thing[4], 0), thing[5], 2.6 + 1.6 * thing[4], 0.75, 0.9 * thing[4])
@@ -234,6 +245,8 @@ static func leaves() -> Array[ShaderMaterial]:
 		out.append(load(DIR + KINDS[id]["path"] + "_hojas.tres"))
 	for id: String in LOOSE:
 		out.append(load(DIR + "entorno/%s_hojas.tres" % id))
+	for id: String in HANGING:
+		out.append(load(DIR + id + ".tres"))
 	return out
 
 
@@ -279,7 +292,7 @@ func _batch(id: String, list: Array) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.visibility_range_end = KINDS[id].get("far", FAR)
-	if id in LEAFY or id.begins_with("seco"):
+	if id in LEAFY or id.begins_with("seco") or id.begins_with("mangle"):
 		_trees.append(node)
 	add_child(node)
 
@@ -434,8 +447,25 @@ func _sow(key: Vector2i) -> void:
 		far.visibility_range_begin = Grass.NEAR
 	if not blooms.is_empty():
 		_patch(node, "flores", blooms).visibility_range_end = 42.0
+	if Terrain.arm_of(middle.x, middle.y) == 2 and Terrain.share(middle.x, middle.y, 2) > 0.5:
+		_sow_reeds(node, corner, rng)
 	for id: String in LOOSE:
 		_sow_loose(node, key, id)
+
+
+## Espadañas: en la orilla y donde cubre poco, a corros.
+func _sow_reeds(node: Node3D, corner: Vector2, rng: RandomNumberGenerator) -> void:
+	var spots := []
+	for i in 26:
+		var x := corner.x + rng.randf() * PATCH
+		var z := corner.y + rng.randf() * PATCH
+		var h := Terrain.height(x, z)
+		if h > Terrain.WATER + 0.12 or h < Terrain.WATER - 0.75 or rng.randf() > smoothstep(0.35, 0.75, Planting.meadow(x, z, 14)) or Terrain.road_gap(x, z) < 3.2 or _bare(x, z):
+			continue
+		var size := rng.randf_range(0.85, 1.25)
+		spots.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, h, z)), Color(0.72, 0.70, 0.42) * rng.randf_range(0.75, 1.1)])
+	if not spots.is_empty():
+		_patch(node, "espadanas", spots)
 
 
 func _patch(node: Node3D, kind: String, spots: Array) -> MultiMeshInstance3D:

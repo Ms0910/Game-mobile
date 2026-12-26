@@ -20,13 +20,28 @@ const LOOKS := {
 }
 
 var _looks := {}
+## Si hay alguien dentro: sin nadie, ni ventanas ni faroles encendidos.
+var lived := true
 var t: Taller
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	_make_looks()
-	var jobs := {
+	var jobs := _jobs()
+	var only := OS.get_cmdline_user_args()
+	for id: String in jobs:
+		if only.is_empty() or id in only:
+			t = Taller.new(hash(id))
+			lived = true
+			(jobs[id] as Callable).call()
+			t.save(OUT + id + ".res", _looks, id != "arbol_madre")
+	quit()
+
+
+## Lo que se construye aquí: su nombre y cómo.
+func _jobs() -> Dictionary:
+	return {
 		"casa_1": _house.bind(1, {"wide": 7.4, "deep": 6.6, "floors": 2, "gable": true}),
 		"casa_2": _house.bind(2, {"wide": 9.6, "deep": 6.4, "floors": 2, "gable": false, "dormers": 2}),
 		"casa_3": _house.bind(3, {"wide": 6.2, "deep": 7.4, "floors": 3, "gable": true}),
@@ -44,28 +59,10 @@ func _initialize() -> void:
 		"escombro": _rubble, "atalaya": _watchtower, "barricada": _barricade, "pedestal": _pedestal, "altar": _altar, "indicador": _signpost,
 		"raiz_arco": _root_arch, "raiz": _root, "tronco_hueco": _hollow_log, "arbol_madre": _mother_tree,
 	}
-	var only := OS.get_cmdline_user_args()
-	for id: String in jobs:
-		if only.is_empty() or id in only:
-			t = Taller.new(hash(id))
-			(jobs[id] as Callable).call()
-			t.save(OUT + id + ".res", _looks, id != "arbol_madre")
-	quit()
 
 
 func _make_looks() -> void:
-	for id: String in LOOKS:
-		var look := ShaderMaterial.new()
-		look.shader = load("res://assets/shaders/obra.gdshader")
-		var texture: String = LOOKS[id].get("texture", id)
-		look.set_shader_parameter("color", load("res://assets/textures/ciudad/%s_color.webp" % texture))
-		look.set_shader_parameter("relief", load("res://assets/textures/ciudad/%s_relieve.webp" % texture))
-		look.set_shader_parameter("grain", load("res://assets/textures/ciudad/ruido.webp"))
-		for key: String in LOOKS[id]:
-			if key == "texture":
-				continue
-			look.set_shader_parameter(key, LOOKS[id][key])
-		_keep(id, look)
+	_make_stuff(LOOKS)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.12, 0.10, 0.08)
 	glass.roughness = 0.12
@@ -119,6 +116,21 @@ func _make_looks() -> void:
 	_keep("hojas_madre", leaf)
 
 
+## Los materiales de obra: piedra, madera, teja…
+func _make_stuff(all: Dictionary) -> void:
+	for id: String in all:
+		var look := ShaderMaterial.new()
+		look.shader = load("res://assets/shaders/obra.gdshader")
+		var texture: String = all[id].get("texture", id)
+		look.set_shader_parameter("color", load("res://assets/textures/ciudad/%s_color.webp" % texture))
+		look.set_shader_parameter("relief", load("res://assets/textures/ciudad/%s_relieve.webp" % texture))
+		look.set_shader_parameter("grain", load("res://assets/textures/ciudad/ruido.webp"))
+		for key: String in all[id]:
+			if key != "texture":
+				look.set_shader_parameter(key, all[id][key])
+		_keep(id, look)
+
+
 func _keep(id: String, look: Material) -> void:
 	var path := OUT + id + ".tres"
 	ResourceSaver.save(look, path)
@@ -132,7 +144,7 @@ const DARK := Color(0.80, 0.74, 0.70)
 
 ## Ventana en un hueco de la pared: marco, cruceta, alféizar y, si toca, contraventanas. `at`: el centro de abajo del hueco.
 func _window(x: float, y: float, wide: float, high: float, z: float, shutters := true, deep := 0.16) -> void:
-	var lit := t.rng.randf() < 0.55
+	var lit := t.rng.randf() < 0.55 and lived
 	var before := t.paint
 	t.paint = Color.WHITE if lit else Color(0.4, 0.4, 0.45)
 	t.face("cristal" if lit else "hierro", [Vector3(x - wide * 0.5, y + high, z - deep), Vector3(x + wide * 0.5, y + high, z - deep), Vector3(x + wide * 0.5, y, z - deep), Vector3(x - wide * 0.5, y, z - deep)], Vector3.RIGHT, Vector3.DOWN)
@@ -158,7 +170,7 @@ func _window(x: float, y: float, wide: float, high: float, z: float, shutters :=
 	t.paint = before
 
 
-func _door(x: float, wide: float, high: float, z: float, deep := 0.20) -> void:
+func _door(x: float, wide: float, high: float, z: float, deep := 0.20, steps := 2) -> void:
 	t.paint = Color(0.82, 0.62, 0.50) if t.rng.randf() < 0.5 else Color(0.62, 0.72, 0.62)
 	t.box("tablas", Vector3(x, high * 0.5, z - deep), Vector3(wide, high, 0.09), Vector3.ZERO, 0.01, 1)
 	t.paint = DARK
@@ -172,7 +184,7 @@ func _door(x: float, wide: float, high: float, z: float, deep := 0.20) -> void:
 	for i in 9:
 		ring.append(Vector3(x + wide * 0.32 + cos(i * TAU / 8.0) * 0.06, high * 0.48 + sin(i * TAU / 8.0) * 0.06, z - deep + 0.075))
 	t.tube("hierro", ring, [0.011], 6)
-	for i in 2:
+	for i in steps:
 		t.box("losas", Vector3(x, 0.08 + 0.10 * (1 - i), z + 0.25 + 0.28 * i), Vector3(wide + 0.7 - i * 0.05, 0.16 if i == 1 else 0.36, 0.42), Vector3.ZERO, 0.03, 0)
 
 
@@ -183,9 +195,10 @@ func _sconce(x: float, y: float, z: float) -> void:
 
 
 func _lantern(at: Vector3, size := 1.0) -> void:
-	t.glow(at, size)
+	if lived:
+		t.glow(at, size)
 	t.inside(Transform3D(Basis.from_scale(Vector3.ONE * size), at), func() -> void:
-		t.lathe("luz", [Vector2(0.0, -0.11), Vector2(0.075, -0.10), Vector2(0.085, 0.10), Vector2(0.0, 0.11)], 6, 0.0, true)
+		t.lathe("luz" if lived else "hierro", [Vector2(0.0, -0.11), Vector2(0.075, -0.10), Vector2(0.085, 0.10), Vector2(0.0, 0.11)], 6, 0.0, true)
 		t.lathe("hierro", [Vector2(0.17, 0.13), Vector2(0.06, 0.23), Vector2(0.02, 0.26)], 6, 0.0, true)
 		t.lathe("hierro", [Vector2(0.0, -0.17), Vector2(0.12, -0.16), Vector2(0.13, -0.12), Vector2(0.0, -0.12)], 6, 0.0, true)
 		for i in 6:
@@ -1618,5 +1631,5 @@ func _crown(tops: Array) -> void:
 			var first := heap.points.size()
 			for c: Array in [[-1, 1], [1, 1], [1, -1], [-1, -1]]:
 				t._point(heap, p + turn * Vector3(c[0], c[1], 0) * size * 0.5, n, Vector2(c[0] * 0.5 + 0.5, 0.5 - c[1] * 0.5))
-				t.uv2.append(Vector2(clampf(out.length() * 0.25, 0.1, 1.0), light))
+				heap.uv2.append(Vector2(clampf(out.length() * 0.25, 0.1, 1.0), light))
 			heap.index.append_array([first, first + 1, first + 2, first, first + 2, first + 3])

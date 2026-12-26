@@ -24,7 +24,7 @@ var _dyed := {}
 
 
 ## Una pieza: qué es, dónde (sobre el suelo), hacia dónde mira (0: al sur, +z) y lo que cambia: «size», «burnt» (0 a 1), «wash» (tono
-## del yeso), «sink» (m que se hunde), «lean» (rad), «high» (m por encima del suelo).
+## del yeso), «sink» (m que se hunde), «lean» (rad), «high» (m por encima del suelo), «afloat» (se mide desde el agua de la ciénaga).
 static func piece(id: String, at: Vector2, turn := 0.0, more := {}) -> Dictionary:
 	var it := {"id": id, "at": at, "turn": turn}
 	it.merge(more)
@@ -55,7 +55,9 @@ static func _settle(it: Dictionary) -> Transform3D:
 	var size: float = it.get("size", 1.0)
 	var basis := Basis(Vector3.UP, it["turn"])
 	var low := Terrain.height(at.x, at.y)
-	if not it.has("high"):
+	if it.get("afloat", false):
+		low = Terrain.WATER
+	elif not it.has("high"):
 		for one: Array in mesh(it["id"]).get_meta("solids", []):
 			for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
 				var p: Vector3 = basis * ((one[0] as Vector3) + Basis(Vector3.UP, one[2]) * Vector3(corner.x * one[1].x, 0, corner.y * one[1].z)) * size

@@ -19,7 +19,7 @@ const BEDS := [-5.0, -1.0, -5.0, -3.0, -3.0]
 const FADE_IN := 2.5
 const CATCH_UP := 0.8
 ## Sonidos sueltos: cuántas variantes, en qué zonas, segundos entre uno y otro, a qué distancia (m), a qué altura (m) y a qué
-## volumen (dB). «where»: solo desde el agua o desde un cuervo posado.
+## volumen (dB). «where»: solo desde el agua, desde un cuervo posado o desde el campanario hundido.
 const CALLS := [
 	{"sound": "pajaro", "many": 5, "zones": [0], "every": Vector2(2.0, 7.0), "away": Vector2(10, 34), "high": Vector2(3, 9), "volume": -6.0},
 	{"sound": "pajaro", "many": 5, "zones": [1], "every": Vector2(6.0, 16.0), "away": Vector2(18, 45), "high": Vector2(5, 12), "volume": -5.0},
@@ -34,6 +34,8 @@ const CALLS := [
 	{"sound": "rama", "many": 2, "zones": [3], "every": Vector2(18.0, 48.0), "away": Vector2(7, 16), "high": Vector2(0, 0.3), "volume": -6.0},
 	{"sound": "lamento", "many": 3, "zones": [3], "every": Vector2(26.0, 60.0), "away": Vector2(30, 55), "high": Vector2(1, 2), "volume": 0.0},
 	{"sound": "campana", "many": 1, "zones": [3], "every": Vector2(55.0, 120.0), "away": Vector2(50, 60), "high": Vector2(6, 10), "volume": 1.0},
+	{"sound": "campana", "many": 1, "zones": [2], "every": Vector2(38.0, 80.0), "volume": 2.0, "where": "campanario"},
+	{"sound": "crujido", "many": 3, "zones": [2], "every": Vector2(9.0, 24.0), "away": Vector2(8, 24), "high": Vector2(0, 3), "volume": -10.0},
 	{"sound": "lava", "many": 3, "zones": [4], "every": Vector2(1.5, 5.0), "away": Vector2(6, 22), "high": Vector2(0, 0.2), "volume": -7.0},
 	{"sound": "erupcion", "many": 2, "zones": [4], "every": Vector2(20.0, 50.0), "away": Vector2(50, 60), "high": Vector2(5, 15), "volume": 3.0},
 	{"sound": "crujido", "many": 3, "zones": [4], "every": Vector2(20.0, 45.0), "away": Vector2(10, 24), "high": Vector2(1, 4), "volume": -9.0},
@@ -222,6 +224,11 @@ func _place(one: Dictionary, here: Vector3) -> Vector3:
 				if b.data == Birds.CROW and b.flying < 0.0:
 					sitting.append(b.at)
 		return Vector3.INF if sitting.is_empty() else sitting[_rng.randi() % sitting.size()]
+	if where == "campanario":
+		for it in Buildings.all():
+			if it["id"] == "campana_ahogada":
+				var bell := (it["where"] as Transform3D).origin + Vector3(0, 13.0, 0)
+				return bell if here.distance_to(bell) < REACH else Vector3.INF
 	for tries in 8:
 		var turn := _rng.randf() * TAU
 		var at := Terrain.on_ground(here + Vector3(cos(turn), 0, sin(turn)) * _rng.randf_range(one["away"].x, one["away"].y))

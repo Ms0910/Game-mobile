@@ -92,9 +92,9 @@ const ZONES := [
 		"fill": Color("7f9a90"), "fill_power": 1.23, "sun": Color("f2dda6"), "sun_power": 1.45,
 		"cover": 0.70, "cloud": Color("b9c4b8"), "stars": 0.0, "disc": 0.04, "shade": 0.30, "mist": Color("a7b49c"), "haze": 0.009},
 	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15),
-		"fog": Color("56645a"), "fog_from": 8.0, "fog_to": 190.0, "sky": Color("3b4a4a"),
-		"fill": Color("6f8a80"), "fill_power": 0.55, "sun": Color("b5c7a8"), "sun_power": 0.62,
-		"cover": 0.95, "cloud": Color("7f8f86"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa092"), "haze": 0.020},
+		"fog": Color("7d9690"), "fog_from": 18.0, "fog_to": 380.0, "sky": Color("4f8088"),
+		"fill": Color("9db8b8"), "fill_power": 1.15, "sun": Color("ffdf9e"), "sun_power": 1.75,
+		"cover": 0.70, "cloud": Color("d3d2bd"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa8a0"), "haze": 0.0068},
 	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20),
 		"fog": Color("262535"), "fog_from": 10.0, "fog_to": 230.0, "sky": Color("12101f"),
 		"fill": Color("6d6a8c"), "fill_power": 0.75, "sun": Color("c3c8ea"), "sun_power": 0.85,
@@ -119,6 +119,7 @@ const PLACES := [
 	{"name": "Boca del Fuego", "at": Vector2(-98.6, 511.5), "radius": 17.0, "trail": true,
 		"ring": [["brasero", 6, 9.0, 1.25], ["roca", 9, 15.0, 1.9]], "middle": [["roca", 1, 0.0, 2.4]]},
 	{"name": "Santuario de la Raíz", "at": Vector2(-26.8, -932.0), "radius": 19.0},
+	{"name": "Último Muelle", "at": Vector2(-862.0, -113.7), "radius": 8.0},
 ]
 
 # --- Equipo del personaje -----------------------------------------------------------
@@ -144,6 +145,22 @@ const MEMORIES := [
 		"La luz de las manos de piedra late despacio, a la vez que la marca que llevas en la tuya."]},
 	{"title": "Marca de la crecida", "road": [2, 396.0, 7.5], "text": [
 		"«Primer invierno sin Corazón: el agua, por el tobillo. Segundo: por la mesa. Tercero: nos vamos a la ciudad. Dejamos las camas hechas.»"]},
+	{"title": "Los que nos quedamos", "road": [2, 472.0, -6.8], "text": [
+		"«La ciudad está llena y aquí nacieron mis hijos. Hemos puesto las casas sobre patas, como las garzas. Si el agua sube otro palmo, les pondremos otro palmo.»",
+		"Más abajo, en letra de niño: «Mi cama se fue flotando. Cada tarde pasa a verme.»"]},
+	{"title": "Bajo el Gran Mangle", "road": [2, 492.0, 8.0], "text": [
+		"«No lo plantó nadie. Nació la noche en que se paró el Corazón, y en un invierno ya daba sombra a la torre. Sujeta lo que puede: si lo cortan, el camino va detrás.»"]},
+	{"title": "La campana", "road": [2, 566.0, 7.5], "text": [
+		"«Tocó una hora entera para avisar de la crecida. El campanero no bajó. Todavía toca cuando alguien va a perderse; si la oyes, vuelve al camino.»"]},
+	{"title": "El sauce de los nombres", "at": Vector2(-604.0, -112.0), "text": [
+		"«Un farolillo por cada vecino que no llegó a la ciudad. Los colgamos nosotros. Quien los enciende cada noche, no lo sabemos.»",
+		"Hay uno más pequeño que los demás. El papel dice: «Liria».", ]},
+	{"title": "La que sostenía el suelo", "road": [2, 682.0, 7.0], "text": [
+		"«Dormía debajo del pueblo desde antes de que hubiera pueblo, y las raíces la arropaban. Sin raíces se despertó, y tuvo frío, y se volvió a dormir de otra manera.»",
+		"«El suelo no se hundió por el agua. Se hundió porque ella ya no estaba.»"]},
+	{"title": "El Barquero", "road": [2, 796.0, 7.0], "text": [
+		"«Lleva a la otra orilla a quien lo espera en el muelle. No pide moneda: pide que le digas un nombre, y que lo digas bien.»",
+		"«Al rey no lo quiso llevar. Tres noches esperó aquí, con la corona en la mano, y no supo decir el de su hija sin llorar.»"]},
 	{"title": "Los que velan", "road": [3, 372.0, 9.5], "text": [
 		"«Antes el micelio los recogía y soñaban con el bosque. Ahora se despiertan y no saben por qué tienen frío. Si puedes, no los odies.»"]},
 	{"title": "La orden del rey", "road": [4, 236.0, 8.0], "text": [
@@ -443,8 +460,8 @@ const ENEMY_SPOTS := [
 	["vigia", 1, 838.0, -2.0, 10], ["bruto", 1, 842.0, 1.5, 10],
 	["salteadora", 2, 196.0, 1.0, 3], ["vigia", 2, 236.0, -1.0, 4], ["bruto", 2, 276.0, 1.0, 5], ["acechadora", 2, 434.0, 1.0, 11],
 	["bruto", 2, 481.0, 0.0, 12], ["acechadora", 2, 529.0, -1.0, 12], ["vigia", 2, 577.0, 1.0, 13], ["acechadora", 2, 628.0, -1.0, 13],
-	["acechadora", 2, 655.0, 63.0, 14], ["bruto", 2, 668.0, 57.0, 14], ["acechadora", 2, 689.0, 1.5, 14], ["acechadora", 2, 693.0, -1.5, 13],
-	["bruto", 2, 739.0, 0.0, 15], ["acechadora", 2, 783.0, 1.0, 15],
+	["acechadora", 2, 658.0, 73.0, 14], ["bruto", 2, 670.0, 73.0, 14], ["acechadora", 2, 689.0, 1.5, 14], ["acechadora", 2, 693.0, -1.5, 13],
+	["bruto", 2, 739.0, 0.0, 15], ["acechadora", 2, 783.0, 1.0, 15], ["vigia", 2, 818.0, 0.0, 15], ["bruto", 2, 836.0, 0.5, 15],
 	["vigia", 3, 196.0, 1.0, 3], ["salteadora", 3, 238.0, -1.0, 4], ["salteadora", 3, 278.0, 1.0, 5], ["caido", 3, 429.0, 1.0, 16],
 	["caido", 3, 440.0, -59.0, 17], ["arquero", 3, 451.0, -71.0, 17], ["acechadora", 3, 500.0, -1.0, 17], ["caido", 3, 554.0, 0.0, 17],
 	["caido", 3, 609.0, 1.5, 18], ["caido", 3, 613.0, -1.5, 18], ["arquero", 3, 651.0, 1.0, 18], ["bruto", 3, 695.0, 0.0, 19],

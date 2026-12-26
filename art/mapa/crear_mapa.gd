@@ -27,6 +27,14 @@ const SIDES := Vector2(292.0, 350.0)
 const SIDES_HIGH := 118.0
 ## Hasta dónde llega la vega de un río o una laguna, desde la orilla.
 const VALLEY := Vector2(9.0, 52.0)
+## Las lagunas de la ciénaga: a qué altura del camino y a qué distancia de él está el centro, lo que ocupan a lo largo y a lo ancho, y lo
+## hondas que son (m). La última, el lago del Barquero, se come la montaña del fondo.
+const POOLS := [[446.0, -56.0, 50.0, 41.0, 1.9], [452.0, 54.0, 54.0, 38.0, 1.7], [560.0, 50.0, 44.0, 38.0, 2.1], [548.0, -52.0, 34.0, 36.0, 1.5], [612.0, 100.0, 62.0, 56.0, 1.8], [664.0, 80.0, 54.0, 48.0, 1.8],
+	[652.0, -50.0, 40.0, 36.0, 1.5], [722.0, -58.0, 52.0, 38.0, 1.8], [730.0, 58.0, 46.0, 36.0, 1.6], [796.0, -40.0, 34.0, 28.0, 1.4], [884.0, 0.0, 74.0, 112.0, 2.6]]
+## En la ciénaga el camino es un terraplén bajo: desde dónde (v) y a qué altura sobre el agua; y dónde acaba, en el último muelle.
+const DIKE := Vector2(385.0, 420.0)
+const DIKE_HIGH := 0.36
+const DIKE_END := Vector2(882.0, 868.0)
 ## Medio ancho de las sendas, y hasta dónde allanan.
 const TRAIL := 1.3
 const TRAIL_FLAT := 9.0
@@ -45,6 +53,8 @@ var road_high: Array[PackedFloat32Array] = [PackedFloat32Array()]
 var shore := PackedFloat32Array()
 ## Las sendas: de dónde a dónde y a qué altura cada punta.
 var trails := []
+## Las lagunas, en su sitio: [centro, hacia dónde va el camino, medio largo, medio ancho, hondura].
+var pools := []
 ## Lo que sale de cada fila: [alturas, zonas, reparto].
 var rows := []
 
@@ -62,6 +72,9 @@ func _initialize() -> void:
 	var size := Terrain.SIZE
 	Terrain.OUT  # Que esté cargado antes de repartir el trabajo.
 	_find_shores()
+	for one: Array in POOLS:
+		var middle := Terrain.road(2, one[0], one[1])
+		pools.append([Vector2(middle.x, middle.z), Terrain.road_way(2, one[0]) if one[1] != 0.0 else Terrain.OUT[2], one[2], one[3], one[4]])
 	# Primero el perfil de cada camino: el del terreno, muy suavizado.
 	var steep := 0.0
 	for arm in range(1, 5):
@@ -74,7 +87,13 @@ func _initialize() -> void:
 			var sum := 0.0
 			for k in range(-9, 10):
 				sum += raw[clampi(j + k, 0, raw.size() - 1)]
-			high.append(sum / 19.0 if arm != 1 else _to_bridge(sum / 19.0, Terrain.CENTER.y - j * Terrain.CELL))
+			sum /= 19.0
+			if arm == 1:
+				sum = _to_bridge(sum, Terrain.CENTER.y - j * Terrain.CELL)
+			elif arm == 2:
+				var top := Terrain.WATER + DIKE_HIGH
+				sum = lerpf(sum, top + clampf((sum - top) * 0.2, 0.0, 0.4), smoothstep(DIKE.x, DIKE.y, j * Terrain.CELL))
+			high.append(sum)
 		road_high.append(high)
 		for j in range(1, int(Terrain.END / Terrain.CELL)):
 			steep = maxf(steep, absf(high[j] - high[j - 1]) / Terrain.CELL)
@@ -139,7 +158,9 @@ func _row(j: int) -> void:
 		var arm := Terrain.arm_of(x, z)
 		var v := Terrain.to_arm(arm, x, z).y
 		var off := Terrain.road_gap(x, z)
-		h = lerpf(h, _road_high(arm, v), smoothstep(ROAD_FLAT, ROAD, off))
+		# El terraplén de la ciénaga es más estrecho, y no sigue más allá del último muelle.
+		var ends := smoothstep(DIKE_END.x, DIKE_END.y, v) if arm == 2 else 1.0
+		h = lerpf(h, _road_high(arm, v), smoothstep(ROAD_FLAT if arm != 2 else 7.5, ROAD, off) * ends)
 		var flat := 0.0
 		for place: Dictionary in GameData.PLACES:
 			var at: Vector2 = place["at"]
@@ -157,7 +178,7 @@ func _row(j: int) -> void:
 		var bed := _carve(x, z, h, shore[k], shore[k + 1])
 		heights.append(bed.x)
 		# Camino, fuera de las murallas (dentro lo empiedra el shader), y la tierra pisada del patio.
-		var road := smoothstep(ROAD + 2.6, ROAD - 1.4, off) * smoothstep(Terrain.GATE - 6.0, Terrain.GATE + 4.0, out)
+		var road := smoothstep(ROAD + 2.6, ROAD - 1.4, off) * ends * smoothstep(Terrain.GATE - 6.0, Terrain.GATE + 4.0, out)
 		var yard := Vector2(maxf(absf(x) - 15.0, 0.0), maxf(absf(z + 5.0) - 17.0, 0.0)).length()
 		var trodden := maxf(maxf(road, smoothstep(6.0, 0.0, yard) * 0.85), maxf(worn, bed.y))
 		paint.append_array([int(clampf(trodden, 0.0, 1.0) * 255.0), int(flat * 255.0), 0])
@@ -250,6 +271,9 @@ func _to_bridge(high: float, z: float) -> float:
 func _place_high(place: Dictionary) -> float:
 	var at: Vector2 = place["at"]
 	var arm := Terrain.arm_of(at.x, at.y)
+	if arm == 2:
+		# En la ciénaga, una isla.
+		return Terrain.WATER + 0.55
 	return _land(at.x, at.y) if place.has("trail") else _road_high(arm, Terrain.to_arm(arm, at.x, at.y).y)
 
 
@@ -298,11 +322,30 @@ func _land(x: float, z: float) -> float:
 	var rise := wall + smoothstep(SIDES.y, 620.0, absf(along.x)) * 0.7
 	var last := smoothstep(Terrain.END + 8.0, Terrain.END + 44.0, along.y + warp.get_noise_2d(x, z) * 10.0)
 	rise = maxf(rise, last)
-	# La montaña se abre para dejar pasar el agua.
+	# La montaña se abre para dejar pasar el agua, y donde hay una laguna.
 	rise *= smoothstep(-2.0, 16.0, gap)
+	if arm == 2:
+		var pool := _pool(x, z)
+		h = lerpf(h, Terrain.WATER - pool.y, pool.x)
+		rise *= 1.0 - pool.x
 	# Aristas: donde el ruido cambia de signo, la cresta.
 	var ridged := 1.0 - absf(peaks.get_noise_2d(x, z)) * 2.2
 	return h + rise * SIDES_HIGH * (0.55 + 0.55 * ridged + crest.get_noise_2d(x * 0.8, z * 0.8) * 0.16)
+
+
+## Lo dentro que está ese punto de una laguna (0 a 1) y lo que cubre ahí. La orilla no es redonda: hace entrantes.
+func _pool(x: float, z: float) -> Vector2:
+	var best := Vector2.ZERO
+	for one: Array in pools:
+		var p := Vector2(x, z) - (one[0] as Vector2)
+		if absf(p.x) + absf(p.y) > 260.0:
+			continue
+		var gone := Vector2(p.dot(one[1]) / float(one[2]), p.dot((one[1] as Vector2).orthogonal()) / float(one[3])).length()
+		gone += warp.get_noise_2d(x * 1.6 + 70.0, z * 1.6) * 0.34 + bumps.get_noise_2d(x * 0.8, z * 0.8) * 0.06
+		var inside := smoothstep(1.08, 0.72, gone)
+		if inside > best.x:
+			best = Vector2(inside, one[4])
+	return best
 
 
 ## Plano visto desde arriba, con el norte arriba.

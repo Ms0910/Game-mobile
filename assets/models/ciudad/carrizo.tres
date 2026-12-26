@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_a61ft"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/carrizo_color.webp" id="2_qx1ua"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_j2pib"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/carrizo_relieve.webp" id="4_t2vjh"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_a61ft")
+shader_parameter/color = ExtResource("2_qx1ua")
+shader_parameter/relief = ExtResource("4_t2vjh")
+shader_parameter/grain = ExtResource("3_j2pib")
+shader_parameter/tile = Vector2(2.4, 2.6)
+shader_parameter/deep = 0.05
+shader_parameter/rough = null
+shader_parameter/bump = null
+shader_parameter/moss = 0.3
+shader_parameter/splash = 0.0
+shader_parameter/dyed = null
+shader_parameter/near = null

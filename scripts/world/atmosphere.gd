@@ -27,6 +27,8 @@ var _sky_mood := PackedFloat32Array()
 var _dome := ShaderMaterial.new()
 ## La calidad con la que se montaron los efectos (Settings).
 var _look := {}
+## El agua de la ciénaga, que refleja lo que tiene encima.
+var pool: ShaderMaterial
 ## Materiales a los que les da la sombra de las nubes.
 var shaded: Array[ShaderMaterial] = []
 
@@ -138,6 +140,9 @@ func _tune() -> void:
 		_env.ssao_enabled = _look["corners"]
 		_env.ssil_enabled = _look["bounce"]
 		_env.ssr_enabled = _look["mirrors"]
+		if pool:
+			# El agua es transparente y esos reflejos no la alcanzan: los busca su propio shader.
+			pool.set_shader_parameter("mirror", 28 if _look["mirrors"] else (14 if _look["corners"] else 0))
 		_env.volumetric_fog_enabled = _look["haze"]
 
 

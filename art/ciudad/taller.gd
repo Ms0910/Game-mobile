@@ -14,8 +14,8 @@ var solids := []
 ## Lo que da luz: [dónde, cuánta].
 var glows := []
 var rng := RandomNumberGenerator.new()
-## Segundas UV de las hojas (lo que se mueven y la luz que les llega), en el orden de sus puntos.
-var uv2 := PackedVector2Array()
+## Lo que se agranda lo que se está haciendo: la textura no se estira con ello.
+var grow := 1.0
 var _heaps := {}
 
 
@@ -25,6 +25,8 @@ class Heap:
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
 	var index := PackedInt32Array()
+	## Segundas UV de las hojas: lo que se mueven y la luz que les llega.
+	var uv2 := PackedVector2Array()
 
 
 func _init(number := 1) -> void:
@@ -50,7 +52,7 @@ static func moved(x: float, y: float, z: float) -> Transform3D:
 func _point(heap: Heap, p: Vector3, n: Vector3, uv: Vector2) -> void:
 	heap.points.append(at * p)
 	heap.normals.append((at.basis * n).normalized())
-	heap.uvs.append(uv)
+	heap.uvs.append(uv * grow)
 	heap.colors.append(paint)
 
 
@@ -377,8 +379,8 @@ func save(path: String, looks: Dictionary, lods := true) -> void:
 		arrays[Mesh.ARRAY_TEX_UV] = heap.uvs
 		arrays[Mesh.ARRAY_COLOR] = heap.colors
 		arrays[Mesh.ARRAY_INDEX] = heap.index
-		if uv2.size() == heap.points.size():
-			arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		if heap.uv2.size() == heap.points.size():
+			arrays[Mesh.ARRAY_TEX_UV2] = heap.uv2
 		var tool := SurfaceTool.new()
 		tool.create_from_arrays(arrays)
 		tool.generate_tangents()

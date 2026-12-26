@@ -43,6 +43,8 @@ static var _zones: Image
 static var _shares: Image
 static var _maps := {}
 
+## Material del agua de la ciénaga.
+var swamp: ShaderMaterial
 ## Material del suelo.
 var ground := ShaderMaterial.new()
 
@@ -246,8 +248,8 @@ static func _barred(from: Vector3, to: Vector3, swims: bool) -> bool:
 
 ## Si ese paso lleva a donde cubre demasiado. De lo hondo siempre se puede salir.
 static func _too_deep(from: Vector3, to: Vector3) -> bool:
-	var deep := River.depth(to.x, to.z)
-	return deep > River.WADE and deep >= River.depth(from.x, from.z)
+	var deep := Water.depth(Vector3(to.x, height(to.x, to.z), to.z))
+	return deep > River.WADE and deep >= Water.depth(Vector3(from.x, height(from.x, from.z), from.z))
 
 
 ## A qué distancia da en el suelo algo que va recto desde `from` hacia `way` (`far` si no da). Por debajo del puente pasa.
@@ -287,7 +289,8 @@ func _ready() -> void:
 		_load()
 	ground.shader = load("res://assets/shaders/suelo.gdshader")
 	dress(ground)
-	dress(_build_water())
+	swamp = _build_water()
+	dress(swamp)
 	add_child(River.new())
 	ground.set_shader_parameter("colors", load("res://assets/textures/suelo/suelo_color.webp"))
 	ground.set_shader_parameter("reliefs", load("res://assets/textures/suelo/suelo_relieve.webp"))
@@ -352,7 +355,7 @@ func _grid(skip: int) -> ArrayMesh:
 func _build_water() -> ShaderMaterial:
 	# Sobra por los lados: fuera de la ciénaga el suelo queda siempre por encima.
 	var from := BORDER - 60.0
-	var to := END + 60.0
+	var to := END + 100.0
 	var middle := from_arm(2, 0.0, (from + to) * 0.5)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(to - from, 760.0)

@@ -1,4 +1,5 @@
-"""Texturas de la ciudad, hechas por código: adoquín, losas, sillares, mampostería, yeso, vigas, tablas, tejas y corteza.
+"""Texturas de la ciudad, hechas por código: adoquín, losas, sillares, mampostería, yeso, vigas, tablas, tejas y corteza; y las de la
+ciénaga: hueso, carrizo y barbas de musgo.
 
 Uso: pip install numpy scipy pillow && python3 art/ciudad/texturas.py [nombre…]
 Deja en assets/textures/ciudad/ dos imágenes por material, que se repiten sin costura: `_color` (el alfa es la altura, de 0 a 1) y
@@ -331,6 +332,67 @@ def roca():
     save("roca", color, high, 0.030)
 
 
+def hueso():
+    """Hueso viejo: fibras a lo largo, grietas finas, poros y manchas de turba."""
+    fiber = stretched(211, 150, 6, 0.6)
+    crack = smooth(0.85, 1.25, stretched(212, 38, 3, 0.45) + noise(213, 6, 40) * 0.2)
+    pores = smooth(0.70, 1.2, noise(214, 70, 260, 0.4)) * smooth(-0.3, 0.7, noise(215, 2, 10))
+    broad = noise(216, 2, 16, 1.4)
+    high = np.clip(0.66 + broad * 0.12 + fiber * 0.05 - crack * 0.34 - pores * 0.24, 0, 1)
+    color = tint((0.60, 0.555, 0.44), ((0.70, 0.665, 0.56), smooth(-0.2, 0.9, broad)), ((0.36, 0.30, 0.19), smooth(0.0, 0.95, noise(217, 2, 26, 1.2)) * 0.75))
+    color *= (1 + fiber * 0.07)[..., None] * (1 - 0.62 * crack)[..., None] * (1 - 0.45 * pores)[..., None]
+    save("hueso", color, high, 0.026)
+
+
+def carrizo():
+    """Techo de carrizo: cañas a lo largo de la caída, en cuatro capas que montan una sobre otra."""
+    rows = 4
+    cane = stretched(221, 190, 5, 0.45)
+    thick = stretched(222, 60, 4, 0.5)
+    ragged = noise(223, 24, 200, 0.7) * 0.028 + stretched(224, 120, 3, 0.5) * 0.02
+    t = (Y * rows + ragged * rows) % 1.0
+    who = np.floor(Y * rows + ragged * rows).astype(int) % rows
+    high = 0.30 + 0.50 * t + cane * 0.10 + thick * 0.07
+    high *= 0.35 + 0.65 * smooth(1.0, 0.93, t)
+    old = noise(225, 2, 30, 1.2)
+    color = tint((0.40, 0.335, 0.215), ((0.52, 0.45, 0.30), smooth(-0.3, 1.1, cane)), ((0.27, 0.245, 0.185), smooth(-0.1, 0.9, old + per(who, 226, -0.2, 0.2))))
+    color *= (0.45 + 0.62 * smooth(0.0, 0.45, t))[..., None] * (1 + thick * 0.12)[..., None]
+    moss = smooth(0.25, 0.85, noise(227, 3, 60, 1.1) + (t - 0.5) * 0.4)
+    color += (np.array([0.175, 0.215, 0.085]) * (1 + noise(228, 60, 500) * 0.3)[..., None] - color) * (moss * 0.7)[..., None]
+    save("carrizo", color, high, 0.040)
+
+
+def barba():
+    """Barba de musgo que cuelga de las ramas: una lámina con transparencia."""
+    from PIL import ImageDraw, ImageFilter
+    rng = np.random.default_rng(231)
+    w, h = 1024, 2048
+    img = Image.new("RGBA", (w, h), (92, 104, 74, 0))
+    draw = ImageDraw.Draw(img)
+    for i in range(420):
+        x0 = rng.normal(0.5, 0.17)
+        if not 0.05 < x0 < 0.95:
+            continue
+        # Las del medio llegan más abajo.
+        long = (1.0 - (abs(x0 - 0.5) * 2) ** 1.6 * 0.75) * rng.uniform(0.35, 0.97)
+        phase, wave, side = rng.uniform(0, 6.3), rng.uniform(5, 13), rng.normal(0, 0.05)
+        light = rng.uniform(0.5, 1.15) * (0.55 + 0.45 * i / 420)
+        tone = np.array([112, 124, 88]) * light
+        last = None
+        for k in range(70):
+            s = k / 69
+            p = ((x0 + side * s + 0.012 * np.sin(phase + s * wave) * (0.3 + s)) * w, s * long * h)
+            if last is not None:
+                draw.line([last, p], fill=tuple(int(c * (1 - 0.25 * s)) for c in tone) + (255,), width=max(2, int(8 * (1 - s))))
+                if rng.random() < 0.55:
+                    a = rng.uniform(-1.1, 1.1)
+                    q = (p[0] + np.sin(a) * 26, p[1] + abs(np.cos(a)) * 30)
+                    draw.line([p, q], fill=tuple(int(c * 0.92) for c in tone) + (255,), width=3)
+            last = p
+    img.filter(ImageFilter.GaussianBlur(0.7)).resize((512, 1024), Image.LANCZOS).save(OUT.parent / "plantas/barba.png")
+    print("barba")
+
+
 def ruido():
     """Manchas grandes y pequeñas en gris, para el musgo, el barro y el hollín de obra.gdshader."""
     img = np.clip(0.5 + noise(181, 1, 400, 1.35) * 0.45, 0, 1)
@@ -338,7 +400,7 @@ def ruido():
     print("ruido")
 
 
-ALL = {f.__name__: f for f in (adoquin, losas, sillar, mamposteria, yeso, viga, tablas, tejas, corteza, ruido, roca)}
+ALL = {f.__name__: f for f in (adoquin, losas, sillar, mamposteria, yeso, viga, tablas, tejas, corteza, ruido, roca, hueso, carrizo, barba)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

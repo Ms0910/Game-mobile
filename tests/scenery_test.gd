@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_city()
 	_planted()
 	_crossing()
+	_swamp()
 	_banks()
 	print("%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(mini(_failures, 1))
@@ -111,6 +112,27 @@ func _city() -> void:
 	for one: Dictionary in GameData.MEMORIES:
 		var at := Landmarks.memory_at(one)
 		check(one["text"].size() > 0 and River.at(at.x, at.z).x > 1.0 and Terrain.slope(at.x, at.z).length() < 0.9, "«%s» se puede leer" % one["title"])
+
+
+## La ciénaga: el terraplén va en seco entre las lagunas, que no se cruzan sin nadar, y a cada lado está lo que cuenta su historia.
+func _swamp() -> void:
+	var wet := 0
+	for v in range(400, 860):
+		var at := Terrain.road(2, v)
+		wet += int(Water.depth(Terrain.on_ground(at)) > 0.0)
+	check(wet == 0, "por el terraplén no se moja nadie (%d m)" % wet)
+	var ids := Buildings.all().map(func(it: Dictionary) -> String: return it["id"])
+	for id: String in ["palafito_1", "palafito_2", "palafito_3", "campana_ahogada", "mangle_gigante", "costillas", "craneo", "barquero", "farolillo_colgante", "cintas"]:
+		check(id in ids, "en la ciénaga hay %s" % id)
+	var dry := 0
+	for it in Buildings.all():
+		if it["id"].begins_with("ahogada") or it["id"].begins_with("palafito") or it["id"].begins_with("barca"):
+			var at: Vector3 = (it["where"] as Transform3D).origin
+			dry += int(Terrain.height(at.x, at.z) > Terrain.WATER - 0.1)
+	check(dry == 0, "las casas ahogadas, los palafitos y las barcas están en el agua (%d fuera)" % dry)
+	var pier: Vector2 = GameData.PLACES.back()["at"]
+	check(_reaches(Vector2(Terrain.road(2, 800.0).x, Terrain.road(2, 800.0).z), pier), "se llega andando al último muelle")
+	check(not _reaches(pier, Landmarks.FERRYMAN), "hasta el Barquero no se llega andando")
 
 
 ## Andando casi en línea recta, sin rodear nada.

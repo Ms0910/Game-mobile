@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_oxou8"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/hueso_color.webp" id="2_yw2wk"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_qmfv4"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/hueso_relieve.webp" id="4_xefeo"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_oxou8")
+shader_parameter/color = ExtResource("2_yw2wk")
+shader_parameter/relief = ExtResource("4_xefeo")
+shader_parameter/grain = ExtResource("3_qmfv4")
+shader_parameter/tile = Vector2(1.8, 3.6)
+shader_parameter/deep = 0.02
+shader_parameter/rough = Vector2(0.9, 0.6)
+shader_parameter/bump = 1.2
+shader_parameter/moss = 0.12
+shader_parameter/splash = null
+shader_parameter/dyed = null
+shader_parameter/near = null

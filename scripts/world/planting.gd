@@ -15,10 +15,10 @@ const PLAN := [
 	{"trees": {"pino": 4.0, "pino_alto": 2.4, "hojas": 2.4}, "open": 0.04, "thick": 0.76, "edge": -0.04, "bushes": {"arbusto": 2.0, "enebro": 2.0},
 		"skirt": 0.55, "thicket": 0.30, "rocks": 0.13, "setas": 0.10, "colors": [Color(0.25, 0.85, 0.75), Color(0.45, 0.65, 1.0)],
 		"tone": Color(0.76, 0.72, 0.62), "grass": 0.75, "tall": 1.1, "blade": Color(0.60, 0.60, 0.40)},
-	{"trees": {"sauce": 2.2, "hojas": 0.8, "pino": 0.6, "seco_inclinado": 0.6, "seco_roto": 0.4}, "open": 0.03, "thick": 0.36, "edge": 0.02,
+	{"trees": {"sauce": 1.6, "mangle_1": 1.8, "mangle_2": 1.4, "mangle_3": 1.2, "seco_inclinado": 0.6, "seco_roto": 0.5}, "open": 0.03, "thick": 0.36, "edge": 0.02,
 		"bushes": {"arbusto": 2.0, "enebro": 0.6}, "skirt": 0.45, "thicket": 0.20, "rocks": 0.09, "setas": 0.45,
 		"colors": [Color(0.25, 0.90, 0.70), Color(0.30, 0.75, 1.0)],
-		"tone": Color(0.62, 0.50, 0.40), "grass": 0.8, "tall": 1.9, "blade": Color(0.56, 0.48, 0.30)},
+		"tone": Color(0.62, 0.50, 0.40), "grass": 0.8, "tall": 1.9, "blade": Color(0.62, 0.46, 0.30)},
 	{"trees": {"seco": 1.6, "seco_alto": 1.6, "seco_viejo": 1.3, "seco_inclinado": 1.3, "seco_roto": 1.2}, "open": 0.04, "thick": 0.36, "edge": 0.0,
 		"bushes": {"enebro": 1.0}, "skirt": 0.22, "thicket": 0.06, "rocks": 0.10, "setas": 0.26,
 		"colors": [Color(0.62, 0.38, 1.0), Color(0.36, 0.60, 1.0)],
@@ -34,6 +34,8 @@ const ROCK_STEP := 15.0
 ## Lo que queda libre a los lados del centro del camino, y la franja en la que se adorna (m).
 const ROAD_FREE := 5.0
 const ROADSIDE := Vector2(6.0, 14.0)
+## Por dónde va entablado el camino de la ciénaga (de qué v a qué v).
+const PLANKS := [[422.0, 500.0], [538.0, 594.0], [640.0, 672.0], [790.0, 855.0]]
 ## Hasta dónde se siembra a los lados de cada brazo (m).
 const REACHED := 330.0
 
@@ -43,6 +45,7 @@ static var _meadows := _noise(107, 0.028, 2)
 
 var _add: Callable
 var _rng := RandomNumberGenerator.new()
+var _homes: Array[Vector2] = []
 ## Árboles ya puestos, por casillas de STEP: [punto, radio que ocupan].
 var _taken := {}
 ## Los árboles, para lo que crece a su alrededor: [punto, qué es, tamaño, radio del tronco, zona, lo dentro que está de la arboleda].
@@ -99,6 +102,8 @@ func lay(add: Callable) -> void:
 	_grow_bushes()
 	_drop_rocks()
 	_dress_banks()
+	_flood()
+	_lay_planks()
 
 
 func _grid(step: float, put: Callable) -> void:
@@ -311,6 +316,67 @@ func _dress_banks() -> void:
 					var p := at + side * way * (float(line[i][2]) + _rng.randf_range(3.5, 7.0))
 					if _is_free(p.x, p.y, 4.0):
 						_put("sauce", p.x, p.y, _rng.randf_range(0.75, 1.1), Color(0.62, 0.62, 0.40) * _rng.randf_range(0.9, 1.1))
+
+
+## Lo que crece y flota en las lagunas de la ciénaga: mangles con las raíces dentro, nenúfares y farolillos.
+func _flood() -> void:
+	const SWAMP := 2
+	var lake: Vector2 = Landmarks.DRIFT[0][0]
+	_homes.clear()
+	for it in Buildings.all():
+		for kind: String in ["palafito", "ahogada", "campana", "muelle", "costillas", "craneo", "barca", "balsa"]:
+			if it["id"].begins_with(kind):
+				var at: Vector3 = (it["where"] as Transform3D).origin
+				_homes.append(Vector2(at.x, at.z))
+	_grid(8.0, func(x: float, z: float) -> void:
+		var dice := _rng.randf()
+		if dice > 0.5 or Terrain.arm_of(x, z) != SWAMP or Terrain.share(x, z, SWAMP) < 0.6:
+			return
+		var deep := Terrain.WATER - Terrain.height(x, z)
+		# El lago del Barquero, despejado por el medio.
+		if deep < 0.15 or dice > lerpf(0.05, 0.42, wood(x, z, SWAMP)) or Vector2(x, z).distance_to(lake) < 66.0 or Terrain.road_gap(x, z) < 13.0 or _near_homes(Vector2(x, z)):
+			return
+		for place: Dictionary in GameData.PLACES:
+			if Vector2(x, z).distance_to(place["at"]) < place["radius"] + 5.0:
+				return
+		var id := _pick_tree({"mangle_1": 1.4, "mangle_2": 1.8, "mangle_3": 1.0}, x, z)
+		_add.call(id, Vector3(x, Terrain.WATER, z), _rng.randf() * TAU, _rng.randf_range(0.75, 1.2), _tone(SWAMP, x, z).lerp(Color.WHITE, 0.6)))
+	_grid(4.5, func(x: float, z: float) -> void:
+		var dice := _rng.randf()
+		if dice > 0.6 or Terrain.arm_of(x, z) != SWAMP or Terrain.road_gap(x, z) > 85.0 or Terrain.road_gap(x, z) < 4.0:
+			return
+		# A corros, y donde cubre algo.
+		if dice > 0.75 * smoothstep(0.55, 0.9, meadow(x, z, 12)) or Terrain.height(x, z) > Terrain.WATER - 0.12 or Buildings.covers(x, z, 0.8):
+			return
+		_add.call("nenufares", Vector3(x, Terrain.WATER, z), _rng.randf() * TAU, _rng.randf_range(0.7, 1.25), Color.WHITE * _rng.randf_range(0.8, 1.1)))
+	for one: Array in Landmarks.DRIFT:
+		var left: int = one[2]
+		for tries in 900:
+			if left == 0:
+				break
+			var p: Vector2 = one[0] + Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * float(one[1])
+			if Terrain.height(p.x, p.y) > Terrain.WATER - 0.2 or Terrain.road_gap(p.x, p.y) < 4.5 or Buildings.covers(p.x, p.y, 0.7):
+				continue
+			left -= 1
+			_add.call("farolillo", Vector3(p.x, Terrain.WATER, p.y), _rng.randf() * TAU, _rng.randf_range(0.95, 1.4), Color.WHITE)
+
+
+## Un mangle ahí taparía una casa, una barca o el campanario.
+func _near_homes(p: Vector2) -> bool:
+	return _homes.any(func(home: Vector2) -> bool: return p.distance_to(home) < 11.0)
+
+
+## El camino de la ciénaga, entablado donde pisa el agua: tablones atravesados, alguno perdido.
+func _lay_planks() -> void:
+	for run: Array in PLANKS:
+		var v: float = run[0]
+		while v < run[1]:
+			v += _rng.randf_range(0.33, 0.37)
+			if _rng.randf() < 0.045:
+				continue
+			var at := Terrain.road(2, v, _rng.randf_range(-0.14, 0.14))
+			var way := Terrain.road_way(2, v)
+			_add.call("tablon", Terrain.on_ground(at), atan2(way.x, way.y) + _rng.randf_range(-0.035, 0.035), _rng.randf_range(0.97, 1.06), Color.WHITE * _rng.randf_range(0.62, 0.95))
 
 
 ## Los sitios apartados: lo que tienen en el centro y alrededor.

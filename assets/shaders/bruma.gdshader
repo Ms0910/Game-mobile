@@ -21,8 +21,8 @@ void vertex() {
 	at.y = (land.y > 0.3 ? max(floor_at, water) : floor_at) + layer;
 	world = at;
 	vec2 lean = vec2(ground_at(at.xz + vec2(cell, 0.0)) - ground_at(at.xz - vec2(cell, 0.0)), ground_at(at.xz + vec2(0.0, cell)) - ground_at(at.xz - vec2(0.0, cell))) / (2.0 * cell);
-	// En la ciénaga y entre los muertos; en el Bosque Viejo, jirones, y en la Tierra Quemada, poco más que humo.
-	dense = clamp(land.y + land.z + land.x * 0.45 + land.w * 0.35, 0.0, 1.0);
+	// Entre los muertos; en la ciénaga y el Bosque Viejo, jirones, y en la Tierra Quemada, poco más que humo.
+	dense = clamp(land.y * 0.26 + land.z + land.x * 0.45 + land.w * 0.35, 0.0, 1.0);
 	// Se queda en lo llano: por las laderas resbala.
 	dense *= 1.0 - smoothstep(0.22, 0.60, length(lean));
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
