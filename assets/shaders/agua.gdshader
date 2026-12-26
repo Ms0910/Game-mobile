@@ -57,8 +57,8 @@ void fragment() {
 	vec4 lamp = textureLod(painted, (world.xz - origin) / vec2(textureSize(painted, 0)), 0.0);
 	vec3 water_tone = mix(vec3(0.040, 0.036, 0.018), vec3(0.008, 0.014, 0.012), smoothstep(0.1, 1.1, deep));
 	ALBEDO = mix(water_tone, green, scum);
-	ROUGHNESS = mix(0.06, 0.75, scum);
-	SPECULAR = mix(0.62, 0.25, scum);
+	ROUGHNESS = mix(0.06, 0.95, scum);
+	SPECULAR = mix(0.62, 0.04, scum);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// La luz se cuela por el agua y brilla en las ondas.
 	EMISSION = lamp.rgb * 2.0 * (mix(water_tone * 1.6 + 0.004, green, scum) + (1.0 - scum) * 0.030 * smoothstep(0.95, 1.25, here + 0.12));
