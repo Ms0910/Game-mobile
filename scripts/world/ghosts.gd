@@ -52,10 +52,13 @@ func _show(id: String, list: Array) -> MultiMesh:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
+	# Sin esto, en modo compatible (OpenGL) el color de la malla se pierde y se ven enteras como la llama.
+	many.use_colors = true
 	many.mesh = load(Buildings.DIR % id)
 	many.instance_count = list.size()
 	for i in list.size():
 		many.set_instance_transform(i, list[i])
+		many.set_instance_color(i, Color.WHITE)
 		many.set_instance_custom_data(i, Color(fposmod(i * 0.618 + id.length() * 0.13, 1.0), fposmod(i * 0.317, 1.0), 0.0, 0.0))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
