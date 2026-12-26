@@ -147,6 +147,8 @@ void fragment() {
 		street = max(street, smoothstep(3.8, 3.4, abs(r - 66.0) + fray * 0.25));
 		// Entre las casas, a corros.
 		float alley = smoothstep(120.0, 112.0, r) * smoothstep(0.38, 0.56, mid * 0.6 + fine * 0.5);
+		// Alrededor de la plaza, del todo.
+		alley = max(alley, smoothstep(46.0, 40.0, r + fray * 4.0) * 1.12);
 		float square = smoothstep(31.4, 30.8, r);
 		// En la plaza, losas en anillos, con cenefas de adoquín.
 		float band = max(smoothstep(0.55, 0.40, abs(r - 30.2)), max(smoothstep(0.45, 0.30, abs(r - 22.0)), smoothstep(0.45, 0.30, abs(r - 13.0))));

@@ -511,5 +511,5 @@ func _bare(x: float, z: float) -> bool:
 	if City.inside(x, z):
 		# En la ciudad, solo donde nadie pisa.
 		var p := Vector2(x, z) - Terrain.CENTER
-		return City.paved(x, z) or p.length() < 36.0 or Planting.meadow(x, z, 5) < 0.45 or Buildings.covers(x, z, 0.5)
+		return City.paved(x, z) or p.length() < 45.0 or Planting.meadow(x, z, 5) < 0.45 or Buildings.covers(x, z, 0.5)
 	return Buildings.covers(x, z, 0.1)
