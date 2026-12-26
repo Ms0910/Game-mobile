@@ -25,7 +25,7 @@ zona. De la plaza al final de cada uno hay unos 880 m.
 | Ciudad del Alba | 1–5 | Centro | Plaza con el Árbol Madre, casas, muralla y prados con granjas | Lo que queda en pie, siete inviernos después del fuego |
 | 1. Bosque Viejo | 6–10 | Puerta norte | Pinar con raíces que cruzan el camino, un río ancho y un santuario | De dónde salió la semilla, y lo que vino a buscar la guardia del rey |
 | 2. Ciénaga de la Niebla | 11–15 | Puerta oeste | Lagunas oscuras, un terraplén entablado, mangles, niebla y farolillos | El pueblo que se tragó el agua al hundirse el suelo |
-| 3. Bosque de los Muertos | 16–20 | Puerta este | Noche, árboles secos, estatuas y cementerio | Los que ya no encuentran descanso |
+| 3. Bosque de los Muertos | 16–20 | Puerta este | Noche de luna, un campo de espadas, cementerio, una nave sin techo y ánimas | Los que ya no encuentran descanso, y la tumba vacía de Liria |
 | 4. Tierra Quemada | 21–25 | Puerta Quemada, al sur | Cielo rojo, lava, aldeas en ruinas. Al final, el jefe | Por donde pasó el fuego del rey |
 
 El orden lo marcan los niveles y las misiones, pero se puede salir por cualquier puerta desde el principio.
@@ -51,7 +51,17 @@ camino; el Círculo de Piedra, donde Liria aprendió a escuchar la tierra; el pu
 6. **La que sostenía el suelo.** El esqueleto de una anguila enorme: dormía arropada por las raíces y, al faltar ella, se hundió la tierra. Se anda por dentro de sus costillas hasta la calavera.
 7. **El Último Muelle.** El camino acaba en un lago con cientos de farolillos flotando y, en medio, el Barquero de piedra, con la mano tendida.
 
-**Las estelas.** Dieciséis piedras del micelio repartidas por los caminos cuentan la historia por partes; se leen con la tecla de acción
+**El Bosque de los Muertos**, el tercero, se lee andando hacia el este, con la luna al fondo del camino:
+
+1. **La Puerta de los Difuntos.** Dos pilares con un cadáver de piedra que alza su corazón, y la verja arrancada de sus goznes.
+2. **La guardia que no rompió filas.** Cientos de espadas clavadas donde cayó la mano que las llevaba, delante del fuerte que defendían. Sus ánimas siguen de pie.
+3. **El Árbol de los Cuervos.** Al pie, lo que los pájaros traen de las casas vacías: la rueca, el arcón, el reloj parado a la hora de la helada.
+4. **El cementerio.** Dolientes de piedra, candelas y palas. Liria venía a decir los nombres en voz alta.
+5. **La nave sin techo.** Dos portales, arcadas y los bancos puestos: los muertos esperan a que alguien empiece la misa.
+6. **La Compaña.** Dos filas de ánimas con su farol que van despacio hacia la tumba (`scripts/world/ghosts.gd`). No hacen daño: si te acercas, se desvanecen.
+7. **La tumba de la princesa.** Liria, gigante, con el libro abierto, entre flores blancas. Detrás, la puerta: está abierta desde dentro.
+
+**Las estelas.** Veintidós piedras del micelio repartidas por los caminos cuentan la historia por partes; se leen con la tecla de acción
 (`MEMORIES`, en `game_data.gd`).
 
 Cada zona tiene además un sitio apartado, al final de una senda y guardado por enemigos: la Laguna del Alba, el Círculo de Piedra,

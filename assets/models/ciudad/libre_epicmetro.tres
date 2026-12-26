@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/escultura.gdshader" id="1_dt81r"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="2_1c786"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/epicmetro_orm.webp" id="3_xi1hu"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/epicmetro_relieve.webp" id="4_6s73s"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_color.webp" id="5_cahnu"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_dt81r")
+shader_parameter/stone = ExtResource("5_cahnu")
+shader_parameter/grain = ExtResource("2_1c786")
+shader_parameter/relief = ExtResource("4_6s73s")
+shader_parameter/orm = ExtResource("3_xi1hu")
+shader_parameter/tint = null
+shader_parameter/moss = null

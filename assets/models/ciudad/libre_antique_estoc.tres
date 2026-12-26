@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/antique_estoc_color.webp" id="1_1tklj"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/antique_estoc_orm.webp" id="2_t1tvb"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/antique_estoc_relieve.webp" id="3_xxwho"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_1tklj")
+metallic = 0.45
+metallic_specular = 0.35
+metallic_texture = ExtResource("2_t1tvb")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_t1tvb")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_xxwho")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_t1tvb")
+texture_filter = 5

@@ -63,6 +63,24 @@ static func _by_road(id: String, arm: int, v: float, off: float, turn := 0.0, mo
 	_plan.append(Buildings.piece(id, Vector2(at.x, at.z), atan2(face.x, face.y) + turn, more))
 
 
+## De través en el camino, de cara a quien llega de la ciudad.
+static func _across(id: String, v: float, off: float, more := {}, turn := 0.0, arm := 3) -> void:
+	var at := Terrain.road(arm, v, off)
+	var way := -Terrain.road_way(arm, v)
+	_plan.append(Buildings.piece(id, Vector2(at.x, at.z), atan2(way.x, way.y) + turn, more))
+
+
+## El campo de la guardia: entre qué puntos del camino, y desde y hasta dónde a cada lado (m).
+const RANKS := Vector2(437.0, 528.0)
+const RANKS_OFF := Vector2(5.6, 33.0)
+
+
+## Si ahí formó la guardia.
+static func ranks(x: float, z: float, more := 0.0) -> bool:
+	var p := Terrain.to_arm(3, x, z)
+	return p.y > RANKS.x - more and p.y < RANKS.y + more and Terrain.arm_of(x, z) == 3 and Terrain.road_gap(x, z) < RANKS_OFF.y + more
+
+
 static func _near(id: String, center: Vector2, angle: float, away: float, more := {}) -> void:
 	if more.get("afloat", false) and id.begins_with("barca") or id == "farol_agua":
 		while away < 60.0 and Terrain.height(center.x + cos(angle) * away, center.y + sin(angle) * away) > Terrain.WATER - 0.25:
@@ -255,7 +273,7 @@ static func _last_pier() -> void:
 			_along_road("pretil_farol" if (i + int(side > 0.0)) % 3 == 0 else "pretil", v, side * 2.95, {}, PI if side < 0.0 else 0.0)
 		v += 4.05
 		i += 1
-	var pier: Vector2 = GameData.PLACES.back()["at"]
+	var pier: Vector2 = GameData.PLACES[8]["at"]
 	var entry := Terrain.road(2, 850.0)
 	var way := (Vector2(entry.x, entry.z) - pier).angle()
 	for k in range(1, 12):
@@ -274,15 +292,94 @@ static func _last_pier() -> void:
 	_plan.append(Buildings.piece("barquero", FERRYMAN, PI * 0.5 + 0.06, {"afloat": true}))
 
 
-## El Bosque de los Muertos: guardianas a los lados del paso y, junto al cementerio, su capilla sin techo de voces.
+## El Bosque de los Muertos: la puerta, el campo donde la guardia se quedó en su sitio, lo que guardan los cuervos, el cementerio, la nave
+## sin techo, el paso de la Compaña y, contra la montaña, la tumba que el rey le hizo a Liria. Las espadas las clava Planting y las ánimas
+## son de Ghosts.
 static func _dead() -> void:
-	for v: float in [366.0, 402.0, 548.0]:
+	for v: float in [350.0, 366.0, 382.0]:
 		for side: float in [-1.0, 1.0]:
-			_by_road("estatua", 3, v, side * 7.0, 0.0, {"size": 1.7})
-			_by_road("vela", 3, v, side * 5.0)
+			_by_road("guardiana", 3, v, side * 7.2, 0.0, {"size": 1.45, "lean": 0.05 * side if v == 366.0 else 0.0})
+			_by_road("candelabro_bajo", 3, v + 1.2, side * 6.0, 0.3)
+	_across("puerta_difuntos", 392.0, 0.0)
+	for side: float in [-1.0, 1.0]:
+		_across("muro_corto_%d" % (1 if side < 0.0 else 2), 392.0, side * 10.0, {"sink": 1.2, "size": 0.85})
+		_across("muro_%d" % (1 if side < 0.0 else 2), 393.0, side * 20.5, {"sink": 2.6, "lean": 0.03 * side})
+		_across("muro_corto_2", 396.0, side * 34.0, {"sink": 4.4, "lean": 0.07 * side}, 0.25 * side)
+	# El fuerte que defendían, detrás de las filas.
+	_by_road("torre_muerta", 3, 486.0, 54.0, 0.4, {"sink": 1.5})
+	_by_road("muro_1", 3, 471.0, 50.0, 0.1, {"sink": 2.4})
+	_by_road("muro_corto_2", 3, 500.5, 51.0, -0.2, {"sink": 3.6, "lean": 0.06})
+	for side: float in [-1.0, 1.0]:
+		_by_road("guardiana", 3, 431.0, side * 8.0, 0.0, {"size": 1.5})
+	var crows: Vector2 = GameData.PLACES[5]["at"]
+	var from := Terrain.road(3, Terrain.to_arm(3, crows.x, crows.y).y - 26.0)
+	var way := (Vector2(from.x, from.z) - crows).angle()
+	for one: Array in [["reloj_parado", 0.75, 5.6, {"size": 1.25, "lean": 0.10}], ["rueca", 1.25, 6.0, {"size": 1.3}], ["arcon", -0.75, 5.8, {"size": 1.35}], ["banco_misa", 1.9, 6.4, {"size": 1.3}],
+			["quinque", 0.98, 5.0, {}], ["quinque", -0.45, 5.6, {}], ["quinque", -1.1, 5.1, {}], ["busto_3", -1.45, 6.2, {}], ["candelabro", -1.9, 5.8, {}], ["quinque", 2.5, 5.0, {}], ["reloj_parado", 2.9, 6.4, {"lean": -0.22}]]:
+		_near(one[0], crows, way + float(one[1]), one[2], one[3])
+		# De espaldas al tronco, hacia quien llega.
+		(_plan.back() as Dictionary)["turn"] += PI
+	var note: Vector2 = Vector2(497.0, -178.5)
+	_plan.append(Buildings.piece("estela", note, PI * 0.5 - way))
+	# El cementerio.
+	for side: float in [-1.0, 1.0]:
+		_by_road("pilastra", 3, 580.0, side * 5.6)
+		_by_road("busto_%d" % (1 if side < 0.0 else 2), 3, 580.0, side * 5.6, 0.0, {"high": 1.48})
+	for one: Array in [["doliente", 592.0, 9.5, 1.7], ["doliente", 618.0, -9.0, 1.9], ["transi", 606.0, 17.0, 1.35], ["busto_3", 598.0, -8.0, 1.3], ["guardiana", 625.0, 9.0, 1.4],
+			["pala", 600.5, 8.2, 1.0], ["pala", 611.0, -7.4, 1.0], ["tocon_1", 588.0, -14.0, 1.2], ["tocon_2", 622.0, 16.5, 1.3], ["tronco_caido", 583.0, 19.0, 1.4],
+			["candelabro", 594.4, 7.6, 1.0], ["candelabro", 615.5, -7.2, 1.0], ["candelabro_bajo", 620.4, -7.0, 1.2], ["quinque", 601.4, 7.4, 1.0], ["quinque", 610.2, -6.6, 1.0]]:
+		_by_road(one[0], 3, one[1], one[2], 0.0, {"size": one[3]})
 	_by_road("capilla", 3, 624.0, 42.0, -0.2, {"burnt": 0.45, "wash": Color("8f8ca6")})
-	for one: Array in [["arco_ruina", 566.0, 0.0], ["ruina_1", 440.0, -18.0], ["ruina_2", 680.0, 18.0], ["columna_rota", 500.0, 9.0], ["torre", 760.0, 34.0]]:
-		_by_road(one[0], 3, one[1], one[2], 0.1, {"burnt": 0.3, "dark": true})
+	# La nave: dos portales, y entre ellos las arcadas, con los bancos mirando a donde estuvo el altar.
+	_across("muro_puerta", 638.0, 0.0, {"size": 1.55, "sink": 0.5})
+	_across("muro_puerta", 688.5, 0.0, {"size": 1.55, "sink": 1.2}, PI)
+	for i in 3:
+		for side: float in [-1.0, 1.0]:
+			_by_road("arcada", 3, 648.6 + i * 14.4, side * 8.6, 0.0, {"sink": 0.9 if i != 1 or side > 0.0 else 2.6})
+	for i in 7:
+		for side: float in [-1.0, 1.0]:
+			var fallen := (i * 3 + int(side)) % 5 == 0
+			_across("banco_misa", 646.0 + i * 4.6, side * (4.4 + 0.3 * sin(i * 2.1)), {"size": 1.45, "lean": 1.45 if fallen else 0.0, "high": 0.25 if fallen else 0.0}, PI + 0.12 * sin(i * 4.0 + side))
+			if i % 2 == 0:
+				_by_road("candelabro", 3, 648.6 + i * 4.8, side * 5.9, i * 0.7, {"size": 1.1})
+	for side: float in [-1.0, 1.0]:
+		_by_road("doliente", 3, 683.0, side * 5.4, 0.0, {"size": 1.35})
+	# El paso de la Compaña, entre peñas y candelas.
+	for i in 6:
+		for side: float in [-1.0, 1.0]:
+			_by_road(["guardiana", "transi", "doliente"][(i + int(side > 0.0)) % 3], 3, 706.0 + i * 17.0, side * 6.8, 0.0, {"size": 1.5, "lean": 0.04 * sin(i * 3.0 + side)})
+			for k in 3:
+				_by_road("candelabro_bajo" if (i + k) % 3 else "quinque", 3, 708.5 + i * 17.0 + k * 4.6, side * (5.2 + 0.3 * sin(i + k * 2.0)), i + k)
+	for one: Array in [["farallon_1", 716.0, -17.0, 2.2, 0.0], ["penasco", 734.0, -20.0, 1.5, 0.2], ["farallon_2", 752.0, -15.0, 3.0, 0.5], ["farallon_1", 768.0, -18.0, 2.4, -0.3], ["penasco", 790.0, 19.0, 1.5, 0.0],
+			["farallon_2", 806.0, -16.0, 3.4, 0.0], ["farallon_1", 812.0, 17.0, 2.3, 0.3], ["penasco", 828.0, -20.0, 1.7, -0.2], ["farallon_1", 832.0, 21.0, 2.8, 0.0]]:
+		_by_road(one[0], 3, one[1], one[2], one[4], {"size": one[3], "sink": 0.8})
+	_tomb()
+
+
+## La tumba de Liria: su padre la quiso tan grande que se viera desde la ciudad. La puerta está abierta desde dentro.
+static func _tomb() -> void:
+	var middle: Vector2 = GameData.PLACES[9]["at"]
+	_across("tumba", 888.0, 0.0, {"size": 1.4, "sink": 0.3})
+	for side: float in [-1.0, 1.0]:
+		_across("muro_corto_1", 889.0, side * 12.0, {"size": 1.6, "sink": 0.6})
+		_across("torre_muerta", 886.0, side * 25.5, {"sink": 0.8, "size": 1.4})
+		_across("transi", 881.0, side * 7.0, {"size": 2.8})
+		_across("candelabro", 882.5, side * 4.6, {"size": 1.4})
+		_across("pilastra", 842.0, side * 6.4, {"size": 1.6})
+		_across("candelabro", 842.0, side * 6.4, {"high": 2.36, "size": 1.2})
+	var face := -Terrain.road_way(3, 862.0)
+	_plan.append(Buildings.piece("liria_piedra", middle, atan2(face.x, face.y), {"size": 7.6, "sink": 0.35}))
+	for i in 18:
+		var a := TAU * (i + 0.5) / 18.0
+		_near("candelabro" if i % 3 == 0 else "candelabro_bajo", middle, a, 8.6 + 0.6 * sin(i * 2.4), {"size": 1.3})
+	var back := face.angle()
+	for i in 10:
+		# Las que la lloran, en corro; se deja abierto por donde se llega.
+		var a := back + lerpf(0.55, TAU - 0.55, i / 9.0)
+		if absf(angle_difference(a, back + PI)) > 0.6:
+			_near(["doliente", "guardiana"][i % 2], middle, a, 17.5, {"size": 2.0})
+	for one: Array in [["farallon_1", 1.15, 27.0, 3.0], ["penasco", 1.55, 29.0, 1.9], ["farallon_1", -1.2, 27.0, 3.2], ["penasco", -1.6, 29.0, 1.9]]:
+		_near(one[0], middle, back + float(one[1]), one[2], {"size": one[3], "sink": 1.2})
 
 
 ## La Tierra Quemada: la aldea del sur, por donde pasó el fuego, y las raíces negras del Corazón.

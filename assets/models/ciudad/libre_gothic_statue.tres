@@ -1,0 +1,19 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/gothic_statue_color.webp" id="1_hcxq7"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/gothic_statue_orm.webp" id="2_klqlm"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/gothic_statue_relieve.webp" id="3_5nk0r"]
+
+[resource]
+cull_mode = 2
+albedo_color = Color(1.7, 1.75, 1.9, 1)
+albedo_texture = ExtResource("1_hcxq7")
+metallic_specular = 0.35
+roughness_texture = ExtResource("2_klqlm")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_5nk0r")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_klqlm")
+texture_filter = 5

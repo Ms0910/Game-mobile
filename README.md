@@ -132,7 +132,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
   `scripts/world/birds.gd`. Al probar desde el editor, las teclas
   6, 7, 8, 9 y 0 llevan al principio de cada zona
 - **La ciudad y los sitios con historia:** dónde va cada casa, `scripts/world/city.gd`; granjas, ruinas, santuario y demás,
-  `scripts/world/landmarks.gd`; lo que dicen las estelas, `MEMORIES` en `scripts/game_data.gd`; los modelos y sus texturas, `art/ciudad/README.md`.
+  `scripts/world/landmarks.gd`; lo que dicen las estelas, `MEMORIES` en `scripts/game_data.gd`; los modelos y sus texturas, `art/ciudad/README.md`; los que vienen de colecciones libres, `art/libres/README.md`. Las ánimas, `scripts/world/ghosts.gd`.
   El empedrado se dibuja en `assets/shaders/suelo.gdshader`, con las mismas medidas que `city.gd`. Tras cambiarlos, pasa `tests/scenery_test.gd`
 - **Gráficos:** el juego dibuja con Forward+ (Vulkan o Direct3D 12). La luz, la niebla y los efectos de cada zona, `ZONES` y
   `scripts/world/atmosphere.gd`; qué efectos lleva cada calidad, `QUALITY` en `scripts/settings.gd`. En un equipo sin Vulkan,

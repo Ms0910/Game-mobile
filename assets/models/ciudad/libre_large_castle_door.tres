@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/large_castle_door_color.webp" id="1_ux5b4"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/large_castle_door_orm.webp" id="2_any2g"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/large_castle_door_relieve.webp" id="3_hxveg"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_ux5b4")
+metallic = 1.0
+metallic_specular = 0.35
+metallic_texture = ExtResource("2_any2g")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_any2g")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_hxveg")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_any2g")
+texture_filter = 5

@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/escultura.gdshader" id="1_ke41c"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="2_nb2rb"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/athena_orm.webp" id="3_2jgfx"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/athena_relieve.webp" id="4_toxph"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_color.webp" id="5_1yn3o"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ke41c")
+shader_parameter/stone = ExtResource("5_1yn3o")
+shader_parameter/grain = ExtResource("2_nb2rb")
+shader_parameter/relief = ExtResource("4_toxph")
+shader_parameter/orm = ExtResource("3_2jgfx")
+shader_parameter/tint = null
+shader_parameter/moss = null

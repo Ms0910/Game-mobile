@@ -1,0 +1,20 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/large_iron_gate_color.webp" id="1_5rmli"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/large_iron_gate_orm.webp" id="2_4rq36"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/large_iron_gate_relieve.webp" id="3_0s4r8"]
+
+[resource]
+albedo_texture = ExtResource("1_5rmli")
+metallic = 1.0
+metallic_specular = 0.35
+metallic_texture = ExtResource("2_4rq36")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_4rq36")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_0s4r8")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_4rq36")
+texture_filter = 5

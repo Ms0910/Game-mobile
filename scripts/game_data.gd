@@ -96,9 +96,9 @@ const ZONES := [
 		"fill": Color("9db8b8"), "fill_power": 1.15, "sun": Color("ffdf9e"), "sun_power": 1.75,
 		"cover": 0.70, "cloud": Color("d3d2bd"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa8a0"), "haze": 0.0068},
 	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20),
-		"fog": Color("262535"), "fog_from": 10.0, "fog_to": 230.0, "sky": Color("12101f"),
-		"fill": Color("6d6a8c"), "fill_power": 0.75, "sun": Color("c3c8ea"), "sun_power": 0.85,
-		"cover": 0.34, "cloud": Color("5a5a80"), "stars": 1.0, "disc": 0.075, "shade": 0.30, "mist": Color("5a5a80"), "haze": 0.012},
+		"fog": Color("34405e"), "fog_from": 30.0, "fog_to": 640.0, "sky": Color("121a36"),
+		"fill": Color("7f8db8"), "fill_power": 1.05, "sun": Color("bfd2ff"), "sun_power": 2.7,
+		"cover": 0.40, "cloud": Color("8e9cc8"), "stars": 1.0, "disc": 0.085, "shade": 0.25, "mist": Color("46527a"), "haze": 0.0045},
 	{"name": "Tierra Quemada", "levels": Vector2i(21, 25),
 		"fog": Color("301614"), "fog_from": 14.0, "fog_to": 300.0, "sky": Color("120606"),
 		"fill": Color("80666a"), "fill_power": 0.95, "sun": Color("ffa880"), "sun_power": 0.8,
@@ -120,6 +120,7 @@ const PLACES := [
 		"ring": [["brasero", 6, 9.0, 1.25], ["roca", 9, 15.0, 1.9]], "middle": [["roca", 1, 0.0, 2.4]]},
 	{"name": "Santuario de la Raíz", "at": Vector2(-26.8, -932.0), "radius": 19.0},
 	{"name": "Último Muelle", "at": Vector2(-862.0, -113.7), "radius": 8.0},
+	{"name": "Tumba de la Princesa", "at": Vector2(866.0, 37.4), "radius": 26.0},
 ]
 
 # --- Equipo del personaje -----------------------------------------------------------
@@ -163,6 +164,23 @@ const MEMORIES := [
 		"«Al rey no lo quiso llevar. Tres noches esperó aquí, con la corona en la mano, y no supo decir el de su hija sin llorar.»"]},
 	{"title": "Los que velan", "road": [3, 372.0, 9.5], "text": [
 		"«Antes el micelio los recogía y soñaban con el bosque. Ahora se despiertan y no saben por qué tienen frío. Si puedes, no los odies.»"]},
+	{"title": "La Puerta de los Difuntos", "road": [3, 400.0, 8.5], "text": [
+		"«No se hizo para que no salieran. Se hizo para que los vivos supieran dónde bajar la voz.»",
+		"Alguien ha rascado debajo: «Estaba cerrada. La abrieron desde este lado, y no fuimos nosotros.»"]},
+	{"title": "La guardia que no rompió filas", "road": [3, 474.0, 8.0], "text": [
+		"«El rey los mandó aquí a guardar una tumba y no volvió a dar otra orden. Llegó el frío. Nadie rompió filas.»",
+		"«Cada espada está donde cayó la mano que la llevaba. No falta ninguna.»"]},
+	{"title": "Lo que dejaron en casa", "at": Vector2(497.0, -178.5), "text": [
+		"«La rueca con el hilo puesto. El reloj parado a la hora de la helada. Los cuervos traen lo que encuentran en las casas vacías, por si alguien vuelve a buscarlo.»"]},
+	{"title": "Misa sin cura", "road": [3, 632.0, 8.5], "text": [
+		"«Liria se sabía el nombre de todos los que están enterrados aquí. Venía los domingos y los decía en voz alta, uno por uno, para que no se les olvidara.»",
+		"«Desde que falta, vienen ellos a los bancos. Esperan a que alguien empiece.»"]},
+	{"title": "La Compaña", "road": [3, 779.0, 8.0], "text": [
+		"«De noche van en dos filas, con su farol, despacio. No te buscan a ti. Apártate y déjalos pasar.»",
+		"«Van a preguntarle a ella cómo se llamaban.»"]},
+	{"title": "La tumba vacía", "road": [3, 846.0, 8.5], "text": [
+		"«Pidió que la enterraran bajo un árbol. Su padre le puso encima toda esta piedra, para que no se la llevara también el invierno.»",
+		"La última línea está grabada con una uña: «La puerta está abierta desde dentro.»"]},
 	{"title": "La orden del rey", "road": [4, 236.0, 8.0], "text": [
 		"«Por orden de la corona, que arda hasta que no quede invierno.»",
 		"Debajo, con otra letra: «Y ardió. Y sigue siendo invierno.»"]},

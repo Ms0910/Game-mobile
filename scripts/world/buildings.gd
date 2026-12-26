@@ -1,7 +1,8 @@
 class_name Buildings
 extends Node3D
 ## Todo lo construido del mapa: la ciudad (City) y los sitios con historia de los caminos (Landmarks). Aquí se pone cada pieza en su
-## sitio, con lo que choca y lo que alumbra. Los modelos los hace art/ciudad/crear_ciudad.gd.
+## sitio, con lo que choca y lo que alumbra. Los modelos los hace art/ciudad/crear_ciudad.gd; los de colecciones libres,
+## art/libres/crear.gd.
 
 ## Las construcciones cerradas, que tapan lo de detrás.
 const HIDES := ["casa_", "posada", "capilla", "campanario", "fragua", "torre", "muralla"]
@@ -93,7 +94,7 @@ static func glows() -> Array:
 		if it.get("dark", false):
 			continue
 		for one: Array in mesh(it["id"]).get_meta("glows", []):
-			out.append([(it["where"] as Transform3D) * (one[0] as Vector3), one[1]])
+			out.append([(it["where"] as Transform3D) * (one[0] as Vector3), one[1], one[2] if one.size() > 2 else WARM])
 	return out
 
 

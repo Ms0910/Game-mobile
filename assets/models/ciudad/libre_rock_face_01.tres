@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/rock_face_01_color.webp" id="1_y1mnw"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/rock_face_01_orm.webp" id="2_mnv0m"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/rock_face_01_relieve.webp" id="3_tdq6l"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_y1mnw")
+metallic_specular = 0.35
+roughness_texture = ExtResource("2_mnv0m")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_tdq6l")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_mnv0m")
+texture_filter = 5

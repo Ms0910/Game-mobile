@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/escultura.gdshader" id="1_aa8ny"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="2_akram"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/column03_orm.webp" id="3_p3tyq"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/column03_relieve.webp" id="4_bchhd"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_color.webp" id="5_882n5"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_aa8ny")
+shader_parameter/stone = ExtResource("5_882n5")
+shader_parameter/grain = ExtResource("2_akram")
+shader_parameter/relief = ExtResource("4_bchhd")
+shader_parameter/orm = ExtResource("3_p3tyq")
+shader_parameter/tint = null
+shader_parameter/moss = null

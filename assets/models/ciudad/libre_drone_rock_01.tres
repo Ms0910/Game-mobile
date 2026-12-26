@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/drone_rock_01_color.webp" id="1_ty7gq"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/drone_rock_01_orm.webp" id="2_st0b4"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/drone_rock_01_relieve.webp" id="3_gd088"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_ty7gq")
+metallic_specular = 0.35
+roughness_texture = ExtResource("2_st0b4")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_gd088")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_st0b4")
+texture_filter = 5

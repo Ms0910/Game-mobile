@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/kite_shield_body_color.webp" id="1_j2j1s"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/kite_shield_body_orm.webp" id="2_s16pd"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/kite_shield_body_relieve.webp" id="3_1ctmd"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_j2j1s")
+metallic = 0.1
+metallic_specular = 0.35
+metallic_texture = ExtResource("2_s16pd")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_s16pd")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_1ctmd")
+texture_filter = 5

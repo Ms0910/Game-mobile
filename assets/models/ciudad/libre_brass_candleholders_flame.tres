@@ -1,0 +1,12 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/brass_candleholders_flame_color.webp" id="1_xgigv"]
+
+[resource]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(2.6, 1.9, 1.1, 1)
+albedo_texture = ExtResource("1_xgigv")
+texture_filter = 5

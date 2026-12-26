@@ -119,7 +119,7 @@ func _show(many: MultiMesh, shader: String, zone: int) -> MultiMeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://assets/shaders/%s.gdshader" % shader)
 	Terrain.dress(material)
-	material.set_shader_parameter("to_light", Atmosphere.to_light())
+	material.set_shader_parameter("to_light", Atmosphere.to_light(1.0 if zone == 3 else 0.0))
 	# Por delante del agua, que también es transparente.
 	material.render_priority = 1
 	var node := MultiMeshInstance3D.new()

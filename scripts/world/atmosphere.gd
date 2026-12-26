@@ -13,6 +13,8 @@ const SKY_STEP := 0.02
 ## Por dónde está el sol o la luna (altura y rumbo, en grados): bajo y al noroeste, así al salir de la Puerta Quemada el Árbol Madre
 ## se ve a contraluz.
 const SUN := Vector2(-33.0, -122.0)
+## Hacia dónde está la luna en el Bosque de los Muertos: baja y al fondo del camino, a un lado de la tumba.
+const MOON := Vector3(0.84, 0.40, -0.36)
 ## Lo que tiene que pesar de más una zona nueva para avisar de que se ha entrado: así no avisa una y otra vez por la frontera.
 const MARGIN := 0.2
 
@@ -77,7 +79,6 @@ func _ready() -> void:
 	var node := WorldEnvironment.new()
 	node.environment = _env
 	add_child(node)
-	_sun.rotation = Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0)
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.2
 	_sun.light_angular_distance = 0.6
@@ -88,7 +89,6 @@ func _ready() -> void:
 	Terrain.dress(_dome)
 	# Lo primero de todo: lo que flota va por delante.
 	_dome.render_priority = Material.RENDER_PRIORITY_MIN
-	_dome.set_shader_parameter("to_light", to_light())
 	var ball := SphereMesh.new()
 	ball.radius = 1500.0
 	ball.height = 3000.0
@@ -102,9 +102,9 @@ func _ready() -> void:
 	jump()
 
 
-## Hacia el sol o la luna.
-static func to_light() -> Vector3:
-	return Basis.from_euler(Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0)).z
+## Hacia el sol o la luna. `dead`: lo dentro que se está del Bosque de los Muertos (0 a 1), donde la luna sale por otro lado.
+static func to_light(dead := 0.0) -> Vector3:
+	return Basis.from_euler(Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0)).z.slerp(MOON.normalized(), smoothstep(0.0, 1.0, dead))
 
 
 ## Se pone al día de golpe (al empezar o al aparecer en otro sitio).
@@ -162,6 +162,9 @@ func _paint() -> void:
 	_env.ambient_light_energy = now.call("fill_power")
 	_env.volumetric_fog_density = now.call("haze")
 	_env.volumetric_fog_albedo = (_env.fog_light_color as Color).lerp(Color.WHITE, 0.45)
+	var way := to_light(_mood[3])
+	_sun.basis = Basis.looking_at(-way)
+	_dome.set_shader_parameter("to_light", way)
 	_sun.light_color = now.call("sun")
 	_sun.light_energy = now.call("sun_power")
 	_dome.set_shader_parameter("top", now.call("sky"))

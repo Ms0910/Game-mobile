@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/escultura.gdshader" id="1_le15r"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="2_inn17"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/dechalon_orm.webp" id="3_5jo5o"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/dechalon_relieve.webp" id="4_n0nrb"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_color.webp" id="5_wllh3"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_le15r")
+shader_parameter/stone = ExtResource("5_wllh3")
+shader_parameter/grain = ExtResource("2_inn17")
+shader_parameter/relief = ExtResource("4_n0nrb")
+shader_parameter/orm = ExtResource("3_5jo5o")
+shader_parameter/tint = null
+shader_parameter/moss = null

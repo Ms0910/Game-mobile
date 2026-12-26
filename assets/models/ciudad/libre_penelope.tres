@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/escultura.gdshader" id="1_3c2bi"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="2_rr7j5"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/penelope_orm.webp" id="3_23q3v"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/penelope_relieve.webp" id="4_eo2vf"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_color.webp" id="5_theud"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_3c2bi")
+shader_parameter/stone = ExtResource("5_theud")
+shader_parameter/grain = ExtResource("2_rr7j5")
+shader_parameter/relief = ExtResource("4_eo2vf")
+shader_parameter/orm = ExtResource("3_23q3v")
+shader_parameter/tint = null
+shader_parameter/moss = null

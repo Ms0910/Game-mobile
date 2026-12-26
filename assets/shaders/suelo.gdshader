@@ -227,6 +227,8 @@ void fragment() {
 		// Musgo y hierba en los rellanos.
 		other.rgb = mix(other.rgb, vec3(0.085, 0.105, 0.040), smoothstep(0.52, 0.36, steep) * smoothstep(0.45, 0.62, crag) * 0.75 * (1.0 - land.w) * smoothstep(70.0, 30.0, world.y));
 		other_bend += vec2(crag - right, crag - above) * 7.0;
+		// Con la luna de refilón, tanto relieve parecería nieve cayendo.
+		other_bend *= mix(1.0, 0.35, land.z);
 		color.rgb = mix(color.rgb, other.rgb * (0.50 + 0.7 * mid) * mix(vec3(1.0), vec3(0.50, 0.42, 0.42), clamp(land.z * 0.8 + land.w, 0.0, 1.0)), rock);
 		bend = mix(bend, other_bend, rock);
 	}

@@ -33,6 +33,9 @@ const KINDS := {
 	"nenufares": {"path": "ciudad/nenufares", "solid": 0.0, "size": Vector2(0.7, 1.25), "far": 95.0},
 	"farolillo": {"path": "ciudad/farolillo", "solid": 0.0, "size": Vector2(0.95, 1.4), "far": 190.0},
 	"tablon": {"path": "ciudad/tablon", "solid": 0.0, "size": Vector2(0.97, 1.06), "far": 130.0, "shade": 0.8},
+	"estoque": {"path": "ciudad/estoque", "solid": 0.0, "size": Vector2(1.0, 1.15), "far": 130.0},
+	"escudo_guardia": {"path": "ciudad/escudo_guardia", "solid": 0.0, "size": Vector2(1.0, 1.15), "far": 130.0},
+	"martillo_guardia": {"path": "ciudad/martillo_guardia", "solid": 0.0, "size": Vector2(1.0, 1.15), "far": 130.0},
 	"brasero": {"path": "luces/brasero", "solid": 0.4, "trunk": 0.25, "size": Vector2(1.0, 1.0)},
 }
 ## Los que tienen copa y dan sombra al suelo de debajo.
@@ -117,7 +120,7 @@ func _add(groups: Dictionary, id: String, at: Vector3, turn: float, size: float,
 	if not groups.has(key):
 		groups[key] = []
 	var basis := Basis(Vector3.UP, turn).scaled(Vector3.ONE * size)
-	if id in ["lapida", "cruz"]:
+	if id in ["lapida", "cruz", "estoque", "martillo_guardia"]:
 		# Vencidas por los años.
 		basis = Basis(Vector3(cos(turn * 3.0), 0, sin(turn * 5.0)).normalized(), 0.16 * sin(turn * 7.0)) * basis
 	groups[key].append([Transform3D(basis, at), tone])
@@ -135,7 +138,7 @@ func _graveyard(groups: Dictionary, rng: RandomNumberGenerator) -> void:
 	for row in range(-6, 7):
 		for column in range(-6, 7):
 			var at := center + Vector2(column * 3.3 + rng.randf_range(-0.4, 0.4), row * 3.4 + rng.randf_range(-0.4, 0.4))
-			if at.distance_to(center) > radius - 1.5 or absi(column) == 0 or Terrain.road_gap(at.x, at.y) < 4.5 or rng.randf() < 0.18:
+			if at.distance_to(center) > radius - 1.5 or absi(column) == 0 or Terrain.road_gap(at.x, at.y) < 4.5 or Buildings.covers(at.x, at.y, 0.8) or rng.randf() < 0.18:
 				continue
 			_add(groups, "cruz" if rng.randf() < 0.3 else "lapida", Terrain.on_ground(Vector3(at.x, 0, at.y)), rng.randf_range(-0.16, 0.16), rng.randf_range(0.95, 1.3), Color(0.68, 0.76, 0.86))
 	for i in 9:
@@ -169,8 +172,8 @@ func _light_up(groups: Dictionary) -> void:
 			v += LANTERN_EVERY
 			side = -side
 	for glow: Array in Buildings.glows():
-		# Las de la ciudad y los sitios con historia.
-		_shine(glow[0], WARM, 4.5 + 2.2 * minf(glow[1], 2.0), 0.9 + 0.2 * minf(glow[1], 3.0), 0.75 * float(glow[1]))
+		# Las de la ciudad y los sitios con historia. Las frías no salen de ninguna llama: sin resplandor.
+		_shine(glow[0], glow[2], 4.5 + 2.2 * minf(glow[1], 2.0), 0.9 + 0.2 * minf(glow[1], 3.0), 0.75 * float(glow[1]) if glow[2] == Buildings.WARM else 0.0)
 	var graves: Array[Vector3] = []
 	for cell: Array in things.values():
 		for thing: Array in cell:
@@ -424,7 +427,7 @@ func _sow(key: Vector2i) -> void:
 		var turn := rng.randf() * TAU
 		var size := rng.randf_range(0.8, 1.25)
 		var paint := Terrain.paint(x, z)
-		if paint.r > 0.32 or (paint.g > 0.5 and dice > 0.12):
+		if paint.r > 0.32 or (paint.g > 0.5 and dice > maxf(0.12, _mourned(x, z) * 0.45)):
 			continue
 		var zone := Planting.zone_near(x, z, rng.randf())
 		var wheat := Landmarks.field(x, z)
@@ -440,6 +443,9 @@ func _sow(key: Vector2i) -> void:
 		spots.append([where, (plan["blade"] as Color) * rng.randf_range(0.8, 1.15)])
 		if zone < 2 and not wheat and rng.randf() < flowery:
 			blooms.append([where, bloom])
+		elif zone == 3 and rng.randf() < maxf(flowery * 0.7, _mourned(x, z)):
+			# Entre los muertos, solo blancas: las que le gustaban a Liria.
+			blooms.append([Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(x, h, z)), FLOWERS[0]])
 	if not spots.is_empty():
 		var near := _patch(node, "cerca", spots)
 		near.visibility_range_end = Grass.NEAR
@@ -451,6 +457,11 @@ func _sow(key: Vector2i) -> void:
 		_sow_reeds(node, corner, rng)
 	for id: String in LOOSE:
 		_sow_loose(node, key, id)
+
+
+## Lo florido que está ese punto por ser la tumba de Liria (0 a 0.7).
+static func _mourned(x: float, z: float) -> float:
+	return 0.7 * smoothstep(27.0, 18.0, Vector2(x, z).distance_to(GameData.PLACES[9]["at"]))
 
 
 ## Espadañas: en la orilla y donde cubre poco, a corros.

@@ -978,6 +978,9 @@ func _build_map() -> void:
 	air.follow = player
 	air.scenery = scenery
 	add_child(air)
+	var ghosts := Ghosts.new()
+	ghosts.follow = player
+	add_child(ghosts)
 	birds = Birds.new()
 	birds.follow = player
 	birds.scenery = scenery

@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/kite_shield_clamps_and_trim_color.webp" id="1_bt70m"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/kite_shield_clamps_and_trim_orm.webp" id="2_2j1vf"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/kite_shield_clamps_and_trim_relieve.webp" id="3_3sc62"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_bt70m")
+metallic = 0.1
+metallic_specular = 0.35
+metallic_texture = ExtResource("2_2j1vf")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_2j1vf")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_3sc62")
+texture_filter = 5

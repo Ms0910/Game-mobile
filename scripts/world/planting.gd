@@ -22,7 +22,7 @@ const PLAN := [
 	{"trees": {"seco": 1.6, "seco_alto": 1.6, "seco_viejo": 1.3, "seco_inclinado": 1.3, "seco_roto": 1.2}, "open": 0.04, "thick": 0.36, "edge": 0.0,
 		"bushes": {"enebro": 1.0}, "skirt": 0.22, "thicket": 0.06, "rocks": 0.10, "setas": 0.26,
 		"colors": [Color(0.62, 0.38, 1.0), Color(0.36, 0.60, 1.0)],
-		"tone": Color(0.62, 0.58, 0.74), "grass": 0.38, "tall": 1.0, "blade": Color(0.40, 0.36, 0.40)},
+		"tone": Color(0.62, 0.58, 0.74), "grass": 0.38, "tall": 1.0, "blade": Color(0.33, 0.34, 0.46)},
 	{"trees": {"seco_alto": 1.5, "seco_inclinado": 1.0, "seco_roto": 2.0}, "open": 0.015, "thick": 0.26, "edge": 0.08,
 		"bushes": {}, "skirt": 0.0, "thicket": 0.0, "rocks": 0.24, "setas": 0.0, "colors": [],
 		"tone": Color(0.32, 0.29, 0.30), "grass": 0.05, "tall": 0.8, "blade": Color(0.16, 0.13, 0.13)},
@@ -104,6 +104,27 @@ func lay(add: Callable) -> void:
 	_dress_banks()
 	_flood()
 	_lay_planks()
+	_plant_swords()
+
+
+## Las filas de la guardia: cada espada, donde cayó la mano que la llevaba. Alguna falta, alguna se ha vencido, y de vez en cuando un escudo.
+func _plant_swords() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var v := Landmarks.RANKS.x
+	while v < Landmarks.RANKS.y:
+		var way := Terrain.road_way(3, v)
+		var off := Landmarks.RANKS_OFF.x
+		while off < Landmarks.RANKS_OFF.y:
+			for side: float in [-1.0, 1.0]:
+				var at := Terrain.road(3, v + rng.randf_range(-0.25, 0.25), side * (off + rng.randf_range(-0.25, 0.25)))
+				var dice := rng.randf()
+				if dice < 0.16 or not Landmarks.ranks(at.x, at.z) or Buildings.covers(at.x, at.z, 0.4) or Terrain.paint(at.x, at.z).r > 0.3:
+					continue
+				var turn := atan2(-way.x, -way.y) + rng.randf_range(-0.35, 0.35)
+				_add.call("escudo_guardia" if dice > 0.88 else ("martillo_guardia" if dice > 0.83 else "estoque"), Terrain.on_ground(at), turn, rng.randf_range(1.25, 1.5), Color.WHITE)
+			off += 1.8
+		v += 2.3
 
 
 func _grid(step: float, put: Callable) -> void:
@@ -139,7 +160,7 @@ func _is_free(x: float, z: float, radius: float, steep := 0.85) -> bool:
 			return false
 	if Terrain.slope(x, z).length() > steep:
 		return false
-	if City.inside(x, z) or Landmarks.field(x, z) or Buildings.covers(x, z, 0.6 + radius * 0.6):
+	if City.inside(x, z) or Landmarks.field(x, z) or Landmarks.ranks(x, z, 2.0) or Buildings.covers(x, z, 0.6 + radius * 0.6):
 		return false
 	return Terrain.share(x, z, 2) < 0.3 or Terrain.height(x, z) > Terrain.WATER - 0.25
 

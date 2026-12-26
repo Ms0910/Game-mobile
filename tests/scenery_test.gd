@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_planted()
 	_crossing()
 	_swamp()
+	_dead()
 	_banks()
 	print("%d comprobaciones, %d fallos" % [_checks, _failures])
 	quit(mini(_failures, 1))
@@ -99,8 +100,8 @@ func _city() -> void:
 	check(shut == 0, "la muralla no tiene huecos (%d)" % shut)
 	for arm in range(1, 5):
 		var blocked := 0
-		# El del norte acaba en el altar del santuario, y el del sur, donde el jefe.
-		for v in range(34, 850 if arm == 1 else (int(GameData.PLACES[1]["at"].y - Terrain.CENTER.y) if arm == 4 else int(Terrain.END) - 5)):
+		# El del norte acaba en el altar del santuario; el del este, a los pies de Liria; y el del sur, donde el jefe.
+		for v in range(34, {1: 850, 2: int(Terrain.END) - 5, 3: 858, 4: int(GameData.PLACES[1]["at"].y - Terrain.CENTER.y)}[arm]):
 			var at := Terrain.road(arm, v)
 			blocked += int(Buildings.covers(at.x, at.z, 0.7))
 		check(blocked == 0, "por el camino %d se pasa (%d m tapados)" % [arm, blocked])
@@ -130,9 +131,39 @@ func _swamp() -> void:
 			var at: Vector3 = (it["where"] as Transform3D).origin
 			dry += int(Terrain.height(at.x, at.z) > Terrain.WATER - 0.1)
 	check(dry == 0, "las casas ahogadas, los palafitos y las barcas están en el agua (%d fuera)" % dry)
-	var pier: Vector2 = GameData.PLACES.back()["at"]
+	var pier: Vector2 = GameData.PLACES[8]["at"]
 	check(_reaches(Vector2(Terrain.road(2, 800.0).x, Terrain.road(2, 800.0).z), pier), "se llega andando al último muelle")
 	check(not _reaches(pier, Landmarks.FERRYMAN), "hasta el Barquero no se llega andando")
+
+
+## El Bosque de los Muertos: cada sitio con lo suyo, las filas de la guardia, y se llega andando hasta los pies de Liria, pero no a la tumba.
+func _dead() -> void:
+	var ids := Buildings.all().map(func(it: Dictionary) -> String: return it["id"])
+	for id: String in ["puerta_difuntos", "torre_muerta", "reloj_parado", "rueca", "doliente", "guardiana", "transi", "arcada", "muro_puerta", "banco_misa", "candelabro", "liria_piedra", "tumba"]:
+		check(id in ids, "entre los muertos hay %s" % id)
+	var swords := []
+	Planting.new().lay(func(id: String, at: Vector3, _turn: float, _size: float, _tone: Color) -> void:
+		if id in ["estoque", "escudo_guardia", "martillo_guardia"]:
+			swords.append(at))
+	check(swords.size() > 400 and swords.size() < 1300, "la guardia sigue en su sitio (%d)" % swords.size())
+	check(swords.all(func(at: Vector3) -> bool: return Landmarks.ranks(at.x, at.z, 1.0) and Terrain.road_gap(at.x, at.z) > 5.0), "en filas y sin pisar el camino")
+	var tomb: Vector2 = GameData.PLACES[9]["at"]
+	check(_reaches(Vector2(Terrain.road(3, 800.0).x, Terrain.road(3, 800.0).z), Vector2(Terrain.road(3, 857.0).x, Terrain.road(3, 857.0).z)), "se llega andando a los pies de Liria")
+	var uneven := 0.0
+	for i in 200:
+		var p := tomb + Vector2.from_angle(i * 2.4) * sqrt(i / 200.0) * 24.0
+		uneven = maxf(uneven, absf(Terrain.height(p.x, p.y) - Terrain.height(tomb.x, tomb.y)))
+	check(uneven < 0.3, "la explanada de la tumba es llana (%.2f)" % uneven)
+	var ghosts := Ghosts.new()
+	root.add_child(ghosts)
+	ghosts._ready()
+	var lost := 0
+	for many in ghosts._walkers:
+		for i in many.instance_count:
+			var at := many.get_instance_transform(i).origin
+			lost += int(Terrain.road_gap(at.x, at.z) > 3.5 or absf(at.y - Terrain.height(at.x, at.z)) > 0.1)
+	check(ghosts._walkers.size() == 4 and lost == 0, "la Compaña va por el camino (%d perdidas)" % lost)
+	ghosts.free()
 
 
 ## Andando casi en línea recta, sin rodear nada.

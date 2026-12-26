@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/modular_fort_01_wall_1_color.webp" id="1_i7l30"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/modular_fort_01_wall_1_orm.webp" id="2_11qcq"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/modular_fort_01_wall_1_relieve.webp" id="3_jwp2e"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_i7l30")
+metallic_specular = 0.35
+roughness_texture = ExtResource("2_11qcq")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_jwp2e")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_11qcq")
+texture_filter = 5

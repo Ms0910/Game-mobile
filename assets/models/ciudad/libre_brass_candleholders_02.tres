@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/libres/brass_candleholders_02_color.webp" id="1_3ngia"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/brass_candleholders_02_orm.webp" id="2_d56dx"]
+[ext_resource type="Texture2D" path="res://assets/textures/libres/brass_candleholders_02_relieve.webp" id="3_cv16c"]
+
+[resource]
+cull_mode = 2
+albedo_texture = ExtResource("1_3ngia")
+metallic = 1.0
+metallic_specular = 0.35
+metallic_texture = ExtResource("2_d56dx")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_d56dx")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_cv16c")
+ao_enabled = true
+ao_light_affect = 0.3
+ao_texture = ExtResource("2_d56dx")
+texture_filter = 5
