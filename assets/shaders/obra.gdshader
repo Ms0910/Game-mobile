@@ -17,9 +17,18 @@ uniform float splash = 0.5;
 uniform float dyed = 0.0;
 uniform float near = 16.0;
 
+// En OpenGL no caben tantas piezas con lo suyo propio: ahí Buildings reparte materiales.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform vec4 wash : source_color = vec4(1.0);
+#else
 instance uniform vec4 wash : source_color, instance_index(1) = vec4(1.0);
+#endif
 // Lo quemado que está todo el edificio, de abajo arriba y por un lado.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform float burnt = 0.0;
+#else
 instance uniform float burnt : instance_index(0) = 0.0;
+#endif
 
 varying vec3 world;
 varying float above;

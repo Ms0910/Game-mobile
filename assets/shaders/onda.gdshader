@@ -27,7 +27,7 @@ void fragment() {
 	light += smoothstep(at - 0.45, at, r) * step(r, at) * 0.22;
 	float dash = smoothstep(-0.15, 0.25, sin(angle * marks + time * 5.0));
 	light += band(r, at * 0.72, wide * 0.6) * dash * 0.7;
-	light *= pow(1.0 - time, 1.4) * strength * (1.0 - smoothstep(0.95, 1.0, r));
+	light *= pow(max(1.0 - time, 0.0), 1.4) * strength * (1.0 - smoothstep(0.95, 1.0, r));
 	light = clamp(light, 0.0, 1.0);
 	ALBEDO = mix(tint * tint * 1.1, mix(tint, vec3(1.0), 0.6) * 1.2, band(r, at, wide * 0.35) * 0.8) * light;
 	ALPHA = light * COVER;

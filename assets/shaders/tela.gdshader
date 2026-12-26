@@ -4,7 +4,12 @@ render_mode cull_disabled;
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform float straw = 0.0;
+// En OpenGL no caben tantas piezas con lo suyo propio: ahí Buildings reparte materiales.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform float burnt = 0.0;
+#else
 instance uniform float burnt : instance_index(0) = 0.0;
+#endif
 
 varying vec3 world;
 varying vec3 tone;

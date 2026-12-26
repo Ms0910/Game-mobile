@@ -64,6 +64,10 @@ void fragment() {
 		deep = mix(0.30, 1.0, smoothstep(0.0, 0.65, up));
 	}
 	ALBEDO = color * deep * lit;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// Sin la luz que la atraviesa quedaría apagada.
+	ALBEDO *= 1.7;
+#endif
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.22 * deep;
 	EMISSION = color * lamp * deep * 1.2;

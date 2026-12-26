@@ -20,6 +20,7 @@ static var _cells := {}
 static var _meshes := {}
 
 var _spinning: Array[Node3D] = []
+var _dyed := {}
 
 
 ## Una pieza: qué es, dónde (sobre el suelo), hacia dónde mira (0: al sur, +z) y lo que cambia: «size», «burnt» (0 a 1), «wash» (tono
@@ -108,16 +109,34 @@ func _ready() -> void:
 				break
 		if long < 2.0:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if it.has("burnt"):
-			node.set_instance_shader_parameter("burnt", it["burnt"])
-		if it.has("wash"):
-			node.set_instance_shader_parameter("wash", it["wash"])
+		for key: String in ["burnt", "wash"]:
+			if not it.has(key):
+				continue
+			if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+				_dye(node, key, it[key])
+			else:
+				node.set_instance_shader_parameter(key, it[key])
 		add_child(node)
 		if it.get("spins", false):
 			_spinning.append(node)
 		_fence(shape, it["where"])
 		if HIDES.any(func(id: String) -> bool: return (it["id"] as String).begins_with(id)):
 			_cover(shape, it["where"], not (it["id"] as String).begins_with("muralla") and not it["id"] in ["torre", "campanario"])
+
+
+## Lo mismo con OpenGL: materiales aparte, uno por cada tono, que comparten todas las piezas que lo llevan.
+func _dye(node: MeshInstance3D, key: String, to: Variant) -> void:
+	if key == "burnt":
+		to = snappedf(to, 0.25)
+	for i in node.mesh.get_surface_count():
+		var old := node.get_active_material(i) as ShaderMaterial
+		if old == null or not old.shader.resource_path.get_file() in ["obra.gdshader", "tela.gdshader"]:
+			continue
+		var id := [old, key, to]
+		if not _dyed.has(id):
+			_dyed[id] = old.duplicate()
+			_dyed[id].set_shader_parameter(key, to)
+		node.set_surface_override_material(i, _dyed[id])
 
 
 ## Lo macizo tapa lo que tiene detrás: lo que no se ve, no se dibuja. Algo más pequeño que la obra, para no comerse nada de más.

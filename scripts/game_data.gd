@@ -89,7 +89,7 @@ const ZONES := [
 		"cover": 0.42, "cloud": Color("fff6e6"), "stars": 0.0, "disc": 0.045, "shade": 0.42, "mist": Color("d8dccf"), "haze": 0.0016},
 	{"name": "Bosque Viejo", "levels": Vector2i(6, 10),
 		"fog": Color("71836f"), "fog_from": 25.0, "fog_to": 560.0, "sky": Color("4c6474"),
-		"fill": Color("7f9a90"), "fill_power": 0.85, "sun": Color("f2dda6"), "sun_power": 1.45,
+		"fill": Color("7f9a90"), "fill_power": 1.23, "sun": Color("f2dda6"), "sun_power": 1.45,
 		"cover": 0.70, "cloud": Color("b9c4b8"), "stars": 0.0, "disc": 0.04, "shade": 0.30, "mist": Color("a7b49c"), "haze": 0.009},
 	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15),
 		"fog": Color("56645a"), "fog_from": 8.0, "fog_to": 190.0, "sky": Color("3b4a4a"),

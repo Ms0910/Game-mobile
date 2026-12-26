@@ -232,7 +232,7 @@ void fragment() {
 	float climb = smoothstep(14.0, 34.0, world.y) * (1.0 - land.w);
 	float woods = climb * smoothstep(0.52, 0.30, steep) * smoothstep(0.35, 0.55, mid * 0.5 + fine * 0.5 + 0.10);
 	color.rgb = mix(color.rgb, vec3(0.040, 0.062, 0.034) * (0.6 + 0.9 * fine), woods * 0.8 * away);
-	float snow = smoothstep(62.0, 92.0, world.y + (mid - 0.5) * 50.0) * smoothstep(0.62, 0.34, steep) * (1.0 - land.w);
+	float snow = smoothstep(70.0, 100.0, world.y + (mid - 0.5) * 30.0) * smoothstep(0.52, 0.30, steep) * (1.0 - land.w);
 	color.rgb = mix(color.rgb, vec3(0.70, 0.75, 0.82), snow);
 
 	// Orilla mojada de la ciénaga, y del río.

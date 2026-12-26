@@ -13,15 +13,15 @@ const EVEN := 0.8
 const CAMERA := Vector2(0.3, 2.0)
 ## `scale`: resolución del mundo (la interfaz va siempre entera). `shadows`: hasta dónde se ven las sombras (m), `atlas` su
 ## detalle y `soft` lo suave del borde. `grass`: hasta dónde hay hierba (m), y `tufts`, cuántas matas por parcela. `trees`: hasta dónde
-## se ven los árboles (m). `lights`: cuántas luces de verdad a la vez. Solo con Forward+: `corners`, sombra en los rincones; `bounce`, la
+## se ven los árboles (m). `coarse`: con cuántos puntos de error se simplifica lo lejano. `lights`: cuántas luces de verdad a la vez. Solo con Forward+: `corners`, sombra en los rincones; `bounce`, la
 ## luz que rebota; `mirrors`, reflejos en el agua y los charcos, y `haze`, niebla con volumen y rayos de sol.
 const QUALITY := [
 	{"name": "Baja", "scale": 0.7, "smooth": Viewport.MSAA_DISABLED, "shadows": 70.0, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "grass": 22.0, "tufts": 90,
-		"trees": 260.0, "lights": 4, "corners": false, "bounce": false, "mirrors": false, "haze": false},
+		"trees": 260.0, "coarse": 4.0, "lights": 4, "corners": false, "bounce": false, "mirrors": false, "haze": false},
 	{"name": "Media", "scale": 1.0, "smooth": Viewport.MSAA_2X, "shadows": 140.0, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "grass": 38.0, "tufts": 170,
-		"trees": 420.0, "lights": 8, "corners": true, "bounce": false, "mirrors": false, "haze": true},
+		"trees": 420.0, "coarse": 2.0, "lights": 8, "corners": true, "bounce": false, "mirrors": false, "haze": true},
 	{"name": "Alta", "scale": 1.0, "smooth": Viewport.MSAA_4X, "shadows": 220.0, "atlas": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "grass": 60.0, "tufts": 340,
-		"trees": 640.0, "lights": 12, "corners": true, "bounce": true, "mirrors": true, "haze": true},
+		"trees": 640.0, "coarse": 1.0, "lights": 12, "corners": true, "bounce": true, "mirrors": true, "haze": true},
 ]
 
 static var _now := DEFAULTS.duplicate()
@@ -90,6 +90,7 @@ static func _apply(id: String) -> void:
 		var view := (Engine.get_main_loop() as SceneTree).root
 		view.scaling_3d_scale = look["scale"]
 		view.msaa_3d = look["smooth"]
+		view.mesh_lod_threshold = look["coarse"]
 		RenderingServer.directional_shadow_atlas_set_size(look["atlas"], true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(look["soft"])
 	elif id == "completa":

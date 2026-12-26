@@ -32,7 +32,7 @@ void vertex() {
 void fragment() {
 	float off = abs(UV.y * 2.0 - 1.0);
 	float core = 1.0 - smoothstep(0.03, 0.16, off);
-	float halo = pow(1.0 - off, 2.4);
+	float halo = pow(max(1.0 - off, 0.0), 2.4);
 	float on = bright * fade * (1.0 - smoothstep(head - 0.5, head, UV.x));
 	vec3 deep = tint * tint * 1.15;
 	ALBEDO = mix(deep * halo, mix(tint, vec3(1.0), 0.85 * sqrt(fade)) * 1.35, core) * on;
