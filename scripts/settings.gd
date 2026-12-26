@@ -19,9 +19,9 @@ const QUALITY := [
 	{"name": "Baja", "scale": 0.7, "smooth": Viewport.MSAA_DISABLED, "shadows": 70.0, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "grass": 22.0, "tufts": 90,
 		"trees": 260.0, "coarse": 4.0, "lights": 4, "corners": false, "bounce": false, "mirrors": false, "haze": false},
 	{"name": "Media", "scale": 1.0, "smooth": Viewport.MSAA_2X, "shadows": 140.0, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "grass": 38.0, "tufts": 170,
-		"trees": 420.0, "coarse": 2.0, "lights": 8, "corners": true, "bounce": false, "mirrors": false, "haze": true},
+		"trees": 420.0, "coarse": 2.5, "lights": 8, "corners": true, "bounce": false, "mirrors": false, "haze": true},
 	{"name": "Alta", "scale": 1.0, "smooth": Viewport.MSAA_4X, "shadows": 220.0, "atlas": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "grass": 60.0, "tufts": 340,
-		"trees": 640.0, "coarse": 1.0, "lights": 12, "corners": true, "bounce": true, "mirrors": true, "haze": true},
+		"trees": 640.0, "coarse": 1.5, "lights": 12, "corners": true, "bounce": true, "mirrors": true, "haze": true},
 ]
 
 static var _now := DEFAULTS.duplicate()
