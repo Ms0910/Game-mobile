@@ -14,6 +14,8 @@ uniform vec3 speed = vec3(0.0);
 // Cuánto da vueltas por el camino, y en qué zona sale.
 uniform float wander = 0.5;
 uniform float zone = 0.0;
+// Si su radio no es 0, solo sale en este sitio (x, z, radio).
+uniform vec3 spot = vec3(0.0);
 uniform float strength = 1.0;
 // 0: mota redonda. 1: hoja que da vueltas. 2: se enciende y se apaga.
 uniform int kind = 0;
@@ -34,7 +36,10 @@ void vertex() {
 	float away = distance(p, eye);
 	float a = strength * smoothstep(side * 0.5, side * 0.34, distance(p.xz, eye.xz)) * smoothstep(1.5, 4.0, away);
 	a *= smoothstep(0.0, 0.12, high / tall) * smoothstep(1.0, 0.8, high / tall);
-	a *= 1.0 - smoothstep(0.30, 0.65, abs(zone_at(at) - zone));
+	a *= smoothstep(0.35, 0.70, share_at(at, zone));
+	if (spot.z > 0.0) {
+		a *= smoothstep(spot.z, spot.z * 0.7, distance(at, spot.xy));
+	}
 	if (kind == 2) {
 		a *= pow(max(sin(TIME * (0.8 + dice.w) + dice.x * 50.0), 0.0), 3.0);
 	}

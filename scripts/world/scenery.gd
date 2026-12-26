@@ -42,10 +42,15 @@ const LOOSE := {
 }
 ## Faroles del camino: cada cuántos metros, a qué distancia del centro, y su luz en el mundo de los vivos y en el de los muertos.
 const LANTERN_EVERY := 38.0
+const LANTERNS_FROM := 172.0
 const LANTERN_OFF := 3.7
 const WARM := Color(1.0, 0.60, 0.26)
 const GHOST := Color(0.32, 0.72, 1.0)
 const EMBER := Color(1.0, 0.42, 0.13)
+## Los trigales (Landmarks.FIELDS), con la misma hierba, más alta y dorada.
+const WHEAT := {"grass": 2.0, "tall": 2.3, "blade": Color(1.35, 0.98, 0.36)}
+## De qué color son las flores del claro y del bosque.
+const FLOWERS := [Color(1.0, 0.98, 0.92), Color(1.0, 0.78, 0.16), Color(0.62, 0.42, 0.95), Color(0.95, 0.26, 0.20), Color(0.42, 0.62, 1.0)]
 ## Tamaño desde el que una seta da luz.
 const SHINY := 0.95
 ## Mapa de luz y sombra del suelo: puntos por metro y la luz más fuerte que cabe.
@@ -56,9 +61,8 @@ const PEBBLE := 0.45
 ## Lado de las casillas en las que se juntan, y hasta dónde se dibujan.
 const CELL := 32.0
 const FAR := 260.0
-## Hierba: lado de cada parcela y matas en cada una. Hasta dónde llega lo dice la calidad (Settings).
+## Hierba: lado de cada parcela. Cuántas matas y hasta dónde llega lo dice la calidad (Settings).
 const PATCH := 8.0
-const TUFTS := 90
 ## Lo que levanta del suelo el cilindro con el que se choca, y hasta dónde para los disparos como mucho: más arriba ya es copa (m).
 const TRUNK := 3.0
 
@@ -75,18 +79,21 @@ var _pending: Array[Vector2i] = []
 ## Hasta dónde llega la hierba ahora (m).
 var _grass_far := 0.0
 var _here := Vector2i(99999, 0)
-var _grass: Mesh
 var count := 0
 var _samples: Node3D
+## Los árboles, que se ven hasta donde diga la calidad.
+var _trees: Array[MultiMeshInstance3D] = []
+var _trees_far := 0.0
 var _warm := 4
 
 
 func _ready() -> void:
-	_grass = load(DIR + "plantas/hierba.res")
 	var groups := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	Planting.new().lay(func(id: String, at: Vector3, turn: float, size: float, tone: Color) -> void: _add(groups, id, at, turn, size, tone))
+	for one: Array in City.greens():
+		_add(groups, one[0], Terrain.on_ground(Vector3(one[1], 0, one[2])), one[3], one[4], one[5])
 	_graveyard(groups, rng)
 	_light_up(groups)
 	_paint_light()
@@ -119,13 +126,13 @@ func _graveyard(groups: Dictionary, rng: RandomNumberGenerator) -> void:
 	for row in range(-6, 7):
 		for column in range(-6, 7):
 			var at := center + Vector2(column * 3.3 + rng.randf_range(-0.4, 0.4), row * 3.4 + rng.randf_range(-0.4, 0.4))
-			if at.distance_to(center) > radius - 1.5 or absi(column) == 0 or absf(at.x - Terrain.road_x(at.y)) < 4.5 or rng.randf() < 0.18:
+			if at.distance_to(center) > radius - 1.5 or absi(column) == 0 or Terrain.road_gap(at.x, at.y) < 4.5 or rng.randf() < 0.18:
 				continue
 			_add(groups, "cruz" if rng.randf() < 0.3 else "lapida", Terrain.on_ground(Vector3(at.x, 0, at.y)), rng.randf_range(-0.16, 0.16), rng.randf_range(0.95, 1.3), Color(0.68, 0.76, 0.86))
 	for i in 9:
 		var a := i * TAU / 9.0 + 0.3
 		var at := center + Vector2(cos(a), sin(a)) * (radius + 3.0)
-		if absf(at.x - Terrain.road_x(at.y)) > 6.0:
+		if Terrain.road_gap(at.x, at.y) > 6.0:
 			_add(groups, ["seco", "seco_inclinado", "seco_roto", "seco_alto"][i % 4], Terrain.on_ground(Vector3(at.x, 0, at.y)), a * 5.0, rng.randf_range(0.8, 1.0), Planting.PLAN[3]["tone"])
 
 
@@ -133,27 +140,28 @@ func _graveyard(groups: Dictionary, rng: RandomNumberGenerator) -> void:
 func _light_up(groups: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
-	var z: float = GameData.ZONES[0]["to"] + 30.0
-	var side := 1.0
-	while z > GameData.PLACES[1]["at"].y + 30.0:
-		var x := Terrain.road_x(z)
-		# De lado al camino, vaya por donde vaya.
-		var way := Vector2(Terrain.road_x(z - 1.0) - x, -1.0).normalized()
-		var at := Terrain.on_ground(Vector3(x - way.y * side * LANTERN_OFF, 0, z + way.x * side * LANTERN_OFF))
-		var zone := roundi(Terrain.zone_at(at))
-		if River.at(at.x, at.z).x < 14.0:
-			# En el río y en el puente, ninguno.
-			pass
-		elif zone == 4:
-			_brazier(groups, at)
-		else:
-			var to_road := Vector3(x - at.x, 0, z - at.z).normalized()
-			var turn := atan2(-to_road.z, to_road.x)
-			var tone := GHOST if zone == 3 else WARM
-			_add(groups, "farol", at, turn, 1.0, tone)
-			_shine(at + to_road * LANTERN.x + Vector3(0, LANTERN.y, 0), tone, 8.0, 1.3, 1.5)
-		z -= LANTERN_EVERY
-		side = -side
+	for arm in range(1, Terrain.OUT.size()):
+		var side := 1.0
+		var v := LANTERNS_FROM
+		while v < Terrain.END - 40.0:
+			var middle := Terrain.road(arm, v)
+			var at := Terrain.on_ground(Terrain.road(arm, v, side * LANTERN_OFF))
+			if River.at(at.x, at.z).x < 14.0 or Buildings.covers(at.x, at.z, 0.4) or GameData.CAMPFIRES.any(func(fire: Dictionary) -> bool: return Vector2(at.x, at.z).distance_to(fire["at"]) < 6.0) or (arm == 4 and at.distance_to(Vector3(GameData.PLACES[1]["at"].x, at.y, GameData.PLACES[1]["at"].y)) < 30.0):
+				# En el río, en el puente ni donde ya hay fuego, ninguno.
+				pass
+			elif arm == 4:
+				_brazier(groups, at)
+			else:
+				var to_road := Vector3(middle.x - at.x, 0, middle.z - at.z).normalized()
+				var turn := atan2(-to_road.z, to_road.x)
+				var tone := GHOST if arm == 3 and v > Terrain.BORDER else WARM
+				_add(groups, "farol", at, turn, 1.0, tone)
+				_shine(at + to_road * LANTERN.x + Vector3(0, LANTERN.y, 0), tone, 8.0, 1.3, 1.5)
+			v += LANTERN_EVERY
+			side = -side
+	for glow: Array in Buildings.glows():
+		# Las de la ciudad y los sitios con historia.
+		_shine(glow[0], WARM, 4.5 + 2.2 * minf(glow[1], 2.0), 0.9 + 0.2 * minf(glow[1], 3.0), 0.75 * float(glow[1]))
 	var graves: Array[Vector3] = []
 	for cell: Array in things.values():
 		for thing: Array in cell:
@@ -219,7 +227,9 @@ func _paint_light() -> void:
 
 ## Los materiales de todo lo que tiene hojas, para darles el mapa y la sombra de las nubes.
 static func leaves() -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = [load(DIR + "plantas/hierba.tres")]
+	var out: Array[ShaderMaterial] = []
+	Grass.mesh("cerca")
+	out.append(Grass.look)
 	for id: String in LEAFY + BUSHES:
 		out.append(load(DIR + KINDS[id]["path"] + "_hojas.tres"))
 	for id: String in LOOSE:
@@ -269,6 +279,8 @@ func _batch(id: String, list: Array) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.visibility_range_end = KINDS[id].get("far", FAR)
+	if id in LEAFY or id.begins_with("seco"):
+		_trees.append(node)
 	add_child(node)
 
 
@@ -284,7 +296,12 @@ func _process(_delta: float) -> void:
 		if _warm <= 0:
 			_samples.queue_free()
 			_samples = null
+	if _trees_far != float(Settings.quality()["trees"]):
+		_trees_far = Settings.quality()["trees"]
+		for node in _trees:
+			node.visibility_range_end = _trees_far
 	_update_bodies(Vector2i(floori(at.x / CELL), floori(at.z / CELL)))
+	Grass.look.set_shader_parameter("walker", at)
 	var here := Vector2i(floori(at.x / PATCH), floori(at.z / PATCH))
 	if here != _here or _grass_far != float(Settings.quality()["grass"]):
 		# Al aparecer en otro sitio, toda la hierba de golpe; andando, unas pocas parcelas por fotograma.
@@ -348,6 +365,7 @@ static func _height(id: String) -> float:
 
 func _plan_grass(at: Vector3) -> void:
 	_grass_far = Settings.quality()["grass"]
+	Grass.look.set_shader_parameter("reach", _grass_far)
 	var reach := ceili(_grass_far / PATCH)
 	var wanted := {}
 	for dy in range(-reach, reach + 1):
@@ -370,45 +388,72 @@ func _plan_grass(at: Vector3) -> void:
 func _sow(key: Vector2i) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_colors = true
-	many.mesh = _grass
-	many.instance_count = TUFTS
-	var used := 0
+	var corner := Vector2(key) * PATCH
+	var middle := corner + Vector2.ONE * PATCH * 0.5
+	var node := Node3D.new()
+	add_child(node)
+	_patches[key] = node
 	# Rala o tupida por manchas, y poca a la sombra de lo más espeso.
-	var middle := (Vector2(key) + Vector2(0.5, 0.5)) * PATCH
 	var lush := Planting.meadow(middle.x, middle.y)
 	var full := []
 	for zone in Planting.PLAN.size():
-		full.append(lerpf(0.45, 1.25, lush) * lerpf(1.0, 0.65, Planting.wood(middle.x, middle.y, zone)))
-	for i in TUFTS:
-		var x := (key.x + rng.randf()) * PATCH
-		var z := (key.y + rng.randf()) * PATCH
+		full.append(lerpf(0.75, 1.35, lush) * lerpf(1.0, 0.6, Planting.wood(middle.x, middle.y, zone)))
+	var tufts: int = Settings.quality()["tufts"]
+	var spots := []
+	var blooms := []
+	# Las flores, por corros y de un color en cada uno.
+	var flowery := smoothstep(0.55, 0.95, Planting.meadow(middle.x, middle.y, 9)) * 0.22
+	var bloom: Color = FLOWERS[absi(hash(key / 3)) % FLOWERS.size()]
+	for i in tufts:
+		var x := corner.x + rng.randf() * PATCH
+		var z := corner.y + rng.randf() * PATCH
 		var dice := rng.randf()
 		var turn := rng.randf() * TAU
-		var size := rng.randf_range(0.65, 1.25)
+		var size := rng.randf_range(0.8, 1.25)
 		var paint := Terrain.paint(x, z)
-		var zone := clampi(roundi(paint.b * 4.0 + dice * 0.5 - 0.25), 0, 4)
-		var plan: Dictionary = Planting.PLAN[zone]
-		if dice > plan["grass"] * full[zone] or paint.r > 0.25 or (paint.g > 0.5 and dice > 0.12) or River.at(x, z).x < 0.3 or River.by_bridge(x, z):
+		if paint.r > 0.32 or (paint.g > 0.5 and dice > 0.12):
+			continue
+		var zone := Planting.zone_near(x, z, rng.randf())
+		var wheat := Landmarks.field(x, z)
+		var plan: Dictionary = WHEAT if wheat else Planting.PLAN[zone]
+		if dice > plan["grass"] * (1.0 if wheat else full[zone]) or River.at(x, z).x < 0.3 or River.by_bridge(x, z):
 			continue
 		var h := Terrain.height(x, z)
-		if Terrain.slope(x, z).length() > 0.75 or (h < Terrain.WATER - 0.2 and paint.b > 0.3 and paint.b < 0.7) or _bare(x, z):
+		if Terrain.slope(x, z).length() > 0.75 or (zone == 2 and h < Terrain.WATER - 0.2) or _bare(x, z):
 			continue
-		var basis := Basis(Vector3.UP, turn).scaled(Vector3(size, size * float(plan["tall"]) * lerpf(0.72, 1.3, lush) * rng.randf_range(0.8, 1.2), size))
-		many.set_instance_transform(used, Transform3D(basis, Vector3(x, h, z)))
-		many.set_instance_color(used, (plan["blade"] as Color) * rng.randf_range(0.75, 1.15))
-		used += 1
-	many.visible_instance_count = used
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = many
-	node.layers = Lamps.PAINTED_LAYER
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	_patches[key] = node
+		# Junto al camino, más corta.
+		var tall := size * float(plan["tall"]) * lerpf(0.7, 1.35, lush) * rng.randf_range(0.75, 1.2) * lerpf(1.0, 0.45, smoothstep(0.02, 0.32, paint.r))
+		var where := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, tall, size)), Vector3(x, h, z))
+		spots.append([where, (plan["blade"] as Color) * rng.randf_range(0.8, 1.15)])
+		if zone < 2 and not wheat and rng.randf() < flowery:
+			blooms.append([where, bloom])
+	if not spots.is_empty():
+		var near := _patch(node, "cerca", spots)
+		near.visibility_range_end = Grass.NEAR
+		var far := _patch(node, "lejos", spots)
+		far.visibility_range_begin = Grass.NEAR
+	if not blooms.is_empty():
+		_patch(node, "flores", blooms).visibility_range_end = 42.0
 	for id: String in LOOSE:
 		_sow_loose(node, key, id)
+
+
+func _patch(node: Node3D, kind: String, spots: Array) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = Grass.mesh(kind)
+	many.instance_count = spots.size()
+	for i in spots.size():
+		many.set_instance_transform(i, spots[i][0])
+		var tone: Color = spots[i][1]
+		many.set_instance_color(i, Color(tone.r, tone.g, tone.b, 1.0))
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = many
+	out.layers = Lamps.PAINTED_LAYER
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(out)
+	return out
 
 
 ## Las matas de esa clase que tocan en la parcela, colgadas de su hierba.
@@ -427,7 +472,8 @@ func _sow_loose(patch: Node3D, key: Vector2i, id: String) -> void:
 		var turn := rng.randf() * TAU
 		var size := rng.randf_range(0.7, 1.2)
 		var paint := Terrain.paint(x, z)
-		var plan: Array = LOOSE[id][clampi(roundi(paint.b * 4.0), 0, 4)]
+		var zone := Planting.zone_near(x, z, rng.randf())
+		var plan: Array = LOOSE[id][zone]
 		var gap := River.at(x, z).x
 		# Junto al agua, juncos.
 		var reeds := id == "hierba_alta" and gap > -0.9 and gap < 2.6
@@ -436,7 +482,7 @@ func _sow_loose(patch: Node3D, key: Vector2i, id: String) -> void:
 		if River.by_bridge(x, z) or (dice > 0.75 if reeds else i >= 5 or dice * 5.0 > plan[0] * patchy or gap < 0.2) or (paint.r > 0.15 and not reeds) or paint.g > 0.5 or Terrain.slope(x, z).length() > 0.7 or _bare(x, z):
 			continue
 		var h := Terrain.height(x, z)
-		if h < Terrain.WATER - 0.2 and paint.b > 0.3 and paint.b < 0.7:
+		if zone == 2 and h < Terrain.WATER - 0.2:
 			continue
 		spots.append([Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(x, h, z)), (plan[1] as Color) * rng.randf_range(0.8, 1.15)])
 	if spots.is_empty():
@@ -462,4 +508,8 @@ func _bare(x: float, z: float) -> bool:
 			[Vector3(GameData.CAMPFIRES[0]["at"].x, 0, GameData.CAMPFIRES[0]["at"].y), 8.0]]:
 		if Vector2(x - spot[0].x, z - spot[0].z).length() < spot[1]:
 			return true
-	return false
+	if City.inside(x, z):
+		# En la ciudad, solo donde nadie pisa.
+		var p := Vector2(x, z) - Terrain.CENTER
+		return City.paved(x, z) or p.length() < 36.0 or Planting.meadow(x, z, 5) < 0.45 or Buildings.covers(x, z, 0.5)
+	return Buildings.covers(x, z, 0.1)

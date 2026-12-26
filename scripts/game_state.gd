@@ -350,7 +350,7 @@ func mission_event(what: String, who := "", zone := 0) -> void:
 	var data := mission_data()
 	if data["do"] != what or not mission_taken:
 		return
-	if (what == "derribar" and data["who"] != "" and data["who"] != who) or (what == "llegar" and zone < int(data["zone"])):
+	if (what == "derribar" and data["who"] != "" and data["who"] != who) or (what == "llegar" and zone != int(data["zone"])):
 		return
 	mission_count += 1
 	if mission_count < int(data["count"]):

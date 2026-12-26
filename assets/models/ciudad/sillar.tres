@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_k3ifm"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/sillar_color.webp" id="2_bg4h2"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_xr18b"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/sillar_relieve.webp" id="4_6t628"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_k3ifm")
+shader_parameter/color = ExtResource("2_bg4h2")
+shader_parameter/relief = ExtResource("4_6t628")
+shader_parameter/grain = ExtResource("3_xr18b")
+shader_parameter/tile = Vector2(3.6, 3.6)
+shader_parameter/deep = 0.045
+shader_parameter/rough = null
+shader_parameter/bump = null
+shader_parameter/moss = 0.4
+shader_parameter/splash = null
+shader_parameter/dyed = null
+shader_parameter/near = null

@@ -91,7 +91,7 @@ godot --headless --path . --fixed-fps 60 -s res://tests/draw_test.gd
 # un muerto (cojea sin patinar, a tirones, y cae de bruces)
 godot --headless --path . --fixed-fps 60 -s res://tests/archer_test.gd
 
-# Entorno: los modelos cargan, hay bosque y claros, y el puente cruza el río sin escalones ni mojarse; quien no nada, solo pasa por él
+# Entorno: los modelos cargan, la ciudad está cerrada y se pasa por sus puertas, hay bosque y claros, y el puente cruza el río sin escalones ni mojarse; quien no nada, solo pasa por él
 godot --headless --path . -s res://tests/scenery_test.gd
 
 # Físicas: los troncos paran flechas y hechizos, los caídos no estorban, y los muelles van igual a cualquier número de fotogramas
@@ -127,10 +127,16 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 ## Dónde cambiar cosas
 
 - **Números y posiciones del mapa:** `scripts/game_data.gd`. Zonas (nivel, luz, niebla y límites), `ZONES`; qué crece en cada
-  una, `PLAN` en `scripts/world/planting.gd`; relieve y camino, `art/mapa/README.md`. Luces, `_light_up`
+  una, `PLAN` en `scripts/world/planting.gd`; relieve y caminos, `art/mapa/README.md`. Luces, `_light_up`
   en `scripts/world/scenery.gd`; partículas, niebla baja y rayos, las listas de `scripts/world/air.gd`; pájaros,
   `scripts/world/birds.gd`. Al probar desde el editor, las teclas
   6, 7, 8, 9 y 0 llevan al principio de cada zona
+- **La ciudad y los sitios con historia:** dónde va cada casa, `scripts/world/city.gd`; granjas, ruinas, santuario y demás,
+  `scripts/world/landmarks.gd`; lo que dicen las estelas, `MEMORIES` en `scripts/game_data.gd`; los modelos y sus texturas, `art/ciudad/README.md`.
+  El empedrado se dibuja en `assets/shaders/suelo.gdshader`, con las mismas medidas que `city.gd`. Tras cambiarlos, pasa `tests/scenery_test.gd`
+- **Gráficos:** el juego dibuja con Forward+ (Vulkan o Direct3D 12). La luz, la niebla y los efectos de cada zona, `ZONES` y
+  `scripts/world/atmosphere.gd`; qué efectos lleva cada calidad, `QUALITY` en `scripts/settings.gd`. En un equipo sin Vulkan,
+  Godot pasa solo a OpenGL y se ve más sencillo
 - **Con qué se choca y qué para los disparos:** las capas, en `scripts/world/layers.gd`; el grosor de cada árbol o roca, «solid» (al
   andar) y «trunk» (los disparos) en `KINDS`, en `scripts/world/scenery.gd`
 - **Rival:** vida, daño, ritmo y distancias en `RIVAL`, en `scripts/game_data.gd`; cómo se comporta, en `scripts/world/rival.gd`
@@ -256,7 +262,7 @@ Guía oficial: <https://docs.godotengine.org/es/4.x/tutorials/export/index.html>
 - **Movimiento del salto** (altura, lo que dura, piernas y brazos): `scripts/world/hero_jump.gd`
 - **Que no dé tirones al pelear o equiparse:** al entrar en el mundo, `scripts/world/warm_up.gd` lo dibuja todo una vez detrás de
   un telón. El equipo, los enemigos y los sonidos nuevos entran solos; un efecto nuevo se añade en `_show_effects`. La caché de shaders
-  de Godot está quitada a propósito en `project.godot`: con una tarjeta AMD, leerla tardaba diez veces más que no tenerla
+  de Godot, que se quitó cuando el juego iba con OpenGL (con una tarjeta AMD tardaba más en leerla que en no tenerla), vuelve a estar puesta con Forward+
 - **Barra de habilidades:** lo que hay al empezar, `SKILL_BAR` en `scripts/game_data.gd` (lo que ponga el jugador, `Game.skill_bar`, se guarda); las habilidades, `SKILLS`; y los accesos de las
   alas, `SYSTEMS` (los que aún no están en el juego llevan `ready: false` y salen apagados). Para una habilidad nueva: su ficha en
   `SKILLS`, lo que hace en `World._use_skill` y cuándo se puede en `Player.skill_state`. Para un acceso nuevo o al terminar uno: `SYSTEMS` y

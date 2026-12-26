@@ -10,17 +10,23 @@ var follow: Node3D
 ## Lo que tarda en ponerse al día (cuánto se acerca por segundo), y desde qué cambio se vuelve a pintar el cielo, que es caro.
 const CATCH_UP := 0.8
 const SKY_STEP := 0.02
-## Por dónde está el sol o la luna (altura y rumbo, en grados).
-const SUN := Vector2(-48.0, 35.0)
+## Por dónde está el sol o la luna (altura y rumbo, en grados): bajo y al noroeste, así al salir de la Puerta Quemada el Árbol Madre
+## se ve a contraluz.
+const SUN := Vector2(-33.0, -122.0)
+## Lo que tiene que pesar de más una zona nueva para avisar de que se ha entrado: así no avisa una y otra vez por la frontera.
+const MARGIN := 0.2
 
 var zone := 0
 var _env := Environment.new()
 var _sky := ProceduralSkyMaterial.new()
 var _sun := DirectionalLight3D.new()
-var _mood := 0.0
-var _sky_mood := -1.0
+## Lo que pesa cada zona en lo que se ve ahora, y en el cielo que se pintó la última vez.
+var _mood := PackedFloat32Array([1.0, 0.0, 0.0, 0.0, 0.0])
+var _sky_mood := PackedFloat32Array()
 ## Bóveda que se ve; el cielo de Environment queda solo para los reflejos, que es caro de repintar.
 var _dome := ShaderMaterial.new()
+## La calidad con la que se montaron los efectos (Settings).
+var _look := {}
 ## Materiales a los que les da la sombra de las nubes.
 var shaded: Array[ShaderMaterial] = []
 
@@ -35,16 +41,46 @@ func _ready() -> void:
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_sky_affect = 0.0
+	_env.fog_depth_curve = 0.85
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.4
 	_env.glow_bloom = 0.0
+	if Settings.is_rich():
+		_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		_env.tonemap_exposure = 1.12
+		_env.adjustment_enabled = true
+		_env.adjustment_saturation = 1.16
+		_env.adjustment_contrast = 1.05
+		_env.glow_intensity = 0.55
+		_env.glow_bloom = 0.03
+		_env.glow_hdr_threshold = 1.1
+		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		# Rincones, juntas y debajo de los aleros, más oscuros; y la luz que rebota de lo que está al sol.
+		_env.ssao_radius = 1.6
+		_env.ssao_intensity = 2.4
+		_env.ssao_power = 1.4
+		_env.ssil_radius = 5.0
+		_env.ssil_intensity = 0.9
+		_env.ssr_max_steps = 48
+		_env.ssr_fade_in = 0.2
+		# La niebla con volumen: en ella se dibujan los rayos entre las copas.
+		_env.volumetric_fog_length = 130.0
+		_env.volumetric_fog_detail_spread = 1.6
+		_env.volumetric_fog_anisotropy = 0.5
+		_env.volumetric_fog_ambient_inject = 0.12
+		_env.volumetric_fog_sky_affect = 0.0
+	else:
+		_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var node := WorldEnvironment.new()
 	node.environment = _env
 	add_child(node)
 	_sun.rotation = Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0)
 	_sun.shadow_enabled = true
+	_sun.shadow_blur = 1.2
+	_sun.light_angular_distance = 0.6
+	_sun.directional_shadow_blend_splits = true
+	_sun.light_volumetric_fog_energy = 1.7
 	add_child(_sun)
 	_dome.shader = load("res://assets/shaders/cielo.gdshader")
 	Terrain.dress(_dome)
@@ -52,8 +88,8 @@ func _ready() -> void:
 	_dome.render_priority = Material.RENDER_PRIORITY_MIN
 	_dome.set_shader_parameter("to_light", to_light())
 	var ball := SphereMesh.new()
-	ball.radius = 500.0
-	ball.height = 1000.0
+	ball.radius = 1500.0
+	ball.height = 3000.0
 	var dome := MeshInstance3D.new()
 	dome.mesh = ball
 	dome.material_override = _dome
@@ -72,48 +108,69 @@ static func to_light() -> Vector3:
 ## Se pone al día de golpe (al empezar o al aparecer en otro sitio).
 func jump() -> void:
 	if follow:
-		_mood = Terrain.zone_at(follow.global_position)
-		zone = roundi(_mood)
+		_mood = Terrain.shares(follow.global_position.x, follow.global_position.z)
+		zone = Terrain.zone_at(follow.global_position)
 	_paint()
 
 
 func _process(delta: float) -> void:
-	_sun.directional_shadow_max_distance = Settings.quality()["shadows"]
+	if _look != Settings.quality():
+		_tune()
 	if follow == null:
 		return
-	var want := Terrain.zone_at(follow.global_position)
-	# Con margen, para que no avise una y otra vez al andar por la frontera.
-	if absf(want - zone) > 0.6:
-		zone = roundi(want)
+	var here := follow.global_position
+	var want := Terrain.shares(here.x, here.z)
+	var now := Terrain.zone_at(here)
+	if now != zone and want[now] > want[zone] + MARGIN:
+		zone = now
 		entered.emit(zone)
-	if absf(want - _mood) > 0.001:
-		_mood = lerpf(_mood, want, 1.0 - exp(-delta * CATCH_UP))
+	if _gap(want, _mood) > 0.001:
+		for i in _mood.size():
+			_mood[i] = lerpf(_mood[i], want[i], 1.0 - exp(-delta * CATCH_UP))
 		_paint()
 
 
+## Los efectos de la calidad elegida.
+func _tune() -> void:
+	_look = Settings.quality()
+	_sun.directional_shadow_max_distance = _look["shadows"]
+	if Settings.is_rich():
+		_env.ssao_enabled = _look["corners"]
+		_env.ssil_enabled = _look["bounce"]
+		_env.ssr_enabled = _look["mirrors"]
+		_env.volumetric_fog_enabled = _look["haze"]
+
+
+static func _gap(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
+	var most := 0.0
+	for i in a.size():
+		most = maxf(most, absf(a[i] - b[i]))
+	return most
+
+
 func _paint() -> void:
-	var a: Dictionary = GameData.ZONES[floori(_mood)]
-	var b: Dictionary = GameData.ZONES[ceili(_mood)]
-	var k := _mood - floorf(_mood)
-	_env.fog_light_color = a["fog"].lerp(b["fog"], k)
-	_env.fog_depth_begin = lerpf(a["fog_from"], b["fog_from"], k)
-	_env.fog_depth_end = lerpf(a["fog_to"], b["fog_to"], k)
-	_env.ambient_light_color = a["fill"].lerp(b["fill"], k)
-	_env.ambient_light_energy = lerpf(a["fill_power"], b["fill_power"], k)
-	_sun.light_color = a["sun"].lerp(b["sun"], k)
-	_sun.light_energy = lerpf(a["sun_power"], b["sun_power"], k)
-	_dome.set_shader_parameter("top", a["sky"].lerp(b["sky"], k))
+	var now := func(key: String) -> Variant: return Terrain.blend(_mood, key)
+	_env.fog_light_color = now.call("fog")
+	_env.fog_depth_begin = now.call("fog_from")
+	_env.fog_depth_end = now.call("fog_to")
+	_env.ambient_light_color = now.call("fill")
+	_env.ambient_light_energy = now.call("fill_power")
+	_env.volumetric_fog_density = now.call("haze")
+	_env.volumetric_fog_albedo = (_env.fog_light_color as Color).lerp(Color.WHITE, 0.45)
+	_sun.light_color = now.call("sun")
+	_sun.light_energy = now.call("sun_power")
+	_dome.set_shader_parameter("top", now.call("sky"))
 	_dome.set_shader_parameter("horizon", _env.fog_light_color)
-	_dome.set_shader_parameter("cloud", a["cloud"].lerp(b["cloud"], k))
+	_dome.set_shader_parameter("cloud", now.call("cloud"))
 	_dome.set_shader_parameter("light", _sun.light_color)
 	for id: String in ["cover", "stars", "disc"]:
-		_dome.set_shader_parameter(id, lerpf(a[id], b[id], k))
+		_dome.set_shader_parameter(id, now.call(id))
 	for material in shaded:
-		material.set_shader_parameter("shade", lerpf(a["shade"], b["shade"], k))
-	if absf(_mood - _sky_mood) < SKY_STEP:
+		material.set_shader_parameter("shade", now.call("shade"))
+	if not _sky_mood.is_empty() and _gap(_mood, _sky_mood) < SKY_STEP:
 		return
-	_sky_mood = _mood
-	_sky.sky_top_color = a["sky"].lerp(b["sky"], k)
+	_sky_mood = _mood.duplicate()
+	_sky.sky_top_color = now.call("sky")
 	# En el horizonte, el color de la niebla: las montañas lejanas se funden con él.
 	_sky.sky_horizon_color = _env.fog_light_color
 	_sky.ground_horizon_color = _env.fog_light_color

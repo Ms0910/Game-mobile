@@ -549,19 +549,17 @@ func test_levels() -> void:
 
 ## Los enemigos del camino: cada uno en su zona y de su nivel, con aspecto y botín que existen; y los objetos con nivel.
 func test_foes_and_gear_levels() -> void:
-	var before := 0.0
+	var before := {}
 	var zones := {}
 	for spot: Array in GameData.ENEMY_SPOTS:
 		var kind: String = spot[0]
 		check(GameData.ENEMIES.has(kind) and GameData.LOOT.has(kind), "%s existe y suelta algo" % kind)
-		var zone := 0
-		while spot[1] < GameData.ZONES[zone]["to"]:
-			zone += 1
+		var zone: int = spot[1] if spot[2] > Terrain.BORDER else 0
 		zones[zone] = zones.get(zone, 0) + 1
 		var levels: Vector2i = GameData.ZONES[zone]["levels"]
-		check(spot[3] >= levels.x and spot[3] <= levels.y, "%s de nivel %d va con su zona" % [kind, spot[3]])
-		check(spot[1] < before, "van en orden por el camino")
-		before = spot[1]
+		check(spot[4] >= levels.x and spot[4] <= levels.y, "%s de nivel %d va con su zona" % [kind, spot[4]])
+		check(spot[2] > before.get(spot[1], Terrain.GATE + 25.0), "van en orden por cada camino, y lejos de las puertas")
+		before[spot[1]] = spot[2]
 	check(zones.size() == GameData.ZONES.size() and zones.values().min() >= 4, "hay enemigos en todas las zonas")
 	for kind: String in GameData.ENEMIES:
 		var look: Dictionary = GameData.ENEMIES[kind].get("look", {})

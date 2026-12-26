@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_6r00l"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_color.webp" id="2_3idoh"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_55iit"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/roca_relieve.webp" id="4_yqqa1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_6r00l")
+shader_parameter/color = ExtResource("2_3idoh")
+shader_parameter/relief = ExtResource("4_yqqa1")
+shader_parameter/grain = ExtResource("3_55iit")
+shader_parameter/tile = Vector2(2.2, 2.2)
+shader_parameter/deep = 0.0
+shader_parameter/rough = Vector2(0.7, 0.5)
+shader_parameter/bump = 0.45
+shader_parameter/moss = 0.16
+shader_parameter/splash = 0.0
+shader_parameter/dyed = null
+shader_parameter/near = null

@@ -46,7 +46,7 @@ class Foot:
 static func ground_at(p: Vector3) -> String:
 	if Water.depth(Terrain.on_ground(p)) > 0.03:
 		return "agua"
-	return "tierra" if Terrain.paint(p.x, p.z).r > 0.4 else GROUNDS[roundi(Terrain.zone_at(p))]
+	return "tierra" if Terrain.paint(p.x, p.z).r > 0.4 or City.paved(p.x, p.z) else GROUNDS[Terrain.zone_at(p)]
 
 
 func setup(who: CharacterBody3D, model: HeroModel) -> void:

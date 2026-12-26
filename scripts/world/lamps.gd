@@ -9,9 +9,9 @@ var follow: Node3D
 ## Todas: {at, color, reach (m), power, halo (m)}.
 var all: Array[Dictionary] = []
 
-## Cuántas luces de verdad, hasta dónde se buscan y cada cuánto.
-const REAL := 4
-const RANGE := 20.0
+## Cuántas luces de verdad como mucho (cuántas se usan lo dice Settings), hasta dónde se buscan y cada cuánto.
+const REAL := 12
+const RANGE := 38.0
 const EVERY := 0.25
 ## Capa del suelo y la hierba: ya llevan la luz pintada y estas no les dan.
 const PAINTED_LAYER := 1 << 9
@@ -98,7 +98,7 @@ func _choose() -> void:
 			near.append(Vector2(away, i))
 	near.sort()
 	var wanted: Array[int] = []
-	for pair in near.slice(0, REAL):
+	for pair in near.slice(0, Settings.quality()["lights"]):
 		wanted.append(int(pair.y))
 	for i in REAL:
 		if _uses[i] in wanted:

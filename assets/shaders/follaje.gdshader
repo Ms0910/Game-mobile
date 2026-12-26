@@ -10,6 +10,8 @@ uniform float sway = 0.12;
 uniform float through = 0.35;
 // Las hojas fotografiadas de un modelo ya traen su sombra: se aclaran.
 uniform float bright = 1.0;
+// Las del Árbol Madre: el verde de la lámina se queda en gris y el color lo pone el tono.
+uniform float gold = 0.0;
 // Si no es 0, encoge hasta desaparecer a esa distancia (la hierba).
 uniform float near_only = 0.0;
 #include "res://assets/shaders/nubes.gdshaderinc"
@@ -44,7 +46,7 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(leaf, UV);
-	t.rgb *= bright;
+	t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(0.35, 0.55, 0.10))) * 1.7, gold) * bright;
 	if (melt.y > 0.0) {
 		float seen = smoothstep(melt.x, melt.y, -VERTEX.z);
 		// Trama de puntos.

@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = EVERY
 		birds = birds.filter(func(b: Bird) -> bool: return b.at.distance_to(here) < FAR and b.flying < 9.0)
-		var zone := roundi(Terrain.zone_at(here))
+		var zone := Terrain.zone_at(here)
 		if zone <= 1:
 			_land_flock(here)
 		elif zone <= 3:
@@ -169,8 +169,10 @@ func _land_flock(here: Vector3) -> void:
 	var at := here + Vector3(cos(turn), 0, sin(turn)) * away
 	if _rng.randf() < 0.65:
 		# Casi siempre en el camino, donde la hierba no los tapa.
-		at.z = here.z + away * signf(turn - PI)
-		at.x = Terrain.road_x(at.z) + _rng.randf_range(-2.0, 2.0)
+		var arm := Terrain.arm_of(here.x, here.z)
+		at = Terrain.road(arm, absf(Terrain.to_arm(arm, here.x, here.z).y + away * signf(turn - PI)), _rng.randf_range(-2.0, 2.0))
+	if Buildings.covers(at.x, at.z, 1.5):
+		return
 	if Terrain.slope(at.x, at.z).length() > 0.4 or not GameData.BOUNDS.grow(-40.0).has_point(Vector2(at.x, at.z)):
 		return
 	_next += 1

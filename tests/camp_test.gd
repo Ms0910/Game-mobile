@@ -97,15 +97,16 @@ func test_data() -> void:
 		game.mission = i
 		if data.has("from"):
 			var fire: Vector2 = GameData.CAMPFIRES[game.person_spot(data["from"])[0]]["at"]
-			check(roundi(Terrain.zone_at(Vector3(fire.x, 0, fire.y))) <= zone, "%s la dan donde ya se ha llegado" % data["name"])
+			check(Terrain.zone_at(Vector3(fire.x, 0, fire.y)) <= zone, "%s la dan donde ya se ha llegado" % data["name"])
 		if data["do"] == "llegar":
 			zone = data["zone"]
 	for fire: Dictionary in GameData.CAMPFIRES:
 		var at: Vector2 = fire["at"]
-		var away := absf(at.x - Terrain.road_x(at.y))
+		var away := Terrain.road_gap(at.x, at.y)
 		check(away < 16.0 and (Terrain.height(at.x, at.y) > Terrain.WATER or fire == GameData.CAMPFIRES[0]), "%s está junto al camino y en seco" % fire["name"])
 		for spot: Array in GameData.ENEMY_SPOTS:
-			var foe := Vector2(Terrain.road_x(spot[1]) + spot[2], spot[1])
+			var home := Terrain.road(spot[1], spot[2], spot[3])
+			var foe := Vector2(home.x, home.z)
 			check(foe.distance_to(at) > float(GameData.ENEMIES[spot[0]]["leash"]), "%s: nadie pega ahí (%s)" % [fire["name"], spot[0]])
 	game.reset_state()
 

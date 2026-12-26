@@ -34,6 +34,8 @@ const ROCK_STEP := 15.0
 ## Lo que queda libre a los lados del centro del camino, y la franja en la que se adorna (m).
 const ROAD_FREE := 5.0
 const ROADSIDE := Vector2(6.0, 14.0)
+## Hasta dónde se siembra a los lados de cada brazo (m).
+const REACHED := 330.0
 
 static var _groves := _noise(101, 0.0105, 3)
 static var _species := _noise(103, 0.0085, 2)
@@ -75,8 +77,14 @@ static func shade(tone: Color, x: float, z: float) -> Color:
 	return Color(tone.r * (1.0 + 0.45 * warm), tone.g * (1.0 + 0.08 * warm), tone.b * (1.0 - 0.45 * warm))
 
 
+## La zona de lo que crece ahí. En las fronteras se mezclan: sale una u otra según el dado.
 static func zone_near(x: float, z: float, dice := 0.5) -> int:
-	return clampi(roundi(Terrain.paint(x, z).b * 4.0 + (dice - 0.5) * 0.5), 0, 4)
+	var all := Terrain.shares(x, z)
+	for i in range(1, all.size()):
+		if dice < all[i]:
+			return i
+		dice -= all[i]
+	return 0
 
 
 # --- Repartir ----------------------------------------------------------------------------
@@ -97,12 +105,23 @@ func _grid(step: float, put: Callable) -> void:
 	var area := GameData.BOUNDS
 	for j in int(area.size.y / step):
 		for i in int(area.size.x / step):
-			put.call(area.position.x + (i + _rng.randf_range(0.08, 0.92)) * step, area.position.y + (j + _rng.randf_range(0.08, 0.92)) * step)
+			var x := area.position.x + (i + _rng.randf_range(0.08, 0.92)) * step
+			var z := area.position.y + (j + _rng.randf_range(0.08, 0.92)) * step
+			# Entre dos brazos solo hay montañas, y en la ciudad planta City.
+			if _is_reached(x, z) and not City.inside(x, z):
+				put.call(x, z)
+
+
+## Si desde algún camino se llega a ver de cerca.
+static func _is_reached(x: float, z: float) -> bool:
+	var p := Terrain.to_arm(Terrain.arm_of(x, z), x, z)
+	# En las cumbres no: de lejos la montaña se dibuja más basta y quedarían en el aire.
+	return absf(p.x) < REACHED and p.y < Terrain.END + 60.0 and Terrain.height(x, z) < 38.0
 
 
 ## Si ahí se puede plantar algo que ocupa ese radio.
 func _is_free(x: float, z: float, radius: float, steep := 0.85) -> bool:
-	if absf(x - Terrain.road_x(z)) < ROAD_FREE + radius * 0.85:
+	if Terrain.road_gap(x, z) < ROAD_FREE + radius * 0.85:
 		return false
 	var at := Vector2(x, z)
 	if GameData.CLEARING.grow(2.5).has_point(at):
@@ -115,7 +134,9 @@ func _is_free(x: float, z: float, radius: float, steep := 0.85) -> bool:
 			return false
 	if Terrain.slope(x, z).length() > steep:
 		return false
-	return paint.b < 0.35 or paint.b > 0.65 or Terrain.height(x, z) > Terrain.WATER - 0.25
+	if City.inside(x, z) or Landmarks.field(x, z) or Buildings.covers(x, z, 0.6 + radius * 0.6):
+		return false
+	return Terrain.share(x, z, 2) < 0.3 or Terrain.height(x, z) > Terrain.WATER - 0.25
 
 
 func _put(id: String, x: float, z: float, size: float, tone: Color, turn := _rng.randf() * TAU) -> void:
@@ -218,7 +239,7 @@ func _mushrooms(zone: int, at: Vector2, foot: float) -> void:
 	var size := lerpf(0.8, 1.9, pow(_rng.randf(), 2.0))
 	for i in _rng.randi_range(2, 6):
 		var p := at + Vector2.from_angle(side + (0.0 if i == 0 else _rng.randf_range(-0.9, 0.9))) * (foot + 0.3 + 0.25 * size + (0.0 if i == 0 else _rng.randf_range(0.0, 1.5)))
-		if absf(p.x - Terrain.road_x(p.y)) > 3.5 and River.at(p.x, p.y).x > 0.6 and (zone != 2 or Terrain.height(p.x, p.y) > Terrain.WATER):
+		if Terrain.road_gap(p.x, p.y) > 3.5 and not Buildings.covers(p.x, p.y) and River.at(p.x, p.y).x > 0.6 and (zone != 2 or Terrain.height(p.x, p.y) > Terrain.WATER):
 			_put("setas", p.x, p.y, size, tone)
 		size = maxf(0.3, size * _rng.randf_range(0.45, 0.8))
 
@@ -230,7 +251,7 @@ func _grow_bushes() -> void:
 		if dice > 0.45:
 			return
 		var zone := zone_near(x, z)
-		var off := absf(x - Terrain.road_x(z))
+		var off := Terrain.road_gap(x, z)
 		var many: float = PLAN[zone]["thicket"] * smoothstep(0.55, 0.95, meadow(x, z, 1)) * 1.5
 		if off > ROADSIDE.x and off < ROADSIDE.y:
 			many += float(PLAN[zone]["thicket"]) * 0.6
@@ -282,7 +303,7 @@ func _dress_banks() -> void:
 			for way: float in [-1.0, 1.0]:
 				if _rng.randf() < (0.95 if fall else 0.24):
 					var p := at + side * way * (float(line[i][2]) + _rng.randf_range(-1.6, 1.2))
-					if absf(p.x - Terrain.road_x(p.y)) > 8.0:
+					if Terrain.road_gap(p.x, p.y) > 8.0:
 						for n in _rng.randi_range(1, 3):
 							_rock(0, p.x, p.y, _rng.randf_range(0.8, 1.9) if fall else lerpf(0.25, 1.1, pow(_rng.randf(), 2.0)))
 							p += Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.8, 1.8)

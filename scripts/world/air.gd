@@ -11,6 +11,9 @@ var scenery: Scenery
 
 ## Partículas: zona, cuántas y lo que pide aire.gdshader. «glow»: se suman a lo de detrás, como una luz.
 const FLOATING := [
+	{"zone": 0, "count": 260, "side": 78.0, "tall": 26.0, "size": Vector2(0.10, 0.19), "speed": Vector3(0.7, -0.95, 0.3), "wander": 1.6, "color": Color(1.0, 0.62, 0.12), "color2": Color(0.92, 0.32, 0.06), "kind": 1, "spot": Vector3(0, -70, 40)},
+	{"zone": 0, "count": 220, "side": 60.0, "tall": 9.0, "size": Vector2(0.09, 0.20), "speed": Vector3(0.5, 0.9, -0.3), "wander": 0.9, "color": Color(1.0, 0.42, 0.10), "color2": Color(1.0, 0.20, 0.04), "kind": 2, "glow": true, "strength": 1.5, "spot": Vector3(0, 28, 62)},
+	{"zone": 0, "count": 180, "side": 60.0, "tall": 10.0, "size": Vector2(0.03, 0.07), "speed": Vector3(0.5, -0.35, 0.2), "wander": 0.7, "color": Color(0.34, 0.31, 0.30), "color2": Color(0.55, 0.50, 0.48), "spot": Vector3(0, 28, 70)},
 	{"zone": 0, "count": 170, "side": 34.0, "tall": 5.0, "size": Vector2(0.03, 0.065), "speed": Vector3(0.35, 0.05, 0.2), "wander": 0.8, "color": Color(1.0, 0.95, 0.75), "color2": Color(1, 1, 1), "strength": 0.75},
 	{"zone": 1, "count": 80, "side": 36.0, "tall": 9.0, "size": Vector2(0.07, 0.13), "speed": Vector3(0.5, -0.75, 0.25), "wander": 1.0, "color": Color(0.42, 0.34, 0.10), "color2": Color(0.40, 0.19, 0.07), "kind": 1},
 	{"zone": 1, "count": 110, "side": 30.0, "tall": 6.0, "size": Vector2(0.025, 0.05), "speed": Vector3(0.12, 0.05, 0.1), "wander": 0.6, "color": Color(0.9, 0.95, 0.7), "color2": Color(0.8, 0.9, 0.8), "strength": 0.6},
@@ -34,7 +37,7 @@ const BEAMS := {1: [330, Color(0.24, 0.21, 0.135)], 3: [120, Color(0.075, 0.08, 
 const EYES := {2: [26, Color(0.75, 0.95, 0.15)], 3: [110, Color(1.0, 0.16, 0.05)]}
 const SMOKE := 26
 
-## Cada parte con la zona en la que se ve: [nodo, zona, margen].
+## Cada parte con la zona en la que se ve: [nodo, zona].
 var _parts: Array[Array] = []
 var _mist: MeshInstance3D
 var _mist_look := ShaderMaterial.new()
@@ -46,7 +49,7 @@ var _warm := 4
 func _ready() -> void:
 	_rng.seed = 31
 	for data: Dictionary in FLOATING:
-		var node := _swarm(QuadMesh.new(), "aire", data, ["side", "tall", "size", "speed", "wander", "color", "color2", "strength", "kind", "zone"])
+		var node := _swarm(QuadMesh.new(), "aire", data, ["side", "tall", "size", "speed", "wander", "color", "color2", "strength", "kind", "zone", "spot"])
 		if data.get("glow", false):
 			# Mismo dibujo, pero sumando luz.
 			(node.material_override as ShaderMaterial).shader = _glowing()
@@ -85,7 +88,7 @@ func _swarm(mesh: Mesh, shader: String, data: Dictionary, fields: Array) -> Mult
 		many.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
 		if many.use_colors:
 			many.set_instance_color(i, data["colors"][i % data["colors"].size()])
-	var node := _show(many, shader, data["zone"], 0.9)
+	var node := _show(many, shader, data["zone"])
 	for id: String in fields:
 		if data.has(id):
 			(node.material_override as ShaderMaterial).set_shader_parameter(id, data[id])
@@ -107,10 +110,10 @@ func _cards(list: Array, shader: String, zone: int) -> void:
 	for i in list.size():
 		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(list[i][1], list[i][2], 1.0)), list[i][0]))
 		many.set_instance_color(i, list[i][3])
-	_show(many, shader, zone, 0.95)
+	_show(many, shader, zone)
 
 
-func _show(many: MultiMesh, shader: String, zone: int, margin: float) -> MultiMeshInstance3D:
+func _show(many: MultiMesh, shader: String, zone: int) -> MultiMeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://assets/shaders/%s.gdshader" % shader)
 	Terrain.dress(material)
@@ -122,17 +125,17 @@ func _show(many: MultiMesh, shader: String, zone: int, margin: float) -> MultiMe
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
-	_parts.append([node, float(zone), margin])
+	_parts.append([node, zone])
 	return node
 
 
 # --- Lo que tiene sitio en el mapa --------------------------------------------------------
 
-## Un punto al azar de una zona, a no más de `off` metros del camino.
+## Un punto al azar de una zona, a no más de `off` metros del camino. En la 0, de alguno de los cuatro.
 func _spot(zone: int, off: float) -> Vector3:
-	var from: float = GameData.ZONES[zone - 1]["to"] if zone > 0 else 0.0
-	var z := _rng.randf_range(GameData.ZONES[zone]["to"], from)
-	return Terrain.on_ground(Vector3(Terrain.road_x(z) + _rng.randf_range(-off, off), 0, z))
+	var arm := zone if zone > 0 else _rng.randi_range(1, 4)
+	var v := _rng.randf_range(Terrain.BORDER + 10.0, Terrain.END) if zone > 0 else _rng.randf_range(Terrain.GATE, Terrain.BORDER)
+	return Terrain.on_ground(Terrain.road(arm, v, _rng.randf_range(-off, off)))
 
 
 ## Los rayos caen en los huecos: junto a un árbol, pero no encima.
@@ -155,12 +158,12 @@ func _build_eyes() -> void:
 		var hides: Array[Vector3] = []
 		for cell: Array in scenery.things.values():
 			for thing: Array in cell:
-				if roundi(Terrain.zone_at(thing[0])) == zone and thing[1] > 0.3 and thing[2] != "brasero":
+				if Terrain.zone_at(thing[0]) == zone and thing[1] > 0.3 and thing[2] != "brasero":
 					hides.append(thing[0] + Vector3(cos(thing[0].x), 0, sin(thing[0].x)) * (thing[1] + 0.35))
 		var list := []
 		for i in mini(EYES[zone][0], hides.size()):
 			var at := hides[_rng.randi() % hides.size()]
-			if at.distance_to(Vector3(Terrain.road_x(at.z), at.y, at.z)) < 9.0:
+			if Terrain.road_gap(at.x, at.z) < 9.0:
 				continue
 			var size := _rng.randf_range(0.26, 0.44)
 			list.append([Terrain.on_ground(at, _rng.randf_range(0.7, 1.9)), size, size, EYES[zone][1]])
@@ -171,7 +174,7 @@ func _build_smoke() -> void:
 	var list := []
 	while list.size() < SMOKE:
 		var at := _spot(4, 130.0)
-		if absf(at.x - Terrain.road_x(at.z)) > 16.0:
+		if Terrain.road_gap(at.x, at.z) > 16.0:
 			list.append([at - Vector3(0, 0.5, 0), _rng.randf_range(9.0, 16.0), _rng.randf_range(24.0, 42.0), Color.WHITE])
 	_cards(list, "humo", 4)
 
@@ -205,19 +208,17 @@ func _build_mist() -> void:
 	_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mist.custom_aabb = AABB(Vector3(-MIST_FAR, -200, -MIST_FAR), Vector3(MIST_FAR * 2.0, 400, MIST_FAR * 2.0))
 	add_child(_mist)
-	_parts.append([_mist, 3.0, 1.8])
 
 
 func _process(_delta: float) -> void:
 	if follow == null:
 		return
 	var here := follow.global_position
-	var zone := Terrain.zone_at(here)
+	var all := Terrain.shares(here.x, here.z)
 	_warm -= 1
 	for part in _parts:
-		part[0].visible = _warm > 0 or absf(zone - part[1]) < part[2]
+		part[0].visible = _warm > 0 or all[part[1]] > 0.02
+	_mist.visible = _warm > 0 or all[0] < 0.95
 	if _mist.visible:
 		_mist.position = Vector3(snappedf(here.x, Terrain.CELL), 0, snappedf(here.z, Terrain.CELL))
-		var a: Dictionary = GameData.ZONES[floori(zone)]
-		var b: Dictionary = GameData.ZONES[ceili(zone)]
-		_mist_look.set_shader_parameter("color", (a["mist"] as Color).lerp(b["mist"], zone - floorf(zone)))
+		_mist_look.set_shader_parameter("color", Terrain.blend(all, "mist"))

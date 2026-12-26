@@ -14,7 +14,7 @@ const WATERS := [
 		[Vector2(-100.0, -810.0), 5.0, 9.5], [Vector2(-160.0, -834.0), 4.9, 12.0], [Vector2(-215.0, -842.0), 4.8, 24.0], [Vector2(-262.0, -836.0), 4.8, 40.0],
 		[Vector2(-300.0, -830.0), 4.8, 34.0], [Vector2(-330.0, -826.0), 4.8, 22.0], [Vector2(-356.0, -822.0), 4.8, 12.0],
 		[Vector2(-384.0, -820.0), 4.8, 9.0]]},
-	{"runs": false, "course": [[Vector2(2.0, -262.0), 1.2, 21.0], [Vector2(20.0, -250.0), 1.2, 17.0]]},
+	{"runs": false, "course": [[Vector2(47.0, -262.0), 1.2, 21.0], [Vector2(65.0, -250.0), 1.2, 17.0]]},
 ]
 ## Lo hondo que es, lo que tarda en serlo desde la orilla, y hasta qué hondura se puede andar.
 const DEPTH := 2.2

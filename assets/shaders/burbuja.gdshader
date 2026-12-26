@@ -19,7 +19,7 @@ void vertex() {
 	float age = beat - turn;
 	vec2 at = vec2(pick(dice.x * 13.0 + turn), pick(dice.z * 29.0 + turn * 1.7)) * side;
 	at = mod(at - eye.xz + side * 0.5, side) - side * 0.5 + eye.xz;
-	float deep = step(0.12, water - ground_at(at)) * step(abs(zone_at(at) - 2.0), 0.6);
+	float deep = step(0.12, water - ground_at(at)) * step(0.4, share_at(at, 2.0));
 	float grown = smoothstep(0.0, 0.75, age) * (1.0 + 0.5 * smoothstep(0.93, 1.0, age));
 	fade = 1.0 - smoothstep(0.93, 1.0, age);
 	vec3 p = vec3(at.x, water, at.y) + VERTEX * mix(0.05, 0.16, dice.w) * smoothstep(1.0, 2.5, distance(vec3(at.x, water, at.y), eye)) * grown * deep;

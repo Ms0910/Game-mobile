@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_br537"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/mamposteria_color.webp" id="2_fha6a"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_j7qns"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/mamposteria_relieve.webp" id="4_f4vr6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_br537")
+shader_parameter/color = ExtResource("2_fha6a")
+shader_parameter/relief = ExtResource("4_f4vr6")
+shader_parameter/grain = ExtResource("3_j7qns")
+shader_parameter/tile = Vector2(2.6, 2.6)
+shader_parameter/deep = 0.05
+shader_parameter/rough = null
+shader_parameter/bump = null
+shader_parameter/moss = 0.45
+shader_parameter/splash = null
+shader_parameter/dyed = null
+shader_parameter/near = null

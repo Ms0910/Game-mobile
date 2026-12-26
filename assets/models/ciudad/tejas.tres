@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_0h4wr"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/tejas_color.webp" id="2_jaja8"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_lsq7b"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/tejas_relieve.webp" id="4_dxk86"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_0h4wr")
+shader_parameter/color = ExtResource("2_jaja8")
+shader_parameter/relief = ExtResource("4_dxk86")
+shader_parameter/grain = ExtResource("3_lsq7b")
+shader_parameter/tile = Vector2(2.5, 2.1)
+shader_parameter/deep = 0.055
+shader_parameter/rough = Vector2(0.95, 0.68)
+shader_parameter/bump = null
+shader_parameter/moss = 0.3
+shader_parameter/splash = 0.0
+shader_parameter/dyed = 0.55
+shader_parameter/near = null

@@ -5,18 +5,23 @@ extends RefCounted
 
 const PATH := "user://ajustes.cfg"
 ## Lo que se puede cambiar, con lo que vale de entrada. Los volúmenes, de 0 a 1; `calidad` es una de QUALITY.
-const DEFAULTS := {"general": 0.8, "musica": 0.8, "efectos": 0.8, "ambiente": 0.8, "voces": 0.8, "calidad": 1, "camara": 1.0, "completa": false}
+const DEFAULTS := {"general": 0.8, "musica": 0.8, "efectos": 0.8, "ambiente": 0.8, "voces": 0.8, "calidad": 2, "camara": 1.0, "completa": false}
 ## A qué bus manda cada volumen.
 const BUSES := {"general": &"Master", "musica": &"Musica", "efectos": &"Efectos", "ambiente": &"Ambiente", "voces": &"Voces"}
 ## El volumen que deja los sonidos como están hechos; por encima, suben un poco.
 const EVEN := 0.8
 const CAMERA := Vector2(0.3, 2.0)
 ## `scale`: resolución del mundo (la interfaz va siempre entera). `shadows`: hasta dónde se ven las sombras (m), `atlas` su
-## detalle y `soft` lo suave del borde. `grass`: hasta dónde hay hierba (m).
+## detalle y `soft` lo suave del borde. `grass`: hasta dónde hay hierba (m), y `tufts`, cuántas matas por parcela. `trees`: hasta dónde
+## se ven los árboles (m). `lights`: cuántas luces de verdad a la vez. Solo con Forward+: `corners`, sombra en los rincones; `bounce`, la
+## luz que rebota; `mirrors`, reflejos en el agua y los charcos, y `haze`, niebla con volumen y rayos de sol.
 const QUALITY := [
-	{"name": "Baja", "scale": 0.7, "smooth": Viewport.MSAA_DISABLED, "shadows": 55.0, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "grass": 20.0},
-	{"name": "Media", "scale": 1.0, "smooth": Viewport.MSAA_DISABLED, "shadows": 110.0, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "grass": 34.0},
-	{"name": "Alta", "scale": 1.0, "smooth": Viewport.MSAA_4X, "shadows": 110.0, "atlas": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "grass": 46.0},
+	{"name": "Baja", "scale": 0.7, "smooth": Viewport.MSAA_DISABLED, "shadows": 70.0, "atlas": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "grass": 22.0, "tufts": 90,
+		"trees": 260.0, "lights": 4, "corners": false, "bounce": false, "mirrors": false, "haze": false},
+	{"name": "Media", "scale": 1.0, "smooth": Viewport.MSAA_2X, "shadows": 140.0, "atlas": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "grass": 38.0, "tufts": 170,
+		"trees": 420.0, "lights": 8, "corners": true, "bounce": false, "mirrors": false, "haze": true},
+	{"name": "Alta", "scale": 1.0, "smooth": Viewport.MSAA_4X, "shadows": 220.0, "atlas": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "grass": 60.0, "tufts": 340,
+		"trees": 640.0, "lights": 12, "corners": true, "bounce": true, "mirrors": true, "haze": true},
 ]
 
 static var _now := DEFAULTS.duplicate()
@@ -28,6 +33,11 @@ static func value(id: String) -> Variant:
 
 static func quality() -> Dictionary:
 	return QUALITY[_now["calidad"]]
+
+
+## Si dibuja Forward+ (Vulkan, D3D12 o Metal), que tiene los efectos caros. Con OpenGL, en equipos viejos, el juego va sin ellos.
+static func is_rich() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
 
 
 ## Cambia una opción y la aplica. No la guarda: eso, al cerrar la pantalla (save).

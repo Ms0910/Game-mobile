@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_w8w0j"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/corteza_color.webp" id="2_t1lhn"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_aocsr"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/corteza_relieve.webp" id="4_m205n"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_w8w0j")
+shader_parameter/color = ExtResource("2_t1lhn")
+shader_parameter/relief = ExtResource("4_m205n")
+shader_parameter/grain = ExtResource("3_aocsr")
+shader_parameter/tile = Vector2(3.2, 4.6)
+shader_parameter/deep = 0.09
+shader_parameter/rough = null
+shader_parameter/bump = 1.3
+shader_parameter/moss = 0.45
+shader_parameter/splash = null
+shader_parameter/dyed = null
+shader_parameter/near = null

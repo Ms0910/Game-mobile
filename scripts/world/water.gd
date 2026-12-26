@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## `at` es el sitio de los pies: por encima del puente no hay agua, y por debajo sí.
 
-## Zonas que tienen agua de la ciénaga.
-const SWAMP := [1, 2]
+## La zona que tiene el agua de la ciénaga.
+const SWAMP := 2
 
 
 ## Altura del agua en ese sitio; si está seco, -INF.
@@ -15,7 +15,7 @@ static func level(at: Vector3) -> float:
 	var river := River.at(at.x, at.z)
 	if river.x < 1.0 and river.y > bed:
 		return river.y
-	if bed < Terrain.WATER and roundi(Terrain.zone_at(at)) in SWAMP:
+	if bed < Terrain.WATER and Terrain.share(at.x, at.z, SWAMP) > 0.3:
 		return Terrain.WATER
 	return -INF
 

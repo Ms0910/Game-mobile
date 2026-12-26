@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_4o85l"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/tablas_color.webp" id="2_5ckcm"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_o5f2k"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/tablas_relieve.webp" id="4_2ycll"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4o85l")
+shader_parameter/color = ExtResource("2_5ckcm")
+shader_parameter/relief = ExtResource("4_2ycll")
+shader_parameter/grain = ExtResource("3_o5f2k")
+shader_parameter/tile = Vector2(1.7, 2.6)
+shader_parameter/deep = 0.016
+shader_parameter/rough = Vector2(0.92, 0.74)
+shader_parameter/bump = null
+shader_parameter/moss = 0.12
+shader_parameter/splash = null
+shader_parameter/dyed = null
+shader_parameter/near = null

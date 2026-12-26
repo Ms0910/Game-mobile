@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/follaje.gdshader" id="1_yfxhj"]
+[ext_resource type="Texture2D" path="res://assets/textures/plantas/hojas.png" id="2_nv8cx"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_yfxhj")
+shader_parameter/leaf = ExtResource("2_nv8cx")
+shader_parameter/cut = null
+shader_parameter/sway = 0.35
+shader_parameter/through = 0.75
+shader_parameter/bright = 1.5
+shader_parameter/gold = 1.0
+shader_parameter/near_only = null
+shader_parameter/shade = null
+shader_parameter/origin = null
+shader_parameter/melt = Vector2(2, 5)

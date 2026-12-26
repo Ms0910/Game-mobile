@@ -1,43 +1,52 @@
 extends SceneTree
 ## Hace el relieve del mapa y lo guarda en assets/mapa/: alturas.res (una altura cada Terrain.CELL metros), zonas.res
-## (rojo: camino; verde: sitio llano, como el cementerio; azul: zona, de 0 a 1), rio.res (lo que hay hasta la orilla y la altura del
-## agua; River) y ruido.res.
+## (rojo: camino; verde: sitio llano, como el cementerio), reparto.res (cuánto hay de cada zona, de la 1 a la 4; lo que falta hasta 1 es
+## de la ciudad), rio.res (lo que hay hasta la orilla y la altura del agua; River) y ruido.res.
 ## Ejecutar: godot --headless --path . -s res://art/mapa/crear_mapa.gd
-## Si cambias los números, vuelve a ejecutarlo. Las fronteras, los sitios y las hogueras están en GameData; el río, en River.
+## Si cambias los números, vuelve a ejecutarlo. Los sitios y las hogueras están en GameData; los brazos y sus caminos, en Terrain; el
+## río, en River.
 
 const OUT := "res://assets/mapa/"
 
 # Por zona: altura media del suelo y de sus lomas (m).
-const BASE := [0.0, 6.0, 0.75, 8.0, 19.0]
-const HILLS := [7.5, 11.0, 1.7, 8.0, 15.0]
-## Lo que tarda en pasar de una zona a otra.
-const BLEND := 45.0
-## Crestas entre zonas: altura, grosor y medio ancho del paso por donde cruza el camino.
+const BASE := [3.0, 6.0, 0.75, 8.0, 19.0]
+const HILLS := [6.5, 11.0, 1.7, 8.0, 15.0]
+## Lo que tarda en pasar de una zona a otra: saliendo de la ciudad, y de lado entre dos brazos (ahí hay montañas).
+const BLEND := 55.0
+const BLEND_ASIDE := 60.0
+## La ciudad, llana del todo hasta aquí, y hasta dónde sigue allanando (m desde el centro).
+const TOWN := Vector2(142.0, 225.0)
+## Crestas entre el claro de la ciudad y cada zona: altura, grosor y medio ancho del paso por donde cruza el camino.
+## Por dónde se mete el río bajo la montaña, al oeste (x).
+const CAVE := Vector2(-338.0, -356.0)
 const RIDGE := 27.0
 const RIDGE_WIDE := 17.0
 const PASS := Vector2(12.0, 34.0)
-## Montañas de los lados: dónde empiezan y dónde llegan arriba (distancia al centro), y su altura.
-const SIDES := Vector2(292.0, 340.0)
-const SIDES_HIGH := 80.0
+## Montañas de los lados de cada brazo: dónde empiezan y dónde llegan arriba, y su altura. Las del fondo, en END.
+const SIDES := Vector2(292.0, 350.0)
+const SIDES_HIGH := 118.0
 ## Hasta dónde llega la vega de un río o una laguna, desde la orilla.
 const VALLEY := Vector2(9.0, 52.0)
 ## Medio ancho de las sendas, y hasta dónde allanan.
 const TRAIL := 1.3
 const TRAIL_FLAT := 9.0
 ## Medio ancho del camino, y hasta dónde allana el terreno.
-const ROAD := 2.4
+const ROAD := 2.6
 const ROAD_FLAT := 10.0
 
 var hills := _noise(3, 0.0078, 4)
 var bumps := _noise(5, 0.07, 2)
 var warp := _noise(9, 0.012, 3)
 var crest := _noise(12, 0.02, 3)
-## Altura del camino a cada paso de la rejilla.
-var road_high := PackedFloat32Array()
+var peaks := _noise(17, 0.0062, 5)
+## Por cada brazo, la altura del camino cada Terrain.CELL metros desde el centro.
+var road_high: Array[PackedFloat32Array] = [PackedFloat32Array()]
 ## Por cada punto de la rejilla, lo que hay a la orilla más cercana y a qué altura va el agua.
 var shore := PackedFloat32Array()
 ## Las sendas: de dónde a dónde y a qué altura cada punta.
 var trails := []
+## Lo que sale de cada fila: [alturas, zonas, reparto].
+var rows := []
 
 
 func _noise(number: int, frequency: float, octaves: int) -> FastNoiseLite:
@@ -51,97 +60,140 @@ func _noise(number: int, frequency: float, octaves: int) -> FastNoiseLite:
 
 func _initialize() -> void:
 	var size := Terrain.SIZE
+	Terrain.OUT  # Que esté cargado antes de repartir el trabajo.
 	_find_shores()
-	# Primero el perfil del camino: el del terreno, muy suavizado.
-	var raw := PackedFloat32Array()
-	for j in size.y:
-		var z := Terrain.ORIGIN.y + j * Terrain.CELL
-		raw.append(_land(Terrain.road_x(z), z))
-	for j in size.y:
-		var sum := 0.0
-		for k in range(-9, 10):
-			sum += raw[clampi(j + k, 0, size.y - 1)]
-		road_high.append(_to_bridge(sum / 19.0, Terrain.ORIGIN.y + j * Terrain.CELL))
+	# Primero el perfil de cada camino: el del terreno, muy suavizado.
+	var steep := 0.0
+	for arm in range(1, 5):
+		var raw := PackedFloat32Array()
+		for j in int(Terrain.END / Terrain.CELL) + 40:
+			var p := Terrain.road(arm, j * Terrain.CELL)
+			raw.append(_land(p.x, p.z))
+		var high := PackedFloat32Array()
+		for j in raw.size():
+			var sum := 0.0
+			for k in range(-9, 10):
+				sum += raw[clampi(j + k, 0, raw.size() - 1)]
+			high.append(sum / 19.0 if arm != 1 else _to_bridge(sum / 19.0, Terrain.CENTER.y - j * Terrain.CELL))
+		road_high.append(high)
+		for j in range(1, int(Terrain.END / Terrain.CELL)):
+			steep = maxf(steep, absf(high[j] - high[j - 1]) / Terrain.CELL)
 	for place: Dictionary in GameData.PLACES:
 		if place.has("trail"):
 			var at: Vector2 = place["at"]
+			var arm := Terrain.arm_of(at.x, at.y)
 			# En diagonal, que parezca un desvío.
-			var z := at.y + 26.0
-			var from := Vector2(Terrain.road_x(z), z)
-			trails.append([from, at, road_high[Terrain.row(z)], _place_high(place)])
-	for fire: Dictionary in GameData.CAMPFIRES:
+			var v := Terrain.to_arm(arm, at.x, at.y).y - 26.0
+			var from := Terrain.road(arm, v)
+			trails.append([Vector2(from.x, from.z), at, _road_high(arm, v), _place_high(place)])
+	for fire: Dictionary in GameData.CAMPFIRES.slice(1):
 		var at: Vector2 = fire["at"]
-		trails.append([Vector2(Terrain.road_x(at.y), at.y), at, road_high[Terrain.row(at.y)], road_high[Terrain.row(at.y)]])
+		var arm := Terrain.arm_of(at.x, at.y)
+		var v := Terrain.to_arm(arm, at.x, at.y).y
+		var from := Terrain.road(arm, v)
+		trails.append([Vector2(from.x, from.z), at, _road_high(arm, v), _road_high(arm, v)])
+	print("orillas y caminos ", Time.get_ticks_msec(), " ms")
+	rows.resize(size.y)
+	# Una fila cada vez, repartidas entre todos los núcleos.
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_row, size.y))
+	print("filas ", Time.get_ticks_msec(), " ms")
 	var heights := PackedFloat32Array()
-	heights.resize(size.x * size.y)
-	var mask := Image.create(size.x, size.y, false, Image.FORMAT_RGB8)
-	for j in size.y:
-		var z := Terrain.ORIGIN.y + j * Terrain.CELL
-		var bend := (Terrain.road_x(z + 1.0) - Terrain.road_x(z - 1.0)) * 0.5
-		for i in size.x:
-			var x := Terrain.ORIGIN.x + i * Terrain.CELL
-			var h := _land(x, z)
-			var worn := 0.0
-			for trail: Array in trails:
-				var step := _along(trail, x, z)
-				if step.x < TRAIL_FLAT:
-					h = lerpf(h, lerpf(trail[2], trail[3], step.y), smoothstep(TRAIL_FLAT, TRAIL + 1.0, step.x))
-					worn = maxf(worn, smoothstep(TRAIL + 1.4, TRAIL - 0.9, step.x) * 0.9)
-			# Distancia de verdad al camino, aunque vaya en diagonal.
-			var off := absf(x - Terrain.road_x(z)) / sqrt(1.0 + bend * bend)
-			h = lerpf(h, road_high[j], smoothstep(ROAD_FLAT, ROAD, off))
-			var flat := 0.0
-			for place: Dictionary in GameData.PLACES:
-				var at: Vector2 = place["at"]
-				var near := smoothstep(float(place["radius"]) * 1.7, float(place["radius"]), Vector2(x, z).distance_to(at))
-				if near > 0.0:
-					h = lerpf(h, _place_high(place), near)
-					flat = maxf(flat, near)
-			# El claro, llano del todo y a altura 0.
-			var c := GameData.CLEARING
-			var out := Vector2(maxf(maxf(c.position.x - x, x - c.end.x), 0.0), maxf(maxf(c.position.y - z, z - c.end.y), 0.0)).length()
-			h *= smoothstep(10.0, 48.0, out)
-			for fire: Dictionary in GameData.CAMPFIRES:
-				var wide: float = fire["clear"] * 0.55
-				worn = maxf(worn, smoothstep(wide + 1.6, wide - 1.2, Vector2(x, z).distance_to(fire["at"])))
-			var bed := _carve(x, z, h, shore[(j * size.x + i) * 2], shore[(j * size.x + i) * 2 + 1])
-			heights[j * size.x + i] = bed.x
-			var zone := _zone(x, z) / (GameData.ZONES.size() - 1)
-			# Camino, y la tierra pisada donde espera el rival.
-			var yard := Vector2(x - GameData.RIVAL_POS.x, z - GameData.RIVAL_POS.z).length()
-			var trodden := maxf(maxf(smoothstep(ROAD + 2.6, ROAD - 1.4, off), smoothstep(7.5, 4.0, yard)), maxf(worn, bed.y))
-			mask.set_pixel(i, j, Color(trodden, flat, zone))
+	var paint := PackedByteArray()
+	var parts := PackedByteArray()
+	for row: Array in rows:
+		heights.append_array(row[0])
+		paint.append_array(row[1])
+		parts.append_array(row[2])
 	DirAccess.make_dir_recursive_absolute(OUT)
 	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, heights.to_byte_array())
+	var mask := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, paint)
+	var shares := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, parts)
 	var grain := _noise(21, 0.02, 4).get_seamless_image(256, 256)
 	grain.generate_mipmaps()
 	var water := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, shore.to_byte_array())
 	var errors := [ResourceSaver.save(image, OUT + "alturas.res", ResourceSaver.FLAG_COMPRESS), ResourceSaver.save(water, OUT + "rio.res", ResourceSaver.FLAG_COMPRESS),
-		ResourceSaver.save(mask, OUT + "zonas.res", ResourceSaver.FLAG_COMPRESS),
+		ResourceSaver.save(mask, OUT + "zonas.res", ResourceSaver.FLAG_COMPRESS), ResourceSaver.save(shares, OUT + "reparto.res", ResourceSaver.FLAG_COMPRESS),
 		ResourceSaver.save(grain, OUT + "ruido.res", ResourceSaver.FLAG_COMPRESS)]
 	# Lo empinado que es el camino: se tiene que poder andar entero.
-	var steep := 0.0
-	for j in range(Terrain.row(GameData.PLACES[1]["at"].y), Terrain.row(0.0)):
-		steep = maxf(steep, absf(road_high[j] - road_high[j - 1]) / Terrain.CELL)
 	print("mapa ", errors, " ", size, " cuesta más empinada del camino ", snappedf(steep, 0.01))
 	if OS.get_cmdline_user_args().size() > 0:
-		_preview(heights, mask, shore, OS.get_cmdline_user_args()[0])
+		_preview(heights, mask, shares, shore, OS.get_cmdline_user_args()[0])
 	quit()
 
 
-## Zona en ese punto (0 a 4, con decimales en la frontera).
-func _zone(x: float, z: float) -> float:
-	var at := z + warp.get_noise_2d(x, z) * 26.0
-	var zone := 0.0
-	for i in GameData.ZONES.size() - 1:
-		zone += smoothstep(BLEND * 0.5, -BLEND * 0.5, at + _bow(x, i) - float(GameData.ZONES[i]["to"]))
-	return zone
+func _row(j: int) -> void:
+	var size := Terrain.SIZE
+	var heights := PackedFloat32Array()
+	var paint := PackedByteArray()
+	var parts := PackedByteArray()
+	var z := Terrain.ORIGIN.y + j * Terrain.CELL
+	for i in size.x:
+		var x := Terrain.ORIGIN.x + i * Terrain.CELL
+		var h := _land(x, z)
+		var worn := 0.0
+		for trail: Array in trails:
+			var step := _along(trail, x, z)
+			if step.x < TRAIL_FLAT:
+				h = lerpf(h, lerpf(trail[2], trail[3], step.y), smoothstep(TRAIL_FLAT, TRAIL + 1.0, step.x))
+				worn = maxf(worn, smoothstep(TRAIL + 1.4, TRAIL - 0.9, step.x) * 0.9)
+		var arm := Terrain.arm_of(x, z)
+		var v := Terrain.to_arm(arm, x, z).y
+		var off := Terrain.road_gap(x, z)
+		h = lerpf(h, _road_high(arm, v), smoothstep(ROAD_FLAT, ROAD, off))
+		var flat := 0.0
+		for place: Dictionary in GameData.PLACES:
+			var at: Vector2 = place["at"]
+			var near := smoothstep(float(place["radius"]) * 1.7, float(place["radius"]), Vector2(x, z).distance_to(at))
+			if near > 0.0:
+				h = lerpf(h, _place_high(place), near)
+				flat = maxf(flat, near)
+		# La ciudad, llana del todo y a altura 0.
+		var out := Vector2(x, z).distance_to(Terrain.CENTER)
+		h *= smoothstep(TOWN.x, TOWN.y, out)
+		for fire: Dictionary in GameData.CAMPFIRES:
+			var wide: float = fire["clear"] * 0.55
+			worn = maxf(worn, smoothstep(wide + 1.6, wide - 1.2, Vector2(x, z).distance_to(fire["at"])))
+		var k := (j * size.x + i) * 2
+		var bed := _carve(x, z, h, shore[k], shore[k + 1])
+		heights.append(bed.x)
+		# Camino, fuera de las murallas (dentro lo empiedra el shader), y la tierra pisada del patio.
+		var road := smoothstep(ROAD + 2.6, ROAD - 1.4, off) * smoothstep(Terrain.GATE - 6.0, Terrain.GATE + 4.0, out)
+		var yard := Vector2(maxf(absf(x) - 15.0, 0.0), maxf(absf(z + 5.0) - 17.0, 0.0)).length()
+		var trodden := maxf(maxf(road, smoothstep(6.0, 0.0, yard) * 0.85), maxf(worn, bed.y))
+		paint.append_array([int(clampf(trodden, 0.0, 1.0) * 255.0), int(flat * 255.0), 0])
+		var shares := _shares(x, z)
+		for zone in range(1, 5):
+			parts.append(int(shares[zone] * 255.0))
+	rows[j] = [heights, paint, parts]
 
 
-## La frontera entre dos zonas no va recta: hace eses lejos del camino.
-func _bow(x: float, border: int) -> float:
-	var off := x - Terrain.road_x(GameData.ZONES[border]["to"])
-	return 24.0 * sin(off / 62.0 + border * 2.0) * smoothstep(30.0, 110.0, absf(off))
+func _road_high(arm: int, v: float) -> float:
+	var at := clampf(v / Terrain.CELL, 0.0, road_high[arm].size() - 1.001)
+	return lerpf(road_high[arm][int(at)], road_high[arm][int(at) + 1], fposmod(at, 1.0))
+
+
+## Cuánto de cada zona hay en ese punto (cinco números que suman 1).
+func _shares(x: float, z: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([0, 0, 0, 0, 0])
+	var p := Vector2(x, z) - Terrain.CENTER
+	var arm := Terrain.arm_of(x, z)
+	var along := Terrain.to_arm(arm, x, z)
+	var part := smoothstep(BLEND * -0.5, BLEND * 0.5, _past_border(arm, along, x, z))
+	# Entre dos brazos se mezclan a medias justo en la diagonal.
+	var other := (2 if p.x < 0.0 else 3) if arm in [1, 4] else (1 if p.y < 0.0 else 4)
+	var side := 0.5 - 0.5 * clampf((along.y - absf(along.x)) / BLEND_ASIDE, 0.0, 1.0)
+	out[0] = 1.0 - part
+	out[arm] = part * (1.0 - side)
+	out[other] = part * side
+	return out
+
+
+## Lo que ese punto está más allá de la frontera del claro con su zona (m; dentro del claro, negativo). No va recta: hace eses lejos
+## del camino.
+func _past_border(arm: int, along: Vector2, x: float, z: float) -> float:
+	var off := along.x - Terrain.road_u(arm, Terrain.BORDER)
+	var bow := 24.0 * sin(off / 62.0 + arm * 2.0) * smoothstep(30.0, 110.0, absf(off))
+	return along.y + bow + warp.get_noise_2d(x, z) * 26.0 - Terrain.BORDER
 
 
 ## Lo que hay de cada punto a la orilla del río o de la laguna, y a qué altura va el agua.
@@ -171,9 +223,11 @@ func _find_shores() -> void:
 func _carve(x: float, z: float, h: float, gap: float, level: float) -> Vector2:
 	if gap > 8.0:
 		return Vector2(h, 0.0)
+	# Al oeste el río se mete bajo la montaña: ahí no hay orilla, y por el final no se pasa al otro lado.
+	var cave := smoothstep(CAVE.x, CAVE.y, x) if level < 10.0 else 0.0
 	if gap < 0.0:
-		h = level + 0.05 - River.DEPTH * smoothstep(0.0, River.SHELF, -gap)
-	else:
+		h = level + 0.05 - River.DEPTH * smoothstep(0.0, lerpf(River.SHELF, 0.8, cave), -gap)
+	elif cave < 0.5:
 		h = clampf(h, level + 0.10 + maxf(0.0, 0.25 - gap * 0.1) * 0.2, maxf(level + 0.35 + gap * 0.8, h if gap > 6.0 else 0.0))
 	# El puente: el camino llega a la altura del tablero, por debajo no asoma y el pilar del medio pisa en el fondo.
 	var q := Vector2(x, z) - River.BRIDGE
@@ -195,7 +249,8 @@ func _to_bridge(high: float, z: float) -> float:
 ## A qué altura se allana un sitio: la del camino si está en él; si no, la del terreno.
 func _place_high(place: Dictionary) -> float:
 	var at: Vector2 = place["at"]
-	return _land(at.x, at.y) if place.has("trail") else road_high[Terrain.row(at.y)]
+	var arm := Terrain.arm_of(at.x, at.y)
+	return _land(at.x, at.y) if place.has("trail") else _road_high(arm, Terrain.to_arm(arm, at.x, at.y).y)
 
 
 ## Lo que hay de ese punto a la senda, que va haciendo eses, y por qué parte de ella (0 a 1).
@@ -211,58 +266,63 @@ func _along(trail: Array, x: float, z: float) -> Vector2:
 	return Vector2((p - way * t - way.orthogonal() / long * bend).length(), t)
 
 
-## El terreno sin camino, claro ni sitios.
+## El terreno sin camino, ciudad ni sitios.
 func _land(x: float, z: float) -> float:
-	var zone := _zone(x, z)
-	var a := int(zone)
-	var b := mini(a + 1, BASE.size() - 1)
-	var f := zone - a
-	var n := hills.get_noise_2d(x, z) * 1.6
-	var h := lerpf(BASE[a], BASE[b], f) + n * lerpf(HILLS[a], HILLS[b], f)
+	var shares := _shares(x, z)
+	var base := 0.0
+	var high := 0.0
+	for i in shares.size():
+		base += float(BASE[i]) * shares[i]
+		high += float(HILLS[i]) * shares[i]
+	var h := base + hills.get_noise_2d(x, z) * 1.6 * high
 	h += bumps.get_noise_2d(x, z) * 0.45
-	# La ciénaga no es honda: se cruza andando.
-	var swamp := clampf(1.0 - absf(zone - 2.0) * 2.0, 0.0, 1.0)
-	h = lerpf(h, maxf(h, Terrain.WATER - 0.55), swamp)
-	# Y fuera de ella no hay agua.
-	h = lerpf(h, maxf(h, Terrain.WATER + 0.4), smoothstep(0.35, 0.6, absf(zone - 2.0)))
+	# La ciénaga no es honda: se cruza andando. Y fuera de ella no hay agua.
+	h = lerpf(maxf(h, Terrain.WATER + 0.4), maxf(h, Terrain.WATER - 0.55), smoothstep(0.35, 0.7, shares[2]))
 	var k := (Terrain.row(z) * Terrain.SIZE.x + clampi(roundi((x - Terrain.ORIGIN.x) / Terrain.CELL), 0, Terrain.SIZE.x - 1)) * 2
 	# La vega: casi llana junto al agua, con el terreno de siempre más allá.
 	var gap := shore[k]
 	if gap < VALLEY.y:
 		h = lerpf(shore[k + 1] + 0.45 + maxf(gap, 0.0) * 0.05 + bumps.get_noise_2d(x, z) * 0.3, h, smoothstep(VALLEY.x, VALLEY.y, gap))
-	var off := absf(x - Terrain.road_x(z))
-	for i in GameData.ZONES.size() - 1:
-		var from := z + _bow(x, i) + warp.get_noise_2d(x * 1.3 + 400.0, z) * 40.0 - float(GameData.ZONES[i]["to"])
-		h += RIDGE * (1.0 + crest.get_noise_2d(x, z) * 0.9) * exp(-pow(from / RIDGE_WIDE, 2.0)) * smoothstep(PASS.x, PASS.y, off)
-	# Montañas alrededor, que se abren y se cierran; donde pasa el río, siempre a la misma distancia.
-	var edge := absf(x) + warp.get_noise_2d(x, z + 900.0) * 42.0
-	edge += maxf(0.0, warp.get_noise_2d(signf(x) * 700.0, z * 0.45) + 0.15) * 110.0 * smoothstep(70.0, 150.0, absf(z - River.BRIDGE.y))
+	var arm := Terrain.arm_of(x, z)
+	var along := Terrain.to_arm(arm, x, z)
+	var off := absf(along.x - Terrain.road_u(arm, along.y))
+	var from := _past_border(arm, along, x, z) + warp.get_noise_2d(x * 1.3 + 400.0, z) * 14.0
+	h += RIDGE * (1.0 + crest.get_noise_2d(x, z) * 0.9) * exp(-pow(from / RIDGE_WIDE, 2.0)) * smoothstep(PASS.x, PASS.y, off)
+	# Montañas a los lados de cada brazo, que se abren y se cierran; donde pasa el río, siempre a la misma distancia.
+	var edge := absf(along.x) + warp.get_noise_2d(x, z + 900.0) * 42.0
+	var by_river := smoothstep(70.0, 150.0, absf(z - River.BRIDGE.y)) if arm == 1 else 1.0
+	edge += peaks.get_noise_2d(x * 0.8 + 900.0, z * 0.8) * 70.0 * by_river
+	edge += maxf(0.0, warp.get_noise_2d(signf(along.x) * 700.0 + arm * 90.0, along.y * 0.45) + 0.15) * 110.0 * by_river * smoothstep(300.0, 420.0, along.y)
 	var wall := smoothstep(SIDES.x, SIDES.y, edge)
-	wall = maxf(wall, smoothstep(52.0, 88.0, z))
-	wall = maxf(wall, smoothstep(-2421.0, -2454.0, z))
+	# Más arriba cuanto más adentro de la sierra.
+	var rise := wall + smoothstep(SIDES.y, 620.0, absf(along.x)) * 0.7
+	var last := smoothstep(Terrain.END + 8.0, Terrain.END + 44.0, along.y + warp.get_noise_2d(x, z) * 10.0)
+	rise = maxf(rise, last)
 	# La montaña se abre para dejar pasar el agua.
-	wall *= smoothstep(-2.0, 16.0, gap)
-	return h + wall * SIDES_HIGH * (0.85 + crest.get_noise_2d(x * 0.7, z * 0.7) * 0.8)
+	rise *= smoothstep(-2.0, 16.0, gap)
+	# Aristas: donde el ruido cambia de signo, la cresta.
+	var ridged := 1.0 - absf(peaks.get_noise_2d(x, z)) * 2.2
+	return h + rise * SIDES_HIGH * (0.55 + 0.55 * ridged + crest.get_noise_2d(x * 0.8, z * 0.8) * 0.16)
 
 
-## Plano visto desde arriba, con el norte a la derecha.
-func _preview(heights: PackedFloat32Array, mask: Image, water: PackedFloat32Array, path: String) -> void:
-	var tones := [Color("6f8f45"), Color("3c5a34"), Color("3d4a38"), Color("4c4652"), Color("2c2526")]
+## Plano visto desde arriba, con el norte arriba.
+func _preview(heights: PackedFloat32Array, mask: Image, shares: Image, water: PackedFloat32Array, path: String) -> void:
+	var tones := [Color("8fa050"), Color("3c5a34"), Color("3d5a50"), Color("4c4662"), Color("4c2526")]
 	var size := Terrain.SIZE
-	var out := Image.create(size.y, size.x, false, Image.FORMAT_RGB8)
+	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGB8)
 	for j in range(1, size.y - 1):
 		for i in range(1, size.x - 1):
 			var h := heights[j * size.x + i]
 			var m := mask.get_pixel(i, j)
-			var zone := m.b * 4.0
-			var c: Color = tones[int(zone)].lerp(tones[mini(int(zone) + 1, 4)], zone - int(zone))
+			var s := shares.get_pixel(i, j)
+			var c: Color = tones[0] * (1.0 - s.r - s.g - s.b - s.a) + tones[1] * s.r + tones[2] * s.g + tones[3] * s.b + tones[4] * s.a
 			var slope := Vector2(heights[j * size.x + i + 1] - heights[j * size.x + i - 1], heights[(j + 1) * size.x + i] - heights[(j - 1) * size.x + i]) / 4.0
 			c = c.lerp(Color("6d675f"), smoothstep(0.7, 1.1, slope.length()))
-			if absf(zone - 2.0) < 0.5 and h < Terrain.WATER:
+			if s.g > 0.5 and h < Terrain.WATER:
 				c = Color("2b4a4a")
-			c = c.lerp(Color("b39a6b"), m.r).lerp(Color("a08a90"), m.g * 0.6)
+			c = c.lerp(Color("c9ae7b"), m.r).lerp(Color("c0a0b0"), m.g * 0.6)
 			if water[(j * size.x + i) * 2] < 0.0:
-				c = Color("3a7f9c")
+				c = Color("3a9fcc")
 			c = c * clampf(1.0 + slope.x * 0.7 + slope.y * 0.5, 0.35, 1.8)
-			out.set_pixel(size.y - 1 - j, i, Color(c, 1.0))
+			out.set_pixel(i, j, Color(c, 1.0))
 	out.save_png(path)

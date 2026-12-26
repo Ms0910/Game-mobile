@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/obra.gdshader" id="1_g14os"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/losas_color.webp" id="2_naeby"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/ruido.webp" id="3_ajqff"]
+[ext_resource type="Texture2D" path="res://assets/textures/ciudad/losas_relieve.webp" id="4_66163"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_g14os")
+shader_parameter/color = ExtResource("2_naeby")
+shader_parameter/relief = ExtResource("4_66163")
+shader_parameter/grain = ExtResource("3_ajqff")
+shader_parameter/tile = Vector2(3.4, 3.4)
+shader_parameter/deep = 0.03
+shader_parameter/rough = null
+shader_parameter/bump = null
+shader_parameter/moss = 0.3
+shader_parameter/splash = null
+shader_parameter/dyed = null
+shader_parameter/near = null

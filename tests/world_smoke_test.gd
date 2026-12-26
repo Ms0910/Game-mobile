@@ -41,38 +41,42 @@ func screen(fx: float, fy: float) -> Vector2:
 	return Vector2(root.size) * Vector2(fx, fy)
 
 
-## El mapa: claro llano, camino que se recorre entero, montañas que cierran el paso y zonas cada vez más difíciles.
+## El mapa: claro llano, caminos que se recorren enteros, montañas que cierran el paso y zonas cada vez más difíciles.
 func test_map() -> void:
 	var c := GameData.CLEARING
 	var bump := 0.0
 	for i in 200:
 		bump = maxf(bump, absf(Terrain.height(c.position.x + fposmod(i * 0.37, 1.0) * c.size.x, c.position.y + i / 200.0 * c.size.y)))
 	check(bump < 0.001, "el claro es llano (%.3f)" % bump)
-	# Se anda por el camino a pasos de un cuarto de metro.
-	var end: float = GameData.PLACES[1]["at"].y
-	var p := Vector3.ZERO
-	var steps := 0
-	var seen: Array[int] = []
-	while p.z > end and steps < 20000:
-		var goal := Vector3(Terrain.road_x(p.z - 3.0), 0, p.z - 3.0)
-		p = Terrain.walk(p, p + Vector3(goal.x - p.x, 0, goal.z - p.z).normalized() * 0.25)
-		# Con el mismo margen que Atmosphere en las fronteras.
-		var zone := Terrain.zone_at(p)
-		if seen.is_empty() or absf(zone - seen.back()) > 0.6:
-			seen.append(roundi(zone))
-		steps += 1
-	check(p.z <= end, "el camino se recorre entero (z %.0f)" % p.z)
-	check(seen == ([0, 1, 2, 3, 4] as Array[int]), "el camino pasa por las cinco zonas en orden %s" % [seen])
+	# Se anda por los cuatro caminos, del centro al final, a pasos de un cuarto de metro.
+	for arm in range(1, 5):
+		var p := Terrain.on_ground(Terrain.road(arm, 34.0))
+		var end := absf(GameData.PLACES[1]["at"].y - Terrain.CENTER.y) - 4.0 if arm == 4 else Terrain.END - 30.0
+		var at := 34.0
+		var steps := 0
+		var seen: Array[int] = []
+		while at < end and steps < 6000:
+			var goal := Terrain.road(arm, at + 3.0)
+			p = Terrain.walk(p, p + Vector3(goal.x - p.x, 0, goal.z - p.z).normalized() * 0.25)
+			at = Terrain.to_arm(arm, p.x, p.z).y
+			var zone := Terrain.zone_at(p)
+			if not zone in seen:
+				seen.append(zone)
+			steps += 1
+		check(at >= end, "el camino %d se recorre entero (%.0f m)" % [arm, at])
+		check(seen == ([0, arm] as Array[int]), "y lleva de la ciudad a su zona %s" % [seen])
 	for i in range(1, GameData.ZONES.size()):
 		check(GameData.ZONES[i]["levels"].x > GameData.ZONES[i - 1]["levels"].y, "cada zona es más difícil que la anterior (%s)" % GameData.ZONES[i]["name"])
-	var out := 0.0
-	for i in 23:
-		for side: float in [-1.0, 1.0]:
-			var q := Vector3(0, 0, -i * 100.0)
-			for f in 1700:
-				q = Terrain.walk(q, q + Vector3(side * 0.25, 0, 0))
-			out = maxf(out, absf(q.x))
-	check(out < GameData.BOUNDS.end.x - 5.0, "las montañas cierran los lados del mapa (%.0f m)" % out)
+	var out := 0
+	for arm in range(1, 5):
+		for i in 7:
+			for side: float in [-1.0, 1.0]:
+				var q := Terrain.on_ground(Terrain.road(arm, 250.0 + i * 95.0))
+				var way := Terrain.aside(arm) * side * 0.25
+				for f in 2400:
+					q = Terrain.walk(q, q + Vector3(way.x, 0, way.y))
+				out += int(not GameData.BOUNDS.grow(-5.0).has_point(Vector2(q.x, q.z)) or absf(Terrain.to_arm(Terrain.arm_of(q.x, q.z), q.x, q.z).x) > 420.0)
+	check(out == 0, "las montañas cierran los lados de cada brazo (%d salidas)" % out)
 	check(absf(Terrain.hit(Vector3(0, 2, 0), Vector3(0, -1, 0), 10.0) - 2.0) < 0.01, "un rayo hacia abajo da en el suelo")
 
 
@@ -84,8 +88,8 @@ func test_zones() -> void:
 		for thing: Array in cell:
 			if (thing[2] as String).begins_with("seco"):
 				dry += 1
-				early += int(thing[0].z > GameData.ZONES[1]["to"] + 60.0)
-	check(dry > 200 and early == 0, "los árboles secos están en las zonas oscuras (%d, %d antes de la ciénaga)" % [dry, early])
+				early += int(Terrain.share(thing[0].x, thing[0].z, 0) + Terrain.share(thing[0].x, thing[0].z, 1) > 0.99 and not City.inside(thing[0].x, thing[0].z))
+	check(dry > 200 and early == 0, "los árboles secos están en las zonas oscuras (%d, %d en la ciudad o el bosque)" % [dry, early])
 	world.visit(3)
 	await wait(0.2)
 	check(world.atmosphere.zone == 3 and absf(world.player.global_position.y - Terrain.height(world.player.global_position.x, world.player.global_position.z)) < 0.01,
@@ -115,14 +119,16 @@ func test_zones() -> void:
 func test_life() -> void:
 	var lamps: Lamps = world.get_children().filter(func(n: Node) -> bool: return n is Lamps)[0]
 	check(lamps.all.size() > 100, "el mapa tiene luces (%d)" % lamps.all.size())
-	check(lamps.all.all(func(lamp: Dictionary) -> bool: return lamp["at"].z < GameData.ZONES[0]["to"] + 60.0), "en el claro, de día, no hay faroles")
+	check(lamps.all.all(func(lamp: Dictionary) -> bool: return not lamp["at"].is_equal_approx(Vector3.ZERO)), "todas con su sitio")
+	var home := Vector2(GameData.PLAYER_SPAWN.x, GameData.PLAYER_SPAWN.z)
+	check(lamps.all.any(func(lamp: Dictionary) -> bool: return Vector2(lamp["at"].x, lamp["at"].z).distance_to(home) < 40.0), "y la ciudad está encendida")
 	var painted: Image = world.scenery.light_map.get_image()
 	var glow := func(p: Vector3) -> float:
 		var c := painted.get_pixel(int(p.x - Terrain.ORIGIN.x), int(p.z - Terrain.ORIGIN.y))
 		return c.r + c.g + c.b
-	check(glow.call(lamps.all[0]["at"]) > 0.3 and glow.call(GameData.PLAYER_SPAWN) == 0.0, "cada luz se pinta en el suelo donde está")
+	check(glow.call(lamps.all[0]["at"]) > 0.3 and glow.call(Vector3(170, 0, -230)) == 0.0, "cada luz se pinta en el suelo donde está")
 	world.visit(3)
-	world.player.global_position = Terrain.on_ground(lamps.all.filter(func(lamp: Dictionary) -> bool: return absf(Terrain.zone_at(lamp["at"]) - 3.0) < 0.1)[0]["at"] + Vector3(1.5, 0, 0))
+	world.player.global_position = Terrain.on_ground(lamps.all.filter(func(lamp: Dictionary) -> bool: return Terrain.zone_at(lamp["at"]) == 3 and lamp["at"].z < -60.0)[0]["at"] + Vector3(1.5, 0, 0))
 	await wait(1.5)
 	var lit := lamps.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D and n.visible)
 	check(lit.size() > 0 and lit.size() <= Lamps.REAL, "cerca de un farol se enciende una luz de verdad (%d)" % lit.size())
@@ -130,6 +136,9 @@ func test_life() -> void:
 	var crows: Array = world.birds.birds.filter(func(b: Birds.Bird) -> bool: return b.data == Birds.CROW and b.flying < 0.0)
 	check(not crows.is_empty(), "hay cuervos posados en el Bosque de los Muertos (%d)" % crows.size())
 	if not crows.is_empty():
+		# El más bajo: a los que están en lo alto de un árbol no se les asusta desde el suelo.
+		var up := func(b: Birds.Bird) -> float: return b.at.y - Terrain.height(b.at.x, b.at.z)
+		crows.sort_custom(func(a: Birds.Bird, b: Birds.Bird) -> bool: return up.call(a) < up.call(b))
 		var crow: Birds.Bird = crows[0]
 		world.player.global_position = Terrain.on_ground(crow.at + Vector3(3, 0, 0))
 		await wait(1.5)
@@ -148,17 +157,16 @@ func test_ambience() -> void:
 		await wait(6.0)
 		check(sounding.call() == [zone], "en la zona %d suena su fondo y ninguno más (%s)" % [zone + 1, sounding.call()])
 	# En la frontera, los dos a la vez.
-	var edge: float = GameData.ZONES[1]["to"]
-	var z := edge + 60.0
-	while z > edge - 60.0 and absf(Terrain.zone_at(Vector3(Terrain.road_x(z), 0, z)) - 1.5) > 0.15:
-		z -= 1.0
-	world.player.global_position = Terrain.on_ground(Vector3(Terrain.road_x(z), 0, z))
+	var v := Terrain.BORDER - 80.0
+	while v < Terrain.BORDER + 80.0 and Terrain.share(Terrain.road(2, v).x, Terrain.road(2, v).z, 2) < 0.5:
+		v += 1.0
+	world.player.global_position = Terrain.on_ground(Terrain.road(2, v))
 	await wait(6.0)
-	check(sounding.call() == [1, 2], "en la frontera se funden los fondos de las dos zonas (%s)" % [sounding.call()])
+	check(sounding.call() == [0, 2], "en la frontera se funden los fondos de las dos zonas (%s)" % [sounding.call()])
 	for one: Dictionary in Ambience.CALLS:
 		check(range(one["many"]).all(func(n: int) -> bool: return ambience._sound(one["sound"], n + 1) != null), "hay sonido «%s»" % one["sound"])
 	# Las ranas, desde el agua.
-	world.player.global_position = Terrain.on_ground(Vector3(Terrain.road_x(-1070.0), 0, -1070.0))
+	world.player.global_position = Terrain.on_ground(Terrain.road(2, 560.0))
 	var frog: Dictionary = Ambience.CALLS.filter(func(one: Dictionary) -> bool: return one["sound"] == "rana")[0]
 	var ponds := range(40).map(func(_n: int) -> Vector3: return ambience._place(frog, world.player.global_position)).filter(func(at: Vector3) -> bool: return at != Vector3.INF)
 	check(not ponds.is_empty() and ponds.all(func(at: Vector3) -> bool: return Terrain.height(at.x, at.z) < Terrain.WATER), "las ranas cantan desde el agua (%d)" % ponds.size())
@@ -167,7 +175,7 @@ func test_ambience() -> void:
 	world.player.global_position = Terrain.on_ground(ambience._burning[0] + Vector3(2, 0, 0))
 	await wait(1.0)
 	check(ambience._fires.any(func(fire: AudioStreamPlayer3D) -> bool: return fire.playing and fire.position == ambience._burning[0]), "el brasero de al lado crepita")
-	world.player.global_position = Terrain.on_ground(Vector3(0, 0, -60.0))
+	world.player.global_position = Terrain.on_ground(Terrain.road(1, 420.0))
 	await wait(1.0)
 	check(ambience._fires.all(func(fire: AudioStreamPlayer3D) -> bool: return not fire.playing), "lejos de los braseros no se oye fuego")
 
@@ -1085,7 +1093,7 @@ func test_enemies() -> void:
 		player.global_position = Terrain.on_ground(enemy.home + Vector3(0, 0, 14.0))
 		await wait(1.0)
 		check(enemy.visible and enemy.global_position.distance_to(enemy.home) < 0.3, "%s espera en su sitio" % kind)
-		check(absf(enemy.global_position.x - Terrain.road_x(enemy.global_position.z)) < 3.0, "%s está en el camino" % kind)
+		check(Terrain.road_gap(enemy.global_position.x, enemy.global_position.z) < 3.0, "%s está en el camino" % kind)
 		player.global_position = Terrain.on_ground(enemy.home + Vector3(0, 0, 5.5))
 		player.health = player.max_health()
 		var from: Vector3 = enemy.global_position
@@ -1115,7 +1123,7 @@ func test_enemies() -> void:
 
 	# Los de más lejos no tienen cuerpo hasta que te acercas, y lo pierden al irte.
 	for spot: Array in GameData.ENEMY_SPOTS:
-		check(Terrain.normal(Terrain.road_x(spot[1]), spot[1]).y > 0.85, "a z %d hay suelo llano" % spot[1])
+		check(Terrain.normal(Terrain.road(spot[1], spot[2]).x, Terrain.road(spot[1], spot[2]).z).y > 0.85, "en el camino %d, a %d m, hay suelo llano" % [spot[1], spot[2]])
 	game.level = GameData.MAX_LEVEL
 	for kind: String in ["vigia", "acechadora", "caido", "arquero", "quemado"]:
 		var enemy = found[kind]

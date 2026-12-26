@@ -29,7 +29,7 @@ void vertex() {
 	vec3 p = place(dice, home, TIME);
 	vec3 ahead = normalize(place(dice, home, TIME + 0.05) - p);
 	p.y += ground_at(home);
-	float seen = step(abs(zone_at(home) - zone), 0.4) * smoothstep(side * 0.5, side * 0.42, distance(home, eye.xz));
+	float seen = step(0.6, share_at(home, zone)) * smoothstep(side * 0.5, side * 0.42, distance(home, eye.xz));
 
 	// Pegada a la cámara taparía media pantalla.
 	seen *= smoothstep(1.2, 2.6, distance(p, eye));

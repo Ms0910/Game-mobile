@@ -7,9 +7,8 @@
 
 ## 1. Qué es ahora
 
-Creas a tu personaje, lo equipas y peleas. Se empieza en un claro donde se prueban el personaje, el equipo y el combate, y
-desde ahí un camino cruza un mapa grande de cinco zonas. Los enemigos de cada zona, la historia y los objetivos están por
-hacer.
+Creas a tu personaje, lo equipas y peleas. Se empieza en el patio de la Ciudad del Alba, donde se prueban el personaje, el equipo y el combate, y
+de la ciudad salen cuatro caminos hacia los cuatro mapas.
 
 ## 2. Cámara y controles
 
@@ -17,23 +16,40 @@ Tercera persona, con la cámara detrás del personaje. Los controles están en e
 
 ## 3. El mapa
 
-Mide 760 × 2.550 m y va de sur a norte: cuanto más se avanza, más nivel tienen los enemigos y más tenebroso es. Las zonas
-están separadas por sierras con un paso por el que cruza el camino. Recorrerlo entero andando lleva casi 10 minutos.
+Mide 2.048 × 2.048 m. En el centro está la **Ciudad del Alba** y de ella salen cuatro caminos, uno por puerta, hacia los cuatro mapas.
+Cada camino cruza primero el claro que rodea la ciudad (enemigos de nivel 1 a 5) y, a unos 340 m del centro, pasa la sierra y entra en su
+zona. De la plaza al final de cada uno hay unos 880 m.
+
+| Zona | Nivel | Por dónde | Cómo es | Lo que cuenta |
+|---|---|---|---|---|
+| Ciudad del Alba | 1–5 | Centro | Plaza con el Árbol Madre, casas, muralla y prados con granjas | Lo que queda en pie, siete inviernos después del fuego |
+| 1. Bosque Viejo | 6–10 | Puerta norte | Pinar con raíces que cruzan el camino, un río ancho y un santuario | De dónde salió la semilla, y lo que vino a buscar la guardia del rey |
+| 2. Ciénaga de la Niebla | 11–15 | Puerta oeste | Agua estancada, niebla, sauces | El pueblo que se tragó el agua al hundirse el suelo |
+| 3. Bosque de los Muertos | 16–20 | Puerta este | Noche, árboles secos, estatuas y cementerio | Los que ya no encuentran descanso |
+| 4. Tierra Quemada | 21–25 | Puerta Quemada, al sur | Cielo rojo, lava, aldeas en ruinas. Al final, el jefe | Por donde pasó el fuego del rey |
+
+El orden lo marcan los niveles y las misiones, pero se puede salir por cualquier puerta desde el principio.
+
+**La ciudad** (`scripts/world/city.gd`). El Árbol Madre está medio quemado y medio dorado: es la segunda semilla del Corazón de Raíz, la que
+plantó la princesa Liria. Delante, su estatua, con velas que alguien sigue encendiendo. De la plaza salen cuatro avenidas y las une una
+calle en redondo. Cada barrio se parece a la tierra a la que mira: el norte, verde y con entramados claros; el oeste, húmedo, con charcos y musgo;
+el este, con cruces y velas; y el sur, quemado, con ruinas, escombros y barricadas junto a la puerta por la que entró el fuego. Los
+estandartes dicen a qué camino lleva cada avenida.
+
+**El Bosque Viejo**, el primer mapa, se lee andando hacia el norte (`scripts/world/landmarks.gd`): granjas, molino y trigales donde aún se vive; el puesto que
+la guardia del rey abandonó con prisas; el arco roto de la frontera; las raíces que el bosque levantó para cerrar el paso; los monolitos que marcan el
+camino; el Círculo de Piedra, donde Liria aprendió a escuchar la tierra; el puente viejo, y el **Santuario de la Raíz**, donde un guardián de piedra sujeta la
+última semilla.
+
+**Las estelas.** Diez piedras del micelio repartidas por los caminos cuentan la historia por partes; se leen con la tecla de acción
+(`MEMORIES`, en `game_data.gd`).
 
 Cada zona tiene además un sitio apartado, al final de una senda y guardado por enemigos: la Laguna del Alba, el Círculo de Piedra,
 la Isla del Sauce, el Árbol de los Cuervos y la Boca del Fuego.
 
-| Zona | Nivel | Cómo es |
-|---|---|---|
-| 1. Claro del Alba | 1–5 | Prado con sol, árboles sueltos |
-| 2. Bosque Viejo | 6–10 | Pinar cerrado, luz verdosa. Al final, un río ancho y un puente de piedra |
-| 3. Ciénaga de la Niebla | 11–15 | Agua estancada, niebla, sauces, primeros árboles secos |
-| 4. Bosque de los Muertos | 16–20 | Noche, árboles secos y cementerio. |
-| 5. Tierra Quemada | 21–25 | Cielo rojo, lava, troncos quemados. Al final, una explanada para el jefe |
-
 Cada zona tiene su vida: polen, mariposas y pájaros en el claro; hojas que caen y rayos de sol en el bosque; niebla baja,
 luciérnagas y burbujas en la ciénaga; luna, velas, cuervos y ojos que miran en el Bosque de los Muertos; ceniza, chispas y
-humo en la Tierra Quemada. El camino está alumbrado desde el final del claro: faroles cálidos, azulados entre los muertos y braseros al
+humo en la Tierra Quemada. Los caminos están alumbrados desde las puertas: faroles cálidos, azulados entre los muertos y braseros al
 final. Al pie de los árboles crecen setas que brillan.
 
 Y su sonido: brisa, pájaros y un cuco en el claro; hojas, pájaro carpintero y troncos que crujen en el bosque; grillos, ranas y
@@ -41,7 +57,7 @@ burbujas en la ciénaga; viento que silba, cuervos, un búho, una campana y lame
 erupciones en la Tierra Quemada. Al andar, el fondo de una zona se funde con el de la siguiente. Los braseros crepitan y los
 pájaros que huyen se oyen.
 
-El río baja en cascada de la sierra del este, cruza el mapa de lado a lado y acaba en un lago al oeste. En la orilla se hace pie; en
+El río baja en cascada de la sierra del este, cruza el Bosque Viejo de lado a lado, acaba en un lago al oeste y se mete bajo la montaña. En la orilla se hace pie; en
 medio cubre, y el protagonista lo cruza a nado o por el puente. Los enemigos no nadan: se quedan en la orilla. La cascada no se
 remonta. Se oye desde la orilla más cercana, y la cascada, desde lejos.
 
@@ -53,7 +69,7 @@ Nombres, niveles, límites, luz y niebla: `ZONES` y `PLACES` en `game_data.gd`. 
 
 Cada zona tiene su música, y otra el jefe; las demás peleas no la cambian (`scripts/world/music.gd`).
 
-En el claro de la salida:
+En el patio de la salida, dentro de la Puerta Quemada:
 
 | Sitio | Qué hay | Dónde (`game_data.gd`) |
 |---|---|---|
@@ -65,21 +81,21 @@ En el claro de la salida:
 
 ### Hogueras
 
-Hay seis: la del campamento, que arde siempre, y una al entrar en cada zona, más otra antes del jefe. Se encienden con G.
+Hay seis: la del patio, que arde siempre, y una al entrar en cada zona, más otra antes del jefe. Se encienden con G.
 Descansar en una cura del todo; al caer se despierta en la última en la que se descansó, sin perder nada; y desde cualquiera se
 puede ir a las demás encendidas. Con enemigos encima no se descansa. Al abrir la partida se empieza en la última.
 
 ### La historia
 
 Bajo el bosque corre el **micelio**, un hilo blanco que lo une todo y se acuerda de cada uno. Hace siete inviernos el rey perdió a su
-hija por el frío, juró que nadie volvería a pasarlo y prendió fuego al **Corazón de Raíz**, en el norte. Desde entonces el bosque
-arde por debajo: los que siguieron al rey se volvieron ceniza y los muertos no descansan. El protagonista despierta en el claro
+hija por el frío, juró que nadie volvería a pasarlo y prendió fuego al **Corazón de Raíz**, en el sur, más allá de la Puerta Quemada. Desde entonces el bosque
+arde por debajo: los que siguieron al rey se volvieron ceniza y los muertos no descansan. El protagonista despierta junto a la Puerta Quemada
 sin recordar nada. Por eso, si cae, el bosque lo trae de vuelta a una hoguera. En la última, Fresno le cuenta quién era: de la
 guardia del rey, y quien le dijo que no la noche del fuego.
 
 | Quién | Dónde | Qué hace |
 |---|---|---|
-| Abuela Enebro | Campamento | Lo encontró; cuenta la historia y lo manda al norte |
+| Abuela Enebro | Campamento | Lo encontró; cuenta la historia y lo manda al Bosque Viejo |
 | Fresno | Campamento; al final, en las dos últimas hogueras | Antiguo guardia del rey; enseña a pelear |
 | Tomillo | Campamento | Mercader |
 | Zarza | Linde del Bosque Viejo | Cazadora |
@@ -287,7 +303,7 @@ Las físicas están en piezas sueltas, en `scripts/world/`. Antes de hacer algo 
 
 ### Resto del mundo
 
-El suelo usa texturas CC0 de Poly Haven; la hierba menuda y las tumbas se construyen por código (`art/mapa/`), y
+El suelo usa texturas CC0 de Poly Haven. La ciudad, las ruinas y el Árbol Madre, con sus texturas, se hacen por código ([`art/ciudad/`](art/ciudad/README.md)); la hierba y las tumbas también (`scripts/world/grass.gd` y `art/mapa/`), y
 los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puente son de Meshy, casi todos de su comunidad y CC0
 (`art/meshy/`). El muñeco y el fondo de la creación de personaje siguen con formas simples en
 `scripts/world/props.gd`. Para la versión final:
@@ -305,7 +321,7 @@ los árboles, las rocas, las matas, los faroles, las setas, la hoguera y el puen
 ## 9. Arquitectura técnica
 
 ```
-project.godot              Configuración (renderer Compatibility)
+project.godot              Configuración (renderer Forward+)
 scenes/boot.tscn           Arranque: va a la creación de personaje o al bosque
 scenes/character_creation.tscn  Creación de personaje
 scenes/main.tscn           El bosque (nodo World)
@@ -320,6 +336,10 @@ scripts/
   world/
     world.gd               Junta el escenario, la cámara y las interacciones
     terrain.gd             El suelo: a qué altura está, por dónde se puede andar y cómo se dibuja
+    buildings.gd           Las construcciones: dibujarlas, chocar con ellas y sus luces
+    city.gd                La Ciudad del Alba: plaza, avenidas, casas y muralla
+    landmarks.gd           Los sitios con historia de los cuatro caminos, y dónde están las estelas
+    grass.gd               Las mallas de la hierba y las flores
     planting.gd            Qué crece y dónde: arboledas, claros, arbustos, setas y rocas
     scenery.gd             Dibuja lo que reparte planting.gd, las tumbas, la hierba y las luces
     river.gd               El río, la laguna y el puente: cauce, agua y tablero
@@ -330,7 +350,7 @@ scripts/
     air.gd                 Lo que se mueve en el aire: niebla baja, rayos, partículas, mariposas, ojos, humo
     birds.gd               Pájaros y cuervos que huyen del jugador
     campfire.gd            Una hoguera, apagada o encendida
-    camp.gd                El campamento del claro: tiendas, carro, cajas y estandarte
+    camp.gd                El campamento del patio: tiendas, carro, cajas y estandarte
     villager.gd            Los personajes con los que se habla
     footsteps.gd           Las pisadas, según el suelo
     voice.gd               La voz de quien pelea

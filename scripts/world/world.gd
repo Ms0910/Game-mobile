@@ -62,6 +62,8 @@ const LOOT_RANGE := 2.6
 ## Y hasta dónde se habla con alguien o se usa una hoguera.
 const TALK_RANGE := 2.9
 const FIRE_RANGE := 2.6
+## Y hasta dónde se lee una estela.
+const READ_RANGE := 2.7
 ## Al despertar o llegar a una hoguera, a qué distancia de ella (m).
 const FIRE_GAP := 2.3
 ## Un personaje solo se muda de hoguera si el jugador no lo ve: a más de esto (m).
@@ -70,7 +72,7 @@ const MOVE_UNSEEN := 45.0
 const CAMERA_ABOVE := 0.45
 ## Y del agua, que se ve desde más cerca sin cortarla.
 const CAMERA_WET := 0.22
-const CAMERA_FAR := 700.0
+const CAMERA_FAR := 1600.0
 
 var player: Player
 var dummy: TrainingDummy
@@ -146,7 +148,7 @@ func _ready() -> void:
 	dummy.rotation.y = deg_to_rad(70)
 	rival = _add_enemy("rival", GameData.RIVAL_POS)
 	for spot: Array in GameData.ENEMY_SPOTS:
-		_add_enemy(spot[0], Terrain.on_ground(Vector3(Terrain.road_x(spot[1]) + float(spot[2]), 0, spot[1])), spot[3])
+		_add_enemy(spot[0], Terrain.on_ground(Terrain.road(spot[1], spot[2], spot[3])), spot[4])
 	boss = _add_enemy(GameData.BOSS[0], Terrain.on_ground(GameData.BOSS[1]), GameData.BOSS[2])
 	boss.roused.connect(_on_boss_roused)
 	boss.raged.connect(_on_boss_raged)
@@ -237,7 +239,7 @@ func _process(delta: float) -> void:
 	_place_timer -= delta
 	if _place_timer <= 0.0:
 		_place_timer = 0.5
-		Game.mission_event("llegar", "", roundi(Terrain.zone_at(player.global_position)))
+		Game.mission_event("llegar", "", Terrain.zone_at(player.global_position))
 		_place_people()
 
 
@@ -542,6 +544,11 @@ func _near_action() -> Dictionary:
 		if part < best_part:
 			best_part = part
 			best = {"text": "Hablar con %s" % one.data["name"], "color": Color("b9f5c8"), "do": _talk_to.bind(one)}
+	for one: Dictionary in GameData.MEMORIES:
+		var part := Landmarks.memory_at(one).distance_to(player.global_position) / (READ_RANGE + float(one.get("wide", 0.0)))
+		if part < best_part:
+			best_part = part
+			best = {"text": "Leer", "color": Color("9ff0d4"), "do": _read.bind(one)}
 	for i in campfires.size():
 		var part := campfires[i].global_position.distance_to(player.global_position) / FIRE_RANGE
 		if part < best_part:
@@ -668,7 +675,7 @@ func _update_hint() -> void:
 	elif not _has_attacked:
 		text = "Clic izquierdo para atacar · mantén para tensar el arco o cargar la varita · X guarda el arma"
 	elif not _has_fought:
-		text = "El rival del norte te atacará si te acercas · V bloquea · Mayús esquiva"
+		text = "El rival del patio te atacará si te acercas · V bloquea · Mayús esquiva"
 	hud.set_hint(text)
 
 
@@ -703,7 +710,9 @@ static func _fire_at(which: int) -> Vector3:
 ## Junto a esa hoguera, por el lado del camino.
 static func _fire_side(which: int) -> Vector3:
 	var at := _fire_at(which)
-	return Terrain.on_ground(at + Vector3(signf(Terrain.road_x(at.z) - at.x) * FIRE_GAP, 0, 0))
+	var arm := Terrain.arm_of(at.x, at.z)
+	var way := Terrain.road(arm, Terrain.to_arm(arm, at.x, at.z).y) - at
+	return Terrain.on_ground(at + Vector3(way.x, 0, way.z).normalized() * FIRE_GAP)
 
 
 ## La cámara, detrás del jugador y mirando a esa hoguera, algo de lado para que no la tape.
@@ -748,6 +757,11 @@ func _talk_to(one: Villager) -> void:
 		answers.append(["Hasta luego", Callable()])
 	var who := Game.character.name if Game.character.name != "" else "caminante"
 	hud.talk(one.data["name"], pages.map(func(page: String) -> String: return page.replace("{nombre}", who)), answers)
+
+
+## Lee una estela del micelio.
+func _read(one: Dictionary) -> void:
+	hud.talk(one["title"], one["text"], [["Seguir el camino", Callable()]])
 
 
 func _take_mission() -> void:
@@ -800,7 +814,7 @@ func _arrive(which: int) -> void:
 	_face_fire(which)
 	_place_people(true)
 	atmosphere.jump()
-	_on_zone_entered(roundi(Terrain.zone_at(player.global_position)))
+	_on_zone_entered(Terrain.zone_at(player.global_position))
 	_update_camera(1.0)
 
 
@@ -954,6 +968,7 @@ func _on_reset_requested() -> void:
 func _build_map() -> void:
 	var terrain := Terrain.new()
 	add_child(terrain)
+	add_child(Buildings.new())
 	scenery = Scenery.new()
 	scenery.follow = player
 	add_child(scenery)
@@ -996,8 +1011,7 @@ func _on_zone_entered(zone: int) -> void:
 func visit(zone: int) -> void:
 	var at := GameData.PLAYER_SPAWN
 	if zone > 0:
-		var z: float = GameData.ZONES[zone - 1]["to"] - 45.0
-		at = Vector3(Terrain.road_x(z), 0, z)
+		at = Terrain.road(zone, Terrain.BORDER + 60.0)
 	player.global_position = Terrain.on_ground(at)
 	atmosphere.jump()
 	_on_zone_entered(zone)

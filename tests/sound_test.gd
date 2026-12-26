@@ -59,13 +59,12 @@ func _run() -> void:
 
 
 func test_steps() -> void:
-	var road: Vector3 = Vector3(Terrain.road_x(-60.0), 0, -60.0)
-	for spot: Array in [[Vector3(-34, 0, -60), "hierba"], [road, "tierra"], [Vector3(Terrain.road_x(-600.0) + 30.0, 0, -600), "hojas"],
-			[Vector3(Terrain.road_x(-2200.0) + 30.0, 0, -2200), "ceniza"], [Vector3(River.BRIDGE.x + 38.0, 0, River.BRIDGE.y - 26.0), "agua"]]:
+	for spot: Array in [[Terrain.road(1, 200.0, 40.0), "hierba"], [Terrain.road(1, 200.0), "tierra"], [Terrain.road(1, 0.0, 20.0), "tierra"],
+			[Terrain.road(3, 560.0, 30.0), "hojas"], [Terrain.road(4, 560.0, 30.0), "ceniza"], [Vector3(River.BRIDGE.x + 38.0, 0, River.BRIDGE.y - 26.0), "agua"]]:
 		check(Footsteps.ground_at(spot[0]) == spot[1], "en %s se pisa %s (%s)" % [spot[0], spot[1], Footsteps.ground_at(spot[0])])
 	var wet := false
 	for i in 400:
-		wet = wet or Footsteps.ground_at(Vector3(-60 + (i % 20) * 6.0, 0, -1050 - (i / 20) * 12.0)) == "agua"
+		wet = wet or Footsteps.ground_at(Terrain.road(2, 480.0 + (i / 20) * 12.0, -60.0 + (i % 20) * 6.0)) == "agua"
 	check(wet, "en la ciénaga hay agua que pisar")
 	for ground: String in Footsteps.GROUNDS + ["agua", "tierra"]:
 		for n in Footsteps.MANY:
@@ -106,7 +105,7 @@ func test_water() -> void:
 		[Vector3(River.BRIDGE.x, 0, River.BRIDGE.y), true, false, "en el puente"],
 		[Vector3(-34, 0, -775), true, false, "en la orilla"],
 		[Vector3(285, 0, -845), true, true, "junto a la cascada"],
-		[Vector3(Terrain.road_x(-500.0), 0, -500), false, false, "en el camino, lejos"],
+		[Terrain.road(1, 430.0), false, false, "en el camino, lejos"],
 	]:
 		player.global_position = Terrain.on_ground(spot[0])
 		await wait(1.2)
@@ -189,7 +188,7 @@ func test_options() -> void:
 	(panel.get("_sliders")["camara"] as HSlider).value = 1.5
 	Settings.save(SAVED)
 	Settings.load_from("user://no_existe.cfg")
-	check(Settings.value("camara") == 1.0 and Settings.value("calidad") == 1, "sin archivo, lo de entrada")
+	check(Settings.value("camara") == 1.0 and Settings.value("calidad") == 2, "sin archivo, lo de entrada")
 	Settings.load_from(SAVED)
 	check(is_equal_approx(Settings.value("camara"), 1.5) and is_equal_approx(Settings.value("musica"), 0.4) and Settings.value("calidad") == 2, "lo guardado se recupera")
 	var file := ConfigFile.new()

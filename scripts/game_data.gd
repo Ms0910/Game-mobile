@@ -72,53 +72,84 @@ const MARK_COLORS := [
 ]
 
 ## Límites del mapa (x y z). El norte es -z.
-const BOUNDS := Rect2(-378.0, -2458.0, 756.0, 2546.0)
-## El claro donde se empieza: llano y sin árboles.
+const BOUNDS := Rect2(-935.0, -1005.0, 1870.0, 1870.0)
+## El patio de la ciudad donde se empieza, junto a la Puerta Quemada: llano y sin árboles.
 const CLEARING := Rect2(-9.5, -21.5, 19.0, 31.0)
-## Zonas, de sur a norte. «to»: hasta qué z llega. «levels»: de qué nivel son sus enemigos.
+## Zonas: la 0 es la ciudad con el claro que la rodea; las demás salen de sus puertas, cada una por su lado (Terrain.OUT). «levels»: de
+## qué nivel son sus enemigos.
 ## Ambiente: color de la niebla y dónde empieza y acaba (m), cielo (en el horizonte es la niebla), luz de relleno y su fuerza,
 ## y color y fuerza del sol o la luna.
 ## Cielo: cuánto lo tapan las nubes («cover») y su color, cuánto se ven las estrellas, tamaño del sol o la luna («disc») y
-## cuánto oscurece el suelo la sombra de las nubes («shade»). Color de la niebla baja («mist»).
+## cuánto oscurece el suelo la sombra de las nubes («shade»). Color de la niebla baja («mist») y lo
+## espesa que es la que tiene volumen («haze»).
 const ZONES := [
-	{"name": "Claro del Alba", "levels": Vector2i(1, 5), "to": -440.0,
-		"fog": Color("a9b4b8"), "fog_from": 50.0, "fog_to": 380.0, "sky": Color("5f8fc4"),
-		"fill": Color("a9b4cc"), "fill_power": 0.55, "sun": Color("ffe0b4"), "sun_power": 1.3,
-		"cover": 0.42, "cloud": Color("fff6e6"), "stars": 0.0, "disc": 0.045, "shade": 0.42, "mist": Color("d8dccf")},
-	{"name": "Bosque Viejo", "levels": Vector2i(6, 10), "to": -930.0,
-		"fog": Color("71836f"), "fog_from": 25.0, "fog_to": 210.0, "sky": Color("4c6474"),
-		"fill": Color("7f9a90"), "fill_power": 0.85, "sun": Color("e2dcae"), "sun_power": 1.0,
-		"cover": 0.70, "cloud": Color("b9c4b8"), "stars": 0.0, "disc": 0.04, "shade": 0.30, "mist": Color("a7b49c")},
-	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15), "to": -1420.0,
-		"fog": Color("56645a"), "fog_from": 8.0, "fog_to": 115.0, "sky": Color("3b4a4a"),
+	{"name": "Ciudad del Alba", "levels": Vector2i(1, 5),
+		"fog": Color("b9b6ae"), "fog_from": 80.0, "fog_to": 1500.0, "sky": Color("4f86c0"),
+		"fill": Color("a4b2d0"), "fill_power": 0.62, "sun": Color("ffd09a"), "sun_power": 1.75,
+		"cover": 0.42, "cloud": Color("fff6e6"), "stars": 0.0, "disc": 0.045, "shade": 0.42, "mist": Color("d8dccf"), "haze": 0.0016},
+	{"name": "Bosque Viejo", "levels": Vector2i(6, 10),
+		"fog": Color("71836f"), "fog_from": 25.0, "fog_to": 560.0, "sky": Color("4c6474"),
+		"fill": Color("7f9a90"), "fill_power": 0.85, "sun": Color("f2dda6"), "sun_power": 1.45,
+		"cover": 0.70, "cloud": Color("b9c4b8"), "stars": 0.0, "disc": 0.04, "shade": 0.30, "mist": Color("a7b49c"), "haze": 0.009},
+	{"name": "Ciénaga de la Niebla", "levels": Vector2i(11, 15),
+		"fog": Color("56645a"), "fog_from": 8.0, "fog_to": 190.0, "sky": Color("3b4a4a"),
 		"fill": Color("6f8a80"), "fill_power": 0.55, "sun": Color("b5c7a8"), "sun_power": 0.62,
-		"cover": 0.95, "cloud": Color("7f8f86"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa092")},
-	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20), "to": -1910.0,
-		"fog": Color("262535"), "fog_from": 10.0, "fog_to": 125.0, "sky": Color("12101f"),
+		"cover": 0.95, "cloud": Color("7f8f86"), "stars": 0.0, "disc": 0.05, "shade": 0.0, "mist": Color("8fa092"), "haze": 0.020},
+	{"name": "Bosque de los Muertos", "levels": Vector2i(16, 20),
+		"fog": Color("262535"), "fog_from": 10.0, "fog_to": 230.0, "sky": Color("12101f"),
 		"fill": Color("6d6a8c"), "fill_power": 0.75, "sun": Color("c3c8ea"), "sun_power": 0.85,
-		"cover": 0.34, "cloud": Color("5a5a80"), "stars": 1.0, "disc": 0.075, "shade": 0.30, "mist": Color("5a5a80")},
-	{"name": "Tierra Quemada", "levels": Vector2i(21, 25), "to": -2464.0,
-		"fog": Color("301614"), "fog_from": 14.0, "fog_to": 170.0, "sky": Color("120606"),
+		"cover": 0.34, "cloud": Color("5a5a80"), "stars": 1.0, "disc": 0.075, "shade": 0.30, "mist": Color("5a5a80"), "haze": 0.012},
+	{"name": "Tierra Quemada", "levels": Vector2i(21, 25),
+		"fog": Color("301614"), "fog_from": 14.0, "fog_to": 300.0, "sky": Color("120606"),
 		"fill": Color("80666a"), "fill_power": 0.95, "sun": Color("ffa880"), "sun_power": 0.8,
-		"cover": 0.80, "cloud": Color("7a2a1a"), "stars": 0.0, "disc": 0.06, "shade": 0.0, "mist": Color("3a1c18")},
+		"cover": 0.80, "cloud": Color("7a2a1a"), "stars": 0.0, "disc": 0.06, "shade": 0.0, "mist": Color("3a1c18"), "haze": 0.010},
 ]
 ## Sitios llanos del mapa: el cementerio, la explanada del final y, apartado del camino, un lugar en cada zona. «trail»: les llega una
 ## senda. «ring» y «middle»: lo que tienen alrededor y en el centro (de Scenery.KINDS): qué, cuántos, a qué distancia y de qué tamaño.
 const PLACES := [
-	{"name": "Cementerio", "at": Vector2(72.0, -1673.0), "radius": 25.0},
-	{"name": "Fin del camino", "at": Vector2(-1.3, -2312.0), "radius": 32.0},
-	{"name": "Laguna del Alba", "at": Vector2(-31.0, -262.0), "radius": 7.0, "trail": true, "ring": [["roca", 3, 8.0, 0.8]]},
+	{"name": "Cementerio", "at": Vector2(605.7, -47.9), "radius": 25.0},
+	{"name": "Fin del camino", "at": Vector2(23.1, 692.1), "radius": 32.0},
+	{"name": "Laguna del Alba", "at": Vector2(14.0, -262.0), "radius": 7.0, "trail": true},
 	{"name": "Círculo de Piedra", "at": Vector2(5.0, -640.0), "radius": 15.0, "trail": true,
-		"ring": [["lapida", 9, 9.5, 3.0], ["setas", 14, 5.5, 1.1]], "middle": [["roca", 1, 0.0, 1.3]]},
-	{"name": "Isla del Sauce", "at": Vector2(5.0, -1190.0), "radius": 15.0, "trail": true,
+		"ring": [["setas", 14, 5.5, 1.1]]},
+	{"name": "Isla del Sauce", "at": Vector2(-613.0, -117.3), "radius": 15.0, "trail": true,
 		"ring": [["setas", 8, 5.0, 1.6], ["roca", 5, 13.0, 1.0]], "middle": [["sauce", 1, 0.0, 1.75]]},
-	{"name": "Árbol de los Cuervos", "at": Vector2(20.0, -1560.0), "radius": 16.0, "trail": true,
+	{"name": "Árbol de los Cuervos", "at": Vector2(487.0, -186.5), "radius": 16.0, "trail": true,
 		"ring": [["cruz", 11, 10.0, 1.2], ["setas", 7, 4.5, 1.5]], "middle": [["seco_viejo", 1, 0.0, 1.9]]},
-	{"name": "Boca del Fuego", "at": Vector2(-35.0, -2140.0), "radius": 17.0, "trail": true,
+	{"name": "Boca del Fuego", "at": Vector2(-98.6, 511.5), "radius": 17.0, "trail": true,
 		"ring": [["brasero", 6, 9.0, 1.25], ["roca", 9, 15.0, 1.9]], "middle": [["roca", 1, 0.0, 2.4]]},
+	{"name": "Santuario de la Raíz", "at": Vector2(-26.8, -932.0), "radius": 19.0},
 ]
 
 # --- Equipo del personaje -----------------------------------------------------------
+## Las estelas del micelio, que se leen con la tecla de acción. «road»: brazo, metros desde el centro de la ciudad y a qué lado del camino; o
+## «at», si ya hay otra cosa ahí. «text»: sus páginas.
+const MEMORIES := [
+	{"title": "Al pie de la princesa", "at": Vector2(0.0, -49.6), "wide": 1.2, "text": [
+		"«Liria, hija de la ciudad. Pidió una semilla en vez de una corona, y la plantó donde hoy da sombra.»",
+		"Alguien ha añadido debajo, con un cuchillo: «El frío se la llevó. El fuego no nos la devolvió.»"]},
+	{"title": "Estela de la puerta norte", "road": [1, 152.0, -7.5], "text": [
+		"«Caminante: el bosque recuerda a quien lo pisa despacio. Deja pan en el primer tocón y nadie te seguirá.»"]},
+	{"title": "El último parte", "road": [1, 286.0, -10.5], "text": [
+		"«Séptimo día. No llegan víveres ni órdenes. De noche las raíces suenan como si alguien arrastrara un arado bajo el suelo.»",
+		"«Octavo día. Las hemos visto. No atacan: cierran el paso. Dejamos las capas y volvemos a pie. Que el rey venga a cortarlas si quiere.»"]},
+	{"title": "Donde empieza la raíz", "road": [1, 352.0, 7.0], "text": [
+		"«Cuando ardió el Corazón, el bosque levantó lo que tenía enterrado. No es una trampa. Es una mano que se cierra sobre lo que le queda.»"]},
+	{"title": "La lección de Liria", "road": [1, 552.0, -9.0], "text": [
+		"«Aquí vino siete primaveras la hija del rey. Ponía la oreja en la tierra y decía los nombres de los que dormían debajo. No se equivocó nunca.»"]},
+	{"title": "El puente viejo", "road": [1, 738.0, -9.5], "text": [
+		"«La guardia quiso tirarlo para que nadie llegara al santuario. El río se llevó las hachas, y a dos hombres los devolvió en la orilla, dormidos y secos.»"]},
+	{"title": "La semilla", "road": [1, 848.0, -8.5], "text": [
+		"«Una semilla para que el rey la quemara. Otra para que creciera en la plaza. Y otra que guarda la que no duerme, por si las dos primeras fallan.»",
+		"La luz de las manos de piedra late despacio, a la vez que la marca que llevas en la tuya."]},
+	{"title": "Marca de la crecida", "road": [2, 396.0, 7.5], "text": [
+		"«Primer invierno sin Corazón: el agua, por el tobillo. Segundo: por la mesa. Tercero: nos vamos a la ciudad. Dejamos las camas hechas.»"]},
+	{"title": "Los que velan", "road": [3, 372.0, 9.5], "text": [
+		"«Antes el micelio los recogía y soñaban con el bosque. Ahora se despiertan y no saben por qué tienen frío. Si puedes, no los odies.»"]},
+	{"title": "La orden del rey", "road": [4, 236.0, 8.0], "text": [
+		"«Por orden de la corona, que arda hasta que no quede invierno.»",
+		"Debajo, con otra letra: «Y ardió. Y sigue siendo invierno.»"]},
+]
 ## Lo que se pone el personaje.
 ## La lógica (mochila, equipar, guardado) está en scripts/equipment.gd.
 
@@ -399,40 +430,43 @@ const ENEMIES := {
 		"size": 1.36, "might": 1.8, "weight": 5.0, "cloth": Color(0.42, 0.20, 0.18),
 	},
 }
-## Dónde está cada uno, de sur a norte: quién, a qué z, a cuántos metros del centro del camino y de qué nivel. Los que van a menos
+## Dónde está cada uno, camino a camino: quién, en qué brazo (Terrain.OUT), a cuántos metros del centro de la ciudad, a cuántos a la derecha
+## del camino y de qué nivel. Los que van a menos
 ## de unos 8 m atacan juntos. Al entrar en una zona hay un rato sin nadie. Los que están lejos del camino guardan los sitios
 ## apartados (PLACES).
 const ENEMY_SPOTS := [
-	["salteadora", -78.0, 1.0, 2], ["salteadora", -122.0, -1.0, 2], ["bruto", -168.0, -1.0, 3], ["salteadora", -222.0, 1.0, 3],
-	["salteadora", -256.0, 74.0, 4], ["salteadora", -262.0, 71.0, 4], ["vigia", -296.0, 0.0, 4], ["bruto", -350.0, 1.0, 5],
-	["salteadora", -394.0, -1.0, 5],
-	["vigia", -520.0, -1.0, 6], ["salteadora", -560.0, 1.0, 6], ["vigia", -606.0, 1.0, 7], ["vigia", -633.0, -98.0, 8], ["bruto", -648.0, -100.0, 8],
-	["vigia", -668.0, 0.0, 7], ["bruto", -716.0, 1.0, 8], ["vigia", -764.0, -1.0, 9], ["salteadora", -806.0, 1.5, 10],
-	["salteadora", -810.0, -1.5, 9], ["vigia", -884.0, 0.0, 10],
-	["acechadora", -1020.0, 1.0, 11], ["bruto", -1064.0, 0.0, 12], ["acechadora", -1110.0, -1.0, 12], ["vigia", -1156.0, 1.0, 13],
-	["acechadora", -1183.0, 104.0, 14], ["bruto", -1197.0, 111.0, 14], ["acechadora", -1204.0, -1.0, 13],
-	["acechadora", -1262.0, 1.5, 14], ["acechadora", -1266.0, -1.5, 13], ["bruto", -1310.0, 0.0, 15], ["acechadora", -1352.0, 1.0, 15],
-	["caido", -1505.0, 1.0, 16], ["caido", -1553.0, -99.0, 17], ["arquero", -1569.0, -103.0, 17], ["acechadora", -1572.0, -1.0, 17],
-	["caido", -1624.0, 0.0, 17], ["caido", -1676.0, 1.5, 18], ["caido", -1680.0, -1.5, 18], ["arquero", -1716.0, 1.0, 18],
-	["bruto", -1758.0, 0.0, 19], ["arquero", -1766.0, -1.5, 19], ["caido", -1802.0, -1.0, 19], ["caido", -1842.0, 1.0, 20],
-	["arquero", -1850.0, -1.0, 20],
-	["quemado", -2034.0, 1.0, 21], ["caido", -2078.0, -1.0, 22], ["quemado", -2126.0, 0.0, 22], ["quemado", -2134.0, 98.0, 23],
-	["quemado", -2146.0, 104.0, 23], ["quemado", -2162.0, 0.0, 23], ["arquero", -2170.0, 1.5, 23], ["bruto", -2208.0, 1.0, 24],
+	["salteadora", 1, 172.0, 1.0, 2], ["salteadora", 1, 186.0, 35.3, 4], ["salteadora", 1, 198.0, 38.2, 4],
+	["salteadora", 1, 212.0, -1.0, 2], ["bruto", 1, 244.0, -1.0, 3], ["vigia", 1, 276.0, 0.0, 4], ["salteadora", 1, 296.0, -1.0, 5],
+	["bruto", 1, 326.0, 1.0, 5], ["vigia", 1, 450.0, -1.0, 6], ["salteadora", 1, 490.0, 1.0, 6], ["vigia", 1, 516.0, -47.0, 8], ["bruto", 1, 531.0, -57.0, 8], ["vigia", 1, 537.0, 1.0, 7],
+	["vigia", 1, 598.0, 0.0, 7], ["bruto", 1, 646.0, 1.0, 8],
+	["vigia", 1, 694.0, -1.0, 9], ["salteadora", 1, 736.0, 1.5, 10], ["salteadora", 1, 740.0, -1.5, 9], ["vigia", 1, 814.0, 0.0, 10],
+	["vigia", 1, 838.0, -2.0, 10], ["bruto", 1, 842.0, 1.5, 10],
+	["salteadora", 2, 196.0, 1.0, 3], ["vigia", 2, 236.0, -1.0, 4], ["bruto", 2, 276.0, 1.0, 5], ["acechadora", 2, 434.0, 1.0, 11],
+	["bruto", 2, 481.0, 0.0, 12], ["acechadora", 2, 529.0, -1.0, 12], ["vigia", 2, 577.0, 1.0, 13], ["acechadora", 2, 628.0, -1.0, 13],
+	["acechadora", 2, 655.0, 63.0, 14], ["bruto", 2, 668.0, 57.0, 14], ["acechadora", 2, 689.0, 1.5, 14], ["acechadora", 2, 693.0, -1.5, 13],
+	["bruto", 2, 739.0, 0.0, 15], ["acechadora", 2, 783.0, 1.0, 15],
+	["vigia", 3, 196.0, 1.0, 3], ["salteadora", 3, 238.0, -1.0, 4], ["salteadora", 3, 278.0, 1.0, 5], ["caido", 3, 429.0, 1.0, 16],
+	["caido", 3, 440.0, -59.0, 17], ["arquero", 3, 451.0, -71.0, 17], ["acechadora", 3, 500.0, -1.0, 17], ["caido", 3, 554.0, 0.0, 17],
+	["caido", 3, 609.0, 1.5, 18], ["caido", 3, 613.0, -1.5, 18], ["arquero", 3, 651.0, 1.0, 18], ["bruto", 3, 695.0, 0.0, 19],
+	["arquero", 3, 703.0, -1.5, 19], ["caido", 3, 741.0, -1.0, 19], ["caido", 3, 783.0, 1.0, 20], ["arquero", 3, 792.0, -1.0, 20],
+	["bruto", 4, 196.0, 0.0, 3], ["vigia", 4, 238.0, 1.0, 4], ["salteadora", 4, 282.0, -1.0, 5], ["vigia", 4, 320.0, 1.0, 5],
+	["quemado", 4, 470.0, 1.0, 21], ["caido", 4, 516.0, -1.0, 22], ["quemado", 4, 524.0, 60.0, 23], ["quemado", 4, 541.0, 66.0, 23],
+	["quemado", 4, 567.0, 0.0, 22], ["quemado", 4, 605.0, 0.0, 23], ["arquero", 4, 613.0, 1.5, 23], ["bruto", 4, 653.0, 1.0, 24],
 ]
 ## El jefe, en la explanada del final del camino, y su nivel.
-const BOSS := ["rey", Vector3(-1.3, 0, -2312.0), 25]
+const BOSS := ["rey", Vector3(23.1, 0, 692.1), 25]
 
 # --- Hogueras --------------------------------------------------------------------------
 
 ## Sitios donde descansar. La primera arde siempre; las demás, desde que se encienden. Al caer se despierta en la última en la
 ## que se descansó, y se puede ir de una encendida a otra. «at»: dónde (x y z); «clear»: metros sin árboles alrededor.
 const CAMPFIRES := [
-	{"name": "Campamento del Claro", "at": Vector2(13.0, -4.0), "clear": 11.0},
+	{"name": "Patio de la Puerta Quemada", "at": Vector2(13.0, -4.0), "clear": 11.0},
 	{"name": "Linde del Bosque Viejo", "at": Vector2(-28.4, -430.0), "clear": 4.5},
-	{"name": "Orilla de la Ciénaga", "at": Vector2(-41.4, -956.0), "clear": 4.5},
-	{"name": "Puerta de los Muertos", "at": Vector2(13.8, -1412.0), "clear": 4.5},
-	{"name": "Hoguera de los Quemados", "at": Vector2(-85.4, -1984.0), "clear": 4.5},
-	{"name": "Última hoguera", "at": Vector2(-14.4, -2262.0), "clear": 4.5},
+	{"name": "Orilla de la Ciénaga", "at": Vector2(-390.3, -56.2), "clear": 4.5},
+	{"name": "Puerta de los Muertos", "at": Vector2(331.6, -181.8), "clear": 4.5},
+	{"name": "Hoguera de los Quemados", "at": Vector2(-94.8, 347.7), "clear": 4.5},
+	{"name": "Última hoguera", "at": Vector2(13.0, 639.6), "clear": 4.5},
 ]
 
 # --- Monedas ---------------------------------------------------------------------------
@@ -466,7 +500,7 @@ const PEOPLE := {
 				"Si caes ahí fuera, él te traerá de vuelta a la última hoguera en la que hayas descansado. Contigo ya lo ha hecho una vez."]],
 			[4, ["El invierno en que murió su hija, el rey juró que nadie volvería a pasar frío. Y prendió fuego al Corazón de Raíz.",
 				"Desde entonces arde todo por debajo, muy despacio. El bosque no se queja, pero yo lo oigo."]],
-			[8, ["Los muertos no descansan porque el micelio, allí arriba, ya no puede recogerlos. No les guardes rencor."]],
+			[8, ["Los muertos no descansan porque el micelio, allí fuera, ya no puede recogerlos. No les guardes rencor."]],
 			[13, ["¿Lo notas? El suelo está fresco otra vez. Hacía siete inviernos que no olía a tierra mojada.",
 				"El rey se levantará, porque el fuego tarda en morir. Pero ahora hay quien guarde el camino."]],
 		],
@@ -477,10 +511,10 @@ const PEOPLE := {
 		"wears": {"armadura": "armadura_iniciado", "arma": "espadon_vigia"},
 		"stands": [[0, 0, Vector2(-2.6, 1.7)], [10, 4, Vector2(-1.4, -1.6)], [12, 5, Vector2(-1.7, -1.3)]],
 		"idle": [
-			[0, ["Serví al rey veinte años. Cuando empezó a arder el norte, dejé la capa colgada de un árbol y eché a andar.",
+			[0, ["Serví al rey veinte años. Cuando empezó a arder el sur, dejé la capa colgada de un árbol y eché a andar.",
 				"Practica con el muñeco si quieres. Ese, al menos, no se ríe."]],
 			[4, ["Los brutos avisan siempre antes de pegar. Los que dan miedo son los que no avisan."]],
-			[10, ["No iba a quedarme abajo mientras tú subías hasta aquí."]],
+			[10, ["No iba a quedarme en la ciudad mientras tú venías hasta aquí."]],
 			[13, ["Le vi la cara al caer. Parecía que por fin había entrado en calor."]],
 		],
 	},
@@ -532,11 +566,11 @@ const PEOPLE := {
 ## zona «zone»); «count»: cuántas veces; «xp» y «item»: lo que da al cumplirla (el objeto, del nivel que tenga el jugador).
 ## «from»: quién la encarga (PEOPLE), y «say», lo que dice; las que no lo tienen empiezan solas al cumplir la anterior.
 const MISSIONS := [
-	{"name": "Primer duelo", "text": "Derriba al rival del claro", "do": "derribar", "who": "rival", "count": 1, "xp": 40,
+	{"name": "Primer duelo", "text": "Derriba al rival del patio", "do": "derribar", "who": "rival", "count": 1, "xp": 40,
 		"from": "enebro", "say": [
-			"Por fin abres los ojos, {nombre}. Te encontré en el claro, con la cara en la hierba y esa espada debajo.",
+			"Por fin abres los ojos, {nombre}. Te encontré junto a la Puerta Quemada, con la cara en la hierba y esa espada debajo.",
 			"No recuerdas nada, ¿verdad? El bosque te ha traído de vuelta, y no lo hace con cualquiera.",
-			"Las manos se acuerdan antes que la cabeza. Hay un espadachín en el claro que busca pelea: dásela, y vuelve de una pieza."]},
+			"Las manos se acuerdan antes que la cabeza. Hay un espadachín en el patio que busca pelea: dásela, y vuelve de una pieza."]},
 	{"name": "Buenos reflejos", "text": "Esquiva o para a tiempo un golpe", "do": "evitar", "count": 3, "xp": 50, "item": "farolillo_luciernaga",
 		"from": "fresno", "say": [
 			"Te he visto pelear. Pegas bien, pero encajas mejor de lo que esquivas, y eso se paga.",
@@ -548,28 +582,29 @@ const MISSIONS := [
 	{"name": "Cosa de brutos", "text": "Derriba a un bruto", "do": "derribar", "who": "bruto", "count": 1, "xp": 100, "item": "yelmo_corteza"},
 	{"name": "Hacia el norte", "text": "Sigue el camino hasta el Bosque Viejo", "do": "llegar", "zone": 1, "count": 1, "xp": 120,
 		"from": "enebro", "say": [
-			"Siéntate un momento. Hace siete inviernos el rey prendió fuego al Corazón de Raíz, allá en el norte, y todavía arde.",
+			"Siéntate un momento. Hace siete inviernos el rey prendió fuego al Corazón de Raíz, más allá de la Puerta Quemada, y todavía arde.",
 			"Se está comiendo el bosque por debajo. Los que siguen con él se han vuelto ceniza, y los muertos ya no encuentran descanso.",
-			"Alguien tiene que subir a apagarlo. Sigue el camino hasta el Bosque Viejo y busca a Zarza junto al fuego. Enciende cada hoguera que encuentres."]},
+			"Alguien tiene que ir a apagarlo, pero hoy no pasarías de la primera brasa. Empieza por la puerta del norte: cruza la plaza del Árbol, sigue el camino hasta el Bosque Viejo y busca a Zarza junto al fuego.",
+			"Y lee las estelas que encuentres. El micelio escribe en la piedra lo que no quiere olvidar."]},
 	{"name": "Romper la guardia", "text": "Derriba vigías: el tajo fuerte rompe su bloqueo", "do": "derribar", "who": "vigia", "count": 3, "xp": 300, "item": "espadon_vigia",
 		"from": "zarza", "say": [
-			"Alto ahí. ¿Te manda Enebro? Entonces te creo. No mucha gente sube por gusto.",
+			"Alto ahí. ¿Te manda Enebro? Entonces te creo. No mucha gente sale por gusto.",
 			"El rey dejó vigías en todo el bosque para que nadie pase. Se tapan bien: el tercer tajo, el fuerte, les abre la guardia.",
 			"Quita de en medio a tres y podrás seguir."]},
-	{"name": "Entre la niebla", "text": "Llega a la Ciénaga de la Niebla", "do": "llegar", "zone": 2, "count": 1, "xp": 300},
+	{"name": "Entre la niebla", "text": "Sal por la puerta del oeste y llega a la Ciénaga de la Niebla", "do": "llegar", "zone": 2, "count": 1, "xp": 300},
 	{"name": "Ojos en el agua", "text": "Derriba acechadoras", "do": "derribar", "who": "acechadora", "count": 4, "xp": 650, "item": "capa_cuervo",
 		"from": "junco", "say": [
 			"Habla bajo. Aquí el agua escucha.",
 			"Las acechadoras me hundieron la barca y se llevaron a mi hermano. Son rápidas y dan muchos tajos seguidos, así que no te quedes donde pisas.",
 			"Si limpias la orilla, te doy una capa que ya no me abriga."]},
-	{"name": "Donde nadie descansa", "text": "Llega al Bosque de los Muertos", "do": "llegar", "zone": 3, "count": 1, "xp": 500},
+	{"name": "Donde nadie descansa", "text": "Sal por la puerta del este y llega al Bosque de los Muertos", "do": "llegar", "zone": 3, "count": 1, "xp": 500},
 	{"name": "Descansad en paz", "text": "Derriba caídos", "do": "derribar", "who": "caido", "count": 5, "xp": 1100, "item": "collar_colmillos",
 		"from": "vela", "say": [
 			"Yo los enterré a todos. Me sé sus nombres. Y ahora cavan hacia arriba.",
 			"El fuego del rey ha quemado los hilos que los recogían. No son malos: es que no pueden dormir.",
 			"Acuéstalos tú. Con cinco habrá silencio esta noche.",
 			"Es raro. Te miro y juraría que hay una lápida con tu cara. Será la luz."]},
-	{"name": "El aire quema", "text": "Llega a la Tierra Quemada", "do": "llegar", "zone": 4, "count": 1, "xp": 800},
+	{"name": "El aire quema", "text": "Sal por la Puerta Quemada, al sur, y llega a la Tierra Quemada", "do": "llegar", "zone": 4, "count": 1, "xp": 800},
 	{"name": "La guardia del rey", "text": "Derriba quemados", "do": "derribar", "who": "quemado", "count": 3, "xp": 1500, "item": "coraza_ceniza",
 		"from": "fresno", "say": [
 			"Llegas tarde. Llevo dos noches calentándome las manos en el sitio que más odio del mundo.",
@@ -577,7 +612,7 @@ const MISSIONS := [
 			"Yo no puedo levantar la espada contra ellos. Hazlo tú, y hazlo rápido."]},
 	{"name": "El Rey de Ceniza", "text": "Vence al rey, al final del camino", "do": "derribar", "who": "rey", "count": 1, "xp": 2500, "item": "corona_rey",
 		"from": "fresno", "say": [
-			"Antes de que subas tengo que contarte algo. Te conocí en cuanto te vi en el claro, y me callé.",
+			"Antes de que sigas tengo que contarte algo. Te conocí en cuanto te vi en el patio, y me callé.",
 			"Eras de la guardia, {nombre}. La noche del fuego, solo tú te pusiste delante del rey y le dijiste que no. Te vi caer.",
 			"El bosque ha tardado siete inviernos en devolverte. Ahora ya sabes para qué.",
 			"Cuando el suelo se ponga rojo, salta o sal de ahí. Y dile de mi parte que ya puede descansar."]},
@@ -654,7 +689,7 @@ const GEAR := {
 	"varita_iniciado": {"name": "Varita de iniciado", "slot": "arma", "rarity": "comun",
 		"stats": {"ataque": 4}, "desc": "Raíz trenzada alrededor de un cristal verde.", "model": "varita"},
 	"rama_nudosa": {"name": "Rama nudosa", "slot": "arma", "rarity": "comun",
-		"stats": {"ataque": 4}, "desc": "La encontraste en el claro. Sirve.", "model": "espada"},
+		"stats": {"ataque": 4}, "desc": "La encontraste en el patio. Sirve.", "model": "espada"},
 	"baston_micelio": {"name": "Bastón de micelio", "slot": "arma", "rarity": "rara",
 		"stats": {"ataque": 9, "critico": 2}, "desc": "Hilos de hongo trenzados y endurecidos. Lanza rayos como una varita.", "model": "varita"},
 	"hoz_cristal": {"name": "Hoja de cristal", "slot": "arma", "rarity": "legendaria",

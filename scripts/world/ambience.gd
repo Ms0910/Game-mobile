@@ -63,7 +63,8 @@ var _burning: Array[Vector3] = []
 var _next: Array[float] = []
 var _last := {}
 var _kept := {}
-var _mood := -1.0
+## Cuánto se oye de cada zona.
+var _mood := PackedFloat32Array()
 var _loud := 0.0
 var _wait := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -165,8 +166,8 @@ func _process(delta: float) -> void:
 	if follow == null:
 		return
 	var here := follow.global_position
-	_blend(Terrain.zone_at(here), delta)
-	var zone := roundi(_mood)
+	_blend(Terrain.shares(here.x, here.z), delta)
+	var zone := Terrain.zone_at(here)
 	for i in CALLS.size():
 		var one: Dictionary = CALLS[i]
 		if not zone in one["zones"]:
@@ -189,20 +190,19 @@ func add_fire(at: Vector3) -> void:
 	_burning.append(at)
 
 
-## Los fondos de las dos zonas entre las que se está, sin que baje el volumen a medio camino.
-func _blend(want: float, delta: float) -> void:
-	# El mapa guarda la zona con poca precisión (0,99 por 1): sin esto se colaría el fondo de la de al lado.
-	if absf(want - roundf(want)) < 0.03:
-		want = roundf(want)
-	# De golpe si se aparece en otro sitio.
-	_mood = want if _mood < 0.0 or absf(want - _mood) > 1.5 else lerpf(_mood, want, 1.0 - exp(-delta * CATCH_UP))
-	# Ya casi está: si no, el otro fondo se quedaría de más, muy bajito.
-	if absf(want - _mood) < 0.03:
+## Los fondos de las zonas entre las que se está, sin que baje el volumen a medio camino.
+func _blend(want: PackedFloat32Array, delta: float) -> void:
+	if _mood.is_empty():
 		_mood = want
+	var gap := 0.0
+	for zone in _beds.size():
+		gap = maxf(gap, absf(want[zone] - _mood[zone]))
 	_loud = move_toward(_loud, 1.0, delta / FADE_IN)
 	for zone in _beds.size():
+		# De golpe si se aparece en otro sitio; y al final también: si no, el otro fondo se quedaría de más, muy bajito.
+		_mood[zone] = want[zone] if gap > 0.9 or gap < 0.03 else lerpf(_mood[zone], want[zone], 1.0 - exp(-delta * CATCH_UP))
 		var bed := _beds[zone]
-		var part := sqrt(clampf(1.0 - absf(_mood - zone), 0.0, 1.0)) * _loud
+		var part := sqrt(_mood[zone]) * _loud
 		if part < 0.1:
 			bed.stop()
 			continue

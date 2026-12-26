@@ -3,10 +3,12 @@ extends SceneTree
 
 var _checks := 0
 var _failures := 0
+var _seen_models := {}
 
 
 func _initialize() -> void:
 	_models()
+	_city()
 	_planted()
 	_crossing()
 	_banks()
@@ -40,7 +42,8 @@ func _planted() -> void:
 	Planting.new().lay(func(id: String, at: Vector3, _turn: float, size: float, _tone: Color) -> void: things.append([id, at, size]))
 	var trees := things.filter(func(one: Array) -> bool: return Scenery.KINDS[one[0]].has("crown") or (one[0] as String).begins_with("seco"))
 	check(trees.size() > 4000 and things.size() < 40000, "hay bosque, sin pasarse (%d árboles, %d cosas)" % [trees.size(), things.size()])
-	check(trees.all(func(one: Array) -> bool: return absf(one[1].x - Terrain.road_x(one[1].z)) > 4.5), "ningún árbol en el camino")
+	check(trees.all(func(one: Array) -> bool: return Terrain.road_gap(one[1].x, one[1].z) > 4.5), "ningún árbol en los caminos")
+	check(things.all(func(one: Array) -> bool: return not City.inside(one[1].x, one[1].z) and not Buildings.covers(one[1].x, one[1].z)), "ni en la ciudad ni dentro de una casa")
 	check(trees.all(func(one: Array) -> bool: return River.at(one[1].x, one[1].z).x > 0.5), "ni en el agua")
 	check(things.all(func(one: Array) -> bool: return not River.by_bridge(one[1].x, one[1].z) or one[0] == "roca"), "ni en el puente crece nada")
 	# En cuadros de 40 m del bosque: unos llenos y otros casi vacíos.
@@ -57,9 +60,57 @@ func _planted() -> void:
 			continue
 		var at: Vector2 = place["at"]
 		var here := things.filter(func(one: Array) -> bool: return Vector2(one[1].x, one[1].z).distance_to(at) < place["radius"] + 3.0)
-		check(here.size() >= 3, "%s tiene lo suyo (%d)" % [place["name"], here.size()])
-		check(_reaches(Vector2(Terrain.road_x(at.y + 26.0), at.y + 26.0), at), "y se llega desde el camino")
-		check(GameData.ENEMY_SPOTS.any(func(spot: Array) -> bool: return Vector2(Terrain.road_x(spot[1]) + spot[2], spot[1]).distance_to(at) < place["radius"] + 45.0), "y alguien lo guarda")
+		var pieces := Buildings.all().filter(func(it: Dictionary) -> bool: return (it["at"] as Vector2).distance_to(at) < place["radius"] + 3.0)
+		check(here.size() + pieces.size() >= 3, "%s tiene lo suyo (%d)" % [place["name"], here.size() + pieces.size()])
+		var arm := Terrain.arm_of(at.x, at.y)
+		var from := Terrain.road(arm, Terrain.to_arm(arm, at.x, at.y).y - 26.0)
+		check(_reaches(Vector2(from.x, from.z), at), "y se llega desde el camino")
+		check(GameData.ENEMY_SPOTS.any(func(spot: Array) -> bool: return _spot(spot).distance_to(at) < place["radius"] + 45.0), "y alguien guarda %s" % place["name"])
+
+
+static func _spot(spot: Array) -> Vector2:
+	var at := Terrain.road(spot[1], spot[2], spot[3])
+	return Vector2(at.x, at.z)
+
+
+## La ciudad: llana, se entra por las cuatro puertas y por ningún otro sitio, y no se tapan ni los caminos ni las hogueras.
+func _city() -> void:
+	for id: String in Buildings.all().map(func(it: Dictionary) -> String: return it["id"]):
+		if not _seen_models.has(id):
+			_seen_models[id] = true
+			check(ResourceLoader.exists(Buildings.DIR % id), "existe el modelo «%s»" % id)
+	var bump := 0.0
+	for i in 400:
+		var way := Vector2.from_angle(i * 2.4) * sqrt(i / 400.0) * City.RADIUS
+		bump = maxf(bump, absf(Terrain.height(Terrain.CENTER.x + way.x, Terrain.CENTER.y + way.y)))
+	check(bump < 0.01, "la ciudad es llana (%.3f)" % bump)
+	var shut := 0
+	for i in 360:
+		var way := Vector2.from_angle(TAU * i / 360.0)
+		if minf(absf(way.x), absf(way.y)) * City.RADIUS < 9.0:
+			continue
+		var closed := false
+		for r in range(104, 128):
+			for half in 2:
+				var p := Terrain.CENTER + way * (r + half * 0.5)
+				closed = closed or Buildings.covers(p.x, p.y, 0.4)
+		shut += int(not closed)
+	check(shut == 0, "la muralla no tiene huecos (%d)" % shut)
+	for arm in range(1, 5):
+		var blocked := 0
+		# El del norte acaba en el altar del santuario, y el del sur, donde el jefe.
+		for v in range(34, 850 if arm == 1 else (int(GameData.PLACES[1]["at"].y - Terrain.CENTER.y) if arm == 4 else int(Terrain.END) - 5)):
+			var at := Terrain.road(arm, v)
+			blocked += int(Buildings.covers(at.x, at.z, 0.7))
+		check(blocked == 0, "por el camino %d se pasa (%d m tapados)" % [arm, blocked])
+	for spot: Array in GameData.ENEMY_SPOTS:
+		check(not Buildings.covers(_spot(spot).x, _spot(spot).y, 0.7), "%s no sale dentro de una casa" % spot[0])
+	for fire: Dictionary in GameData.CAMPFIRES:
+		check(not Buildings.covers(fire["at"].x, fire["at"].y, 2.4), "%s tiene sitio" % fire["name"])
+	check(not Buildings.covers(GameData.PLAYER_SPAWN.x, GameData.PLAYER_SPAWN.z, 1.5), "donde se empieza no hay nada")
+	for one: Dictionary in GameData.MEMORIES:
+		var at := Landmarks.memory_at(one)
+		check(one["text"].size() > 0 and River.at(at.x, at.z).x > 1.0 and Terrain.slope(at.x, at.z).length() < 0.9, "«%s» se puede leer" % one["title"])
 
 
 ## Andando casi en línea recta, sin rodear nada.
@@ -75,14 +126,14 @@ func _reaches(from: Vector2, to: Vector2) -> bool:
 
 ## Siguiendo el camino se cruza el puente, sin escalones y sin mojarse. Por ningún otro sitio se pasa el río.
 func _crossing() -> void:
-	var z := River.BRIDGE.y + 40.0
-	var p := Terrain.on_ground(Vector3(Terrain.road_x(z), 0, z))
+	var v := absf(River.BRIDGE.y - Terrain.CENTER.y) - 40.0
+	var p := Terrain.on_ground(Terrain.road(1, v))
 	var step := 0.0
 	var on_deck := 0
 	var wet := false
 	var last := p
 	for i in 700:
-		var goal := Vector3(Terrain.road_x(p.z - 2.0), 0, p.z - 2.0)
+		var goal := Terrain.road(1, Terrain.to_arm(1, p.x, p.z).y + 2.0)
 		p = Terrain.walk(p, p + Vector3(goal.x - p.x, 0, goal.z - p.z).normalized() * 0.15)
 		step = maxf(step, absf(p.y - last.y))
 		last = p
@@ -103,7 +154,7 @@ func _crossing() -> void:
 func _far_side(over_bridge: bool) -> Vector2:
 	const STEP := 2.0
 	var seen := {}
-	var todo: Array[Vector2i] = [Vector2i(roundi(Terrain.road_x(-790.0) / STEP), -395)]
+	var todo: Array[Vector2i] = [Vector2i(roundi(Terrain.road(1, 720.0).x / STEP), -395)]
 	seen[todo[0]] = true
 	while not todo.is_empty():
 		var cell: Vector2i = todo.pop_back()
@@ -148,4 +199,4 @@ func _banks() -> void:
 	check(shallow == 0, "en medio del río cubre demasiado para andar (%d puntos)" % shallow)
 	check(stuck <= 2, "de la orilla se sale por cualquier sitio (%d sin salida)" % stuck)
 	check(River.at(0.0, 0.0).x >= 60.0 and River.deck(0.0, 0.0) == -INF, "lejos no hay río ni puente")
-	check(GameData.ENEMY_SPOTS.all(func(spot: Array) -> bool: return River.at(Terrain.road_x(spot[1]) + spot[2], spot[1]).x > 4.0), "ningún enemigo sale del agua")
+	check(GameData.ENEMY_SPOTS.all(func(spot: Array) -> bool: return River.at(_spot(spot).x, _spot(spot).y).x > 4.0), "ningún enemigo sale del agua")
