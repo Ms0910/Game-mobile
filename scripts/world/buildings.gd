@@ -3,6 +3,8 @@ extends Node3D
 ## Todo lo construido del mapa: la ciudad (City) y los sitios con historia de los caminos (Landmarks). Aquí se pone cada pieza en su
 ## sitio, con lo que choca y lo que alumbra. Los modelos los hace art/ciudad/crear_ciudad.gd.
 
+## Las construcciones cerradas, que tapan lo de detrás.
+const HIDES := ["casa_", "posada", "capilla", "campanario", "fragua", "torre", "muralla"]
 const DIR := "res://assets/models/ciudad/%s.res"
 ## Hasta dónde se ve cada pieza según lo que mide en diagonal (m): [desde qué tamaño, hasta dónde].
 const SEEN := [[18.0, 1400.0], [9.0, 520.0], [4.0, 230.0], [2.0, 130.0], [0.0, 80.0]]
@@ -114,6 +116,24 @@ func _ready() -> void:
 		if it.get("spins", false):
 			_spinning.append(node)
 		_fence(shape, it["where"])
+		if HIDES.any(func(id: String) -> bool: return (it["id"] as String).begins_with(id)):
+			_cover(shape, it["where"], not (it["id"] as String).begins_with("muralla") and not it["id"] in ["torre", "campanario"])
+
+
+## Lo macizo tapa lo que tiene detrás: lo que no se ve, no se dibuja. Algo más pequeño que la obra, para no comerse nada de más.
+func _cover(shape: Mesh, where: Transform3D, roofed: bool) -> void:
+	for one: Array in shape.get_meta("solids", []):
+		var size: Vector3 = one[1]
+		if minf(size.x, size.z) < 1.4 or size.y < 2.5:
+			continue
+		# Hasta el alero: por encima, el tejado se va estrechando.
+		var top := minf((one[0] as Vector3).y + size.y * 0.34, 7.0 if roofed else 100.0)
+		var box := BoxOccluder3D.new()
+		box.size = Vector3(size.x * 0.88, top + 0.5, size.z * 0.88)
+		var node := OccluderInstance3D.new()
+		node.occluder = box
+		node.transform = where * Transform3D(Basis(Vector3.UP, one[2]), Vector3(one[0].x, (top - 0.5) * 0.5, one[0].z))
+		add_child(node)
 
 
 ## Con lo que se choca. Para también a la cámara y a los disparos.

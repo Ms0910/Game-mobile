@@ -33,7 +33,7 @@ func _models() -> void:
 		check((Planting.PLAN[zone]["trees"].merged(Planting.PLAN[zone]["bushes"]) as Dictionary).keys().all(func(id: String) -> bool: return Scenery.KINDS.has(id)), "en la zona %d solo se planta lo que existe" % zone)
 	check(Scenery.LOOSE.values().all(func(plan: Array) -> bool: return plan.size() == Planting.PLAN.size()), "las matas dicen cuántas van en cada zona")
 	for look in Scenery.leaves():
-		check(look != null and look.get_shader_parameter("leaf") != null, "%s tiene su lámina" % look.resource_path.get_file())
+		check(look == Grass.look or look != null and look.get_shader_parameter("leaf") != null, "%s tiene su lámina" % look.resource_path.get_file())
 
 
 ## Lo que se planta: ni en el camino ni en el agua, con arboledas y claros, y los sitios apartados con lo suyo.

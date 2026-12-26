@@ -149,7 +149,7 @@ func _build_beams() -> void:
 			for i in _rng.randi_range(1, 4):
 				var p := Terrain.on_ground(at + Vector3(_rng.randf_range(-2.5, 2.5), 0, _rng.randf_range(-2.5, 2.5)), -0.5)
 				list.append([p, _rng.randf_range(0.5, 2.2), _rng.randf_range(11.0, 17.0), tone * _rng.randf_range(0.5, 1.2)])
-		_cards(list, "rayo", zone)
+		_cards(list, "sol", zone)
 
 
 ## Al lado de los troncos y detrás de las tumbas.

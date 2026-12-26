@@ -47,6 +47,7 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/anisotropic_filtering_level=4
 anti_aliasing/quality/screen_space_aa=2
+occlusion_culling/use_occlusion_culling=true
 environment/ssao/quality=2
 environment/volumetric_fog/volume_size=96
 environment/volumetric_fog/volume_depth=96

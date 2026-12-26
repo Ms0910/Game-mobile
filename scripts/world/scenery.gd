@@ -48,7 +48,7 @@ const WARM := Color(1.0, 0.60, 0.26)
 const GHOST := Color(0.32, 0.72, 1.0)
 const EMBER := Color(1.0, 0.42, 0.13)
 ## Los trigales (Landmarks.FIELDS), con la misma hierba, más alta y dorada.
-const WHEAT := {"grass": 2.0, "tall": 2.3, "blade": Color(1.35, 0.98, 0.36)}
+const WHEAT := {"grass": 2.0, "tall": 2.4, "blade": Color(3.1, 1.45, 1.9)}
 ## De qué color son las flores del claro y del bosque.
 const FLOWERS := [Color(1.0, 0.98, 0.92), Color(1.0, 0.78, 0.16), Color(0.62, 0.42, 0.95), Color(0.95, 0.26, 0.20), Color(0.42, 0.62, 1.0)]
 ## Tamaño desde el que una seta da luz.

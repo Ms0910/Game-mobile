@@ -212,6 +212,19 @@ void fragment() {
 		vec2 wall = abs(n.x) > abs(n.z) ? world.zy : world.xy;
 		vec2 on = (steep > 0.3 ? wall : at) * 0.5;
 		layer(on, dFdx(on), dFdy(on), 5, blend, away, other, other_bend);
+		// De lejos, lo que da forma a la pared: vetas inclinadas, grietas que bajan y salientes con su sombra.
+		vec2 face = steep > 0.3 ? wall : at;
+		vec2 tilt = vec2(face.x + face.y * 0.35, face.y * 0.42 - face.x * 0.16);
+		float crag = texture(grain, tilt / 38.0).r * 0.6 + texture(grain, tilt / 11.0 + 0.4).r * 0.4;
+		float right = texture(grain, (tilt + vec2(1.1, 0.0)) / 38.0).r * 0.6 + texture(grain, (tilt + vec2(1.1, 0.0)) / 11.0 + 0.4).r * 0.4;
+		float above = texture(grain, (tilt + vec2(0.0, 1.1)) / 38.0).r * 0.6 + texture(grain, (tilt + vec2(0.0, 1.1)) / 11.0 + 0.4).r * 0.4;
+		float vein = smoothstep(0.045, 0.0, abs(texture(grain, vec2(face.x / 23.0, face.y / 74.0) + 0.7).r - 0.5));
+		float ledge = smoothstep(0.35, 0.65, sin(world.y * 0.72 + crag * 9.0) * 0.5 + 0.5);
+		other.rgb = mix(other.rgb, vec3(dot(other.rgb, vec3(0.333))) * vec3(1.0, 0.99, 1.02), 0.6);
+		other.rgb *= mix(0.55, 1.45, smoothstep(0.36, 0.62, crag)) * (0.80 + 0.30 * ledge) * (1.0 - 0.6 * vein);
+		// Musgo y hierba en los rellanos.
+		other.rgb = mix(other.rgb, vec3(0.085, 0.105, 0.040), smoothstep(0.52, 0.36, steep) * smoothstep(0.45, 0.62, crag) * 0.75 * (1.0 - land.w) * smoothstep(70.0, 30.0, world.y));
+		other_bend += vec2(crag - right, crag - above) * 7.0;
 		color.rgb = mix(color.rgb, other.rgb * (0.50 + 0.7 * mid) * mix(vec3(1.0), vec3(0.50, 0.42, 0.42), clamp(land.z * 0.8 + land.w, 0.0, 1.0)), rock);
 		bend = mix(bend, other_bend, rock);
 	}
